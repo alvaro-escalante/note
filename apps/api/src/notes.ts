@@ -8,6 +8,7 @@ import {
   type NoteBody,
   type NoteList,
   type SmartFilter,
+  type SyncOperation,
 } from '@notex/shared';
 import {
   and,
@@ -58,7 +59,7 @@ const noteSummary = {
     from ${noteTags} where ${noteTags.noteId} = ${notes.id}
   )`,
 };
-const noteDetail = {
+export const noteDetail = {
   ...noteSummary,
   body: notes.body,
   bodyText: notes.bodyText,
@@ -182,13 +183,117 @@ async function recordSave(
   }
 }
 
-async function readNote(db: Db | Tx, id: string) {
+export async function readNote(db: Db | Tx, id: string) {
   return synced(
     first(
       await db.select(noteDetail).from(notes).where(eq(notes.id, id)),
       'Note',
     ),
   );
+}
+
+type NoteMutation =
+  | Omit<
+      Extract<SyncOperation, { kind: 'note'; action: 'create' }>,
+      'opId' | 'kind'
+    >
+  | Omit<
+      Extract<SyncOperation, { kind: 'note'; action: 'update' }>,
+      'opId' | 'kind'
+    >
+  | { id: string; action: 'delete' | 'restore' };
+
+export async function mutateNote(
+  tx: Tx,
+  op: NoteMutation,
+  preserveDisplaced = false,
+) {
+  const { id } = op;
+  if (op.action === 'create') {
+    const { editedAt, body, folderId, pinned } = op.input;
+    const { links, ...derived } = derive(body);
+    if (
+      (
+        await tx
+          .select({ id: purgedNotes.id })
+          .from(purgedNotes)
+          .where(eq(purgedNotes.id, id))
+      ).length
+    ) {
+      throw new HttpError(409, 'Note ID was permanently deleted');
+    }
+    await requireFolder(tx, folderId ?? null);
+    const now = new Date();
+    const editTime = clampEditTime(editedAt, now);
+    await tx.insert(notes).values({
+      id,
+      body,
+      folderId,
+      pinned,
+      editedAt: editTime,
+      ...derived,
+    });
+    await recordSave(tx, id, body, links, editTime, now);
+    return { row: await readNote(tx, id) };
+  }
+  if (op.action === 'update') {
+    const { input } = op;
+    const current = first(
+      await tx.select(noteDetail).from(notes).where(liveNote(id)),
+      'Note',
+    );
+    const now = new Date();
+    const body = input.body ?? current.body;
+    const { links, ...derived } = derive(body);
+    const incomingTime = input.editedAt
+      ? clampEditTime(input.editedAt, now)
+      : current.editedAt;
+    const changed = derived.bodyHash !== current.bodyHash;
+    if (
+      changed &&
+      (incomingTime < current.editedAt ||
+        (incomingTime.getTime() === current.editedAt.getTime() &&
+          derived.bodyHash < current.bodyHash))
+    ) {
+      await insertRevision(tx, id, body, incomingTime, true);
+      return { row: synced(current), conflict: true };
+    }
+    const folderId =
+      input.folderId === undefined ? current.folderId : input.folderId;
+    const pinned = input.pinned ?? current.pinned;
+    if (!changed && folderId === current.folderId && pinned === current.pinned)
+      return { row: synced(current) };
+    await requireFolder(tx, folderId);
+    const editedAt = changed ? incomingTime : current.editedAt;
+    await tx
+      .update(notes)
+      .set({
+        body,
+        ...derived,
+        folderId,
+        pinned,
+        editedAt,
+      })
+      .where(eq(notes.id, id));
+    // Sync supplies no base revision. Keep a displaced body independently
+    // of the ordinary burst revision, which could be overwritten by this save.
+    if (changed && preserveDisplaced)
+      await insertRevision(tx, id, current.body, current.editedAt, true);
+    await recordSave(tx, id, body, links, editedAt, now);
+    return { row: await readNote(tx, id) };
+  }
+  const note = await readNote(tx, id);
+  if (op.action === 'delete' && !note.deletedAt) {
+    await tx
+      .update(notes)
+      .set({ deletedAt: new Date() })
+      .where(eq(notes.id, id));
+  } else if (op.action === 'restore' && note.deletedAt) {
+    await tx.update(notes).set({ deletedAt: null }).where(eq(notes.id, id));
+  } else {
+    return { row: note };
+  }
+  return { row: await readNote(tx, id) };
 }
 
 export function noteRoutes(app: FastifyInstance, db: Db) {
@@ -199,119 +304,28 @@ export function noteRoutes(app: FastifyInstance, db: Db) {
     readNote(db, parse(idParams, request.params).id),
   );
   app.post('/notes', async (request, reply) => {
-    const { id, editedAt, body, folderId, pinned } = parse(
-      noteCreate,
-      request.body,
+    const { id, ...input } = parse(noteCreate, request.body);
+    const { row } = await write(db, (tx) =>
+      mutateNote(tx, { id, action: 'create', input }),
     );
-    const { links, ...derived } = derive(body);
-    const result = await write(db, async (tx) => {
-      if (
-        (
-          await tx
-            .select({ id: purgedNotes.id })
-            .from(purgedNotes)
-            .where(eq(purgedNotes.id, id))
-        ).length
-      ) {
-        throw new HttpError(409, 'Note ID was permanently deleted');
-      }
-      await requireFolder(tx, folderId ?? null);
-      const now = new Date();
-      const editTime = clampEditTime(editedAt, now);
-      await tx.insert(notes).values({
-        id,
-        body,
-        folderId,
-        pinned,
-        editedAt: editTime,
-        ...derived,
-      });
-      await recordSave(tx, id, body, links, editTime, now);
-      return readNote(tx, id);
-    });
-    return reply.code(201).send(result);
+    return reply.code(201).send(row);
   });
   app.patch('/notes/:id', async (request) => {
     const { id } = parse(idParams, request.params);
     const input = parse(noteUpdate, request.body);
-    return write(db, async (tx) => {
-      const current = first(
-        await tx.select(noteDetail).from(notes).where(liveNote(id)),
-        'Note',
-      );
-      const now = new Date();
-      const body = input.body ?? current.body;
-      const { links, ...derived } = derive(body);
-      const incomingTime = input.editedAt
-        ? clampEditTime(input.editedAt, now)
-        : current.editedAt;
-      const changed = derived.bodyHash !== current.bodyHash;
-      if (
-        changed &&
-        (incomingTime < current.editedAt ||
-          (incomingTime.getTime() === current.editedAt.getTime() &&
-            derived.bodyHash < current.bodyHash))
-      ) {
-        await insertRevision(tx, id, body, incomingTime, true);
-        return synced(current);
-      }
-      const folderId =
-        input.folderId === undefined ? current.folderId : input.folderId;
-      const pinned = input.pinned ?? current.pinned;
-      if (
-        !changed &&
-        folderId === current.folderId &&
-        pinned === current.pinned
-      )
-        return synced(current);
-      await requireFolder(tx, folderId);
-      const editedAt = changed ? incomingTime : current.editedAt;
-      await tx
-        .update(notes)
-        .set({
-          body,
-          ...derived,
-          folderId,
-          pinned,
-          editedAt,
-        })
-        .where(eq(notes.id, id));
-      await recordSave(tx, id, body, links, editedAt, now);
-      return readNote(tx, id);
-    });
+    return (
+      await write(db, (tx) => mutateNote(tx, { id, action: 'update', input }))
+    ).row;
   });
   app.delete('/notes/:id', async (request, reply) => {
     const { id } = parse(idParams, request.params);
-    await write(db, async (tx) => {
-      const note = first(
-        await tx
-          .select({ deletedAt: notes.deletedAt })
-          .from(notes)
-          .where(eq(notes.id, id)),
-        'Note',
-      );
-      if (!note.deletedAt)
-        await tx
-          .update(notes)
-          .set({ deletedAt: new Date() })
-          .where(eq(notes.id, id));
-    });
+    await write(db, (tx) => mutateNote(tx, { id, action: 'delete' }));
     return reply.code(204).send();
   });
   app.post('/notes/:id/restore', async (request) => {
     const { id } = parse(idParams, request.params);
-    return write(db, async (tx) => {
-      const note = first(
-        await tx
-          .select({ deletedAt: notes.deletedAt })
-          .from(notes)
-          .where(eq(notes.id, id)),
-        'Note',
-      );
-      if (note.deletedAt)
-        await tx.update(notes).set({ deletedAt: null }).where(eq(notes.id, id));
-      return readNote(tx, id);
-    });
+    return (await write(db, (tx) => mutateNote(tx, { id, action: 'restore' })))
+      .row;
   });
   app.get('/notes/:id/backlinks', async (request) => {
     const { id } = parse(idParams, request.params);

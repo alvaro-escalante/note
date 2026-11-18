@@ -1,0 +1,334 @@
+import {
+  id,
+  syncPullQuery,
+  syncPushRequest,
+  type SyncChange,
+  type SyncOperation,
+  type SyncPullResponse,
+  type SyncPushResponse,
+  type SyncPushResult,
+} from '@notex/shared';
+import { and, eq, gt, inArray, sql } from 'drizzle-orm';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { write, type Db, type Tx } from './db.js';
+import { HttpError, parse, synced } from './http.js';
+import {
+  mutateNoteTag,
+  mutateSmartFolder,
+  mutateTag,
+  updateSettings,
+} from './metadata.js';
+import { hashJson } from './note-content.js';
+import { mutateNote, noteDetail, readNote } from './notes.js';
+import {
+  attachments,
+  folders,
+  notes,
+  purgedNotes,
+  sections,
+  smartFolders,
+  syncOperations,
+  tags,
+  userSettings,
+} from './schema.js';
+import { mutateFolder, mutateSection } from './sidebar.js';
+
+const tables = {
+  section: sections,
+  folder: folders,
+  note: notes,
+  tag: tags,
+  smartFolder: smartFolders,
+  settings: userSettings,
+  attachment: attachments,
+  purgedNote: purgedNotes,
+} as const;
+type Kind = keyof typeof tables;
+
+// Fastify serializes Date fields with Date.toJSON. Do that explicitly here
+// so the same helpers are typed against the JSON wire contract.
+function wire<T extends { serverSeq: string }>(row: T) {
+  return Object.fromEntries(
+    Object.entries<unknown>(row).map(([key, value]) => [
+      key,
+      value instanceof Date ? value.toISOString() : value,
+    ]),
+  ) as {
+    [K in keyof T]: T[K] extends infer V
+      ? V extends Date
+        ? string
+        : V
+      : never;
+  };
+}
+
+async function readChanges(
+  tx: Tx,
+  kind: Kind,
+  ids: string[],
+): Promise<SyncChange[]> {
+  if (!ids.length) return [];
+  switch (kind) {
+    case 'section':
+      return (
+        await tx.select().from(sections).where(inArray(sections.id, ids))
+      ).map((row) => ({ kind, row: wire(synced(row)) }));
+    case 'folder':
+      return (
+        await tx.select().from(folders).where(inArray(folders.id, ids))
+      ).map((row) => ({ kind, row: wire(synced(row)) }));
+    case 'note':
+      return (
+        await tx.select(noteDetail).from(notes).where(inArray(notes.id, ids))
+      ).map((row) => ({ kind, row: wire(synced(row)) }));
+    case 'tag':
+      return (await tx.select().from(tags).where(inArray(tags.id, ids))).map(
+        (row) => ({ kind, row: wire(synced(row)) }),
+      );
+    case 'smartFolder':
+      return (
+        await tx
+          .select()
+          .from(smartFolders)
+          .where(inArray(smartFolders.id, ids))
+      ).map((row) => ({ kind, row: wire(synced(row)) }));
+    case 'settings':
+      return (
+        await tx
+          .select()
+          .from(userSettings)
+          .where(inArray(userSettings.userId, ids))
+      ).map((row) => ({ kind, row: wire(synced(row)) }));
+    case 'attachment':
+      return (
+        await tx.select().from(attachments).where(inArray(attachments.id, ids))
+      ).map((row) => ({ kind, row: wire(synced(row)) }));
+    case 'purgedNote':
+      return (
+        await tx.select().from(purgedNotes).where(inArray(purgedNotes.id, ids))
+      ).map((row) => ({ kind, row: synced(row) }));
+  }
+}
+
+async function pull(
+  db: Db,
+  userId: string,
+  cursor: string,
+  limit: number,
+): Promise<SyncPullResponse> {
+  return db.transaction(
+    async (tx) => {
+      const kinds = Object.keys(tables) as Kind[];
+      const branches = kinds.map((kind) => {
+        const table = tables[kind];
+        const key = 'id' in table ? table.id : table.userId;
+        const after = gt(table.serverSeq, BigInt(cursor));
+        const where =
+          kind === 'settings'
+            ? and(after, eq(userSettings.userId, userId))
+            : after;
+        return sql`(select ${kind}::text as kind, ${key} as id, ${table.serverSeq} as seq
+        from ${table} where ${where} order by ${table.serverSeq} limit ${limit + 1})`;
+      });
+      const window = await tx.execute<{ kind: Kind; id: string }>(sql`
+      select kind, id from (${sql.join(branches, sql` union all `)}) as candidates
+      order by seq limit ${limit + 1}`);
+      const page = window.slice(0, limit);
+      const changes: SyncChange[] = [];
+      for (const kind of kinds) {
+        const ids = page
+          .filter((entry) => entry.kind === kind)
+          .map((entry) => entry.id);
+        changes.push(...(await readChanges(tx, kind, ids)));
+      }
+      changes.sort((a, b) =>
+        BigInt(a.row.serverSeq) < BigInt(b.row.serverSeq) ? -1 : 1,
+      );
+      return {
+        changes,
+        nextCursor: changes.at(-1)?.row.serverSeq ?? cursor,
+        hasMore: window.length > limit,
+      };
+    },
+    { isolationLevel: 'repeatable read', accessMode: 'read only' },
+  );
+}
+
+async function apply(
+  tx: Tx,
+  op: SyncOperation,
+  userId: string,
+): Promise<Pick<SyncPushResult, 'current' | 'message' | 'status'>> {
+  switch (op.kind) {
+    case 'section':
+      return {
+        status: 'applied',
+        current: { kind: op.kind, row: wire(await mutateSection(tx, op)) },
+      };
+    case 'folder':
+      return {
+        status: 'applied',
+        current: { kind: op.kind, row: wire(await mutateFolder(tx, op)) },
+      };
+    case 'tag':
+      return {
+        status: 'applied',
+        current: { kind: op.kind, row: wire(await mutateTag(tx, op)) },
+      };
+    case 'smartFolder':
+      return {
+        status: 'applied',
+        current: { kind: op.kind, row: wire(await mutateSmartFolder(tx, op)) },
+      };
+    case 'settings':
+      if (op.id !== userId)
+        throw new HttpError(
+          400,
+          'Settings ID must match the authenticated user',
+        );
+      return {
+        status: 'applied',
+        current: {
+          kind: op.kind,
+          row: wire(await updateSettings(tx, userId, op.input)),
+        },
+      };
+    case 'note': {
+      if (op.action === 'tag') {
+        await mutateNoteTag(tx, op.id, op.input.tagId, op.input.attached);
+        return {
+          status: 'applied',
+          current: { kind: op.kind, row: wire(await readNote(tx, op.id)) },
+        };
+      }
+      const result = await mutateNote(
+        tx,
+        op.action === 'move' ? { ...op, action: 'update' } : op,
+        true,
+      );
+      const current = { kind: op.kind, row: wire(result.row) };
+      return result.conflict
+        ? {
+            status: 'rejected',
+            current,
+            message:
+              'A newer note body won; this edit was saved as a superseded revision',
+          }
+        : { status: 'applied', current };
+    }
+  }
+}
+
+async function currentChange(tx: Tx, op: SyncOperation, userId: string) {
+  const [current] = await readChanges(tx, op.kind, [
+    op.kind === 'settings' ? userId : op.id,
+  ]);
+  if (current || op.kind !== 'note') return current;
+  const [purged] = await readChanges(tx, 'purgedNote', [op.id]);
+  return purged;
+}
+
+function rejection(error: unknown) {
+  if (
+    error instanceof HttpError &&
+    error.statusCode >= 400 &&
+    error.statusCode < 500
+  )
+    return error.message;
+  const cause = error instanceof Error ? error.cause : null;
+  if (
+    cause &&
+    typeof cause === 'object' &&
+    'code' in cause &&
+    cause.code === '23505'
+  )
+    return 'ID already exists';
+  return undefined;
+}
+
+async function perform(
+  db: Db,
+  userId: string,
+  op: SyncOperation,
+): Promise<SyncPushResult> {
+  return write(db, async (tx) => {
+    const { opId } = op;
+    const digest = hashJson(op);
+    const [prior] = await tx
+      .select()
+      .from(syncOperations)
+      .where(
+        and(eq(syncOperations.userId, userId), eq(syncOperations.opId, opId)),
+      );
+    if (prior) {
+      if (prior.digest !== digest)
+        return {
+          opId,
+          status: 'rejected',
+          message: 'Operation ID already used for a different operation',
+        };
+      // Do not store note bodies in the dedup ledger. Replays return the original
+      // decision alongside the latest row (or permanent deletion tombstone).
+      return {
+        opId,
+        status: prior.applied ? 'applied' : 'rejected',
+        current: await currentChange(tx, op, userId),
+        message: prior.message ?? undefined,
+      };
+    }
+    let result: SyncPushResult;
+    try {
+      result = {
+        opId,
+        ...(await tx.transaction((savepoint) => apply(savepoint, op, userId))),
+      };
+    } catch (error) {
+      const message = rejection(error);
+      if (!message) throw error;
+      result = {
+        opId,
+        status: 'rejected',
+        current: await currentChange(tx, op, userId),
+        message,
+      };
+    }
+    await tx.insert(syncOperations).values({
+      userId,
+      opId,
+      digest,
+      applied: result.status === 'applied',
+      message: result.message,
+    });
+    return result;
+  });
+}
+
+function assertAccount(request: FastifyRequest) {
+  const account = request.headers['x-notex-account'];
+  if (account !== undefined && parse(id, account) !== request.userId)
+    throw new HttpError(
+      403,
+      'Sync account does not match the authenticated user',
+    );
+}
+
+export function syncRoutes(app: FastifyInstance, db: Db) {
+  app.get('/sync/pull', async (request, reply) => {
+    reply.header('cache-control', 'no-store');
+    assertAccount(request);
+    const { since, limit } = parse(syncPullQuery, request.query);
+    return pull(db, request.userId, since, limit);
+  });
+  app.post(
+    '/sync/push',
+    async (request, reply): Promise<SyncPushResponse> => {
+      reply.header('cache-control', 'no-store');
+      assertAccount(request);
+      const { operations } = parse(syncPushRequest, request.body);
+      const results: SyncPushResult[] = [];
+      for (const op of operations)
+        results.push(await perform(db, request.userId, op));
+      return { results };
+    },
+  );
+}

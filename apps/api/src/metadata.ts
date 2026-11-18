@@ -6,10 +6,11 @@ import {
   smartFolderCreate,
   smartFolderUpdate,
   tagCreate,
+  type SyncOperation,
 } from '@notex/shared';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import { write, type Db } from './db.js';
+import { write, type Db, type Tx } from './db.js';
 import { first, parse, synced } from './http.js';
 import { liveNote } from './notes.js';
 import { notes, noteTags, smartFolders, tags, userSettings } from './schema.js';
@@ -18,6 +19,125 @@ import { requireSection } from './sidebar.js';
 const activeTag = (id: string) => and(eq(tags.id, id), isNull(tags.deletedAt));
 const activeSmartFolder = (id: string) =>
   and(eq(smartFolders.id, id), isNull(smartFolders.deletedAt));
+type Mutation<T> = T extends SyncOperation ? Omit<T, 'kind' | 'opId'> : never;
+
+export async function mutateTag(
+  tx: Tx,
+  op: Mutation<Extract<SyncOperation, { kind: 'tag' }>>,
+) {
+  const { id } = op;
+  if (op.action === 'create')
+    return synced(
+      first(
+        await tx
+          .insert(tags)
+          .values({ id, ...op.input })
+          .returning(),
+        'Tag',
+      ),
+    );
+  const row = first(
+    await tx
+      .update(tags)
+      .set(op.action === 'delete' ? { deletedAt: new Date() } : op.input)
+      .where(activeTag(id))
+      .returning(),
+    'Tag',
+  );
+  if (op.action === 'delete') {
+    const affected = tx
+      .select({ id: noteTags.noteId })
+      .from(noteTags)
+      .where(eq(noteTags.tagId, id));
+    await tx
+      .update(notes)
+      .set({ updatedAt: sql`clock_timestamp()` })
+      .where(sql`${notes.id} in (${affected})`);
+    await tx.delete(noteTags).where(eq(noteTags.tagId, id));
+  }
+  return synced(row);
+}
+
+export async function mutateNoteTag(
+  tx: Tx,
+  id: string,
+  tagId: string,
+  attached: boolean,
+) {
+  first(
+    await tx.select({ id: notes.id }).from(notes).where(liveNote(id)),
+    'Note',
+  );
+  first(
+    await tx.select({ id: tags.id }).from(tags).where(activeTag(tagId)),
+    'Tag',
+  );
+  const change = attached
+    ? await tx
+        .insert(noteTags)
+        .values({ noteId: id, tagId })
+        .onConflictDoNothing()
+        .returning()
+    : await tx
+        .delete(noteTags)
+        .where(and(eq(noteTags.noteId, id), eq(noteTags.tagId, tagId)))
+        .returning();
+  // The cursor carries the note's full current tag membership, including detaches.
+  if (change.length)
+    await tx
+      .update(notes)
+      .set({ updatedAt: sql`clock_timestamp()` })
+      .where(eq(notes.id, id));
+}
+
+export async function mutateSmartFolder(
+  tx: Tx,
+  op: Mutation<Extract<SyncOperation, { kind: 'smartFolder' }>>,
+) {
+  const { id } = op;
+  if (op.action === 'create') {
+    await requireSection(tx, op.input.sectionId ?? null);
+    return synced(
+      first(
+        await tx
+          .insert(smartFolders)
+          .values({ id, ...op.input })
+          .returning(),
+        'Smart folder',
+      ),
+    );
+  }
+  if (op.action === 'update' && op.input.sectionId !== undefined)
+    await requireSection(tx, op.input.sectionId);
+  return synced(
+    first(
+      await tx
+        .update(smartFolders)
+        .set(op.action === 'delete' ? { deletedAt: new Date() } : op.input)
+        .where(activeSmartFolder(id))
+        .returning(),
+      'Smart folder',
+    ),
+  );
+}
+
+export async function updateSettings(
+  tx: Tx,
+  userId: string,
+  input: Extract<SyncOperation, { kind: 'settings' }>['input'],
+) {
+  const { data } = input;
+  return synced(
+    first(
+      await tx
+        .insert(userSettings)
+        .values({ userId, data })
+        .onConflictDoUpdate({ target: userSettings.userId, set: { data } })
+        .returning(),
+      'Settings',
+    ),
+  );
+}
 
 export function metadataRoutes(app: FastifyInstance, db: Db) {
   app.get('/tags', async () =>
@@ -30,23 +150,16 @@ export function metadataRoutes(app: FastifyInstance, db: Db) {
     ).map(synced),
   );
   app.post('/tags', async (request, reply) => {
-    const input = parse(tagCreate, request.body);
-    const row = await write(db, async (tx) =>
-      first(await tx.insert(tags).values(input).returning(), 'Tag'),
+    const { id, ...input } = parse(tagCreate, request.body);
+    const row = await write(db, (tx) =>
+      mutateTag(tx, { id, action: 'create', input }),
     );
-    return reply.code(201).send(synced(row));
+    return reply.code(201).send(row);
   });
   app.patch('/tags/:id', async (request) => {
     const { id } = parse(idParams, request.params);
     const input = parse(rename, request.body);
-    return write(db, async (tx) =>
-      synced(
-        first(
-          await tx.update(tags).set(input).where(activeTag(id)).returning(),
-          'Tag',
-        ),
-      ),
-    );
+    return write(db, (tx) => mutateTag(tx, { id, action: 'rename', input }));
   });
   for (const method of ['PUT', 'DELETE'] as const) {
     app.route({
@@ -54,35 +167,7 @@ export function metadataRoutes(app: FastifyInstance, db: Db) {
       url: '/notes/:id/tags/:tagId',
       handler: async (request, reply) => {
         const { id, tagId } = parse(noteTagParams, request.params);
-        await write(db, async (tx) => {
-          first(
-            await tx.select({ id: notes.id }).from(notes).where(liveNote(id)),
-            'Note',
-          );
-          first(
-            await tx.select({ id: tags.id }).from(tags).where(activeTag(tagId)),
-            'Tag',
-          );
-          const change =
-            method === 'PUT'
-              ? await tx
-                  .insert(noteTags)
-                  .values({ noteId: id, tagId })
-                  .onConflictDoNothing()
-                  .returning()
-              : await tx
-                  .delete(noteTags)
-                  .where(
-                    and(eq(noteTags.noteId, id), eq(noteTags.tagId, tagId)),
-                  )
-                  .returning();
-          // The cursor carries the note's full current tag membership, including detaches.
-          if (change.length)
-            await tx
-              .update(notes)
-              .set({ updatedAt: sql`clock_timestamp()` })
-              .where(eq(notes.id, id));
-        });
+        await write(db, (tx) => mutateNoteTag(tx, id, tagId, method === 'PUT'));
         return reply.code(204).send();
       },
     });
@@ -106,46 +191,22 @@ export function metadataRoutes(app: FastifyInstance, db: Db) {
     );
   });
   app.post('/smart-folders', async (request, reply) => {
-    const input = parse(smartFolderCreate, request.body);
-    const row = await write(db, async (tx) => {
-      await requireSection(tx, input.sectionId ?? null);
-      return first(
-        await tx.insert(smartFolders).values(input).returning(),
-        'Smart folder',
-      );
-    });
-    return reply.code(201).send(synced(row));
+    const { id, ...input } = parse(smartFolderCreate, request.body);
+    const row = await write(db, (tx) =>
+      mutateSmartFolder(tx, { id, action: 'create', input }),
+    );
+    return reply.code(201).send(row);
   });
   app.patch('/smart-folders/:id', async (request) => {
     const { id } = parse(idParams, request.params);
     const input = parse(smartFolderUpdate, request.body);
-    return write(db, async (tx) => {
-      if (input.sectionId !== undefined)
-        await requireSection(tx, input.sectionId);
-      return synced(
-        first(
-          await tx
-            .update(smartFolders)
-            .set(input)
-            .where(activeSmartFolder(id))
-            .returning(),
-          'Smart folder',
-        ),
-      );
-    });
+    return write(db, (tx) =>
+      mutateSmartFolder(tx, { id, action: 'update', input }),
+    );
   });
   app.delete('/smart-folders/:id', async (request, reply) => {
     const { id } = parse(idParams, request.params);
-    await write(db, async (tx) =>
-      first(
-        await tx
-          .update(smartFolders)
-          .set({ deletedAt: new Date() })
-          .where(activeSmartFolder(id))
-          .returning({ id: smartFolders.id }),
-        'Smart folder',
-      ),
-    );
+    await write(db, (tx) => mutateSmartFolder(tx, { id, action: 'delete' }));
     return reply.code(204).send();
   });
   app.get('/settings', async (request) => {
@@ -165,18 +226,7 @@ export function metadataRoutes(app: FastifyInstance, db: Db) {
         };
   });
   app.put('/settings', async (request) => {
-    const { data } = parse(settingsUpdate, request.body);
-    return write(db, async (tx) =>
-      synced(
-        first(
-          await tx
-            .insert(userSettings)
-            .values({ userId: request.userId, data })
-            .onConflictDoUpdate({ target: userSettings.userId, set: { data } })
-            .returning(),
-          'Settings',
-        ),
-      ),
-    );
+    const input = parse(settingsUpdate, request.body);
+    return write(db, (tx) => updateSettings(tx, request.userId, input));
   });
 }

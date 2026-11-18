@@ -244,3 +244,17 @@ export const purgedNotes = pgTable(
   },
   (t) => [index('purged_notes_seq_idx').on(t.serverSeq)],
 );
+
+export const syncOperations = pgTable(
+  'sync_operations',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    opId: uuid('op_id').notNull(),
+    digest: text('digest').notNull(),
+    applied: boolean('applied').notNull(),
+    message: text('message'),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.opId] })],
+);

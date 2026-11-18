@@ -2,6 +2,11 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, rmdir, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import {
+  syncPullResponse,
+  syncPushResponse,
+  type SyncOperation,
+} from '@notex/shared';
 import { desc, eq, sql } from 'drizzle-orm';
 import type { FastifyInstance, HTTPMethods } from 'fastify';
 import postgres from 'postgres';
@@ -11,11 +16,14 @@ import { bootstrapAdmin } from '../src/auth.js';
 import { connect, migrateDatabase } from '../src/db.js';
 import { maintain } from '../src/maintenance.js';
 import {
+  attachments,
   authTokens,
   noteRevisions,
   notes,
   purgedNotes,
   sections,
+  userSettings,
+  users,
 } from '../src/schema.js';
 
 const email = 'admin@example.test';
@@ -99,6 +107,344 @@ afterAll(async () => {
     await admin.end();
   }
 });
+
+function registerSyncTests() {
+  describe('sync API', () => {
+    const pullPath = '/sync/pull';
+    const pushPath = '/sync/push';
+    const push = async (...operations: SyncOperation[]) =>
+      syncPushResponse.parse(
+        (await request('POST', pushPath, { operations })).json(),
+      ).results;
+    const pull = async (since: string, limit = 100) =>
+      syncPullResponse.parse(
+        (
+          await request('GET', `${pullPath}?since=${since}&limit=${limit}`)
+        ).json(),
+      );
+
+    it('requires authentication, validates cursors, and protects persisted account scope', async () => {
+      expect((await app!.inject(pullPath)).statusCode).toBe(401);
+      expect(
+        (
+          await app!.inject({
+            method: 'POST',
+            url: pushPath,
+            payload: { operations: [] },
+          })
+        ).statusCode,
+      ).toBe(401);
+      for (const since of ['-1', '1e2', '9223372036854775808']) {
+        await request('GET', `${pullPath}?since=${since}`, undefined, 400);
+      }
+      const wrongAccount = { cookie, 'x-notex-account': randomUUID() };
+      expect(
+        (await app!.inject({ url: pullPath, headers: wrongAccount }))
+          .statusCode,
+      ).toBe(403);
+      expect(
+        (
+          await app!.inject({
+            method: 'POST',
+            url: pushPath,
+            headers: wrongAccount,
+            payload: { operations: [] },
+          })
+        ).statusCode,
+      ).toBe(403);
+      const settings = (await request('GET', '/settings')).json();
+      const otherId = randomUUID();
+      await db.insert(users).values({
+        id: otherId,
+        email: `${otherId}@example.test`,
+        passwordHash: 'fixture',
+      });
+      await db
+        .insert(userSettings)
+        .values({ userId: otherId, data: { private: true } });
+      const [saved, forbidden] = await push(
+        {
+          kind: 'settings',
+          action: 'update',
+          id: settings.userId,
+          opId: randomUUID(),
+          input: { data: { theme: 'dark' } },
+        },
+        {
+          kind: 'settings',
+          action: 'update',
+          id: otherId,
+          opId: randomUUID(),
+          input: { data: { overwritten: true } },
+        },
+      );
+      expect(saved).toMatchObject({
+        status: 'applied',
+        current: {
+          kind: 'settings',
+          row: { userId: settings.userId, data: { theme: 'dark' } },
+        },
+      });
+      expect(forbidden?.status).toBe('rejected');
+      expect(
+        (await pull('0')).changes.filter(({ kind }) => kind === 'settings'),
+      ).toEqual([saved?.current]);
+    });
+
+    it('deduplicates concurrently, rejects individual operations and pages mixed current rows', async () => {
+      const start = (await pull('0')).nextCursor;
+      const section = randomUUID();
+      const folder = randomUUID();
+      const child = randomUUID();
+      const note = randomUUID();
+      const tag = randomUUID();
+      const create: SyncOperation = {
+        opId: randomUUID(),
+        kind: 'section',
+        action: 'create',
+        id: section,
+        input: { name: 'Shared' },
+      };
+      const [first, replay] = await Promise.all([push(create), push(create)]);
+      expect(first).toEqual(replay);
+      expect(first[0]).toMatchObject({
+        status: 'applied',
+        current: { row: { id: section, version: 1 } },
+      });
+      const invalidMove: SyncOperation = {
+        opId: randomUUID(),
+        kind: 'folder',
+        action: 'move',
+        id: folder,
+        input: { parentId: child },
+      };
+      const results = await push(
+        {
+          opId: randomUUID(),
+          kind: 'section',
+          action: 'create',
+          id: section,
+          input: { name: 'Duplicate' },
+        },
+        {
+          opId: randomUUID(),
+          kind: 'folder',
+          action: 'create',
+          id: folder,
+          input: { name: 'Parent', sectionId: section },
+        },
+        {
+          opId: randomUUID(),
+          kind: 'folder',
+          action: 'create',
+          id: child,
+          input: { name: 'Child', parentId: folder },
+        },
+        invalidMove,
+        {
+          opId: randomUUID(),
+          kind: 'note',
+          action: 'create',
+          id: note,
+          input: {
+            body: { type: 'doc' },
+            editedAt: editTime(),
+            folderId: folder,
+          },
+        },
+        {
+          opId: randomUUID(),
+          kind: 'tag',
+          action: 'create',
+          id: tag,
+          input: { name: 'Sync' },
+        },
+        {
+          opId: randomUUID(),
+          kind: 'note',
+          action: 'tag',
+          id: note,
+          input: { tagId: tag, attached: true },
+        },
+        {
+          opId: randomUUID(),
+          kind: 'smartFolder',
+          action: 'create',
+          id: randomUUID(),
+          input: {
+            name: 'Synced smart folder',
+            sectionId: section,
+            filter: {},
+          },
+        },
+      );
+      expect(results.map(({ status }) => status)).toEqual([
+        'rejected',
+        'applied',
+        'applied',
+        'rejected',
+        'applied',
+        'applied',
+        'applied',
+        'applied',
+      ]);
+      expect(results[0]).toMatchObject({ current: first[0]?.current });
+      expect(results[3]).toMatchObject({
+        current: { kind: 'folder', row: { id: folder, parentId: null } },
+      });
+      expect(await push(invalidMove)).toEqual([results[3]]);
+      expect(results[6]).toMatchObject({
+        current: { kind: 'note', row: { id: note, tagIds: [tag] } },
+      });
+      const changes = [];
+      let since = start;
+      for (;;) {
+        const page = await pull(since, 2);
+        expect(page.changes.length).toBeLessThanOrEqual(2);
+        for (const change of page.changes) {
+          expect(BigInt(change.row.serverSeq)).toBeGreaterThan(BigInt(since));
+          since = change.row.serverSeq;
+          changes.push(change);
+        }
+        expect(page.nextCursor).toBe(since);
+        if (!page.hasMore) break;
+      }
+      expect(changes.map(({ kind }) => kind)).toEqual([
+        'section',
+        'folder',
+        'folder',
+        'tag',
+        'note',
+        'smartFolder',
+      ]);
+      expect(await pull(since)).toEqual({
+        changes: [],
+        nextCursor: since,
+        hasMore: false,
+      });
+      await push({
+        opId: randomUUID(),
+        kind: 'tag',
+        action: 'delete',
+        id: tag,
+      });
+      expect((await pull(since)).changes).toMatchObject([
+        { kind: 'tag', row: { id: tag, deletedAt: expect.any(String) } },
+        { kind: 'note', row: { id: note, tagIds: [] } },
+      ]);
+    });
+
+    it('keeps the losing body in both arrival orders, without duplicating it on retry', async () => {
+      const losing = {
+        type: 'doc' as const,
+        content: [paragraph('Losing offline edit')],
+      };
+      const winning = {
+        type: 'doc' as const,
+        content: [paragraph('Winning offline edit')],
+      };
+      for (const order of [
+        [0, 1],
+        [1, 0],
+      ]) {
+        const id = await makeNote('Base');
+        const updates = [losing, winning].map((body, index): SyncOperation => ({
+          opId: randomUUID(),
+          kind: 'note',
+          action: 'update',
+          id,
+          input: { body, editedAt: editTime(index + 1) },
+        }));
+        const results = await push(...order.map((index) => updates[index]!));
+        expect(results.map(({ status }) => status)).toEqual(
+          order[0] === 0 ? ['applied', 'applied'] : ['applied', 'rejected'],
+        );
+        expect((await push(updates[0]!))[0]?.current).toMatchObject({
+          kind: 'note',
+          row: { body: winning },
+        });
+        const revisions = await db
+          .select()
+          .from(noteRevisions)
+          .where(eq(noteRevisions.noteId, id));
+        expect(
+          revisions.filter((revision) =>
+            JSON.stringify(revision.body).includes('Losing offline edit'),
+          ),
+        ).toMatchObject([
+          { editedAt: new Date(editTime(1)), superseded: true },
+        ]);
+        expect(
+          revisions.filter((revision) =>
+            JSON.stringify(revision.body).includes('Losing offline edit'),
+          ),
+        ).toHaveLength(1);
+      }
+    });
+
+    it('pulls permanent deletions and rejects both restoration and ID reuse', async () => {
+      const id = await makeNote('Permanently removed');
+      const start = (await pull('0')).nextCursor;
+      await push({ kind: 'note', action: 'delete', opId: randomUUID(), id });
+      expect((await pull(start)).changes).toMatchObject([
+        { kind: 'note', row: { id, deletedAt: expect.any(String) } },
+      ]);
+      // Trash age can be seeded without waiting for the real retention window.
+      await db
+        .update(notes)
+        .set({ deletedAt: new Date(0) })
+        .where(eq(notes.id, id));
+      await maintain(db);
+      const page = await pull(start);
+      const tombstone = page.changes.find(
+        ({ kind, row }) => kind === 'purgedNote' && row.id === id,
+      );
+      expect(tombstone).toBeDefined();
+      const results = await push(
+        { kind: 'note', action: 'restore', opId: randomUUID(), id },
+        {
+          kind: 'note',
+          action: 'create',
+          opId: randomUUID(),
+          id,
+          input: { body: { type: 'doc' }, editedAt: editTime() },
+        },
+      );
+      expect(results).toMatchObject([
+        { status: 'rejected', current: tombstone },
+        { status: 'rejected', current: tombstone },
+      ]);
+    });
+
+    it('pulls attachment metadata and a subsequent soft-delete tombstone', async () => {
+      const noteId = await makeNote('Attachment owner');
+      const id = randomUUID();
+      const since = (await pull('0')).nextCursor;
+      await db.insert(attachments).values({
+        id,
+        noteId,
+        originalName: 'file.txt',
+        mime: 'text/plain',
+        sha256: 'a'.repeat(64),
+        size: 12,
+      });
+      const first = await pull(since);
+      expect(first.changes).toMatchObject([
+        { kind: 'attachment', row: { id, noteId, size: 12, deletedAt: null } },
+      ]);
+      await db
+        .update(attachments)
+        .set({ deletedAt: new Date() })
+        .where(eq(attachments.id, id));
+      expect((await pull(first.nextCursor)).changes).toMatchObject([
+        {
+          kind: 'attachment',
+          row: { id, version: 2, deletedAt: expect.any(String) },
+        },
+      ]);
+    });
+  });
+}
 
 describe('Phase 1 API on PostgreSQL', () => {
   it('issues hash-only bearer credentials, lists metadata, expires and revokes tokens', async () => {
@@ -747,3 +1093,5 @@ describe('Phase 1 API on PostgreSQL', () => {
     );
   });
 });
+
+registerSyncTests();

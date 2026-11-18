@@ -5,6 +5,7 @@ import {
   rename,
   reorder,
   sectionCreate,
+  type SyncOperation,
 } from '@notex/shared';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
@@ -55,6 +56,120 @@ async function placement(
   return { parentId, sectionId: sectionId ?? null };
 }
 
+type Mutation<K extends SyncOperation['kind']> = WithoutEnvelope<
+  Extract<SyncOperation, { kind: K }>
+>;
+type WithoutEnvelope<T> = T extends SyncOperation
+  ? Omit<T, 'kind' | 'opId'>
+  : never;
+
+export async function mutateSection(tx: Tx, op: Mutation<'section'>) {
+  const { id } = op;
+  if (op.action === 'create')
+    return synced(
+      first(
+        await tx
+          .insert(sections)
+          .values({ id, ...op.input })
+          .returning(),
+        'Section',
+      ),
+    );
+  const row = first(
+    await tx
+      .update(sections)
+      .set(op.action === 'delete' ? { deletedAt: new Date() } : op.input)
+      .where(activeSection(id))
+      .returning(),
+    'Section',
+  );
+  if (op.action === 'delete') {
+    await tx
+      .update(folders)
+      .set({ sectionId: null })
+      .where(eq(folders.sectionId, id));
+    await tx
+      .update(smartFolders)
+      .set({ sectionId: null })
+      .where(eq(smartFolders.sectionId, id));
+  }
+  return synced(row);
+}
+
+export async function mutateFolder(tx: Tx, op: Mutation<'folder'>) {
+  const { id } = op;
+  if (op.action === 'create') {
+    const { parentId, sectionId, ...input } = op.input;
+    const target = await placement(tx, parentId ?? null, sectionId);
+    return synced(
+      first(
+        await tx
+          .insert(folders)
+          .values({ id, ...input, ...target })
+          .returning(),
+        'Folder',
+      ),
+    );
+  }
+  if (op.action === 'move') {
+    const { input } = op;
+    const current = first(
+      await tx.select().from(folders).where(activeFolder(id)),
+      'Folder',
+    );
+    const target = await placement(tx, input.parentId, input.sectionId);
+    const live = await tx
+      .select({ id: folders.id, parentId: folders.parentId })
+      .from(folders)
+      .where(isNull(folders.deletedAt));
+    const children = new Map<string, string[]>();
+    for (const row of live) {
+      if (!row.parentId) continue;
+      const siblings = children.get(row.parentId) ?? [];
+      siblings.push(row.id);
+      children.set(row.parentId, siblings);
+    }
+    const subtree = new Set([id]);
+    for (const ancestor of subtree) {
+      for (const child of children.get(ancestor) ?? []) subtree.add(child);
+    }
+    if (target.parentId && subtree.has(target.parentId)) {
+      throw new HttpError(400, 'Cannot move a folder into its own subtree');
+    }
+    const moved = first(
+      await tx.update(folders).set(target).where(activeFolder(id)).returning(),
+      'Folder',
+    );
+    subtree.delete(id);
+    if (target.sectionId !== current.sectionId && subtree.size) {
+      await tx
+        .update(folders)
+        .set({ sectionId: target.sectionId })
+        .where(inArray(folders.id, [...subtree]));
+    }
+    return synced(moved);
+  }
+  const row = first(
+    await tx
+      .update(folders)
+      .set(op.action === 'delete' ? { deletedAt: new Date() } : op.input)
+      .where(activeFolder(id))
+      .returning(),
+    'Folder',
+  );
+  if (op.action === 'delete') {
+    await tx
+      .update(folders)
+      .set({ parentId: row.parentId })
+      .where(and(eq(folders.parentId, id), isNull(folders.deletedAt)));
+    await tx
+      .update(notes)
+      .set({ folderId: row.parentId })
+      .where(eq(notes.folderId, id));
+  }
+  return synced(row);
+}
+
 type Folder = ReturnType<typeof synced<typeof folders.$inferSelect>>;
 type FolderNode = Folder & { children: FolderNode[] };
 
@@ -68,67 +183,6 @@ export function sidebarRoutes(app: FastifyInstance, db: Db) {
         .orderBy(sections.position, sections.id)
     ).map(synced),
   );
-  app.post('/sections', async (request, reply) => {
-    const input = parse(sectionCreate, request.body);
-    const row = await write(db, async (tx) =>
-      first(await tx.insert(sections).values(input).returning(), 'Section'),
-    );
-    return reply.code(201).send(synced(row));
-  });
-  app.patch('/sections/:id', async (request) => {
-    const { id } = parse(idParams, request.params);
-    const input = parse(rename, request.body);
-    return write(db, async (tx) =>
-      synced(
-        first(
-          await tx
-            .update(sections)
-            .set(input)
-            .where(activeSection(id))
-            .returning(),
-          'Section',
-        ),
-      ),
-    );
-  });
-  app.patch('/sections/:id/reorder', async (request) => {
-    const { id } = parse(idParams, request.params);
-    const input = parse(reorder, request.body);
-    return write(db, async (tx) =>
-      synced(
-        first(
-          await tx
-            .update(sections)
-            .set(input)
-            .where(activeSection(id))
-            .returning(),
-          'Section',
-        ),
-      ),
-    );
-  });
-  app.delete('/sections/:id', async (request, reply) => {
-    const { id } = parse(idParams, request.params);
-    await write(db, async (tx) => {
-      first(
-        await tx
-          .update(sections)
-          .set({ deletedAt: new Date() })
-          .where(activeSection(id))
-          .returning({ id: sections.id }),
-        'Section',
-      );
-      await tx
-        .update(folders)
-        .set({ sectionId: null })
-        .where(eq(folders.sectionId, id));
-      await tx
-        .update(smartFolders)
-        .set({ sectionId: null })
-        .where(eq(smartFolders.sectionId, id));
-    });
-    return reply.code(204).send();
-  });
   app.get('/folders', async () => {
     const rows = await db
       .select()
@@ -146,117 +200,38 @@ export function sidebarRoutes(app: FastifyInstance, db: Db) {
     }
     return roots;
   });
-  app.post('/folders', async (request, reply) => {
-    const { parentId, sectionId, ...input } = parse(folderCreate, request.body);
-    const result = await write(db, async (tx) => {
-      const target = await placement(tx, parentId ?? null, sectionId);
-      return first(
-        await tx
-          .insert(folders)
-          .values({ ...input, ...target })
-          .returning(),
-        'Folder',
-      );
+  for (const resource of [
+    { path: '/sections', create: sectionCreate, mutate: mutateSection },
+    { path: '/folders', create: folderCreate, mutate: mutateFolder },
+  ]) {
+    const { path, create, mutate } = resource;
+    app.post(path, async (request, reply) => {
+      const { id, ...input } = parse(create, request.body);
+      return reply
+        .code(201)
+        .send(
+          await write(db, (tx) => mutate(tx, { id, action: 'create', input })),
+        );
     });
-    return reply.code(201).send(synced(result));
-  });
-  app.patch('/folders/:id', async (request) => {
-    const { id } = parse(idParams, request.params);
-    const input = parse(rename, request.body);
-    return write(db, async (tx) =>
-      synced(
-        first(
-          await tx
-            .update(folders)
-            .set(input)
-            .where(activeFolder(id))
-            .returning(),
-          'Folder',
-        ),
-      ),
-    );
-  });
-  app.patch('/folders/:id/reorder', async (request) => {
-    const { id } = parse(idParams, request.params);
-    const input = parse(reorder, request.body);
-    return write(db, async (tx) =>
-      synced(
-        first(
-          await tx
-            .update(folders)
-            .set(input)
-            .where(activeFolder(id))
-            .returning(),
-          'Folder',
-        ),
-      ),
-    );
-  });
+    app.patch(`${path}/:id`, async (request) => {
+      const { id } = parse(idParams, request.params);
+      const input = parse(rename, request.body);
+      return write(db, (tx) => mutate(tx, { id, action: 'rename', input }));
+    });
+    app.patch(`${path}/:id/reorder`, async (request) => {
+      const { id } = parse(idParams, request.params);
+      const input = parse(reorder, request.body);
+      return write(db, (tx) => mutate(tx, { id, action: 'reorder', input }));
+    });
+    app.delete(`${path}/:id`, async (request, reply) => {
+      const { id } = parse(idParams, request.params);
+      await write(db, (tx) => mutate(tx, { id, action: 'delete' }));
+      return reply.code(204).send();
+    });
+  }
   app.patch('/folders/:id/move', async (request) => {
     const { id } = parse(idParams, request.params);
     const input = parse(folderPlacement, request.body);
-    return write(db, async (tx) => {
-      const current = first(
-        await tx.select().from(folders).where(activeFolder(id)),
-        'Folder',
-      );
-      const target = await placement(tx, input.parentId, input.sectionId);
-      const live = await tx
-        .select({ id: folders.id, parentId: folders.parentId })
-        .from(folders)
-        .where(isNull(folders.deletedAt));
-      const children = new Map<string, string[]>();
-      for (const row of live) {
-        if (!row.parentId) continue;
-        const siblings = children.get(row.parentId) ?? [];
-        siblings.push(row.id);
-        children.set(row.parentId, siblings);
-      }
-      const subtree = new Set([id]);
-      for (const ancestor of subtree) {
-        for (const child of children.get(ancestor) ?? []) subtree.add(child);
-      }
-      if (target.parentId && subtree.has(target.parentId)) {
-        throw new HttpError(400, 'Cannot move a folder into its own subtree');
-      }
-      const moved = first(
-        await tx
-          .update(folders)
-          .set(target)
-          .where(activeFolder(id))
-          .returning(),
-        'Folder',
-      );
-      subtree.delete(id);
-      if (target.sectionId !== current.sectionId && subtree.size) {
-        await tx
-          .update(folders)
-          .set({ sectionId: target.sectionId })
-          .where(inArray(folders.id, [...subtree]));
-      }
-      return synced(moved);
-    });
-  });
-  app.delete('/folders/:id', async (request, reply) => {
-    const { id } = parse(idParams, request.params);
-    await write(db, async (tx) => {
-      const row = first(
-        await tx
-          .update(folders)
-          .set({ deletedAt: new Date() })
-          .where(activeFolder(id))
-          .returning(),
-        'Folder',
-      );
-      await tx
-        .update(folders)
-        .set({ parentId: row.parentId })
-        .where(and(eq(folders.parentId, id), isNull(folders.deletedAt)));
-      await tx
-        .update(notes)
-        .set({ folderId: row.parentId })
-        .where(eq(notes.folderId, id));
-    });
-    return reply.code(204).send();
+    return write(db, (tx) => mutateFolder(tx, { id, action: 'move', input }));
   });
 }

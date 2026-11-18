@@ -12,6 +12,10 @@ function canonical(value: Json): string {
   return JSON.stringify(value);
 }
 
+export function hashJson(value: Json) {
+  return createHash('sha256').update(canonical(value)).digest('hex');
+}
+
 export function derive(body: NoteBody) {
   const links = new Set<string>();
   const link = (target: unknown) => {
@@ -55,7 +59,7 @@ export function derive(body: NoteBody) {
   return {
     bodyText,
     title: (bodyText.split('\n', 1)[0] ?? '').trim(),
-    bodyHash: createHash('sha256').update(canonical(body)).digest('hex'),
+    bodyHash: hashJson(body),
     links: [...links],
   };
 }
