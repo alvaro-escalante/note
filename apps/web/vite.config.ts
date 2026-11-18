@@ -1,0 +1,73 @@
+import tailwind from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
+import type { Plugin } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
+import { defineConfig } from 'vitest/config';
+
+const api =
+  '^/(?:auth|health|me|sections|folders|notes|tags|smart-folders|search|settings)(?:[/?]|$)';
+
+const shellScripts = new Set<string>();
+const collectShellScripts: Plugin = {
+  name: 'notex-shell-scripts',
+  apply: 'build',
+  generateBundle(_options, bundle) {
+    shellScripts.clear();
+    const visit = (path: string) => {
+      if (shellScripts.has(path)) return;
+      const chunk = bundle[path];
+      if (chunk?.type !== 'chunk') return;
+      shellScripts.add(path);
+      chunk.imports.forEach(visit);
+    };
+    for (const chunk of Object.values(bundle)) {
+      if (chunk.type === 'chunk' && chunk.isEntry) visit(chunk.fileName);
+    }
+  },
+};
+
+export default defineConfig({
+  plugins: [
+    react(),
+    tailwind(),
+    collectShellScripts,
+    VitePWA({
+      registerType: 'prompt',
+      manifest: {
+        name: 'notex',
+        short_name: 'notex',
+        description: 'Personal notes with rich code highlighting',
+        start_url: '/',
+        display: 'standalone',
+        theme_color: '#f5f2ea',
+        background_color: '#f5f2ea',
+        icons: [
+          { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+          {
+            src: '/icon-maskable.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+        ],
+      },
+      workbox: {
+        globPatterns: ['index.html', 'assets/*.{js,css}', '*.png'],
+        manifestTransforms: [
+          (entries) => ({
+            manifest: entries.filter(
+              ({ url }) => !url.endsWith('.js') || shellScripts.has(url),
+            ),
+            warnings: [],
+          }),
+        ],
+        navigateFallbackDenylist: [new RegExp(api), /^\/assets\//],
+        runtimeCaching: [],
+        cleanupOutdatedCaches: true,
+      },
+    }),
+  ],
+  server: { proxy: { [api]: 'http://127.0.0.1:3000' } },
+  test: { environment: 'jsdom', setupFiles: ['./test/setup.ts'] },
+});

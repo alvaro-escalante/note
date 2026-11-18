@@ -1,0 +1,350 @@
+import { language } from '@codemirror/language';
+import { EditorState } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
+import { Editor } from '@tiptap/core';
+import type { Content } from '@tiptap/core';
+import { TextSelection } from '@tiptap/pm/state';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { extensions } from './extensions.js';
+
+const mounted: { editor: Editor; element: HTMLElement }[] = [];
+
+beforeEach(() => {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
+  );
+});
+
+afterEach(() => {
+  for (const { editor, element } of mounted.splice(0)) {
+    editor.destroy();
+    element.remove();
+  }
+  vi.unstubAllGlobals();
+});
+
+function mount(content?: Content) {
+  const element = document.createElement('div');
+  document.body.append(element);
+  const editor = new Editor({
+    element,
+    extensions: extensions(() => false),
+    content,
+    // jsdom does not implement layout.
+    editorProps: { handleScrollToSelection: () => true },
+  });
+  mounted.push({ editor, element });
+  return editor;
+}
+
+function type(editor: Editor, text: string) {
+  for (const char of text) {
+    const { view } = editor;
+    const { from, to } = view.state.selection;
+    if (
+      !view.someProp('handleTextInput', (handle) =>
+        handle(view, from, to, char, () =>
+          view.state.tr.insertText(char, from, to),
+        ),
+      )
+    ) {
+      view.dispatch(view.state.tr.insertText(char, from, to));
+    }
+  }
+}
+
+function key(
+  element: HTMLElement,
+  value: string,
+  modifiers: KeyboardEventInit = {},
+) {
+  return !element.dispatchEvent(
+    new KeyboardEvent('keydown', {
+      key: value,
+      bubbles: true,
+      cancelable: true,
+      ...modifiers,
+    }),
+  );
+}
+
+function codeView(editor: Editor) {
+  const element = editor.view.dom.querySelector<HTMLElement>('.cm-editor');
+  const cm = element && EditorView.findFromDOM(element);
+  if (!cm) throw new Error('Expected a mounted CodeMirror view');
+  return cm;
+}
+
+describe('editor Markdown input', () => {
+  it('creates an inline code mark without transforming its contents', () => {
+    const editor = mount();
+    type(editor, '`a*b`');
+    expect(editor.getJSON().content?.[0]?.content).toEqual([
+      { type: 'text', marks: [{ type: 'code' }], text: 'a*b' },
+    ]);
+  });
+
+  it.each([
+    ['## ', 'heading', { level: 2 }],
+    ['- ', 'bulletList', { dashed: true }],
+    ['* ', 'bulletList', { dashed: false }],
+    ['1. ', 'orderedList', { start: 1 }],
+    ['> ', 'blockquote', undefined],
+    ['[] ', 'taskList', undefined],
+  ])('transforms %s into %s', (input, name, attrs) => {
+    const editor = mount();
+    type(editor, input);
+    expect(editor.state.doc.firstChild?.type.name).toBe(name);
+    if (attrs)
+      expect({ ...editor.state.doc.firstChild?.attrs }).toMatchObject(attrs);
+  });
+
+  it.each([
+    ['```ts', ' ', 'ts'],
+    ['```c++', 'Enter', 'c++'],
+    ['```', 'Enter', null],
+  ])(
+    'opens a CodeMirror block from %s with %s',
+    async (input, trigger, language) => {
+      const editor = mount();
+      editor.view.focus();
+      type(editor, input);
+      if (trigger === 'Enter') expect(key(editor.view.dom, 'Enter')).toBe(true);
+      else type(editor, trigger);
+      expect(editor.getJSON().content?.[0]).toEqual({
+        type: 'codeBlock',
+        attrs: { language },
+      });
+      const cm = codeView(editor);
+      await vi.waitFor(() =>
+        expect(document.activeElement).toBe(cm.contentDOM),
+      );
+      expect(cm.state.doc.toString()).toBe('');
+    },
+  );
+});
+
+describe('embedded CodeMirror', () => {
+  it('loads real language support, clears it for plain text and copies the current code', async () => {
+    const writeText = vi
+      .fn<(text: string) => Promise<void>>()
+      .mockResolvedValue(undefined);
+    const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+    try {
+      const editor = mount(
+        '<pre data-language="ts"><code>const n: number = 1;</code></pre>',
+      );
+      const cm = codeView(editor);
+      await vi.waitFor(() =>
+        expect(cm.state.facet(language)?.name).toBe('typescript'),
+      );
+
+      const picker =
+        editor.view.dom.querySelector<HTMLInputElement>('.code-bar input')!;
+      picker.value = ' Python ';
+      picker.dispatchEvent(new Event('change', { bubbles: true }));
+      expect(editor.state.doc.firstChild?.attrs.language).toBe('Python');
+      await vi.waitFor(() =>
+        expect(cm.state.facet(language)?.name).toBe('python'),
+      );
+      picker.value = '';
+      picker.dispatchEvent(new Event('change', { bubbles: true }));
+      expect(cm.state.facet(language)).toBeNull();
+      expect(editor.state.doc.firstChild?.attrs.language).toBeNull();
+
+      cm.dispatch({
+        changes: { from: cm.state.doc.length, insert: '\n// updated' },
+      });
+      editor.view.dom
+        .querySelector<HTMLButtonElement>('.code-bar button')!
+        .click();
+      await vi.waitFor(() =>
+        expect(
+          editor.view.dom.querySelector('[role=status]')?.textContent,
+        ).toBe('Copied'),
+      );
+      expect(writeText).toHaveBeenCalledWith(
+        'const n: number = 1;\n// updated',
+      );
+      writeText.mockRejectedValueOnce(new Error('Permission denied'));
+      editor.view.dom
+        .querySelector<HTMLButtonElement>('.code-bar button')!
+        .click();
+      await vi.waitFor(() =>
+        expect(
+          editor.view.dom.querySelector('[role=status]')?.textContent,
+        ).toBe('Clipboard unavailable'),
+      );
+    } finally {
+      if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
+  it('synchronizes text and cursor positions in both directions and exits to adjacent text', async () => {
+    const editor = mount(
+      '<p>before</p><pre><code>abc\ndef</code></pre><p>after</p>',
+    );
+    const cm = codeView(editor);
+    const start = editor.state.doc.firstChild!.nodeSize + 1;
+    editor.view.focus();
+    editor.commands.setTextSelection(start + 2);
+    await vi.waitFor(() => expect(cm.hasFocus).toBe(true));
+    expect(cm.state.selection.main.head).toBe(2);
+    cm.dispatch({
+      changes: [
+        { from: 0, to: 1, insert: 'XYZ' },
+        { from: 4, to: 7, insert: 'last' },
+      ],
+      selection: { anchor: 6, head: 5 },
+    });
+    expect(editor.state.doc.child(1).textContent).toBe('XYZbc\nlast');
+    expect(editor.state.selection.anchor).toBe(start + 6);
+    expect(editor.state.selection.head).toBe(start + 5);
+    cm.dispatch({ selection: { anchor: 3 } });
+    expect(editor.state.selection.head).toBe(start + 3);
+
+    editor.view.dispatch(editor.state.tr.insertText('!', start + 1));
+    expect(cm.state.doc.toString()).toBe('X!YZbc\nlast');
+    editor.commands.setTextSelection(start + cm.state.doc.length);
+    await vi.waitFor(() =>
+      expect(cm.state.selection.main.head).toBe(cm.state.doc.length),
+    );
+    expect(key(cm.contentDOM, 'ArrowRight')).toBe(true);
+    expect(editor.state.selection.$head.parent.textContent).toBe('after');
+    expect(editor.view.hasFocus()).toBe(true);
+  });
+
+  it('does not steal focus after the outer selection moves away before the handoff', async () => {
+    const editor = mount('<p>before</p><pre><code>code</code></pre>');
+    const cm = codeView(editor);
+    editor.view.focus();
+    editor.commands.setTextSelection(editor.state.doc.firstChild!.nodeSize + 2);
+    editor.commands.setTextSelection(1);
+    await Promise.resolve();
+    expect(cm.hasFocus).toBe(false);
+    expect(editor.view.hasFocus()).toBe(true);
+  });
+
+  it('pastes multiline plain text inside the code block without applying Markdown rules', () => {
+    const editor = mount('<pre><code>abc</code></pre><p>after</p>');
+    const cm = codeView(editor);
+    cm.focus();
+    cm.dispatch({ selection: { anchor: 1, head: 2 } });
+    const paste = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(paste, 'clipboardData', {
+      value: {
+        getData: (format: string) =>
+          format === 'text/plain' ? '# title\r\n  `code`' : '',
+      },
+    });
+    expect(cm.contentDOM.dispatchEvent(paste)).toBe(false);
+    expect(cm.state.doc.toString()).toBe('a# title\n  `code`c');
+    expect(editor.state.doc.firstChild?.textContent).toBe(
+      cm.state.doc.toString(),
+    );
+    expect(editor.state.doc.childCount).toBe(2);
+    expect(editor.state.doc.lastChild?.textContent).toBe('after');
+    expect(editor.state.selection.head).toBe(1 + cm.state.selection.main.head);
+  });
+
+  it('preserves offsets when editing a code block loaded from JSON with CRLF line breaks', () => {
+    const editor = mount({
+      type: 'doc',
+      content: [
+        { type: 'codeBlock', content: [{ type: 'text', text: 'a\r\nb' }] },
+      ],
+    });
+    const cm = codeView(editor);
+    expect(cm.state.doc.toString()).toBe('a\r\nb');
+    cm.dispatch({ changes: { from: 3, to: 4, insert: 'c' } });
+    expect(editor.state.doc.firstChild?.textContent).toBe('a\r\nc');
+  });
+
+  it('leaves the final code block with Escape and deletes an empty block with Backspace', () => {
+    const editor = mount('<pre><code></code></pre>');
+    const cm = codeView(editor);
+    cm.focus();
+    expect(key(cm.contentDOM, 'Escape')).toBe(true);
+    expect(editor.state.doc.child(1).type.name).toBe('paragraph');
+    expect(editor.state.selection.$head.index(0)).toBe(1);
+    cm.focus();
+    expect(key(cm.contentDOM, 'Backspace')).toBe(true);
+    expect(editor.state.doc.firstChild?.type.name).toBe('paragraph');
+    expect(editor.state.selection).toEqual(
+      TextSelection.create(editor.state.doc, 1),
+    );
+  });
+
+  it('follows changes to outer read-only mode', () => {
+    const editor = mount('<pre><code>code</code></pre>');
+    const cm = codeView(editor);
+    editor.setEditable(false, false);
+    expect(cm.state.facet(EditorState.readOnly)).toBe(true);
+    expect(cm.contentDOM.getAttribute('contenteditable')).toBe('false');
+    expect(editor.view.dom.querySelector('input')?.disabled).toBe(true);
+    editor.setEditable(true, false);
+    expect(cm.state.facet(EditorState.readOnly)).toBe(false);
+    expect(cm.contentDOM.getAttribute('contenteditable')).toBe('true');
+  });
+
+  it('uses the outer document history for code edits and undo/redo shortcuts', () => {
+    const editor = mount('<pre><code>code</code></pre>');
+    const cm = codeView(editor);
+    cm.focus();
+    cm.dispatch({ selection: { anchor: cm.state.doc.length } });
+    expect(key(cm.contentDOM, 'Enter')).toBe(true);
+    expect(cm.state.doc.toString()).toBe('code\n');
+    expect(editor.state.doc.firstChild?.textContent).toBe('code\n');
+
+    const mod = /Mac/.test(navigator.platform)
+      ? { metaKey: true }
+      : { ctrlKey: true };
+    expect(key(cm.contentDOM, 'z', mod)).toBe(true);
+    expect(cm.state.doc.toString()).toBe('code');
+    expect(editor.state.doc.firstChild?.textContent).toBe('code');
+    expect(
+      key(cm.contentDOM, 'Z', { ...mod, shiftKey: true, keyCode: 90 }),
+    ).toBe(true);
+    expect(cm.state.doc.toString()).toBe('code\n');
+    expect(editor.commands.undo()).toBe(true);
+    expect(cm.state.doc.toString()).toBe('code');
+  });
+});
+
+it('round-trips JSON with inline code, fenced code and an atomic note link', () => {
+  const editor = mount();
+  editor.commands.insertContent([
+    {
+      type: 'paragraph',
+      content: [
+        { type: 'text', marks: [{ type: 'code' }], text: 'let x' },
+        {
+          type: 'noteLink',
+          attrs: { noteId: 'target/id', label: 'Target & note' },
+        },
+      ],
+    },
+    {
+      type: 'codeBlock',
+      attrs: { language: 'ts' },
+      content: [{ type: 'text', text: '  const a = 1;\n\n  const b = 2;' }],
+    },
+  ]);
+  const json = JSON.parse(JSON.stringify(editor.getJSON())) as Content;
+  expect(mount(json).getJSON()).toEqual(editor.getJSON());
+  expect(mount(editor.getHTML()).getJSON()).toEqual(editor.getJSON());
+  const link = editor.view.dom.querySelector('a[data-note-id]');
+  expect(link?.getAttribute('href')).toBe('/app/note/target%2Fid');
+  expect(link?.textContent).toBe('Target & note');
+  expect(editor.state.doc.firstChild?.lastChild?.isAtom).toBe(true);
+});
