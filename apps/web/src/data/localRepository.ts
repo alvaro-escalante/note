@@ -1,0 +1,610 @@
+import { liveQuery } from 'dexie';
+import * as shared from '@notex/shared';
+import type {
+  SyncChange,
+  SyncOperation,
+  SyncPullResponse,
+  SyncPushResponse,
+} from '@notex/shared';
+import {
+  LocalDatabase,
+  LocalSessionDatabase,
+  type LocalSession,
+  type OutboxEntry,
+} from './localDatabase.js';
+import { readContent, hashBody, localTextSearch } from './localContent.js';
+import {
+  byName,
+  byPosition,
+  live,
+  LocalProjection,
+  requireRow,
+  summarize,
+} from './localProjection.js';
+import {
+  ApiError,
+  ApiRepository,
+  type NoteFilters,
+  type NotesRepository,
+} from './repository.js';
+
+type AuthClient = Pick<NotesRepository, 'me' | 'login' | 'logout'>;
+type Scope = {
+  db: LocalDatabase;
+  session: LocalSession & { profile: NonNullable<LocalSession['profile']> };
+};
+const signIn = () => new ApiError(401, 'Sign in to open local notes');
+const syncedKey = (kind: SyncChange['kind'], id: string) => `${kind}:${id}`;
+const rowId = (change: SyncChange) =>
+  change.kind === 'settings' ? change.row.userId : change.row.id;
+const newer = (a: string, b: string) => BigInt(a) > BigInt(b);
+
+function combine(
+  previous: OutboxEntry | undefined,
+  next: OutboxEntry,
+): OutboxEntry {
+  if (!previous || previous.sealed) return next;
+  const { operation: a } = previous;
+  const { operation: b } = next;
+  if (a.kind !== b.kind || a.id !== b.id || a.action !== b.action) return next;
+  if (
+    !('input' in a) ||
+    !('input' in b) ||
+    !['rename', 'reorder', 'tag', 'update'].includes(b.action)
+  )
+    return next;
+  if (
+    a.action === 'tag' &&
+    b.action === 'tag' &&
+    a.input.tagId !== b.input.tagId
+  )
+    return next;
+  if (
+    a.kind === 'note' &&
+    a.action === 'update' &&
+    b.kind === 'note' &&
+    b.action === 'update'
+  ) {
+    // The server can reject a stale body together with its metadata. Merging
+    // a metadata change into that edit would change which fields can survive.
+    if (a.input.body || b.input.body) {
+      if (
+        !a.input.body ||
+        !b.input.body ||
+        a.input.folderId !== undefined ||
+        b.input.folderId !== undefined ||
+        a.input.pinned !== undefined ||
+        b.input.pinned !== undefined ||
+        Date.parse(b.input.editedAt!) <= Date.parse(a.input.editedAt!)
+      )
+        return next;
+    }
+  }
+  const input =
+    b.action === 'update' && b.kind !== 'settings'
+      ? { ...a.input, ...b.input }
+      : b.input;
+  const operation = shared.syncOperation.parse({ ...b, opId: a.opId, input });
+  return {
+    ...next,
+    order: previous.order,
+    opId: previous.opId,
+    operation,
+    bodyHash: next.bodyHash ?? previous.bodyHash,
+  };
+}
+
+export class LocalRepository implements NotesRepository {
+  private readonly sessions: LocalSessionDatabase;
+  private readonly accounts = new Map<string, LocalDatabase>();
+
+  constructor(
+    private readonly auth: AuthClient = new ApiRepository(),
+    private readonly name = 'notex-local',
+  ) {
+    this.sessions = new LocalSessionDatabase(`${name}:session`);
+  }
+
+  private getSession = () => this.sessions.sessions.get('active');
+
+  private dbFor(id: string) {
+    let db = this.accounts.get(id);
+    if (!db) {
+      db = new LocalDatabase(`${this.name}:account:${id}`);
+      this.accounts.set(id, db);
+    }
+    return db;
+  }
+
+  private async activate(
+    profile: NonNullable<LocalSession['profile']>,
+    expected?: string,
+  ) {
+    return this.sessions.transaction('rw', this.sessions.sessions, async () => {
+      if ((await this.getSession())?.revision !== expected) return false;
+      await this.sessions.sessions.put({
+        key: 'active',
+        profile,
+        revision: crypto.randomUUID(),
+      });
+      return true;
+    });
+  }
+
+  async me() {
+    const stored = await this.getSession();
+    if (stored) {
+      if (!stored.profile) throw signIn();
+      return stored.profile;
+    }
+    const profile = await this.auth.me();
+    if (await this.activate(profile)) return profile;
+    const current = await this.getSession();
+    if (!current?.profile) throw signIn();
+    return current.profile;
+  }
+
+  async login(input: Parameters<NotesRepository['login']>[0]) {
+    const expected = (await this.getSession())?.revision;
+    const profile = await this.auth.login(input);
+    if (!(await this.activate(profile, expected)))
+      throw new ApiError(409, 'Local session changed; sign in again');
+    return profile;
+  }
+
+  async logout() {
+    await this.sessions.sessions.put({
+      key: 'active',
+      profile: null,
+      revision: crypto.randomUUID(),
+    });
+    // Explicit logout must take effect offline even if the cookie cannot be revoked.
+    await this.auth.logout().catch(() => undefined);
+  }
+
+  private async scope(revision?: string): Promise<Scope> {
+    const session = await this.getSession();
+    if (
+      !session?.profile ||
+      (revision !== undefined && session.revision !== revision)
+    )
+      throw signIn();
+    return {
+      db: this.dbFor(session.profile.id),
+      session: { ...session, profile: session.profile },
+    };
+  }
+
+  async database() {
+    return (await this.scope()).db;
+  }
+
+  close() {
+    for (const db of this.accounts.values()) db.close();
+    this.accounts.clear();
+    this.sessions.close();
+  }
+
+  private async projection({ db, session }: Scope) {
+    const [entities, pending] = await Promise.all([
+      db.entities.toArray(),
+      db.outbox.orderBy('order').toArray(),
+    ]);
+    return new LocalProjection(session.profile, entities, pending);
+  }
+
+  private async read<T>(read: (view: LocalProjection) => T) {
+    const scope = await this.scope();
+    return scope.db.transaction(
+      'r',
+      [scope.db.entities, scope.db.outbox],
+      async () => read(await this.projection(scope)),
+    );
+  }
+
+  private async write<T>(
+    kind: SyncOperation['kind'],
+    action: SyncOperation['action'],
+    id: string,
+    input: unknown,
+    read: (view: LocalProjection, id: string) => T,
+    revision?: string,
+  ) {
+    const scope = await this.scope(revision);
+    const { db } = scope;
+    const target = shared.id.parse(id);
+    const operation = shared.syncOperation.parse({
+      opId: crypto.randomUUID(),
+      kind,
+      action,
+      id: target,
+      ...(input !== undefined && { input }),
+    });
+    const body =
+      operation.kind === 'note' &&
+      (operation.action === 'create' || operation.action === 'update')
+        ? operation.input.body
+        : undefined;
+    const bodyHash = body && (await hashBody(body));
+    await this.scope(scope.session.revision);
+    return db.transaction('rw', [db.entities, db.outbox, db.meta], async () => {
+      const view = await this.projection(scope);
+      if (
+        action === 'create' &&
+        (kind === 'note'
+          ? view.notes.has(target) || view.purgedNotes.has(target)
+          : kind === 'section'
+            ? view.sections.has(target)
+            : kind === 'folder'
+              ? view.folders.has(target)
+              : kind === 'tag'
+                ? view.tags.has(target)
+                : view.smartFolders.has(target))
+      )
+        throw new ApiError(409, 'This ID is already in use');
+      const next = {
+        operation,
+        opId: operation.opId,
+        sealed: false,
+        at: new Date().toISOString(),
+        bodyHash,
+      };
+      view.apply(next);
+      const entry = combine(await db.outbox.orderBy('order').last(), next);
+      await db.outbox.put(entry);
+      await db.meta.put({ key: 'localWrite', value: crypto.randomUUID() });
+      return read(view, target);
+    });
+  }
+
+  sections = () => this.read((view) => live(view.sections).sort(byPosition));
+  createSection = ({
+    id,
+    ...input
+  }: Parameters<NotesRepository['createSection']>[0]) =>
+    this.write('section', 'create', id, input, (view, key) =>
+      view.sections.get(key)!,
+    );
+  renameSection = (id: string, name: string) =>
+    this.write('section', 'rename', id, { name }, (view, key) =>
+      view.sections.get(key)!,
+    );
+  reorderSection = (id: string, position: number) =>
+    this.write('section', 'reorder', id, { position }, (view, key) =>
+      view.sections.get(key)!,
+    );
+  deleteSection = (id: string) =>
+    this.write('section', 'delete', id, undefined, () => undefined);
+  folders = () => this.read((view) => view.folderTree());
+  createFolder = ({
+    id,
+    ...input
+  }: Parameters<NotesRepository['createFolder']>[0]) =>
+    this.write('folder', 'create', id, input, () => undefined);
+  renameFolder = (id: string, name: string) =>
+    this.write('folder', 'rename', id, { name }, () => undefined);
+  reorderFolder = (id: string, position: number) =>
+    this.write('folder', 'reorder', id, { position }, () => undefined);
+  moveFolder = (
+    id: string,
+    input: Parameters<NotesRepository['moveFolder']>[1],
+  ) => this.write('folder', 'move', id, input, () => undefined);
+  deleteFolder = (id: string) =>
+    this.write('folder', 'delete', id, undefined, () => undefined);
+
+  notes = (filters?: NoteFilters) =>
+    this.read((view) => view.listNotes(filters).map(summarize));
+  note = (id: string) =>
+    this.read((view) =>
+      requireRow(view.notes, shared.id.parse(id), 'Note', true),
+    );
+  createNote = ({
+    id,
+    ...input
+  }: Parameters<NotesRepository['createNote']>[0]) =>
+    this.write('note', 'create', id, input, (view, key) =>
+      view.notes.get(key)!,
+    );
+  updateNote = (
+    id: string,
+    input: Parameters<NotesRepository['updateNote']>[1],
+  ) =>
+    this.write('note', 'update', id, input, (view, key) =>
+      view.notes.get(key)!,
+    );
+  deleteNote = (id: string) =>
+    this.write('note', 'delete', id, undefined, () => undefined);
+  restoreNote = (id: string) =>
+    this.write('note', 'restore', id, undefined, (view, key) =>
+      view.notes.get(key)!,
+    );
+  backlinks = (id: string) =>
+    this.read((view) => {
+      const key = shared.id.parse(id);
+      return view
+        .listNotes()
+        .filter((note) => readContent(note.body).links.has(key))
+        .map(summarize);
+    });
+
+  tags = () => this.read((view) => live(view.tags).sort(byName));
+  createTag = ({ id, ...input }: Parameters<NotesRepository['createTag']>[0]) =>
+    this.write('tag', 'create', id, input, (view, key) => view.tags.get(key)!);
+  renameTag = (id: string, name: string) =>
+    this.write('tag', 'rename', id, { name }, (view, key) =>
+      view.tags.get(key)!,
+    );
+  tagNote = (id: string, tagId: string, attached: boolean) =>
+    this.write('note', 'tag', id, { tagId, attached }, () => undefined);
+  smartFolders = () =>
+    this.read((view) => live(view.smartFolders).sort(byName));
+  createSmartFolder = ({
+    id,
+    ...input
+  }: Parameters<NotesRepository['createSmartFolder']>[0]) =>
+    this.write('smartFolder', 'create', id, input, (view, key) =>
+      view.smartFolders.get(key)!,
+    );
+  updateSmartFolder = (
+    id: string,
+    input: Parameters<NotesRepository['updateSmartFolder']>[1],
+  ) =>
+    this.write('smartFolder', 'update', id, input, (view, key) =>
+      view.smartFolders.get(key)!,
+    );
+  deleteSmartFolder = (id: string) =>
+    this.write('smartFolder', 'delete', id, undefined, () => undefined);
+  smartNotes = (id: string) =>
+    this.read((view) => {
+      const { filter } = requireRow(
+        view.smartFolders,
+        shared.id.parse(id),
+        'Smart folder',
+      );
+      const match = filter.text ? localTextSearch(filter.text) : undefined;
+      const within = (value: string, range?: { from?: string; to?: string }) =>
+        (!range?.from || Date.parse(value) >= Date.parse(range.from)) &&
+        (!range?.to || Date.parse(value) <= Date.parse(range.to));
+      return view
+        .listNotes({ pinned: filter.pinned })
+        .filter(
+          (row) =>
+            (filter.tags?.every((tag) => row.tagIds.includes(tag)) ?? true) &&
+            (!match || match(row.bodyText)) &&
+            within(row.createdAt, filter.created) &&
+            within(row.editedAt, filter.edited),
+        )
+        .map(summarize);
+    });
+  search = (q: string, offset = 0) =>
+    this.read((view) => {
+      const query = shared.searchQuery.parse({ q, offset });
+      const match = localTextSearch(query.q);
+      return view
+        .listNotes()
+        .flatMap((note) => {
+          const hit = match(note.bodyText);
+          return hit ? [{ ...summarize(note), ...hit }] : [];
+        })
+        .sort((a, b) => b.rank - a.rank)
+        .slice(query.offset, query.offset + query.limit);
+    });
+  settings = () => this.read((view) => view.settings);
+  updateSettings = async (data: shared.SettingsData) => {
+    const { session } = await this.scope();
+    return this.write(
+      'settings',
+      'update',
+      session.profile.id,
+      { data },
+      (view) => view.settings,
+      session.revision,
+    );
+  };
+
+  async noteOnServer(id: string, database?: LocalDatabase) {
+    const scope = await this.scope();
+    const { db } = scope;
+    if (database && database !== db) return false;
+    return db.transaction('r', [db.entities, db.outbox], async () => {
+      const key = shared.id.parse(id);
+      const base = (await db.entities.get(syncedKey('note', key)))?.change;
+      return (
+        base?.kind === 'note' &&
+        base.row.deletedAt === null &&
+        (await this.projection(scope)).notes.get(key)?.deletedAt === null
+      );
+    });
+  }
+
+  private async storeChange(
+    db: LocalDatabase,
+    change: SyncChange,
+    userId: string,
+  ) {
+    const id = rowId(change);
+    const seq = change.row.serverSeq;
+    const key = syncedKey(change.kind, id);
+    if (change.kind === 'settings' && id !== userId)
+      throw new ApiError(409, 'Settings belong to another account');
+    if (change.kind === 'attachment') {
+      const existing = await db.attachments.get(id);
+      if (existing && !newer(seq, existing.serverSeq)) return;
+      if (await db.entities.get(syncedKey('purgedNote', change.row.noteId)))
+        return;
+      await db.attachments.put(change.row);
+      if (change.row.deletedAt) {
+        await db.attachmentImages.delete(id);
+        await db.pendingAttachments.delete(id);
+      }
+      return;
+    }
+    const existing = await db.entities.get(key);
+    if (existing && !newer(seq, existing.change.row.serverSeq)) return;
+    if (
+      change.kind === 'note' &&
+      (await db.entities.get(syncedKey('purgedNote', id)))
+    )
+      return;
+    await db.entities.put({ key, change });
+    if (change.kind === 'purgedNote') {
+      await db.entities.delete(syncedKey('note', id));
+      await db.attachments.where('noteId').equals(id).delete();
+      await db.pendingAttachments.where('noteId').equals(id).delete();
+      await db.attachmentImages.where('noteId').equals(id).delete();
+    } else if (change.kind === 'note' && change.row.deletedAt) {
+      await db.attachmentImages.where('noteId').equals(id).delete();
+    }
+  }
+
+  private async inSyncTransaction(
+    callback: (scope: Scope) => Promise<void>,
+    revision?: string,
+  ) {
+    const scope = await this.scope(revision);
+    const { db } = scope;
+    await db.transaction(
+      'rw',
+      [
+        db.entities,
+        db.meta,
+        db.outbox,
+        db.attachments,
+        db.attachmentImages,
+        db.pendingAttachments,
+      ],
+      () => callback(scope),
+    );
+  }
+
+  async takeBatch(limit: number, revision?: string): Promise<SyncOperation[]> {
+    if (!Number.isSafeInteger(limit) || limit < 1)
+      throw new RangeError('Expected positive batch limit');
+    const { db } = await this.scope(revision);
+    return db.transaction('rw', db.outbox, async () => {
+      const head = await db.outbox
+        .orderBy('order')
+        .limit(Math.min(limit, shared.syncBatchLimit))
+        .toArray();
+      const batch = head[0]?.sealed
+        ? head.filter((entry) => entry.sealed)
+        : head;
+      if (batch.length && !batch[0]!.sealed)
+        await db.outbox.bulkPut(
+          batch.map((entry) => ({ ...entry, sealed: true })),
+        );
+      return batch.map(({ operation }) => operation);
+    });
+  }
+
+  async applyPush(response: SyncPushResponse, revision?: string) {
+    const data = shared.syncPushResponse.parse(response);
+    await this.inSyncTransaction(async ({ db, session }) => {
+      let changed = false;
+      for (const result of data.results) {
+        const entry = await db.outbox.get({ opId: result.opId });
+        if (!entry?.sealed) continue;
+        if (result.current) {
+          const { kind, id } = entry.operation;
+          if (
+            rowId(result.current) !== id ||
+            (result.current.kind !== kind &&
+              !(kind === 'note' && result.current.kind === 'purgedNote'))
+          )
+            throw new ApiError(
+              409,
+              'Sync result does not match pending operation',
+            );
+          await this.storeChange(db, result.current, session.profile.id);
+        }
+        await db.outbox.delete(entry.order!);
+        changed = true;
+      }
+      if (changed)
+        await db.meta.put({ key: 'remoteWrite', value: crypto.randomUUID() });
+    }, revision);
+  }
+
+  async getCursor(revision?: string) {
+    const { db } = await this.scope(revision);
+    return (await db.meta.get('cursor'))?.value ?? '0';
+  }
+
+  async applyPull(response: SyncPullResponse, revision?: string) {
+    const data = shared.syncPullResponse.parse(response);
+    await this.inSyncTransaction(async ({ db, session }) => {
+      const cursor = (await db.meta.get('cursor'))?.value ?? '0';
+      if (!newer(data.nextCursor, cursor)) return;
+      let last = '0';
+      for (const change of data.changes) {
+        if (!newer(change.row.serverSeq, last))
+          throw new ApiError(
+            409,
+            'Sync page is not ordered by server sequence',
+          );
+        last = change.row.serverSeq;
+        await this.storeChange(db, change, session.profile.id);
+      }
+      if (last !== data.nextCursor)
+        throw new ApiError(409, 'Sync page does not match its cursor');
+      await db.meta.bulkPut([
+        { key: 'cursor', value: data.nextCursor },
+        { key: 'remoteWrite', value: crypto.randomUUID() },
+      ]);
+    }, revision);
+  }
+
+  async pendingCount(revision?: string) {
+    return (await this.scope(revision)).db.outbox.count();
+  }
+
+  observeChanges(listener: () => void): () => void {
+    return this.observe(listener, true);
+  }
+
+  observeLocalWrites(listener: () => void): () => void {
+    return this.observe(listener, false);
+  }
+
+  observeSession(listener: () => void): () => void {
+    const subscription = liveQuery(this.getSession).subscribe({
+      next: listener,
+      error: (error: unknown) =>
+        console.error('Local session observation failed', error),
+    });
+    return () => subscription.unsubscribe();
+  }
+
+  private observe(listener: () => void, includeRemote: boolean): () => void {
+    const subscription = liveQuery(async () => {
+      const session = await this.getSession();
+      if (!session?.profile) return;
+      const { meta } = this.dbFor(session.profile.id);
+      await meta.get('localWrite');
+      if (includeRemote) await meta.get('remoteWrite');
+    }).subscribe({
+      next: listener,
+      error: (error: unknown) =>
+        console.error('Local notes observation failed', error),
+    });
+    return () => subscription.unsubscribe();
+  }
+
+  // Capture the session before a network round trip; a late response from
+  // a previous login must never be applied to the newly selected account.
+  async bindSync() {
+    const {
+      session: { revision },
+    } = await this.scope();
+    return {
+      takeBatch: (limit: number) => this.takeBatch(limit, revision),
+      applyPush: (response: SyncPushResponse) =>
+        this.applyPush(response, revision),
+      getCursor: () => this.getCursor(revision),
+      applyPull: (response: SyncPullResponse) =>
+        this.applyPull(response, revision),
+      pendingCount: () => this.pendingCount(revision),
+      observeChanges: (listener: () => void) => this.observeChanges(listener),
+    };
+  }
+}

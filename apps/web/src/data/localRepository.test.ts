@@ -1,0 +1,389 @@
+// @vitest-environment node
+import 'fake-indexeddb/auto';
+import Dexie from 'dexie';
+import type { NoteBody, SyncChange } from '@notex/shared';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LocalRepository } from './localRepository.js';
+import { ApiError } from './repository.js';
+
+const a = { id: crypto.randomUUID(), email: 'a@example.com' };
+const b = { id: crypto.randomUUID(), email: 'b@example.com' };
+const at = '2025-01-01T10:00:00.000Z';
+const text = (value: string): NoteBody => ({
+  type: 'doc',
+  content: [{ type: 'paragraph', content: [{ type: 'text', text: value }] }],
+});
+const stamps = (serverSeq: string) => ({
+  version: 1,
+  serverSeq,
+  updatedAt: at,
+  deletedAt: null,
+});
+const section = (id: string, name: string, seq: string): SyncChange => ({
+  kind: 'section',
+  row: { id, name, position: 0, ...stamps(seq) },
+});
+const instances: LocalRepository[] = [];
+const names = new Set<string>();
+
+function open(name = crypto.randomUUID()) {
+  const auth = {
+    me: vi.fn().mockRejectedValue(new ApiError(401, 'No cookie')),
+    login: vi.fn().mockResolvedValue(a),
+    logout: vi.fn().mockRejectedValue(new TypeError('Offline')),
+  };
+  const repo = new LocalRepository(auth, name);
+  names.add(name);
+  instances.push(repo);
+  return { repo, auth, name };
+}
+const credentials = { email: a.email, password: 'example' };
+
+afterEach(async () => {
+  for (const repo of instances.splice(0)) repo.close();
+  for (const name of names) {
+    await Promise.all(
+      [':session', `:account:${a.id}`, `:account:${b.id}`].map((suffix) =>
+        Dexie.delete(`${name}${suffix}`),
+      ),
+    );
+  }
+  names.clear();
+});
+
+describe('LocalRepository', () => {
+  it('reopens the correct account offline, observes logout and rejects stale sync handles', async () => {
+    const { repo, name } = open();
+    const second = open(name);
+    await expect(repo.me()).rejects.toMatchObject({ status: 401 });
+    await expect(repo.sections()).rejects.toMatchObject({ status: 401 });
+    await repo.login(credentials);
+    const active = await repo.bindSync();
+    const id = crypto.randomUUID();
+    await repo.createSection({ id, name: 'Local' });
+    await expect(second.repo.me()).resolves.toEqual(a);
+    expect(second.auth.me).not.toHaveBeenCalled();
+    expect((await second.repo.sections()).map((row) => row.id)).toEqual([id]);
+    const listener = vi.fn();
+    const stop = second.repo.observeSession(listener);
+    try {
+      await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(1));
+      await second.repo.logout();
+      await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(2));
+      await expect(second.repo.me()).rejects.toMatchObject({ status: 401 });
+      second.auth.login.mockResolvedValueOnce(b);
+      await second.repo.login(credentials);
+      // The persisted outbox for A is neither visible nor lost while B is active.
+      expect(await second.repo.sections()).toEqual([]);
+      expect(await second.repo.pendingCount()).toBe(0);
+      await expect(
+        active.applyPull({
+          nextCursor: '4',
+          hasMore: false,
+          changes: [section(id, 'Foreign', '4')],
+        }),
+      ).rejects.toMatchObject({ status: 401 });
+      await second.repo.login(credentials);
+      expect(await second.repo.pendingCount()).toBe(1);
+      expect((await second.repo.sections())[0]?.name).toBe('Local');
+    } finally {
+      stop();
+    }
+  });
+
+  it('seals retryable batches across tabs and rebases new writes over results', async () => {
+    const { repo, name } = open();
+    await repo.login(credentials);
+    const { repo: other } = open(name);
+    const id = crypto.randomUUID();
+    await repo.createSection({ id, name: 'Local' });
+    const [create] = await repo.takeBatch(10);
+    expect(create).toMatchObject({
+      kind: 'section',
+      id,
+      input: { name: 'Local' },
+    });
+    expect(create).not.toHaveProperty('input.id');
+    await repo.renameSection(id, 'First');
+    await other.renameSection(id, 'Second');
+    expect(await repo.pendingCount()).toBe(2);
+    expect(await other.takeBatch(10)).toEqual([create]);
+    await repo.applyPush({
+      results: [
+        {
+          opId: create!.opId,
+          status: 'applied',
+          current: section(id, 'Local', '2'),
+        },
+      ],
+    });
+    const [rename] = await other.takeBatch(10);
+    expect(rename).toMatchObject({ input: { name: 'Second' } });
+    await repo.renameSection(id, 'Third');
+    expect(await other.takeBatch(10)).toEqual([rename]);
+    await other.applyPush({
+      results: [
+        {
+          opId: rename!.opId,
+          status: 'rejected',
+          current: section(id, 'Remote', '3'),
+        },
+      ],
+    });
+    expect((await repo.sections())[0]?.name).toBe('Third');
+    const [third] = await repo.takeBatch(10);
+    await repo.applyPull({
+      nextCursor: '10',
+      hasMore: false,
+      changes: [section(id, 'Newest', '10')],
+    });
+    await repo.applyPush({
+      results: [
+        {
+          opId: third!.opId,
+          status: 'applied',
+          current: section(id, 'Third', '9'),
+        },
+      ],
+    });
+    expect((await repo.sections())[0]?.name).toBe('Newest');
+    expect(await repo.pendingCount()).toBe(0);
+  });
+
+  it('observes writes and rollbacks from another connection', async () => {
+    const { repo, name } = open();
+    await repo.login(credentials);
+    const { repo: other } = open(name);
+    const id = crypto.randomUUID();
+    const listener = vi.fn();
+    const stop = other.observeChanges(listener);
+    try {
+      await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(1));
+      await repo.createSection({ id, name: 'Temporary' });
+      await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(2));
+      const [op] = await repo.takeBatch(1);
+      await repo.applyPush({
+        results: [{ opId: op!.opId, status: 'rejected' }],
+      });
+      await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(3));
+      expect(await other.sections()).toEqual([]);
+    } finally {
+      stop();
+    }
+  });
+
+  it('applies pages and results atomically and never rewinds the cursor', async () => {
+    const { repo } = open();
+    await repo.login(credentials);
+    const id = crypto.randomUUID();
+    await expect(
+      repo.applyPull({
+        nextCursor: '4',
+        hasMore: false,
+        changes: [
+          section(id, 'Must roll back', '3'),
+          { kind: 'settings', row: { userId: b.id, data: {}, ...stamps('4') } },
+        ],
+      }),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(await repo.sections()).toEqual([]);
+    expect(await repo.getCursor()).toBe('0');
+    await repo.applyPull({
+      nextCursor: '4',
+      hasMore: true,
+      changes: [section(id, 'Confirmed', '4')],
+    });
+    await repo.applyPull({
+      nextCursor: '3',
+      hasMore: false,
+      changes: [section(id, 'Old', '3')],
+    });
+    expect(await repo.getCursor()).toBe('4');
+    await repo.renameSection(id, 'Pending');
+    await repo.reorderSection(id, 7);
+    const [rename, reorder] = await repo.takeBatch(10);
+    await expect(
+      repo.applyPush({
+        results: [
+          {
+            opId: rename!.opId,
+            status: 'applied',
+            current: section(id, 'Must roll back', '5'),
+          },
+          {
+            opId: reorder!.opId,
+            status: 'applied',
+            current: section(crypto.randomUUID(), 'Mismatched ID', '6'),
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(await repo.pendingCount()).toBe(2);
+    await repo.applyPush({
+      results: [
+        { opId: rename!.opId, status: 'rejected' },
+        { opId: reorder!.opId, status: 'rejected' },
+      ],
+    });
+    expect(await repo.sections()).toMatchObject([
+      { name: 'Confirmed', position: 0 },
+    ]);
+  });
+
+  it('projects folder moves, filters, full-text matches, backlinks, and settings offline', async () => {
+    const { repo } = open();
+    await repo.login(credentials);
+    const [sectionId, folderId, childId, noteId, linkedId, tagId, smartId] =
+      Array.from({ length: 7 }, () => crypto.randomUUID());
+    await repo.createSection({ id: sectionId!, name: 'Work' });
+    await repo.createFolder({ id: folderId!, sectionId, name: 'Parent' });
+    await repo.createFolder({
+      id: childId!,
+      parentId: folderId,
+      name: 'Child',
+    });
+    await expect(
+      repo.moveFolder(folderId!, { parentId: childId! }),
+    ).rejects.toMatchObject({ status: 400 });
+    const body = text('Project notes');
+    body.content!.push({
+      type: 'paragraph',
+      content: [
+        { type: 'noteLink', attrs: { noteId: linkedId!, label: 'Meeting' } },
+      ],
+    });
+    const note = await repo.createNote({
+      id: noteId!,
+      body,
+      folderId: childId,
+      editedAt: at,
+      pinned: true,
+    });
+    expect(note).toMatchObject({
+      title: 'Project notes',
+      preview: 'Project notes\nMeeting',
+    });
+    expect(note.bodyHash).toMatch(/^[a-f0-9]{64}$/);
+    await repo.createTag({ id: tagId!, name: 'Planning' });
+    await repo.tagNote(noteId!, tagId!, true);
+    await repo.createSmartFolder({
+      id: smartId!,
+      name: 'Projects',
+      filter: {
+        tags: [tagId!],
+        text: '"project notes"',
+        pinned: true,
+        edited: { from: at, to: at },
+      },
+    });
+    expect(await repo.smartNotes(smartId!)).toMatchObject([{ id: noteId }]);
+    expect(await repo.backlinks(linkedId!)).toMatchObject([{ id: noteId }]);
+    expect(await repo.search('NOTES -missing')).toMatchObject([
+      { snippet: 'Project [[notes]]\nMeeting' },
+    ]);
+    expect(await repo.notes({ sectionId })).toHaveLength(1);
+    await repo.moveFolder(folderId!, { parentId: null });
+    expect(await repo.notes({ sectionId })).toHaveLength(0);
+    expect(await repo.notes({ sectionId: null })).toHaveLength(1);
+    await repo.deleteFolder(childId!);
+    expect(await repo.note(noteId!)).toMatchObject({ folderId });
+    await repo.deleteNote(noteId!);
+    expect(await repo.notes()).toEqual([]);
+    expect(await repo.notes({ deleted: true })).toHaveLength(1);
+    await repo.restoreNote(noteId!);
+    expect(await repo.notes()).toHaveLength(1);
+    await repo.updateSettings({ theme: 'dark', extra: 1 });
+    await repo.updateSettings({ theme: 'light' });
+    expect(await repo.settings()).toMatchObject({ data: { theme: 'light' } });
+    expect((await repo.settings()).data).not.toHaveProperty('extra');
+  });
+
+  it('gates uploads on confirmed live notes and removes blobs on attachment tombstones and note purge', async () => {
+    const { repo } = open();
+    await repo.login(credentials);
+    const noteId = crypto.randomUUID();
+    const id = crypto.randomUUID();
+    const note = await repo.createNote({
+      id: noteId,
+      editedAt: at,
+      body: text('Photo'),
+    });
+    expect(await repo.noteOnServer(noteId)).toBe(false);
+    const [create] = await repo.takeBatch(1);
+    const confirmed: SyncChange = {
+      kind: 'note',
+      row: { ...note, ...stamps('1') },
+    };
+    await repo.applyPush({
+      results: [{ opId: create!.opId, status: 'applied', current: confirmed }],
+    });
+    expect(await repo.noteOnServer(noteId)).toBe(true);
+    const db = await repo.database();
+    const blob = new Blob(['image']);
+    const item = {
+      id,
+      noteId,
+      originalName: 'a.png',
+      size: blob.size,
+      mime: 'image/png',
+    };
+    await db.pendingAttachments.add({
+      ...item,
+      blob,
+      createdAt: 0,
+      state: 'queued',
+      acceptedBytes: 0,
+    });
+    await db.attachmentImages.add({
+      id,
+      noteId,
+      blob,
+      size: blob.size,
+      accessedAt: 0,
+    });
+    await repo.applyPull({
+      nextCursor: '2',
+      hasMore: false,
+      changes: [
+        {
+          kind: 'attachment',
+          row: {
+            ...item,
+            sha256: 'digest',
+            createdAt: at,
+            ...stamps('2'),
+            deletedAt: at,
+          },
+        },
+      ],
+    });
+    expect(await db.pendingAttachments.count()).toBe(0);
+    expect(await db.attachmentImages.count()).toBe(0);
+    const second = { ...item, id: crypto.randomUUID() };
+    await db.pendingAttachments.add({
+      ...second,
+      blob,
+      createdAt: 0,
+      state: 'queued',
+      acceptedBytes: 0,
+    });
+    await repo.deleteNote(noteId);
+    expect(await repo.noteOnServer(noteId)).toBe(false);
+    await repo.applyPull({
+      nextCursor: '3',
+      hasMore: false,
+      changes: [{ kind: 'purgedNote', row: { id: noteId, serverSeq: '3' } }],
+    });
+    expect(await db.attachments.count()).toBe(0);
+    expect(await db.pendingAttachments.count()).toBe(0);
+    await repo.applyPull({
+      nextCursor: '4',
+      hasMore: false,
+      changes: [{ ...confirmed, row: { ...confirmed.row, serverSeq: '4' } }],
+    });
+    await expect(repo.note(noteId)).rejects.toMatchObject({ status: 404 });
+    await expect(repo.restoreNote(noteId)).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+});
