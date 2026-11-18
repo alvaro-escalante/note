@@ -14,7 +14,7 @@ const config = z.object({
     (v) => v || undefined,
     z.string().min(12).max(1024).optional(),
   ),
-  ATTACHMENTS_DIR: z.string().min(1).default('/data/attachments'),
+  ATTACHMENTS_DIR: z.string().min(1).optional(),
   MAX_UPLOAD_BYTES: z.coerce.number().int().positive().default(524288000),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   WEB_DIST_DIR: z.string().trim().optional(),
@@ -40,14 +40,17 @@ export function loadConfig() {
       `Invalid environment configuration: ${result.error.issues.map(({ path }) => path.join('.')).join(', ')}`,
     );
   }
-  const { WEB_DIST_DIR, ...env } = result.data;
+  const { ATTACHMENTS_DIR, WEB_DIST_DIR, ...env } = result.data;
+  const root = fileURLToPath(new URL('../../../', import.meta.url));
   return {
     ...env,
-    WEB_DIST_DIR: WEB_DIST_DIR
-      ? resolve(
-          fileURLToPath(new URL('../../../', import.meta.url)),
-          WEB_DIST_DIR,
-        )
-      : undefined,
+    ATTACHMENTS_DIR: resolve(
+      root,
+      ATTACHMENTS_DIR ??
+        (env.NODE_ENV === 'production'
+          ? '/data/attachments'
+          : '.notex-attachments'),
+    ),
+    WEB_DIST_DIR: WEB_DIST_DIR ? resolve(root, WEB_DIST_DIR) : undefined,
   };
 }

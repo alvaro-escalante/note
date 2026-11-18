@@ -30,9 +30,13 @@ async function main() {
       secure: env.NODE_ENV === 'production',
       logger: true,
       webDistDir: env.WEB_DIST_DIR,
+      attachments: {
+        directory: env.ATTACHMENTS_DIR,
+        maxUploadBytes: env.MAX_UPLOAD_BYTES,
+      },
     });
     const runMaintenance = () =>
-      maintain(db).catch((error: unknown) => {
+      maintain(db, new Date(), env.ATTACHMENTS_DIR).catch((error: unknown) => {
         app.log.error(
           { type: error instanceof Error ? error.name : typeof error },
           'Maintenance failed',

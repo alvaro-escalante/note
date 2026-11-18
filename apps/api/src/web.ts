@@ -4,7 +4,7 @@ import { access, constants } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 
 const apiPath =
-  /^\/(?:auth|health|me|sections|folders|notes|tags|smart-folders|search|settings)(?:\/|$)/;
+  /^\/(?:auth|health|me|sections|folders|notes|tags|smart-folders|search|settings|sync|uploads|attachments)(?:\/|$)/;
 
 export async function registerWeb(app: FastifyInstance, root: string) {
   try {

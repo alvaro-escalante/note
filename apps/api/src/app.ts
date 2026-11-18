@@ -3,11 +3,13 @@ import rateLimit from '@fastify/rate-limit';
 import { sql } from 'drizzle-orm';
 import Fastify, { LogController } from 'fastify';
 import { authRoutes } from './auth.js';
+import { attachmentRoutes } from './attachments.js';
 import type { Db } from './db.js';
 import { HttpError, setErrorHandler } from './http.js';
 import { metadataRoutes } from './metadata.js';
 import { noteRoutes } from './notes.js';
 import { sidebarRoutes } from './sidebar.js';
+import { syncRoutes } from './sync.js';
 import { registerWeb } from './web.js';
 
 function validateJson(value: unknown, depth = 0): void {
@@ -31,6 +33,7 @@ export async function buildApp(
     secure: boolean;
     logger?: boolean;
     webDistDir?: string;
+    attachments?: { directory: string; maxUploadBytes: number };
   },
 ) {
   const app = Fastify({
@@ -60,11 +63,14 @@ export async function buildApp(
     }
   });
   const authenticate = await authRoutes(app, db, options.secure);
+  if (options.attachments)
+    await attachmentRoutes(app, db, authenticate, options.attachments);
   await app.register(async (secured) => {
     secured.addHook('onRequest', authenticate);
     sidebarRoutes(secured, db);
     noteRoutes(secured, db);
     metadataRoutes(secured, db);
+    syncRoutes(secured, db);
   });
   if (options.webDistDir) await registerWeb(app, options.webDistDir);
   return app;
