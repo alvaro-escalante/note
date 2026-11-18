@@ -1,4 +1,5 @@
 import { loadEnvFile } from 'node:process';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
@@ -16,6 +17,7 @@ const config = z.object({
   ATTACHMENTS_DIR: z.string().min(1).default('/data/attachments'),
   MAX_UPLOAD_BYTES: z.coerce.number().int().positive().default(524288000),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  WEB_DIST_DIR: z.string().trim().optional(),
   NODE_ENV: z.string().optional(),
 });
 
@@ -38,5 +40,14 @@ export function loadConfig() {
       `Invalid environment configuration: ${result.error.issues.map(({ path }) => path.join('.')).join(', ')}`,
     );
   }
-  return result.data;
+  const { WEB_DIST_DIR, ...env } = result.data;
+  return {
+    ...env,
+    WEB_DIST_DIR: WEB_DIST_DIR
+      ? resolve(
+          fileURLToPath(new URL('../../../', import.meta.url)),
+          WEB_DIST_DIR,
+        )
+      : undefined,
+  };
 }

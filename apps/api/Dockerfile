@@ -5,11 +5,13 @@ RUN corepack enable
 FROM base AS build
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
 COPY packages/shared/package.json packages/shared/
-RUN pnpm --filter @notex/api... install --frozen-lockfile
+RUN pnpm --filter @notex/api... --filter @notex/web... install --frozen-lockfile
 COPY packages/shared packages/shared
 COPY apps/api apps/api
-RUN pnpm --filter @notex/api... build
+COPY apps/web apps/web
+RUN pnpm --filter @notex/api... --filter @notex/web... build
 
 FROM base AS production-deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -19,12 +21,13 @@ RUN pnpm --filter @notex/api... install --frozen-lockfile --prod
 
 FROM node:22-bookworm-slim AS runtime
 WORKDIR /app
-ENV NODE_ENV=production PORT=3000 ATTACHMENTS_DIR=/data/attachments MAX_UPLOAD_BYTES=524288000
+ENV NODE_ENV=production PORT=3000 ATTACHMENTS_DIR=/data/attachments MAX_UPLOAD_BYTES=524288000 WEB_DIST_DIR=/app/apps/web/dist
 RUN install -d -o node -g node /data/attachments
 COPY --from=production-deps /app /app
 COPY --from=build /app/packages/shared/dist packages/shared/dist
 COPY --from=build /app/apps/api/dist apps/api/dist
 COPY --from=build /app/apps/api/drizzle apps/api/drizzle
+COPY --from=build /app/apps/web/dist apps/web/dist
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=6s --start-period=30s --retries=3 \

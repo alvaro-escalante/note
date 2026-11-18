@@ -159,7 +159,11 @@ export const noteRevisions = pgTable(
       .notNull()
       .references(() => notes.id, { onDelete: 'cascade' }),
     body: jsonb('body').$type<NoteBody>().notNull(),
-    createdAt: time('created_at').notNull().defaultNow(),
+    editedAt: time('edited_at'),
+    superseded: boolean('superseded').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true, precision: 6 })
+      .notNull()
+      .default(sql`clock_timestamp()`),
   },
   (t) => [
     index('note_revisions_history_idx').on(
@@ -214,6 +218,20 @@ export const sessions = pgTable(
     expiresAt: time('expires_at').notNull(),
   },
   (t) => [index('sessions_expiry_idx').on(t.expiresAt)],
+);
+
+export const authTokens = pgTable(
+  'auth_tokens',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tokenHash: text('token_hash').notNull().unique(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: time('created_at').notNull().defaultNow(),
+    expiresAt: time('expires_at').notNull(),
+  },
+  (t) => [index('auth_tokens_expiry_idx').on(t.expiresAt)],
 );
 
 export const purgedNotes = pgTable(

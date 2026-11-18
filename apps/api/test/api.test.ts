@@ -1,4 +1,7 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { mkdir, mkdtemp, rmdir, unlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { desc, eq, sql } from 'drizzle-orm';
 import type { FastifyInstance, HTTPMethods } from 'fastify';
 import postgres from 'postgres';
@@ -7,7 +10,13 @@ import { buildApp } from '../src/app.js';
 import { bootstrapAdmin } from '../src/auth.js';
 import { connect, migrateDatabase } from '../src/db.js';
 import { maintain } from '../src/maintenance.js';
-import { noteRevisions, notes, purgedNotes, sections } from '../src/schema.js';
+import {
+  authTokens,
+  noteRevisions,
+  notes,
+  purgedNotes,
+  sections,
+} from '../src/schema.js';
 
 const email = 'admin@example.test';
 const password = randomBytes(24).toString('hex');
@@ -92,6 +101,144 @@ afterAll(async () => {
 });
 
 describe('Phase 1 API on PostgreSQL', () => {
+  it('issues hash-only bearer credentials, lists metadata, expires and revokes tokens', async () => {
+    const issue = () =>
+      app!.inject({
+        method: 'POST',
+        url: '/auth/token',
+        payload: { email, password },
+        remoteAddress: '192.0.2.3',
+      });
+    const response = await issue();
+    expect(response.statusCode).toBe(201);
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.cookies).toEqual([]);
+    const { token, ...metadata } = response.json();
+    const { id, createdAt, expiresAt } = metadata;
+    expect(Date.parse(expiresAt) - Date.parse(createdAt)).toBeGreaterThan(
+      364 * 86_400_000,
+    );
+    const [stored] = await db
+      .select()
+      .from(authTokens)
+      .where(eq(authTokens.id, id));
+    expect(stored?.tokenHash).toBe(
+      createHash('sha256').update(token).digest('hex'),
+    );
+    const headers = { authorization: `Bearer ${token}` };
+    expect((await app!.inject({ url: '/me', headers })).json()).toMatchObject({
+      email,
+    });
+    expect((await app!.inject({ url: '/notes', headers })).statusCode).toBe(
+      200,
+    );
+    expect(
+      (await app!.inject({ url: '/auth/tokens', headers })).json(),
+    ).toEqual([metadata]);
+    expect(
+      (
+        await app!.inject({
+          url: '/me',
+          headers: { cookie, authorization: 'Bearer invalid' },
+        })
+      ).statusCode,
+    ).toBe(401);
+    await request('DELETE', `/auth/tokens/${id}`, undefined, 204);
+    expect((await app!.inject({ url: '/me', headers })).statusCode).toBe(401);
+    expect((await request('GET', '/auth/tokens')).json()).toEqual([]);
+
+    const expired = (await issue()).json();
+    await db
+      .update(authTokens)
+      .set({ expiresAt: new Date(0) })
+      .where(eq(authTokens.id, expired.id));
+    expect(
+      (
+        await app!.inject({
+          url: '/me',
+          headers: { authorization: `Bearer ${expired.token}` },
+        })
+      ).statusCode,
+    ).toBe(401);
+    expect((await request('GET', '/auth/tokens')).json()).toEqual([]);
+    const current = (await issue()).json();
+    const currentHeaders = { authorization: `Bearer ${current.token}` };
+    expect(
+      (
+        await app!.inject({
+          method: 'POST',
+          url: '/auth/logout',
+          headers: currentHeaders,
+        })
+      ).statusCode,
+    ).toBe(204);
+    expect(
+      (await app!.inject({ url: '/me', headers: currentHeaders })).statusCode,
+    ).toBe(401);
+  });
+
+  it('shares the five-attempt credential limit between token issuance and login', async () => {
+    const remoteAddress = '192.0.2.4';
+    const issue = (password: string) =>
+      app!.inject({
+        method: 'POST',
+        url: '/auth/token',
+        payload: { email, password },
+        remoteAddress,
+      });
+    for (let attempt = 0; attempt < 4; attempt++) {
+      expect((await issue('wrong')).statusCode).toBe(401);
+    }
+    expect(
+      (await login({ email, password: 'wrong' }, remoteAddress)).statusCode,
+    ).toBe(401);
+    expect((await issue(password)).statusCode).toBe(429);
+  });
+
+  it('serves the SPA and assets without masking protected routes or missing files', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'notex-web-'));
+    const assets = join(root, 'assets');
+    const index = join(root, 'index.html');
+    const script = join(assets, 'bundle.js');
+    const html = '<!doctype html><title>notex fixture</title>';
+    await mkdir(assets);
+    await writeFile(index, html);
+    await writeFile(script, 'console.log("notex");');
+    let web: FastifyInstance | undefined;
+    try {
+      web = await buildApp(db, {
+        secret: randomBytes(32).toString('hex'),
+        secure: false,
+        webDistDir: root,
+      });
+      expect((await web.inject('/')).body).toBe(html);
+      expect((await web.inject('/assets/bundle.js')).body).toBe(
+        'console.log("notex");',
+      );
+      const headers = { accept: 'text/html' };
+      expect(
+        (await web.inject({ url: '/app/deep/link?tab=1', headers })).body,
+      ).toBe(html);
+      expect(
+        (await web.inject({ url: '/assets/missing.js', headers })).statusCode,
+      ).toBe(404);
+      expect(
+        (await web.inject({ url: '/assets/missing', headers })).statusCode,
+      ).toBe(404);
+      expect(
+        (await web.inject({ url: '/auth/unknown', headers })).statusCode,
+      ).toBe(404);
+      expect((await web.inject({ url: '/notes', headers })).statusCode).toBe(
+        401,
+      );
+      expect((await web.inject('/health')).json()).toEqual({ status: 'ok' });
+    } finally {
+      await web?.close();
+      await Promise.all([unlink(index), unlink(script)]);
+      await rmdir(assets);
+      await rmdir(root);
+    }
+  });
   it('probes readiness, signs secure sessions, revokes logout, and limits failed logins', async () => {
     expect((await app!.inject('/health')).json()).toEqual({ status: 'ok' });
     expect((await app!.inject('/notes')).statusCode).toBe(401);
@@ -327,6 +474,77 @@ describe('Phase 1 API on PostgreSQL', () => {
     expect(history[19]?.body).toEqual(body(paragraph('snapshot 4')));
   });
 
+  it('retains rejected edits with their original edit time and prunes the oldest snapshots across both kinds', async () => {
+    const id = await makeNote('original');
+    const path = `/notes/${id}`;
+    const current = (
+      await request('PATCH', path, {
+        body: body(paragraph('current')),
+        editedAt: editTime(100),
+      })
+    ).json();
+    expect(
+      (
+        await request('PATCH', path, {
+          body: body(paragraph('stale 0')),
+          editedAt: editTime(-1),
+          pinned: true,
+        })
+      ).json(),
+    ).toEqual(current);
+    const revisions = () =>
+      db
+        .select()
+        .from(noteRevisions)
+        .where(eq(noteRevisions.noteId, id))
+        .orderBy(desc(noteRevisions.createdAt), desc(noteRevisions.id));
+    expect(await revisions()).toMatchObject([
+      {
+        body: body(paragraph('stale 0')),
+        editedAt: new Date(editTime(-1)),
+        superseded: true,
+      },
+      {
+        body: body(paragraph('current')),
+        editedAt: new Date(editTime(100)),
+        superseded: false,
+      },
+    ]);
+    const accepted = (
+      await request('PATCH', path, {
+        body: body(paragraph('newer')),
+        editedAt: editTime(200),
+      })
+    ).json();
+    expect(await revisions()).toMatchObject([
+      { body: body(paragraph('stale 0')), superseded: true },
+      {
+        body: body(paragraph('newer')),
+        editedAt: new Date(editTime(200)),
+        superseded: false,
+      },
+    ]);
+    for (let i = 1; i <= 20; i++) {
+      expect(
+        (
+          await request('PATCH', path, {
+            body: body(paragraph(`stale ${i}`)),
+            editedAt: editTime(-i - 1),
+          })
+        ).json(),
+      ).toEqual(accepted);
+    }
+    const retained = await revisions();
+    expect(retained).toHaveLength(20);
+    expect(retained[0]).toMatchObject({
+      body: body(paragraph('stale 20')),
+      superseded: true,
+    });
+    expect(retained[19]).toMatchObject({
+      body: body(paragraph('stale 1')),
+      superseded: true,
+    });
+  });
   it('records forward links, deduplicates backlinks, and rebuilds on save', async () => {
     const target = randomUUID(),
       source = randomUUID();

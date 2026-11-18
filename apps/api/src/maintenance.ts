@@ -2,6 +2,7 @@ import { and, eq, inArray, lte, notExists } from 'drizzle-orm';
 import { write, type Db } from './db.js';
 import {
   attachments,
+  authTokens,
   noteLinks,
   notes,
   purgedNotes,
@@ -39,5 +40,6 @@ export async function maintain(db: Db, now = new Date()) {
     return expired.length;
   });
   await db.delete(sessions).where(lte(sessions.expiresAt, now));
+  await db.delete(authTokens).where(lte(authTokens.expiresAt, now));
   return count;
 }

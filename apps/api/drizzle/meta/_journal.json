@@ -15,6 +15,13 @@
       "when": 1795009292361,
       "tag": "20261118134132_change_tracking",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795015828335,
+      "tag": "20261118153028_revisions_and_tokens",
+      "breakpoints": true
     }
   ]
 }

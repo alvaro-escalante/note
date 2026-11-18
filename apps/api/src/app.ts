@@ -8,6 +8,7 @@ import { HttpError, setErrorHandler } from './http.js';
 import { metadataRoutes } from './metadata.js';
 import { noteRoutes } from './notes.js';
 import { sidebarRoutes } from './sidebar.js';
+import { registerWeb } from './web.js';
 
 function validateJson(value: unknown, depth = 0): void {
   if (depth > 100)
@@ -25,7 +26,12 @@ function validateJson(value: unknown, depth = 0): void {
 
 export async function buildApp(
   db: Db,
-  options: { secret: string; secure: boolean; logger?: boolean },
+  options: {
+    secret: string;
+    secure: boolean;
+    logger?: boolean;
+    webDistDir?: string;
+  },
 ) {
   const app = Fastify({
     logger: options.logger ?? false,
@@ -60,5 +66,6 @@ export async function buildApp(
     noteRoutes(secured, db);
     metadataRoutes(secured, db);
   });
+  if (options.webDistDir) await registerWeb(app, options.webDistDir);
   return app;
 }

@@ -122,11 +122,33 @@ async function listNotes(db: Db, input: NoteList, filter?: SmartFilter) {
   ).map(synced);
 }
 
+const newestRevisions = [desc(noteRevisions.createdAt), desc(noteRevisions.id)];
+
+async function insertRevision(
+  tx: Tx,
+  noteId: string,
+  body: NoteBody,
+  editedAt: Date,
+  superseded = false,
+) {
+  await tx.insert(noteRevisions).values({ noteId, body, editedAt, superseded });
+  const overflow = tx
+    .select({ id: noteRevisions.id })
+    .from(noteRevisions)
+    .where(eq(noteRevisions.noteId, noteId))
+    .orderBy(...newestRevisions)
+    .offset(revisionLimit);
+  await tx
+    .delete(noteRevisions)
+    .where(sql`${noteRevisions.id} in (${overflow})`);
+}
+
 async function recordSave(
   tx: Tx,
   noteId: string,
   body: NoteBody,
   links: string[],
+  editedAt: Date,
   now: Date,
 ) {
   await tx.delete(noteLinks).where(eq(noteLinks.fromNoteId, noteId));
@@ -138,28 +160,24 @@ async function recordSave(
         targets.map((target) => ({ fromNoteId: noteId, toNoteId: target })),
       );
   }
-  const byRecent = [desc(noteRevisions.createdAt), desc(noteRevisions.id)];
-  const revisions = tx
-    .select({ id: noteRevisions.id })
-    .from(noteRevisions)
-    .where(eq(noteRevisions.noteId, noteId))
-    .orderBy(...byRecent);
   const [last] = await tx
     .select({ id: noteRevisions.id, createdAt: noteRevisions.createdAt })
     .from(noteRevisions)
-    .where(eq(noteRevisions.noteId, noteId))
-    .orderBy(...byRecent)
+    .where(
+      and(
+        eq(noteRevisions.noteId, noteId),
+        eq(noteRevisions.superseded, false),
+      ),
+    )
+    .orderBy(...newestRevisions)
     .limit(1);
   if (last && now.getTime() - last.createdAt.getTime() < burstMs) {
     await tx
       .update(noteRevisions)
-      .set({ body })
+      .set({ body, editedAt })
       .where(eq(noteRevisions.id, last.id));
   } else {
-    await tx.insert(noteRevisions).values({ noteId, body, createdAt: now });
-    await tx
-      .delete(noteRevisions)
-      .where(sql`${noteRevisions.id} in (${revisions.offset(revisionLimit)})`);
+    await insertRevision(tx, noteId, body, editedAt);
   }
 }
 
@@ -198,15 +216,16 @@ export function noteRoutes(app: FastifyInstance, db: Db) {
       }
       await requireFolder(tx, folderId ?? null);
       const now = new Date();
+      const editTime = clampEditTime(editedAt, now);
       await tx.insert(notes).values({
         id,
         body,
         folderId,
         pinned,
-        editedAt: clampEditTime(editedAt, now),
+        editedAt: editTime,
         ...derived,
       });
-      await recordSave(tx, id, body, links, now);
+      await recordSave(tx, id, body, links, editTime, now);
       return readNote(tx, id);
     });
     return reply.code(201).send(result);
@@ -232,6 +251,7 @@ export function noteRoutes(app: FastifyInstance, db: Db) {
           (incomingTime.getTime() === current.editedAt.getTime() &&
             derived.bodyHash < current.bodyHash))
       ) {
+        await insertRevision(tx, id, body, incomingTime, true);
         return synced(current);
       }
       const folderId =
@@ -244,6 +264,7 @@ export function noteRoutes(app: FastifyInstance, db: Db) {
       )
         return synced(current);
       await requireFolder(tx, folderId);
+      const editedAt = changed ? incomingTime : current.editedAt;
       await tx
         .update(notes)
         .set({
@@ -251,10 +272,10 @@ export function noteRoutes(app: FastifyInstance, db: Db) {
           ...derived,
           folderId,
           pinned,
-          editedAt: changed ? incomingTime : current.editedAt,
+          editedAt,
         })
         .where(eq(notes.id, id));
-      await recordSave(tx, id, body, links, now);
+      await recordSave(tx, id, body, links, editedAt, now);
       return readNote(tx, id);
     });
   });

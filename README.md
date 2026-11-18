@@ -25,7 +25,11 @@ runs migrations, and only creates the admin if no user exists. Changing the
 bootstrap variables later does not change the account. The API uses the root
 `.env` locally; process variables take precedence. `pnpm dev` starts the API
 only; after it builds the shared package, `pnpm --filter @notex/web dev` can
-serve the separate placeholder.
+serve the separate placeholder. To serve the built web app and API on the same
+origin, run `pnpm build`, set `WEB_DIST_DIR=apps/web/dist` in `.env`, then run
+`pnpm dev`. Static assets are public; browser HTML requests for client-side
+routes fall back to `index.html`. Unknown API routes and missing assets still
+return 404.
 
 ```sh
 pnpm build
@@ -39,26 +43,35 @@ named database and never modify the application's database. They default to
 the Compose instance; for a different test server, export `TEST_DATABASE_URL`
 with a `CREATEDB` role and a maintenance database (typically `postgres`).
 
-| Variable            | Required   | Behavior                                                                                                                   |
-| ------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`      | Yes        | PostgreSQL connection URL. Use a migration-capable role that owns the application's database objects.                      |
-| `SESSION_SECRET`    | Yes        | At least 32 characters. Generate with `openssl rand -hex 32`; rotating it invalidates existing cookies.                    |
-| `ADMIN_EMAIL`       | First boot | Email for the only account; normalized to lowercase.                                                                       |
-| `ADMIN_PASSWORD`    | First boot | Password of 12–1024 characters; stored as an Argon2id hash.                                                                |
-| `ATTACHMENTS_DIR`   | No         | `/data/attachments`. Reserved for filesystem storage in Phase 3.                                                           |
-| `MAX_UPLOAD_BYTES`  | No         | `524288000` (500 MiB). Reserved for Phase 3 uploads; Phase 1 JSON requests have a separate 5 MiB limit.                    |
-| `PORT`              | No         | `3000`. If overridden, update the proxy's upstream port.                                                                   |
-| `NODE_ENV`          | No         | The image sets `production`, enabling secure cookies and binding to all container interfaces. Keep it set in production.   |
-| `POSTGRES_PASSWORD` | No         | Local Compose only. If changed from the development default, also update `DATABASE_URL` and `TEST_DATABASE_URL` as needed. |
-| `TEST_DATABASE_URL` | No         | Test command only. Must be exported in the shell when overriding the default.                                              |
+| Variable            | Required   | Behavior                                                                                                                                                                    |
+| ------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`      | Yes        | PostgreSQL connection URL. Use a migration-capable role that owns the application's database objects.                                                                       |
+| `SESSION_SECRET`    | Yes        | At least 32 characters. Generate with `openssl rand -hex 32`; rotating it invalidates existing cookies.                                                                     |
+| `ADMIN_EMAIL`       | First boot | Email for the only account; normalized to lowercase.                                                                                                                        |
+| `ADMIN_PASSWORD`    | First boot | Password of 12–1024 characters; stored as an Argon2id hash.                                                                                                                 |
+| `ATTACHMENTS_DIR`   | No         | `/data/attachments`. Reserved for filesystem storage in Phase 3.                                                                                                            |
+| `MAX_UPLOAD_BYTES`  | No         | `524288000` (500 MiB). Reserved for Phase 3 uploads; Phase 1 JSON requests have a separate 5 MiB limit.                                                                     |
+| `PORT`              | No         | `3000`. If overridden, update the proxy's upstream port.                                                                                                                    |
+| `WEB_DIST_DIR`      | No         | Built web directory containing `index.html`. Absolute or relative to the repo root. Unset or empty disables web serving. The Docker image defaults to `/app/apps/web/dist`. |
+| `NODE_ENV`          | No         | The image sets `production`, enabling secure cookies and binding to all container interfaces. Keep it set in production.                                                    |
+| `POSTGRES_PASSWORD` | No         | Local Compose only. If changed from the development default, also update `DATABASE_URL` and `TEST_DATABASE_URL` as needed.                                                  |
+| `TEST_DATABASE_URL` | No         | Test command only. Must be exported in the shell when overriding the default.                                                                                               |
 
 ## API conventions
 
 `GET /health` checks PostgreSQL readiness and is public. `POST /auth/login`
-accepts JSON `{ "email": "...", "password": "..." }` (five attempts per minute
-per IP). Send the session cookie on all other routes, including `GET /me` and
-`POST /auth/logout`. Cookies are HTTP-only and SameSite Strict; only loopback
-development uses a non-Secure cookie. Plan for a same-origin frontend.
+and `POST /auth/token` accept JSON `{ "email": "...", "password": "..." }` and
+share a limit of five attempts per minute per IP. Login sets an HTTP-only,
+SameSite Strict cookie; only loopback development uses a non-Secure cookie.
+Token issuance returns `201` with `{ id, token, createdAt, expiresAt }`. The
+opaque token lasts 365 days, is shown only once, and is stored only as a hash.
+Use HTTPS and keep the token out of URLs and logs.
+
+Protected routes accept either the session cookie or `Authorization: Bearer
+<token>`. An explicitly supplied Authorization header takes precedence.
+`GET /auth/tokens` lists active token metadata (never token values or hashes),
+and `DELETE /auth/tokens/:id` revokes a token. `POST /auth/logout` invalidates
+the credential used for that request.
 
 | Resource      | Routes                                                                                                        |
 | ------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -85,9 +98,12 @@ development uses a non-Secure cookie. Plan for a same-origin frontend.
 - Note writes with `body` require an ISO timestamp `editedAt`. The server
   clamps future timestamps, hashes canonical JSON, and derives the title from
   the first text line. Identical bodies do not advance edit time; an older
-  differing body is ignored and the current note returned. For differing
-  bodies with equal timestamps, the greater SHA-256 hash wins. Accepted
-  saves snapshot the latest body in each 30-second burst, retaining 20 bursts.
+  differing body does not replace the current note. For differing bodies
+  with equal timestamps, the greater SHA-256 hash wins. A rejected body is
+  recorded as a separate `superseded` revision with its edit time; the API
+  returns the unchanged current note. Accepted saves still coalesce into
+  30-second bursts. Both kinds share a 20-revision limit, pruned by oldest
+  recorded revision first. Existing revisions have no recorded edit time.
 - A `noteLink` node or mark uses `attrs.noteId`; ordinary `link` marks can
   use `notex://note/<uuid>`. Links may target notes not yet present. Only
   active notes appear in backlinks. Trash is purged after 30 days by
@@ -111,8 +127,9 @@ and section UI state does not belong in synced settings.
 - [ ] Connect the private repo via a read-only deploy key or the Coolify GitHub
       App. Select the **Dockerfile** build pack, set **Base Directory** to `/`
       (repo root) and **Dockerfile Location** to `/apps/api/Dockerfile`. The root
-      context is required for pnpm's lockfile and the shared package. The default
-      image port is `3000`; use `/health` for health checks.
+      context is required for pnpm's lockfile and the shared package. The image
+      builds and serves the web bundle alongside the API by default. The
+      default image port is `3000`; use `/health` for health checks.
 - [ ] Set `DATABASE_URL`, `SESSION_SECRET`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD`
       as runtime secrets; do not make them build arguments. Remove the bootstrap
       variables after the first successful boot if desired. Migrations run at

@@ -29,6 +29,7 @@ async function main() {
       secret: env.SESSION_SECRET,
       secure: env.NODE_ENV === 'production',
       logger: true,
+      webDistDir: env.WEB_DIST_DIR,
     });
     const runMaintenance = () =>
       maintain(db).catch((error: unknown) => {
@@ -79,7 +80,9 @@ async function main() {
 main().catch((error: unknown) => {
   if (
     error instanceof Error &&
-    /^(Invalid environment configuration|Set ADMIN_EMAIL)/.test(error.message)
+    /^(Invalid environment configuration|Set ADMIN_EMAIL|WEB_DIST_DIR)/.test(
+      error.message,
+    )
   ) {
     console.error(error.message);
   } else {
