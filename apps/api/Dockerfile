@@ -1,0 +1,32 @@
+FROM node:22-bookworm-slim AS base
+WORKDIR /app
+RUN corepack enable
+
+FROM base AS build
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY apps/api/package.json apps/api/
+COPY packages/shared/package.json packages/shared/
+RUN pnpm --filter @notex/api... install --frozen-lockfile
+COPY packages/shared packages/shared
+COPY apps/api apps/api
+RUN pnpm --filter @notex/api... build
+
+FROM base AS production-deps
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/api/package.json apps/api/
+COPY packages/shared/package.json packages/shared/
+RUN pnpm --filter @notex/api... install --frozen-lockfile --prod
+
+FROM node:22-bookworm-slim AS runtime
+WORKDIR /app
+ENV NODE_ENV=production PORT=3000 ATTACHMENTS_DIR=/data/attachments MAX_UPLOAD_BYTES=524288000
+RUN install -d -o node -g node /data/attachments
+COPY --from=production-deps /app /app
+COPY --from=build /app/packages/shared/dist packages/shared/dist
+COPY --from=build /app/apps/api/dist apps/api/dist
+COPY --from=build /app/apps/api/drizzle apps/api/drizzle
+USER node
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=6s --start-period=30s --retries=3 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:'+process.env.PORT+'/health',{signal:AbortSignal.timeout(5000)}).then(r=>process.exit(r.status===200?0:1)).catch(()=>process.exit(1))"]
+CMD ["node", "apps/api/dist/index.js"]
