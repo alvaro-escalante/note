@@ -11,7 +11,11 @@
     "build": "pnpm -r build",
     "test": "pnpm --filter @notex/api test",
     "lint": "eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "dev:web": "pnpm --filter @notex/web dev",
+    "dev:all": "pnpm -r --parallel dev"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
