@@ -50,7 +50,7 @@ export function startUpload(
         filename: row.originalName,
         filetype: row.mime,
       },
-      chunkSize: 4 * 1024 * 1024,
+      chunkSize: 8 * 1024 * 1024,
       retryDelays: [1000, 3000, 5000],
       storeFingerprintForResuming: false,
       httpStack: new DefaultHttpStack({}),
