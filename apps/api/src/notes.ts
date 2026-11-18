@@ -1,0 +1,344 @@
+import {
+  idParams,
+  noteCreate,
+  noteList,
+  noteUpdate,
+  page,
+  searchQuery,
+  type NoteBody,
+  type NoteList,
+  type SmartFilter,
+} from '@notex/shared';
+import {
+  and,
+  desc,
+  eq,
+  exists,
+  gte,
+  isNotNull,
+  isNull,
+  lte,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
+import type { FastifyInstance } from 'fastify';
+import { write, type Db, type Tx } from './db.js';
+import { first, HttpError, parse, synced } from './http.js';
+import { clampEditTime, derive } from './note-content.js';
+import {
+  folders,
+  noteLinks,
+  noteRevisions,
+  notes,
+  noteTags,
+  purgedNotes,
+  smartFolders,
+} from './schema.js';
+import { requireFolder } from './sidebar.js';
+
+const revisionLimit = 20;
+const burstMs = 30_000;
+export const liveNote = (id: string) =>
+  and(eq(notes.id, id), isNull(notes.deletedAt));
+const noteSummary = {
+  id: notes.id,
+  folderId: notes.folderId,
+  title: notes.title,
+  bodyHash: notes.bodyHash,
+  pinned: notes.pinned,
+  createdAt: notes.createdAt,
+  editedAt: notes.editedAt,
+  updatedAt: notes.updatedAt,
+  deletedAt: notes.deletedAt,
+  version: notes.version,
+  serverSeq: notes.serverSeq,
+  tagIds: sql<string[]>`(
+    select coalesce(jsonb_agg(${noteTags.tagId} order by ${noteTags.tagId}), '[]'::jsonb)
+    from ${noteTags} where ${noteTags.noteId} = ${notes.id}
+  )`,
+};
+const noteDetail = {
+  ...noteSummary,
+  body: notes.body,
+  bodyText: notes.bodyText,
+};
+
+function matchTag(db: Db, tag: string) {
+  return exists(
+    db
+      .select({ tagId: noteTags.tagId })
+      .from(noteTags)
+      .where(and(eq(noteTags.noteId, notes.id), eq(noteTags.tagId, tag))),
+  );
+}
+
+const sortBy = {
+  edited: desc(notes.editedAt),
+  created: desc(notes.createdAt),
+  title: notes.title,
+};
+const tsQuery = (text: string) =>
+  sql`websearch_to_tsquery('simple'::regconfig, ${text})`;
+const matchText = (query: SQL) => sql`${notes.searchVector} @@ ${query}`;
+
+async function listNotes(db: Db, input: NoteList, filter?: SmartFilter) {
+  const { sectionId, folderId, tagId, pinned, deleted, sort, limit, offset } =
+    input;
+  const where: (SQL | undefined)[] = [
+    deleted ? isNotNull(notes.deletedAt) : isNull(notes.deletedAt),
+  ];
+  if (sectionId !== undefined)
+    where.push(
+      sectionId === null
+        ? isNull(folders.sectionId)
+        : eq(folders.sectionId, sectionId),
+    );
+  if (folderId !== undefined)
+    where.push(
+      folderId === null ? isNull(notes.folderId) : eq(notes.folderId, folderId),
+    );
+  if (tagId) where.push(matchTag(db, tagId));
+  if (pinned !== undefined) where.push(eq(notes.pinned, pinned));
+  if (filter?.pinned !== undefined) where.push(eq(notes.pinned, filter.pinned));
+  for (const tag of new Set(filter?.tags)) where.push(matchTag(db, tag));
+  if (filter?.text) where.push(matchText(tsQuery(filter.text)));
+  if (filter?.created?.from)
+    where.push(gte(notes.createdAt, new Date(filter.created.from)));
+  if (filter?.created?.to)
+    where.push(lte(notes.createdAt, new Date(filter.created.to)));
+  if (filter?.edited?.from)
+    where.push(gte(notes.editedAt, new Date(filter.edited.from)));
+  if (filter?.edited?.to)
+    where.push(lte(notes.editedAt, new Date(filter.edited.to)));
+  return (
+    await db
+      .select(noteSummary)
+      .from(notes)
+      .leftJoin(folders, eq(notes.folderId, folders.id))
+      .where(and(...where))
+      .orderBy(sortBy[sort], notes.id)
+      .limit(limit)
+      .offset(offset)
+  ).map(synced);
+}
+
+async function recordSave(
+  tx: Tx,
+  noteId: string,
+  body: NoteBody,
+  links: string[],
+  now: Date,
+) {
+  await tx.delete(noteLinks).where(eq(noteLinks.fromNoteId, noteId));
+  const targets = links.filter((target) => target !== noteId);
+  if (targets.length) {
+    await tx
+      .insert(noteLinks)
+      .values(
+        targets.map((target) => ({ fromNoteId: noteId, toNoteId: target })),
+      );
+  }
+  const byRecent = [desc(noteRevisions.createdAt), desc(noteRevisions.id)];
+  const revisions = tx
+    .select({ id: noteRevisions.id })
+    .from(noteRevisions)
+    .where(eq(noteRevisions.noteId, noteId))
+    .orderBy(...byRecent);
+  const [last] = await tx
+    .select({ id: noteRevisions.id, createdAt: noteRevisions.createdAt })
+    .from(noteRevisions)
+    .where(eq(noteRevisions.noteId, noteId))
+    .orderBy(...byRecent)
+    .limit(1);
+  if (last && now.getTime() - last.createdAt.getTime() < burstMs) {
+    await tx
+      .update(noteRevisions)
+      .set({ body })
+      .where(eq(noteRevisions.id, last.id));
+  } else {
+    await tx.insert(noteRevisions).values({ noteId, body, createdAt: now });
+    await tx
+      .delete(noteRevisions)
+      .where(sql`${noteRevisions.id} in (${revisions.offset(revisionLimit)})`);
+  }
+}
+
+async function readNote(db: Db | Tx, id: string) {
+  return synced(
+    first(
+      await db.select(noteDetail).from(notes).where(eq(notes.id, id)),
+      'Note',
+    ),
+  );
+}
+
+export function noteRoutes(app: FastifyInstance, db: Db) {
+  app.get('/notes', async (request) =>
+    listNotes(db, parse(noteList, request.query)),
+  );
+  app.get('/notes/:id', async (request) =>
+    readNote(db, parse(idParams, request.params).id),
+  );
+  app.post('/notes', async (request, reply) => {
+    const { id, editedAt, body, folderId, pinned } = parse(
+      noteCreate,
+      request.body,
+    );
+    const { links, ...derived } = derive(body);
+    const result = await write(db, async (tx) => {
+      if (
+        (
+          await tx
+            .select({ id: purgedNotes.id })
+            .from(purgedNotes)
+            .where(eq(purgedNotes.id, id))
+        ).length
+      ) {
+        throw new HttpError(409, 'Note ID was permanently deleted');
+      }
+      await requireFolder(tx, folderId ?? null);
+      const now = new Date();
+      await tx.insert(notes).values({
+        id,
+        body,
+        folderId,
+        pinned,
+        editedAt: clampEditTime(editedAt, now),
+        ...derived,
+      });
+      await recordSave(tx, id, body, links, now);
+      return readNote(tx, id);
+    });
+    return reply.code(201).send(result);
+  });
+  app.patch('/notes/:id', async (request) => {
+    const { id } = parse(idParams, request.params);
+    const input = parse(noteUpdate, request.body);
+    return write(db, async (tx) => {
+      const current = first(
+        await tx.select(noteDetail).from(notes).where(liveNote(id)),
+        'Note',
+      );
+      const now = new Date();
+      const body = input.body ?? current.body;
+      const { links, ...derived } = derive(body);
+      const incomingTime = input.editedAt
+        ? clampEditTime(input.editedAt, now)
+        : current.editedAt;
+      const changed = derived.bodyHash !== current.bodyHash;
+      if (
+        changed &&
+        (incomingTime < current.editedAt ||
+          (incomingTime.getTime() === current.editedAt.getTime() &&
+            derived.bodyHash < current.bodyHash))
+      ) {
+        return synced(current);
+      }
+      const folderId =
+        input.folderId === undefined ? current.folderId : input.folderId;
+      const pinned = input.pinned ?? current.pinned;
+      if (
+        !changed &&
+        folderId === current.folderId &&
+        pinned === current.pinned
+      )
+        return synced(current);
+      await requireFolder(tx, folderId);
+      await tx
+        .update(notes)
+        .set({
+          body,
+          ...derived,
+          folderId,
+          pinned,
+          editedAt: changed ? incomingTime : current.editedAt,
+        })
+        .where(eq(notes.id, id));
+      await recordSave(tx, id, body, links, now);
+      return readNote(tx, id);
+    });
+  });
+  app.delete('/notes/:id', async (request, reply) => {
+    const { id } = parse(idParams, request.params);
+    await write(db, async (tx) => {
+      const note = first(
+        await tx
+          .select({ deletedAt: notes.deletedAt })
+          .from(notes)
+          .where(eq(notes.id, id)),
+        'Note',
+      );
+      if (!note.deletedAt)
+        await tx
+          .update(notes)
+          .set({ deletedAt: new Date() })
+          .where(eq(notes.id, id));
+    });
+    return reply.code(204).send();
+  });
+  app.post('/notes/:id/restore', async (request) => {
+    const { id } = parse(idParams, request.params);
+    return write(db, async (tx) => {
+      const note = first(
+        await tx
+          .select({ deletedAt: notes.deletedAt })
+          .from(notes)
+          .where(eq(notes.id, id)),
+        'Note',
+      );
+      if (note.deletedAt)
+        await tx.update(notes).set({ deletedAt: null }).where(eq(notes.id, id));
+      return readNote(tx, id);
+    });
+  });
+  app.get('/notes/:id/backlinks', async (request) => {
+    const { id } = parse(idParams, request.params);
+    const { limit, offset } = parse(page, request.query);
+    first(
+      await db.select({ id: notes.id }).from(notes).where(liveNote(id)),
+      'Note',
+    );
+    return (
+      await db
+        .select(noteSummary)
+        .from(notes)
+        .innerJoin(noteLinks, eq(noteLinks.fromNoteId, notes.id))
+        .where(and(eq(noteLinks.toNoteId, id), isNull(notes.deletedAt)))
+        .orderBy(desc(notes.editedAt), notes.id)
+        .limit(limit)
+        .offset(offset)
+    ).map(synced);
+  });
+  app.get('/search', async (request) => {
+    const { q, limit, offset } = parse(searchQuery, request.query);
+    const query = tsQuery(q);
+    const rank = sql<number>`ts_rank_cd(${notes.searchVector}, ${query})`;
+    const snippet = sql<string>`ts_headline('simple'::regconfig, ${notes.bodyText}, ${query},
+      'StartSel=[[, StopSel=]], MinWords=8, MaxWords=24, MaxFragments=2')`;
+    return (
+      await db
+        .select({ ...noteSummary, rank, snippet })
+        .from(notes)
+        .where(and(isNull(notes.deletedAt), matchText(query)))
+        .orderBy(desc(rank), desc(notes.editedAt), notes.id)
+        .limit(limit)
+        .offset(offset)
+    ).map(synced);
+  });
+  app.get('/smart-folders/:id/notes', async (request) => {
+    const { id } = parse(idParams, request.params);
+    const paging = parse(page, request.query);
+    const folder = first(
+      await db
+        .select()
+        .from(smartFolders)
+        .where(and(eq(smartFolders.id, id), isNull(smartFolders.deletedAt))),
+      'Smart folder',
+    );
+    return listNotes(
+      db,
+      { ...paging, sort: 'edited', deleted: false },
+      folder.filter,
+    );
+  });
+}

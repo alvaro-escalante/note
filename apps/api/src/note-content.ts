@@ -1,0 +1,65 @@
+import { createHash } from 'node:crypto';
+import { id, type Json, type NoteBody, type TipTapNode } from '@notex/shared';
+
+function canonical(value: Json): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+  if (value !== null && typeof value === 'object') {
+    return `{${Object.keys(value)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${canonical(value[key]!)}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+export function derive(body: NoteBody) {
+  const links = new Set<string>();
+  const link = (target: unknown) => {
+    const parsed = id.safeParse(target);
+    if (parsed.success) links.add(parsed.data);
+  };
+  const href = (value: unknown) => {
+    if (typeof value === 'string' && value.startsWith('notex://note/')) {
+      link(value.slice('notex://note/'.length));
+    }
+  };
+  function render(node: TipTapNode): string {
+    if (node.type === 'noteLink') link(node.attrs?.noteId);
+    for (const mark of node.marks ?? []) {
+      if (mark.type === 'link') href(mark.attrs?.href);
+      if (mark.type === 'noteLink') link(mark.attrs?.noteId);
+    }
+    if (node.type === 'text') return node.text ?? '';
+    if (node.type === 'hardBreak') return '\n';
+    const children = (node.content ?? []).map(render);
+    if (
+      children.length === 0 &&
+      node.type === 'noteLink' &&
+      typeof node.attrs?.label === 'string'
+    ) {
+      return node.attrs.label;
+    }
+    const separator = [
+      'paragraph',
+      'heading',
+      'codeBlock',
+      'noteLink',
+    ].includes(node.type)
+      ? ''
+      : node.type === 'tableRow'
+        ? '\t'
+        : '\n';
+    return children.join(separator);
+  }
+  const bodyText = render(body).replace(/\r\n?/g, '\n');
+  return {
+    bodyText,
+    title: (bodyText.split('\n', 1)[0] ?? '').trim(),
+    bodyHash: createHash('sha256').update(canonical(body)).digest('hex'),
+    links: [...links],
+  };
+}
+
+export function clampEditTime(editedAt: string, now: Date) {
+  return new Date(Math.min(Date.parse(editedAt), now.getTime()));
+}

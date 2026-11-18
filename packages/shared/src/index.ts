@@ -2,7 +2,12 @@ import { z } from 'zod';
 
 export const id = z.uuid().transform((value) => value.toLowerCase());
 export const idParams = z.strictObject({ id });
-export const instant = z.iso.datetime({ offset: true });
+export const instant = z.iso
+  .datetime({ offset: true })
+  .refine(
+    (value) => Number.isFinite(Date.parse(value)),
+    'Expected a valid ISO timestamp',
+  );
 export const login = z.strictObject({
   email: z
     .email()
