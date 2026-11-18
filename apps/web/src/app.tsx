@@ -1,0 +1,781 @@
+import { id as uuid } from '@notex/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Navigate,
+  Route,
+  Routes,
+  useNavigate,
+  useParams,
+} from 'react-router-dom';
+import { useRepository } from './data/context.js';
+import {
+  ApiError,
+  type Folder,
+  type Note,
+  type NoteFilters,
+  type NoteSort,
+  type NoteSummary,
+  type Tag,
+} from './data/repository.js';
+import { Drafts } from './editor/drafts.js';
+import { emptyBody, NoteEditor } from './editor/note-editor.js';
+import { usePanes } from './panes.js';
+import { Sidebar, type Scope } from './sidebar.js';
+import { Snippet } from './snippet.js';
+
+const errorText = (error: unknown) =>
+  error instanceof Error ? error.message : 'Something went wrong.';
+const unauthorized = (error: unknown) =>
+  error instanceof ApiError && error.status === 401;
+const notePath = (id: string) => `/app/note/${id}`;
+const title = (note: NoteSummary) => note.title || 'Untitled note';
+
+export function App() {
+  const repo = useRepository();
+  const client = useQueryClient();
+  const session = useQuery({
+    queryKey: ['session'],
+    queryFn: repo.me,
+    staleTime: Infinity,
+    retry: (count, error) => !unauthorized(error) && count < 2,
+  });
+  if (!session.data && unauthorized(session.error))
+    return (
+      <LoginForm onLogin={(user) => client.setQueryData(['session'], user)} />
+    );
+  if (!session.data && session.isError)
+    return (
+      <main className="login">
+        <p role="alert">{errorText(session.error)}</p>
+        <button onClick={() => void session.refetch()}>Retry</button>
+      </main>
+    );
+  if (!session.data) return <main className="login">Loading notex...</main>;
+  return (
+    <Routes>
+      <Route path="/app/:kind?/:noteId?" element={<Workspace />} />
+      <Route path="*" element={<Navigate to="/app" replace />} />
+    </Routes>
+  );
+}
+
+function LoginForm({
+  onLogin,
+}: {
+  onLogin: (
+    user: Awaited<ReturnType<ReturnType<typeof useRepository>['me']>>,
+  ) => void;
+}) {
+  const repo = useRepository();
+  const login = useMutation({
+    mutationFn: (input: Parameters<typeof repo.login>[0]) => repo.login(input),
+    onSuccess: onLogin,
+  });
+  return (
+    <main className="login">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          login.mutate({
+            email: String(data.get('email')),
+            password: String(data.get('password')),
+          });
+        }}
+      >
+        <h1>notex</h1>
+        <label>
+          Email{' '}
+          <input required name="email" type="email" autoComplete="username" />
+        </label>
+        <label>
+          Password{' '}
+          <input
+            required
+            name="password"
+            type="password"
+            autoComplete="current-password"
+          />
+        </label>
+        <button disabled={login.isPending}>Sign in</button>
+        {login.isError && <p role="alert">{errorText(login.error)}</p>}
+      </form>
+    </main>
+  );
+}
+
+function filters(scope: Scope): NoteFilters {
+  switch (scope.kind) {
+    case 'pinned':
+      return { pinned: true };
+    case 'trash':
+      return { deleted: true };
+    case 'unsectioned':
+      return { sectionId: null };
+    case 'section':
+      return { sectionId: scope.id };
+    case 'folder':
+      return { folderId: scope.id };
+    case 'tag':
+      return { tagId: scope.id };
+    default:
+      return {};
+  }
+}
+
+const sorts: Record<NoteSort, (a: NoteSummary, b: NoteSummary) => number> = {
+  edited: (a, b) => Date.parse(b.editedAt) - Date.parse(a.editedAt),
+  created: (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+  title: (a, b) => title(a).localeCompare(title(b)),
+};
+
+function Workspace() {
+  const { noteId: rawId, kind } = useParams();
+  const noteId = kind === 'note' ? uuid.safeParse(rawId).data : undefined;
+  const navigate = useNavigate();
+  const repo = useRepository();
+  const client = useQueryClient();
+  const panes = usePanes();
+  const [scope, setScope] = useState<Scope>({ kind: 'all' });
+  const [sort, setSort] = useState<NoteSort>('edited');
+  const [search, setSearch] = useState('');
+  const [searchPage, setSearchPage] = useState(0);
+  const [menu, setMenu] = useState<string>();
+  const [actionError, setActionError] = useState('');
+  const searchInput = useRef<HTMLInputElement>(null);
+  const updateLists = useCallback(() => {
+    for (const key of ['notes', 'search', 'backlinks', 'link-picker'])
+      void client.invalidateQueries({ queryKey: [key] });
+  }, [client]);
+  const [drafts] = useState(
+    () =>
+      new Drafts(repo, (note) => {
+        client.setQueryData<Note>(['note', note.id], (cached) =>
+          !cached || BigInt(note.serverSeq) >= BigInt(cached.serverSeq)
+            ? note
+            : cached,
+        );
+        updateLists();
+      }),
+  );
+  useEffect(() => {
+    if (noteId) usePanes.getState().show('editor');
+  }, [noteId]);
+  useEffect(() => {
+    const leave = (event: BeforeUnloadEvent) => {
+      if (drafts.hasPending()) {
+        event.preventDefault();
+        event.returnValue = true;
+      }
+    };
+    window.addEventListener('beforeunload', leave);
+    window.addEventListener('online', drafts.retry);
+    return () => {
+      window.removeEventListener('beforeunload', leave);
+      window.removeEventListener('online', drafts.retry);
+    };
+  }, [drafts]);
+  const q = search.trim();
+  const sections = useQuery({ queryKey: ['sections'], queryFn: repo.sections });
+  const folders = useQuery({ queryKey: ['folders'], queryFn: repo.folders });
+  const tags = useQuery({ queryKey: ['tags'], queryFn: repo.tags });
+  const smart = useQuery({
+    queryKey: ['smart-folders'],
+    queryFn: repo.smartFolders,
+  });
+  const settings = useQuery({ queryKey: ['settings'], queryFn: repo.settings });
+  const notes = useQuery({
+    queryKey: ['notes', scope, sort],
+    enabled: !q,
+    queryFn: () =>
+      scope.kind === 'smart'
+        ? repo.smartNotes(scope.id)
+        : repo.notes({ ...filters(scope), sort }),
+  });
+  const hits = useQuery({
+    queryKey: ['search', q, searchPage],
+    enabled: !!q,
+    queryFn: () => repo.search(q, searchPage * 50),
+  });
+  const selected = useQuery({
+    queryKey: ['note', noteId],
+    enabled: !!noteId,
+    queryFn: () => repo.note(noteId!),
+  });
+  const backlinks = useQuery({
+    queryKey: ['backlinks', noteId],
+    enabled: !!noteId && !!selected.data && !selected.data.deletedAt,
+    queryFn: () => repo.backlinks(noteId!),
+  });
+  const openNote = useCallback(
+    (id: string) => {
+      navigate(notePath(id));
+      usePanes.getState().show('editor');
+    },
+    [navigate],
+  );
+  const selectScope = (next: Scope) => {
+    setScope(next);
+    setSearch('');
+    setSearchPage(0);
+    setMenu(undefined);
+    navigate('/app');
+    panes.show('list');
+  };
+  const structuralChange = () => {
+    for (const key of ['sections', 'folders', 'tags', 'smart-folders', 'note'])
+      void client.invalidateQueries({ queryKey: [key] });
+    updateLists();
+  };
+  const actions = useMutation({
+    mutationFn: (operation: () => Promise<unknown>) => operation(),
+    onError: (error) => {
+      setActionError(errorText(error));
+      if (unauthorized(error)) setExpired(true);
+    },
+  });
+  const run = (operation: () => Promise<unknown>) => {
+    setActionError('');
+    actions.mutate(operation);
+  };
+  const [expired, setExpired] = useState(false);
+  const needsLogin =
+    expired ||
+    [
+      sections.error,
+      folders.error,
+      tags.error,
+      smart.error,
+      settings.error,
+      notes.error,
+      hits.error,
+      selected.error,
+      backlinks.error,
+    ].some(unauthorized);
+  const create = useMutation({
+    mutationFn: repo.createNote,
+    onSuccess: (note) => {
+      client.setQueryData(['note', note.id], note);
+      if (
+        q ||
+        !['all', 'folder', 'unsectioned', 'section', 'pinned'].includes(
+          scope.kind,
+        )
+      ) {
+        setSearch('');
+        setScope({ kind: 'all' });
+      }
+      if (scope.kind === 'section' && !note.folderId) setScope({ kind: 'all' });
+      updateLists();
+      openNote(note.id);
+    },
+    onError: (error) => {
+      setActionError(errorText(error));
+      if (unauthorized(error)) setExpired(true);
+    },
+  });
+  const newNote = () => {
+    if (create.isPending || needsLogin) return;
+    setActionError('');
+    create.mutate({
+      id: crypto.randomUUID(),
+      body: emptyBody,
+      editedAt: new Date().toISOString(),
+      folderId:
+        scope.kind === 'folder'
+          ? scope.id
+          : scope.kind === 'section'
+            ? folders.data?.find((folder) => folder.sectionId === scope.id)?.id
+            : null,
+      pinned: scope.kind === 'pinned',
+    });
+  };
+  const newNoteRef = useRef(newNote);
+  newNoteRef.current = newNote;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (
+        (!event.metaKey && !event.ctrlKey) ||
+        event.altKey ||
+        event.isComposing ||
+        event.repeat
+      )
+        return;
+      const state = usePanes.getState();
+      if (event.shiftKey && event.code === 'KeyN') {
+        event.preventDefault();
+        newNoteRef.current();
+      }
+      if (!event.shiftKey && event.code === 'KeyK') {
+        event.preventDefault();
+        if (!state.list) state.toggle('list');
+        state.show('list');
+        requestAnimationFrame(() => searchInput.current?.focus());
+      }
+      if (event.shiftKey && event.code === 'KeyB') {
+        event.preventDefault();
+        state.toggle('sidebar');
+        state.show('sidebar');
+      }
+      if (event.shiftKey && event.code === 'KeyL') {
+        event.preventDefault();
+        state.toggle('list');
+        state.show('list');
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  const mutateNote = (note: NoteSummary, operation: () => Promise<unknown>) =>
+    run(async () => {
+      await drafts.flush(note.id);
+      if (drafts.get(note.id).pending)
+        throw new Error('Save the pending edit before changing this note.');
+      await operation();
+      void client.invalidateQueries({ queryKey: ['note', note.id] });
+      updateLists();
+    });
+  const noteActions = (note: NoteSummary) => (
+    <NoteActions
+      note={note}
+      folders={folders.data ?? []}
+      disabled={actions.isPending}
+      pin={() =>
+        mutateNote(note, () =>
+          repo.updateNote(note.id, { pinned: !note.pinned }),
+        )
+      }
+      move={(folderId) =>
+        mutateNote(note, () => repo.updateNote(note.id, { folderId }))
+      }
+      remove={() =>
+        mutateNote(note, () =>
+          note.deletedAt ? repo.restoreNote(note.id) : repo.deleteNote(note.id),
+        )
+      }
+    />
+  );
+  const rows = q
+    ? (hits.data ?? [])
+    : [...(notes.data ?? [])].sort(
+        (a, b) => Number(b.pinned) - Number(a.pinned) || sorts[sort](a, b),
+      );
+  const listError = q ? hits.error : notes.error;
+  const taxonomyError =
+    sections.error ??
+    folders.error ??
+    tags.error ??
+    smart.error ??
+    settings.error;
+  const activeNote = selected.data;
+
+  return (
+    <div className="workspace">
+      <header className="app-bar">
+        <strong>notex</strong>
+        <button
+          className="desktop-toggle"
+          aria-pressed={panes.sidebar}
+          onClick={() => panes.toggle('sidebar')}
+        >
+          Sidebar
+        </button>
+        <button
+          className="desktop-toggle"
+          aria-pressed={panes.list}
+          onClick={() => panes.toggle('list')}
+        >
+          Note list
+        </button>
+        <button
+          className="mobile-back"
+          onClick={() =>
+            panes.show(panes.mobile === 'editor' ? 'list' : 'sidebar')
+          }
+          hidden={panes.mobile === 'sidebar'}
+        >
+          {panes.mobile === 'editor' ? 'Back to notes' : 'Back to folders'}
+        </button>
+        <button onClick={newNote} disabled={create.isPending || needsLogin}>
+          New note
+        </button>
+        <label className="task-setting">
+          <input
+            type="checkbox"
+            checked={settings.data?.data.moveCheckedItems === true}
+            disabled={!settings.data || actions.isPending}
+            onChange={(event) => {
+              const checked = event.target.checked;
+              run(async () => {
+                client.setQueryData(
+                  ['settings'],
+                  await repo.updateSettings({
+                    ...settings.data?.data,
+                    moveCheckedItems: checked,
+                  }),
+                );
+              });
+            }}
+          />{' '}
+          Move checked items down
+        </label>
+        <button
+          className="sign-out"
+          disabled={actions.isPending || needsLogin}
+          onClick={() =>
+            run(async () => {
+              if (drafts.hasPending())
+                throw new Error(
+                  'Wait for your edits to save before signing out.',
+                );
+              await repo.logout();
+              client.removeQueries({
+                predicate: (query) => query.queryKey[0] !== 'session',
+              });
+              await client.resetQueries({ queryKey: ['session'], exact: true });
+              navigate('/app', { replace: true });
+            })
+          }
+        >
+          Sign out
+        </button>
+      </header>
+      {needsLogin && (
+        <div className="notice">
+          <p>Sign in again to continue. Unsaved edits are still in this tab.</p>
+          <LoginForm
+            onLogin={() => {
+              setExpired(false);
+              setActionError('');
+              void client.invalidateQueries();
+              drafts.retry();
+            }}
+          />
+        </div>
+      )}
+      {actionError && (
+        <div role="alert" className="notice">
+          {actionError}{' '}
+          <button onClick={() => setActionError('')}>Dismiss</button>
+        </div>
+      )}
+      {taxonomyError && (
+        <div role="alert" className="notice">
+          {errorText(taxonomyError)}
+        </div>
+      )}
+      <div className="panes" data-mobile={panes.mobile}>
+        <aside
+          className="pane sidebar"
+          data-hidden={!panes.sidebar}
+          aria-label="Folders and views"
+        >
+          <Sidebar
+            scope={scope}
+            select={selectScope}
+            sections={sections.data ?? []}
+            folders={folders.data ?? []}
+            tags={tags.data ?? []}
+            smartFolders={smart.data ?? []}
+            collapsed={panes.collapsed}
+            toggleSection={panes.toggleSection}
+            changed={structuralChange}
+          />
+        </aside>
+        <section
+          className="pane note-list"
+          data-hidden={!panes.list}
+          aria-label="Notes"
+        >
+          <div className="list-tools">
+            <input
+              ref={searchInput}
+              aria-label="Search notes"
+              type="search"
+              maxLength={500}
+              placeholder="Search notes"
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setSearchPage(0);
+              }}
+            />
+            <label>
+              Sort{' '}
+              <select
+                value={sort}
+                disabled={!!q}
+                onChange={(event) => setSort(event.target.value as NoteSort)}
+              >
+                <option value="edited">Edited</option>
+                <option value="created">Created</option>
+                <option value="title">Title</option>
+              </select>
+            </label>
+          </div>
+          {listError ? (
+            <p role="alert">{errorText(listError)}</p>
+          ) : (q ? hits.isPending : notes.isPending) ? (
+            <p>Loading notes...</p>
+          ) : (
+            rows.length === 0 && (
+              <p>{q ? 'No matching notes.' : 'No notes here.'}</p>
+            )
+          )}
+          <ul className="note-rows">
+            {rows.map((note) => (
+              <li
+                key={note.id}
+                aria-current={note.id === noteId}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  setMenu(note.id);
+                }}
+              >
+                <button
+                  type="button"
+                  className="note-row"
+                  onClick={() => openNote(note.id)}
+                >
+                  <strong>
+                    {note.pinned && <span aria-label="Pinned">📌 </span>}
+                    {title(note)}
+                  </strong>
+                  <span>
+                    {'snippet' in note && typeof note.snippet === 'string' ? (
+                      <Snippet text={note.snippet} />
+                    ) : (
+                      note.preview || 'No additional text'
+                    )}
+                  </span>
+                  <time dateTime={note.editedAt}>
+                    {new Date(note.editedAt).toLocaleDateString()}
+                  </time>
+                </button>
+                <button
+                  aria-label={`Actions for ${title(note)}`}
+                  aria-expanded={menu === note.id}
+                  onClick={() =>
+                    setMenu(menu === note.id ? undefined : note.id)
+                  }
+                >
+                  ...
+                </button>
+                {menu === note.id && (
+                  <div className="row-actions">{noteActions(note)}</div>
+                )}
+              </li>
+            ))}
+          </ul>
+          {q && (searchPage > 0 || rows.length === 50) && (
+            <div className="inline-form">
+              <button
+                disabled={searchPage === 0}
+                onClick={() => setSearchPage(searchPage - 1)}
+              >
+                Previous
+              </button>
+              <button
+                disabled={rows.length < 50}
+                onClick={() => setSearchPage(searchPage + 1)}
+              >
+                Next
+              </button>
+            </div>
+          )}
+        </section>
+        <main className="pane editor-pane" aria-label="Editor">
+          {rawId && !noteId ? (
+            <p role="alert">Invalid note link.</p>
+          ) : selected.isError && !activeNote ? (
+            <p role="alert">{errorText(selected.error)}</p>
+          ) : !activeNote ? (
+            <p className="empty-editor">
+              {noteId ? 'Loading note...' : 'Select or create a note.'}
+            </p>
+          ) : (
+            <article key={activeNote.id}>
+              <div className="note-tools">
+                {noteActions(activeNote)}
+                {!activeNote.deletedAt && (
+                  <NoteTags
+                    note={activeNote}
+                    tags={tags.data ?? []}
+                    disabled={actions.isPending}
+                    change={(id, attached) =>
+                      mutateNote(activeNote, () =>
+                        repo.tagNote(activeNote.id, id, attached),
+                      )
+                    }
+                    add={(name) =>
+                      mutateNote(activeNote, async () => {
+                        const tag = await repo.createTag({
+                          id: crypto.randomUUID(),
+                          name,
+                        });
+                        void client.invalidateQueries({ queryKey: ['tags'] });
+                        await repo.tagNote(activeNote.id, tag.id, true);
+                      })
+                    }
+                  />
+                )}
+              </div>
+              <NoteEditor
+                note={activeNote}
+                drafts={drafts}
+                sortTasks={settings.data?.data.moveCheckedItems === true}
+                openNote={openNote}
+              />
+              <footer className="backlinks">
+                <h2>Backlinks</h2>
+                {backlinks.isError && (
+                  <p role="alert">{errorText(backlinks.error)}</p>
+                )}
+                {!backlinks.isError && !backlinks.data?.length && (
+                  <p>No incoming links.</p>
+                )}
+                {backlinks.data?.map((link) => (
+                  <button key={link.id} onClick={() => openNote(link.id)}>
+                    {title(link)}
+                  </button>
+                ))}
+              </footer>
+            </article>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function folderOptions(folders: Folder[], prefix = ''): React.ReactNode[] {
+  return folders.flatMap((folder) => [
+    <option value={folder.id} key={folder.id}>
+      {prefix}
+      {folder.name}
+    </option>,
+    ...folderOptions(folder.children, `${prefix}  /  `),
+  ]);
+}
+
+function NoteActions({
+  note,
+  folders,
+  disabled,
+  pin,
+  move,
+  remove,
+}: {
+  note: NoteSummary;
+  folders: Folder[];
+  disabled: boolean;
+  pin: () => void;
+  move: (id: string | null) => void;
+  remove: () => void;
+}) {
+  if (note.deletedAt)
+    return (
+      <button disabled={disabled} onClick={remove}>
+        Restore
+      </button>
+    );
+  return (
+    <>
+      <button disabled={disabled} onClick={pin}>
+        {note.pinned ? 'Unpin' : 'Pin'}
+      </button>
+      <select
+        aria-label="Move note to folder"
+        disabled={disabled}
+        value={note.folderId ?? ''}
+        onChange={(event) => move(event.target.value || null)}
+      >
+        <option value="">No folder</option>
+        {folderOptions(folders)}
+      </select>
+      <button disabled={disabled} onClick={remove}>
+        Delete
+      </button>
+    </>
+  );
+}
+
+function NoteTags({
+  note,
+  tags,
+  disabled,
+  change,
+  add,
+}: {
+  note: NoteSummary;
+  tags: Tag[];
+  disabled: boolean;
+  change: (id: string, attached: boolean) => void;
+  add: (name: string) => void;
+}) {
+  const [text, setText] = useState('');
+  const [show, setShow] = useState(false);
+  const matching = tags.filter(
+    (tag) =>
+      !note.tagIds.includes(tag.id) &&
+      tag.name.toLowerCase().includes(text.trim().toLowerCase()),
+  );
+  return (
+    <div className="note-tags">
+      {tags
+        .filter((tag) => note.tagIds.includes(tag.id))
+        .map((tag) => (
+          <button
+            key={tag.id}
+            disabled={disabled}
+            aria-label={`Remove tag ${tag.name}`}
+            onClick={() => change(tag.id, false)}
+          >
+            #{tag.name} ×
+          </button>
+        ))}
+      <button aria-expanded={show} onClick={() => setShow(!show)}>
+        Add tag
+      </button>
+      {show && (
+        <div className="tag-picker">
+          <input
+            aria-label="Find or create tag"
+            value={text}
+            maxLength={200}
+            onChange={(event) => setText(event.target.value)}
+          />
+          {matching.slice(0, 10).map((tag) => (
+            <button
+              disabled={disabled}
+              key={tag.id}
+              onClick={() => {
+                change(tag.id, true);
+                setShow(false);
+                setText('');
+              }}
+            >
+              #{tag.name}
+            </button>
+          ))}
+          {text.trim() &&
+            !tags.some(
+              (tag) => tag.name.toLowerCase() === text.trim().toLowerCase(),
+            ) && (
+              <button
+                disabled={disabled}
+                onClick={() => {
+                  add(text.trim());
+                  setShow(false);
+                  setText('');
+                }}
+              >
+                Create #{text.trim()}
+              </button>
+            )}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,9 +1,9 @@
 # notex
 
-A single-user notes app. Phase 1 provides the PostgreSQL-backed API and shared
-contracts. `apps/web` is a React/Vite placeholder and `apps/desktop` is a package
-placeholder. This phase does not include an editor, offline sync, uploads, or
-an Electron runtime.
+A single-user notes app with a React PWA, a TipTap editor, and CodeMirror syntax
+highlighting. PostgreSQL backs the Fastify API. The desktop package is still a
+placeholder; offline sync, attachments and uploads, Electron, and the Apple
+Notes importer are not implemented.
 
 ## Local development
 
@@ -11,25 +11,42 @@ Use Node 22 (`nvm use`) and Corepack (`corepack enable`), or install the pnpm
 version pinned in `package.json`. Docker Compose is for local PostgreSQL only.
 
 ```sh
-cp .env.example .env
 openssl rand -hex 32  # Use as SESSION_SECRET in .env
-# Set ADMIN_EMAIL and a unique ADMIN_PASSWORD (at least 12 characters) in .env.
+# Create a root .env with DATABASE_URL, SESSION_SECRET, ADMIN_EMAIL and ADMIN_PASSWORD.
+# Compose's local DATABASE_URL is postgresql://notex:notex-local-only@127.0.0.1:5432/notex
 pnpm install
 docker compose up -d
-pnpm dev
-curl http://127.0.0.1:3000/health
+pnpm dev:all
 ```
 
 The API binds to loopback in development. It retries while PostgreSQL starts,
 runs migrations, and only creates the admin if no user exists. Changing the
 bootstrap variables later does not change the account. The API uses the root
-`.env` locally; process variables take precedence. `pnpm dev` starts the API
-only; after it builds the shared package, `pnpm --filter @notex/web dev` can
-serve the separate placeholder. To serve the built web app and API on the same
+`.env` locally; process variables take precedence. Choose a unique admin
+password of at least 12 characters. Visit `http://localhost:5173` for the
+web app; Vite proxies API requests to `http://127.0.0.1:3000`. `pnpm dev`
+starts only the API. To serve the built web app and API on the same
 origin, run `pnpm build`, set `WEB_DIST_DIR=apps/web/dist` in `.env`, then run
 `pnpm dev`. Static assets are public; browser HTML requests for client-side
 routes fall back to `index.html`. Unknown API routes and missing assets still
 return 404.
+
+### Using the web app
+
+- On a desktop, use the Sidebar and Note list buttons to hide either pane.
+  Shortcuts use **Cmd** on macOS and **Ctrl** elsewhere: **Shift+N** for a
+  new note, **K** for search, **Shift+B** for the sidebar, and **Shift+L** for
+  the note list. Pane visibility and collapsed sections stay on the device.
+- Type single backticks for inline code, or a triple-backtick fence (for
+  example, ` ```ts `) followed by Space or Enter for a CodeMirror block.
+  Type `>>` to link another note. Use Cmd/Ctrl-click to follow external links
+  while editing.
+- Saves are debounced and retried. Failed edits remain in memory across note
+  navigation in the same tab, **not** across reloads or tab closes. The PWA
+  caches the app shell only. Install from a production HTTPS origin or a
+  localhost production build in a browser that supports PWA installation.
+- The UI uses `NotesRepository` rather than the REST adapter directly. Phase 3
+  can provide an IndexedDB-backed implementation at the same boundary.
 
 ```sh
 pnpm build
@@ -88,7 +105,8 @@ the credential used for that request.
   Children inherit the parent's section; deleting a section keeps its subtree
   intact and unsectioned. Deleting a folder rehomes its direct children and
   notes to the parent (or no folder if it was a root).
-- Note lists omit the full body and accept `sectionId`, `folderId`, `tagId`,
+- Note lists omit the full body, include a plain-text `preview` of up to 160
+  characters, and accept `sectionId`, `folderId`, `tagId`,
   `pinned=true|false`, `deleted=true|false`, and `sort=edited|created|title`.
   Use the literal `null` for unsectioned or unfiled notes. `deleted=true` lists
   only trash. Note lists, search, backlinks, and smart-folder results accept
