@@ -1,0 +1,27 @@
+{
+  "name": "@notex/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @notex/shared build && tsx watch src/index.ts",
+    "build": "tsc",
+    "test": "pnpm --filter @notex/shared build && vitest run",
+    "db:generate": "drizzle-kit generate"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.0.2",
+    "@fastify/rate-limit": "^10.3.0",
+    "@notex/shared": "workspace:*",
+    "argon2": "^0.44.0",
+    "drizzle-orm": "^0.45.0",
+    "fastify": "^5.6.1",
+    "postgres": "^3.4.7",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "drizzle-kit": "^0.31.6",
+    "tsx": "^4.20.6",
+    "vitest": "^4.0.8"
+  }
+}

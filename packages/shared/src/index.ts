@@ -1,0 +1,128 @@
+import { z } from 'zod';
+
+export const id = z.uuid().transform((value) => value.toLowerCase());
+export const idParams = z.strictObject({ id });
+export const instant = z.iso.datetime({ offset: true });
+export const login = z.strictObject({
+  email: z
+    .email()
+    .max(254)
+    .transform((value) => value.toLowerCase()),
+  password: z.string().min(1).max(1024),
+});
+
+export const rename = z.strictObject({
+  name: z.string().trim().min(1).max(200),
+});
+export const reorder = z.strictObject({
+  position: z.int().min(0).max(2147483647),
+});
+export const sectionCreate = rename.extend({
+  id: id,
+  position: reorder.shape.position.optional(),
+});
+export const folderPlacement = z.strictObject({
+  sectionId: id.nullable().optional(),
+  parentId: id.nullable(),
+});
+export const folderCreate = sectionCreate.extend({
+  ...folderPlacement.partial().shape,
+});
+
+export type Json = z.infer<ReturnType<typeof z.json>>;
+export type TipTapMark = { type: string; attrs?: Record<string, Json> };
+export type TipTapNode = {
+  type: string;
+  attrs?: Record<string, Json>;
+  marks?: TipTapMark[];
+  content?: TipTapNode[];
+  text?: string;
+};
+const attrs = z.record(z.string(), z.json());
+const mark = z.strictObject({
+  type: z.string().min(1),
+  attrs: attrs.optional(),
+});
+const node: z.ZodType<TipTapNode> = z.strictObject({
+  type: z.string().min(1),
+  attrs: attrs.optional(),
+  marks: z.array(mark).optional(),
+  text: z.string().optional(),
+  get content() {
+    return z.array(node).optional();
+  },
+});
+export const noteBody = z.strictObject({
+  type: z.literal('doc'),
+  attrs: attrs.optional(),
+  content: z.array(node).optional(),
+});
+export type NoteBody = z.infer<typeof noteBody>;
+export const noteCreate = z.strictObject({
+  id,
+  folderId: id.nullable().optional(),
+  body: noteBody,
+  editedAt: instant,
+  pinned: z.boolean().optional(),
+});
+export const noteUpdate = noteCreate
+  .omit({ id: true })
+  .partial()
+  .refine(
+    (value) => (value.body === undefined) === (value.editedAt === undefined),
+    'body and editedAt must be provided together',
+  )
+  .refine(
+    (value) => Object.keys(value).length > 0,
+    'Supply at least one change',
+  );
+
+const queryBoolean = z
+  .enum(['true', 'false'])
+  .transform((value) => value === 'true');
+const nullableFilter = z.union([id, z.literal('null').transform(() => null)]);
+export const page = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).max(2147483647).default(0),
+});
+export const noteList = page.extend({
+  sectionId: nullableFilter.optional(),
+  folderId: nullableFilter.optional(),
+  tagId: id.optional(),
+  pinned: queryBoolean.optional(),
+  deleted: queryBoolean.default(false),
+  sort: z.enum(['edited', 'created', 'title']).default('edited'),
+});
+export type NoteList = z.output<typeof noteList>;
+export const tagCreate = rename.extend({ id });
+export const noteTagParams = idParams.extend({ tagId: id });
+export const dateRange = z
+  .strictObject({ from: instant.optional(), to: instant.optional() })
+  .refine(
+    ({ from, to }) => !from || !to || Date.parse(from) <= Date.parse(to),
+    'from must not be later than to',
+  );
+export const smartFilter = z.strictObject({
+  tags: z.array(id).max(50).optional(),
+  pinned: z.boolean().optional(),
+  text: z.string().trim().min(1).max(500).optional(),
+  edited: dateRange.optional(),
+  created: dateRange.optional(),
+});
+export type SmartFilter = z.infer<typeof smartFilter>;
+export const smartFolderCreate = tagCreate.extend({
+  sectionId: id.nullable().optional(),
+  filter: smartFilter,
+});
+export const smartFolderUpdate = smartFolderCreate
+  .omit({ id: true })
+  .partial()
+  .refine(
+    (value) => Object.keys(value).length > 0,
+    'Supply at least one change',
+  );
+export const searchQuery = page.extend({
+  q: z.string().trim().min(1).max(500),
+});
+export const settingsUpdate = z.strictObject({ data: attrs });
+export type SettingsData = z.infer<typeof settingsUpdate>['data'];

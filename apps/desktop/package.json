@@ -1,0 +1,8 @@
+{
+  "name": "@notex/desktop",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@notex/shared": "workspace:*"
+  }
+}
