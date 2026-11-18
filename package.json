@@ -15,6 +15,7 @@
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
     "dev:web": "pnpm --filter @notex/web dev",
+    "dev:offline": "pnpm --filter @notex/web... build && WEB_DIST_DIR=apps/web/dist pnpm dev",
     "dev:all": "pnpm --filter @notex/shared build && pnpm -r --parallel dev"
   },
   "devDependencies": {

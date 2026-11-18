@@ -2,8 +2,8 @@
 
 A single-user notes app with a React PWA, a TipTap editor, and CodeMirror syntax
 highlighting. PostgreSQL backs the Fastify API. The desktop package is still a
-placeholder; offline sync, attachments and uploads, Electron, and the Apple
-Notes importer are not implemented.
+placeholder. The web app supports offline editing and resumable attachments.
+Electron and the Apple Notes importer are not implemented.
 
 ## Local development
 
@@ -41,12 +41,21 @@ return 404.
   example, ` ```ts `) followed by Space or Enter for a CodeMirror block.
   Type `>>` to link another note. Use Cmd/Ctrl-click to follow external links
   while editing.
-- Saves are debounced and retried. Failed edits remain in memory across note
-  navigation in the same tab, **not** across reloads or tab closes. The PWA
-  caches the app shell only. Install from a production HTTPS origin or a
-  localhost production build in a browser that supports PWA installation.
-- The UI uses `NotesRepository` rather than the REST adapter directly. Phase 3
-  can provide an IndexedDB-backed implementation at the same boundary.
+- Sign in online once on each browser. Notes and edits are stored in that
+  browser's IndexedDB database, including pending edits and files. Sync runs
+  automatically while the app is open and can also be started from the sync bar.
+  Signing out retains the account's local data but hides it until the next
+  sign-in; sign-in expiry pauses sync, not local editing. Do not clear browser
+  site data while you have pending changes. Browser storage quotas and eviction
+  still apply even though notex requests persistent storage.
+- To test an **offline reload**, use `pnpm dev:offline` with PostgreSQL running,
+  visit `http://127.0.0.1:3000`, and wait for the service worker and first sync.
+  Vite's normal hot-reload server is not an offline app shell. In production the
+  service worker precaches the built shell, not authenticated API responses.
+- Drop files onto the editor, paste images, or use the attachment picker.
+  Pending uploads remain on the device until sent. Pause, resume, cancel, and
+  retry from the attachment card. The Attachments view links files back to notes.
+  Downloads are on demand; only small image previews have an offline cache.
 
 ```sh
 pnpm build
@@ -66,8 +75,8 @@ with a `CREATEDB` role and a maintenance database (typically `postgres`).
 | `SESSION_SECRET`    | Yes        | At least 32 characters. Generate with `openssl rand -hex 32`; rotating it invalidates existing cookies.                                                                     |
 | `ADMIN_EMAIL`       | First boot | Email for the only account; normalized to lowercase.                                                                                                                        |
 | `ADMIN_PASSWORD`    | First boot | Password of 12–1024 characters; stored as an Argon2id hash.                                                                                                                 |
-| `ATTACHMENTS_DIR`   | No         | `/data/attachments`. Reserved for filesystem storage in Phase 3.                                                                                                            |
-| `MAX_UPLOAD_BYTES`  | No         | `524288000` (500 MiB). Reserved for Phase 3 uploads; Phase 1 JSON requests have a separate 5 MiB limit.                                                                     |
+| `ATTACHMENTS_DIR`   | No         | `.notex-attachments` in local development; `/data/attachments` in production. Holds completed content and in-progress uploads.                                              |
+| `MAX_UPLOAD_BYTES`  | No         | `524288000` (500 MiB). Maximum file size; JSON requests have a separate 5 MiB limit.                                                                                        |
 | `PORT`              | No         | `3000`. If overridden, update the proxy's upstream port.                                                                                                                    |
 | `WEB_DIST_DIR`      | No         | Built web directory containing `index.html`. Absolute or relative to the repo root. Unset or empty disables web serving. The Docker image defaults to `/app/apps/web/dist`. |
 | `NODE_ENV`          | No         | The image sets `production`, enabling secure cookies and binding to all container interfaces. Keep it set in production.                                                    |
@@ -99,6 +108,8 @@ the credential used for that request.
 | Smart folders | `GET`/`POST /smart-folders`; `GET`/`PATCH`/`DELETE /smart-folders/:id`; `GET /smart-folders/:id/notes`        |
 | Search        | `GET /search?q=...`                                                                                           |
 | Settings      | `GET`/`PUT /settings`, with `{ "data": { ... } }` for replacement                                             |
+| Sync          | `GET /sync/pull?since=<cursor>&limit=<count>`; `POST /sync/push` with `{ "operations": [...] }`               |
+| Attachments   | tus at `/uploads`; authenticated `GET /attachments/config` and `GET`/`HEAD /attachments/:id`                  |
 
 - Clients supply UUIDs for creates. Reorder sets a record's integer `position`
   (ties sort by UUID). Folder moves take `parentId` and optional `sectionId`.
@@ -125,17 +136,25 @@ the credential used for that request.
 - A `noteLink` node or mark uses `attrs.noteId`; ordinary `link` marks can
   use `notex://note/<uuid>`. Links may target notes not yet present. Only
   active notes appear in backlinks. Trash is purged after 30 days by
-  maintenance running at startup and hourly. Phase 3 must add coordinated
-  cleanup before purging notes with attachment metadata; Phase 1 has no writer
-  for those rows.
+  maintenance running at startup and hourly. Purging retires the note's
+  attachments; content shared by another attachment is retained.
 
 Versions and a shared `serverSeq` advance transactionally on synced writes.
 `serverSeq` is a decimal string in JSON. Writers take a transaction-level lock
 before allocating sequence values so commits cannot overtake lower visible
-cursors; gaps are normal. A future pull can merge rows by `server_seq`, include
-current tag membership when a note changes, derive links from note bodies,
-and read `purged_notes` tombstones for permanent deletes. Device-local pane
-and section UI state does not belong in synced settings.
+cursors; gaps are normal. Pull returns `{ changes, nextCursor, hasMore }` with
+full changed notes and their current tag membership, attachment metadata, and
+purge tombstones. Start from `"0"` and persist each applied page with its cursor.
+Push accepts at most 100 operations and keeps operation IDs for safe retries.
+Use the same ID only when replaying the same operation. Device-local pane and
+section UI state does not belong in synced settings.
+
+Uploads use tus 1.0 and 8 MiB browser chunks. `Upload-Metadata` carries the
+client-generated `attachmentId`, `noteId`, filename, and media type. The API
+hashes completed files, deduplicates bytes by SHA-256, and expires incomplete
+uploads after 24 hours of inactivity. Attachment downloads support byte ranges.
+Validated raster images and PDFs can be viewed inline; SVG, HTML, and other
+files download as attachments.
 
 ## Coolify deploy checklist
 
@@ -158,6 +177,13 @@ and section UI state does not belong in synced settings.
       Do not publish the container port directly. Production trusts exactly the
       immediate proxy hop for login rate limiting, so ensure it sets/appends the
       real client address in `X-Forwarded-For`.
+- [ ] Allow `POST`, `HEAD`, `PATCH`, `DELETE`, and `OPTIONS` on `/uploads` and
+      preserve tus request and response headers. If the proxy imposes a body
+      limit, set it above the 8 MiB chunk size (for example 10 MiB). Disable
+      request buffering for uploads where supported. Allow at least five
+      minutes for upload request/response timeouts on slow connections, and
+      enough time for the final request to hash the completed file. The total
+      per-file limit is set separately by `MAX_UPLOAD_BYTES`.
 - [ ] Enable auto-deploy on pushes to the chosen branch using the GitHub App
       integration or a webhook with a secret.
 - [ ] Schedule nightly `pg_dump` (prefer custom format, `pg_dump -Fc`) and
