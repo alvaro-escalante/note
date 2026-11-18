@@ -120,6 +120,15 @@ label {
 .sign-out {
   margin-left: auto;
 }
+.sync-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.65rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
 .mobile-back {
   display: none;
 }

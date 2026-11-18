@@ -7,6 +7,11 @@ import { useRepository } from '../data/context.js';
 import type { Note, NoteSummary } from '../data/repository.js';
 import { Drafts, sameBody } from './drafts.js';
 import { extensions } from './extensions.js';
+import {
+  AttachmentPicker,
+  attachmentExtension,
+  type AttachmentService,
+} from '../attachments/index.js';
 
 export function insertNoteLink(
   editor: NonNullable<ReturnType<typeof useEditor>>,
@@ -31,11 +36,13 @@ export function NoteEditor({
   drafts,
   sortTasks,
   openNote,
+  attachments,
 }: {
   note: Note;
   drafts: Drafts;
   sortTasks: boolean;
   openNote: (id: string) => void;
+  attachments?: AttachmentService;
 }) {
   const repo = useRepository();
   const draft = useSyncExternalStore(drafts.subscribe, () =>
@@ -48,9 +55,26 @@ export function NoteEditor({
   const [popup, setPopup] = useState<{ from: number; to: number }>();
   const [text, setText] = useState('');
   const [url, setUrl] = useState<string>();
+  const [attachmentError, setAttachmentError] = useState('');
   const anchor = useRef<HTMLInputElement>(null);
   const editor = useEditor({
-    extensions: extensions(() => sorted.current),
+    extensions: [
+      ...extensions(() => sorted.current),
+      attachmentExtension(
+        attachments
+          ? {
+              service: attachments,
+              noteId: note.id,
+              onError: (error) =>
+                setAttachmentError(
+                  error instanceof Error
+                    ? error.message
+                    : 'Attachment could not be added.',
+                ),
+            }
+          : undefined,
+      ),
+    ],
     content: draft.pending?.body ?? note.body,
     editable: !note.deletedAt,
     editorProps: {
@@ -150,6 +174,12 @@ export function NoteEditor({
   );
   return (
     <div className="document-frame">
+      {attachments && !note.deletedAt && <AttachmentPicker editor={editor} />}
+      {attachmentError && (
+        <p className="notice" role="alert">
+          {attachmentError}
+        </p>
+      )}
       {!note.deletedAt && (
         <div className="format-bar" aria-label="Formatting">
           <select

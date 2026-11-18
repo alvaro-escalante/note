@@ -530,10 +530,18 @@ export class LocalRepository implements NotesRepository {
     return (await db.meta.get('cursor'))?.value ?? '0';
   }
 
+  async lastPulledAt(revision?: string) {
+    const { db } = await this.scope(revision);
+    const value = (await db.meta.get('lastPulledAt'))?.value;
+    return value === undefined ? undefined : Number(value);
+  }
+
   async applyPull(response: SyncPullResponse, revision?: string) {
     const data = shared.syncPullResponse.parse(response);
     await this.inSyncTransaction(async ({ db, session }) => {
       const cursor = (await db.meta.get('cursor'))?.value ?? '0';
+      if (!data.hasMore && BigInt(data.nextCursor) >= BigInt(cursor))
+        await db.meta.put({ key: 'lastPulledAt', value: String(Date.now()) });
       if (!newer(data.nextCursor, cursor)) return;
       let last = '0';
       for (const change of data.changes) {
@@ -601,6 +609,7 @@ export class LocalRepository implements NotesRepository {
       applyPush: (response: SyncPushResponse) =>
         this.applyPush(response, revision),
       getCursor: () => this.getCursor(revision),
+      lastPulledAt: () => this.lastPulledAt(revision),
       applyPull: (response: SyncPullResponse) =>
         this.applyPull(response, revision),
       pendingCount: () => this.pendingCount(revision),

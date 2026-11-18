@@ -3,18 +3,22 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from './app.js';
 import { RepositoryProvider } from './data/context.js';
-import { ApiRepository } from './data/repository.js';
+import { LocalRepository } from './data/localRepository.js';
 import './styles.css';
 
 const client = new QueryClient({
-  defaultOptions: { queries: { retry: false, staleTime: 5000 } },
+  defaultOptions: {
+    queries: { retry: false, staleTime: 5000, networkMode: 'always' },
+    mutations: { networkMode: 'always' },
+  },
 });
+const repository = new LocalRepository();
 
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={client}>
-    <RepositoryProvider repository={new ApiRepository()}>
+    <RepositoryProvider repository={repository}>
       <BrowserRouter>
-        <App />
+        <App local={repository} />
       </BrowserRouter>
     </RepositoryProvider>
   </QueryClientProvider>,

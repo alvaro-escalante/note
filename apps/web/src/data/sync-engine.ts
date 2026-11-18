@@ -1,0 +1,209 @@
+import type {
+  SyncOperation,
+  syncPullResponse,
+  syncPushResponse,
+} from '@notex/shared';
+import type { output } from 'zod';
+import { ApiError } from './repository.js';
+
+export type PullPage = output<typeof syncPullResponse>;
+export type PushResult = output<typeof syncPushResponse>;
+export interface SyncStore {
+  getCursor(): Promise<string>;
+  lastPulledAt(): Promise<number | undefined>;
+  takeBatch(limit: number): Promise<SyncOperation[]>;
+  applyPush(result: PushResult): Promise<void>;
+  applyPull(result: PullPage): Promise<void>;
+}
+export interface SyncTransport {
+  pull(since: string, signal: AbortSignal): Promise<PullPage>;
+  push(operations: SyncOperation[], signal: AbortSignal): Promise<PushResult>;
+}
+export type SyncState = {
+  status: 'synced' | 'syncing' | 'offline' | 'error' | 'auth';
+  lastSynced?: number;
+  message?: string;
+  initial: boolean;
+  rows: number;
+};
+export type Lead = (
+  work: (signal: AbortSignal) => Promise<void>,
+  signal: AbortSignal,
+) => Promise<boolean>;
+
+export class SyncEngine {
+  private state: SyncState = { status: 'syncing', initial: true, rows: 0 };
+  private listeners = new Set<() => void>();
+  private timer?: ReturnType<typeof setTimeout>;
+  private active?: AbortController;
+  private enabled = false;
+  private failures = 0;
+  private again = false;
+  private nextRetry = 0;
+
+  constructor(
+    private store: SyncStore,
+    private transport: SyncTransport,
+    private lead: Lead,
+    private uploads?: (signal: AbortSignal) => Promise<void>,
+    private online = () => navigator.onLine,
+    private random = Math.random,
+  ) {}
+
+  getSnapshot = () => this.state;
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+  private publish(change: Partial<SyncState>) {
+    this.state = { ...this.state, ...change };
+    for (const listener of this.listeners) listener();
+  }
+  start() {
+    this.enabled = true;
+    this.wake(0);
+    return () => this.stop();
+  }
+  stop() {
+    this.enabled = false;
+    clearTimeout(this.timer);
+    this.active?.abort();
+  }
+  retry = () => {
+    this.nextRetry = 0;
+    this.failures = 0;
+    if (this.state.status === 'auth')
+      this.publish({ status: 'syncing', message: undefined });
+    this.wake(0);
+  };
+  offline = () => {
+    if (this.state.status === 'auth') return;
+    this.active?.abort();
+    this.publish({ status: 'offline' });
+  };
+  wake = (delay = 750) => {
+    if (!this.enabled || this.state.status === 'auth') return;
+    if (this.active) {
+      this.again = true;
+      return;
+    }
+    this.schedule(Math.max(delay, this.nextRetry - Date.now()));
+  };
+  private schedule(delay: number) {
+    clearTimeout(this.timer);
+    if (this.enabled)
+      this.timer = setTimeout(() => {
+        void this.run();
+      }, delay);
+  }
+  private async run() {
+    if (!this.enabled || this.active || this.state.status === 'auth') return;
+    if (!this.online()) {
+      this.publish({ status: 'offline' });
+      this.schedule(15000);
+      return;
+    }
+    const active = new AbortController();
+    this.active = active;
+    let delay = 30000;
+    try {
+      const led = await this.lead(async (signal) => {
+        signal.throwIfAborted();
+        let cursor = await this.store.getCursor();
+        const lastSynced = await this.store.lastPulledAt();
+        this.publish({
+          status: 'syncing',
+          initial: lastSynced === undefined,
+          lastSynced,
+          message: undefined,
+        });
+        const rejected: string[] = [];
+        for (let batch = 0; batch < 12; batch++) {
+          signal.throwIfAborted();
+          // One operation per request keeps combined bodies below the API JSON envelope limit.
+          const operations = await this.store.takeBatch(1);
+          if (!operations.length) break;
+          const result = await this.transport.push(operations, signal);
+          signal.throwIfAborted();
+          if (
+            result.results.length !== operations.length ||
+            result.results.some(
+              (item, index) => item.opId !== operations[index]?.opId,
+            )
+          ) {
+            throw new Error(
+              'Sync response did not acknowledge the submitted operation.',
+            );
+          }
+          await this.store.applyPush(result);
+          for (const item of result.results)
+            if (item.status === 'rejected' && item.message)
+              rejected.push(item.message);
+          if (batch === 11) this.again = true;
+        }
+        let more = true;
+        while (more) {
+          signal.throwIfAborted();
+          const page = await this.transport.pull(cursor, signal);
+          signal.throwIfAborted();
+          if (
+            BigInt(page.nextCursor) < BigInt(cursor) ||
+            (page.hasMore && BigInt(page.nextCursor) <= BigInt(cursor))
+          )
+            throw new Error('Sync cursor did not advance.');
+          await this.store.applyPull(page);
+          cursor = page.nextCursor;
+          if (this.state.initial)
+            this.publish({ rows: this.state.rows + page.changes.length });
+          more = page.hasMore;
+        }
+        this.publish({
+          status: rejected.length ? 'error' : 'synced',
+          initial: false,
+          lastSynced: Date.now(),
+          message: rejected.join('; ') || undefined,
+        });
+        await this.uploads?.(signal);
+        signal.throwIfAborted();
+      }, active.signal);
+      this.failures = 0;
+      this.nextRetry = 0;
+      if (!led) {
+        delay = 3500;
+        const lastSynced = await this.store.lastPulledAt();
+        if (lastSynced !== undefined)
+          this.publish({ status: 'synced', initial: false, lastSynced });
+      }
+    } catch (error) {
+      if (active.signal.aborted) {
+        delay = 1000;
+      } else if (
+        error instanceof ApiError &&
+        [401, 403].includes(error.status)
+      ) {
+        this.publish({
+          status: 'auth',
+          message: 'Sign in again to sync. Local changes are safe.',
+        });
+      } else {
+        delay = Math.round(
+          Math.min(60000, 1000 * 2 ** Math.min(this.failures++, 6)) *
+            (0.75 + this.random() * 0.5),
+        );
+        this.nextRetry = Date.now() + delay;
+        this.publish({
+          status: this.online() ? 'error' : 'offline',
+          message: error instanceof Error ? error.message : 'Sync failed.',
+        });
+      }
+    } finally {
+      this.active = undefined;
+      const needsAuth = this.getSnapshot().status === 'auth';
+      if (this.again && !needsAuth && this.nextRetry === 0) delay = 750;
+      this.again = false;
+      if (!needsAuth) this.schedule(delay);
+    }
+  }
+}

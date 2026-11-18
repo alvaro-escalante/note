@@ -23,6 +23,9 @@ import { emptyBody, NoteEditor } from './editor/note-editor.js';
 import { usePanes } from './panes.js';
 import { Sidebar, type Scope } from './sidebar.js';
 import { Snippet } from './snippet.js';
+import { useSync, type SyncRuntime } from './data/use-sync.js';
+import { AttachmentService, AttachmentsView } from './attachments/index.js';
+import type { LocalRepository } from './data/localRepository.js';
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : 'Something went wrong.';
@@ -31,16 +34,23 @@ const unauthorized = (error: unknown) =>
 const notePath = (id: string) => `/app/note/${id}`;
 const title = (note: NoteSummary) => note.title || 'Untitled note';
 
-export function App() {
+export function App({ local }: { local?: LocalRepository } = {}) {
   const repo = useRepository();
   const client = useQueryClient();
   const session = useQuery({
     queryKey: ['session'],
-    queryFn: repo.me,
+    queryFn: () => repo.me(),
     staleTime: Infinity,
     retry: (count, error) => !unauthorized(error) && count < 2,
   });
-  if (!session.data && unauthorized(session.error))
+  useEffect(
+    () =>
+      local?.observeSession(() => {
+        void client.invalidateQueries({ queryKey: ['session'], exact: true });
+      }),
+    [local, client],
+  );
+  if ((!session.data || local) && unauthorized(session.error))
     return (
       <LoginForm onLogin={(user) => client.setQueryData(['session'], user)} />
     );
@@ -54,7 +64,20 @@ export function App() {
   if (!session.data) return <main className="login">Loading notex...</main>;
   return (
     <Routes>
-      <Route path="/app/:kind?/:noteId?" element={<Workspace />} />
+      <Route
+        path="/app/:kind?/:noteId?"
+        element={
+          local ? (
+            <LocalWorkspace
+              key={session.data.id}
+              local={local}
+              account={session.data.id}
+            />
+          ) : (
+            <Workspace />
+          )
+        }
+      />
       <Route path="*" element={<Navigate to="/app" replace />} />
     </Routes>
   );
@@ -130,13 +153,100 @@ const sorts: Record<NoteSort, (a: NoteSummary, b: NoteSummary) => number> = {
   title: (a, b) => title(a).localeCompare(title(b)),
 };
 
-function Workspace() {
+function LocalWorkspace({
+  local,
+  account,
+}: {
+  local: LocalRepository;
+  account: string;
+}) {
+  const [binding, setBinding] = useState<{
+    runtime: SyncRuntime;
+    attachments: AttachmentService;
+    uploads: (signal: AbortSignal) => Promise<void>;
+  }>();
+  const [failure, setFailure] = useState<string>();
+  useEffect(() => {
+    let active = true;
+    let generation = 0;
+    const unsubscribe = local.observeSession(() => {
+      const current = ++generation;
+      void Promise.all([local.bindSync(), local.database()]).then(
+        ([bound, db]) => {
+          if (!active || current !== generation) return;
+          const runtime: SyncRuntime = {
+            ...bound,
+            account,
+            observeLocalWrites: (listener) =>
+              local.observeLocalWrites(listener),
+            pendingCount: async () =>
+              (await bound.pendingCount()) +
+              (await db.pendingAttachments
+                .filter(
+                  (row) => row.blob !== undefined || row.terminate === true,
+                )
+                .count()),
+          };
+          let authError = false;
+          const attachments = new AttachmentService({
+            db,
+            noteOnServer: (id) => local.noteOnServer(id, db),
+            onUnauthorized: () => {
+              authError = true;
+            },
+            onUploaded: () => window.dispatchEvent(new Event('notex-upload')),
+            onQueueChanged: () =>
+              window.dispatchEvent(new Event('notex-upload')),
+          });
+          setBinding({
+            runtime,
+            attachments,
+            uploads: async (signal) => {
+              authError = false;
+              await attachments.drain(signal);
+              if (authError)
+                throw new ApiError(401, 'Sign in again to upload attachments.');
+            },
+          });
+          setFailure(undefined);
+        },
+        (error: unknown) => {
+          if (!active || current !== generation) return;
+          setBinding(undefined);
+          if (!unauthorized(error)) setFailure(errorText(error));
+        },
+      );
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [local, account]);
+  if (!binding)
+    return (
+      <main className="login">
+        {failure ? <p role="alert">{failure}</p> : 'Opening local notes...'}
+      </main>
+    );
+  return <Workspace {...binding} />;
+}
+
+function Workspace({
+  runtime,
+  uploads,
+  attachments,
+}: {
+  runtime?: SyncRuntime;
+  uploads?: (signal: AbortSignal) => Promise<void>;
+  attachments?: AttachmentService;
+}) {
   const { noteId: rawId, kind } = useParams();
   const noteId = kind === 'note' ? uuid.safeParse(rawId).data : undefined;
   const navigate = useNavigate();
   const repo = useRepository();
   const client = useQueryClient();
   const panes = usePanes();
+  const { engine, state: sync, storageWarning } = useSync(runtime, uploads);
   const [scope, setScope] = useState<Scope>({ kind: 'all' });
   const [sort, setSort] = useState<NoteSort>('edited');
   const [search, setSearch] = useState('');
@@ -150,14 +260,18 @@ function Workspace() {
   }, [client]);
   const [drafts] = useState(
     () =>
-      new Drafts(repo, (note) => {
-        client.setQueryData<Note>(['note', note.id], (cached) =>
-          !cached || BigInt(note.serverSeq) >= BigInt(cached.serverSeq)
-            ? note
-            : cached,
-        );
-        updateLists();
-      }),
+      new Drafts(
+        repo,
+        (note) => {
+          client.setQueryData<Note>(['note', note.id], (cached) =>
+            !cached || BigInt(note.serverSeq) >= BigInt(cached.serverSeq)
+              ? note
+              : cached,
+          );
+          updateLists();
+        },
+        !!runtime,
+      ),
   );
   useEffect(() => {
     if (noteId) usePanes.getState().show('editor');
@@ -192,6 +306,11 @@ function Workspace() {
       scope.kind === 'smart'
         ? repo.smartNotes(scope.id)
         : repo.notes({ ...filters(scope), sort }),
+  });
+  const attachmentNotes = useQuery({
+    queryKey: ['notes', 'attachment-view'],
+    enabled: kind === 'attachments' && !!attachments,
+    queryFn: () => repo.notes(),
   });
   const hits = useQuery({
     queryKey: ['search', q, searchPage],
@@ -241,6 +360,7 @@ function Workspace() {
   };
   const [expired, setExpired] = useState(false);
   const needsLogin =
+    sync.status === 'auth' ||
     expired ||
     [
       sections.error,
@@ -276,7 +396,7 @@ function Workspace() {
     },
   });
   const newNote = () => {
-    if (create.isPending || needsLogin) return;
+    if (create.isPending || (!runtime && needsLogin)) return;
     setActionError('');
     create.mutate({
       id: crypto.randomUUID(),
@@ -397,9 +517,22 @@ function Workspace() {
         >
           {panes.mobile === 'editor' ? 'Back to notes' : 'Back to folders'}
         </button>
-        <button onClick={newNote} disabled={create.isPending || needsLogin}>
+        <button
+          onClick={newNote}
+          disabled={create.isPending || (!runtime && needsLogin)}
+        >
           New note
         </button>
+        {attachments && (
+          <button
+            onClick={() => {
+              navigate('/app/attachments');
+              panes.show('editor');
+            }}
+          >
+            Attachments
+          </button>
+        )}
         <label className="task-setting">
           <input
             type="checkbox"
@@ -422,13 +555,21 @@ function Workspace() {
         </label>
         <button
           className="sign-out"
-          disabled={actions.isPending || needsLogin}
+          disabled={actions.isPending}
           onClick={() =>
             run(async () => {
               if (drafts.hasPending())
                 throw new Error(
                   'Wait for your edits to save before signing out.',
                 );
+              if (
+                runtime &&
+                (await runtime.pendingCount()) &&
+                !window.confirm(
+                  'There are unsynced changes on this device. Sign out and keep them for your next sign-in?',
+                )
+              )
+                return;
               await repo.logout();
               client.removeQueries({
                 predicate: (query) => query.queryKey[0] !== 'session',
@@ -441,15 +582,52 @@ function Workspace() {
           Sign out
         </button>
       </header>
+      {runtime && (
+        <div className="sync-bar">
+          <span role="status">
+            {sync.status === 'auth'
+              ? 'Sign-in required'
+              : sync.status === 'syncing'
+                ? 'Syncing'
+                : sync.status === 'offline'
+                  ? 'Offline'
+                  : sync.status === 'error'
+                    ? 'Sync error'
+                    : 'Synced'}
+            {sync.initial && sync.status === 'syncing'
+              ? ` · Downloaded ${sync.rows} items`
+              : ''}
+            {sync.lastSynced
+              ? ` · Last synced ${new Date(sync.lastSynced).toLocaleTimeString()}`
+              : ''}
+          </span>
+          <button
+            onClick={() => engine?.retry()}
+            disabled={sync.status === 'syncing' || sync.status === 'auth'}
+          >
+            {sync.status === 'error' ? 'Retry sync' : 'Sync now'}
+          </button>
+          {sync.message && <span>{sync.message}</span>}
+        </div>
+      )}
+      {storageWarning && (
+        <p className="notice" role="alert">
+          {storageWarning}
+        </p>
+      )}
       {needsLogin && (
         <div className="notice">
-          <p>Sign in again to continue. Unsaved edits are still in this tab.</p>
+          <p>
+            Sign in again to sync. Your local notes and pending changes are
+            kept.
+          </p>
           <LoginForm
             onLogin={() => {
               setExpired(false);
               setActionError('');
               void client.invalidateQueries();
               drafts.retry();
+              engine?.retry();
             }}
           />
         </div>
@@ -586,7 +764,15 @@ function Workspace() {
           )}
         </section>
         <main className="pane editor-pane" aria-label="Editor">
-          {rawId && !noteId ? (
+          {kind === 'attachments' && attachments ? (
+            <AttachmentsView
+              service={attachments}
+              openNote={openNote}
+              allowedNoteIds={
+                new Set(attachmentNotes.data?.map(({ id }) => id))
+              }
+            />
+          ) : rawId && !noteId ? (
             <p role="alert">Invalid note link.</p>
           ) : selected.isError && !activeNote ? (
             <p role="alert">{errorText(selected.error)}</p>
@@ -626,6 +812,7 @@ function Workspace() {
                 drafts={drafts}
                 sortTasks={settings.data?.data.moveCheckedItems === true}
                 openNote={openNote}
+                attachments={attachments}
               />
               <footer className="backlinks">
                 <h2>Backlinks</h2>

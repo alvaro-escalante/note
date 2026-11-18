@@ -5,7 +5,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
 
 const api =
-  '^/(?:auth|health|me|sections|folders|notes|tags|smart-folders|search|settings)(?:[/?]|$)';
+  '^/(?:auth|health|me|sections|folders|notes|tags|smart-folders|search|settings|sync|uploads|attachments)(?:[/?]|$)';
 
 const shellScripts = new Set<string>();
 const collectShellScripts: Plugin = {

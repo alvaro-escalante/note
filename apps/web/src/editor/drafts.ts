@@ -30,6 +30,7 @@ export class Drafts {
   constructor(
     private repository: NotesRepository,
     private saved: (note: Note) => void,
+    private writeThrough = false,
   ) {}
   get = (id: string) => this.drafts.get(id) ?? idle;
   hasPending = () => [...this.drafts.values()].some((draft) => draft.pending);
@@ -64,7 +65,9 @@ export class Drafts {
       status: 'saving',
       conflict: false,
     });
-    this.schedule(id, 600);
+    if (this.writeThrough) {
+      if (!this.active.has(id)) void this.flush(id);
+    } else this.schedule(id, 600);
   }
   retry = () => {
     for (const [id, draft] of this.drafts)
@@ -108,6 +111,14 @@ export class Drafts {
       )
       .finally(() => {
         this.active.delete(id);
+        const current = this.get(id);
+        if (
+          this.writeThrough &&
+          current.pending &&
+          current.pending !== pending &&
+          current.status !== 'error'
+        )
+          void this.flush(id);
       });
     this.active.set(id, task);
     await task;
