@@ -9,13 +9,13 @@
   "scripts": {
     "dev": "pnpm --filter @notex/api dev",
     "build": "pnpm -r build",
-    "test": "pnpm --filter @notex/api test",
+    "test": "pnpm --filter @notex/shared build && pnpm -r --if-present test",
     "lint": "eslint .",
     "format": "prettier --write .",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
     "dev:web": "pnpm --filter @notex/web dev",
-    "dev:all": "pnpm -r --parallel dev"
+    "dev:all": "pnpm --filter @notex/shared build && pnpm -r --parallel dev"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

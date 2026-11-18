@@ -611,7 +611,12 @@ describe('Phase 1 API on PostgreSQL', () => {
     expect(
       (await request('GET', `/notes?tagId=${tag}&pinned=true`)).json(),
     ).toEqual([
-      expect.objectContaining({ id: tagged, tagIds: [tag], version: 2 }),
+      expect.objectContaining({
+        id: tagged,
+        tagIds: [tag],
+        version: 2,
+        preview: expect.stringContaining('Quokka'),
+      }),
     ]);
     await request(
       'POST',

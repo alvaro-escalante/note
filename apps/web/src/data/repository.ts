@@ -1,0 +1,307 @@
+import * as shared from '@notex/shared';
+import { z } from 'zod';
+
+const sync = z.object({
+  id: shared.id,
+  version: z.number().int(),
+  serverSeq: z.string(),
+  updatedAt: shared.instant,
+  deletedAt: shared.instant.nullable(),
+});
+const named = sync.extend({ name: z.string() });
+const section = named.extend({ position: z.number() });
+const flatFolder = section.extend({
+  sectionId: shared.id.nullable(),
+  parentId: shared.id.nullable(),
+});
+export type Folder = z.output<typeof flatFolder> & { children: Folder[] };
+const folder: z.ZodType<Folder> = flatFolder.extend({
+  get children() {
+    return z.array(folder);
+  },
+});
+const smart = named.extend({
+  sectionId: shared.id.nullable(),
+  filter: shared.smartFilter,
+});
+const summary = sync.extend({
+  folderId: shared.id.nullable(),
+  title: z.string(),
+  bodyHash: z.string(),
+  pinned: z.boolean(),
+  createdAt: shared.instant,
+  editedAt: shared.instant,
+  tagIds: z.array(shared.id),
+  preview: z.string(),
+});
+const note = summary.extend({ body: shared.noteBody, bodyText: z.string() });
+const hit = summary.extend({ snippet: z.string(), rank: z.number() });
+const user = z.object({ id: shared.id, email: z.email() });
+const settings = z.object({
+  userId: shared.id,
+  data: shared.settingsUpdate.shape.data,
+  version: z.number().int(),
+});
+
+export type Section = z.output<typeof section>;
+export type Tag = z.output<typeof named>;
+export type SmartFolder = z.output<typeof smart>;
+export type NoteSummary = z.output<typeof summary>;
+export type Note = z.output<typeof note>;
+export type SearchHit = z.output<typeof hit>;
+export type NoteSort = shared.NoteList['sort'];
+export type NoteFilters = Partial<Omit<shared.NoteList, 'limit' | 'offset'>>;
+
+export interface NotesRepository {
+  me(): Promise<z.output<typeof user>>;
+  login(input: z.input<typeof shared.login>): Promise<z.output<typeof user>>;
+  logout(): Promise<void>;
+  sections(): Promise<Section[]>;
+  createSection(input: z.input<typeof shared.sectionCreate>): Promise<Section>;
+  renameSection(id: string, name: string): Promise<Section>;
+  reorderSection(id: string, position: number): Promise<Section>;
+  deleteSection(id: string): Promise<void>;
+  folders(): Promise<Folder[]>;
+  createFolder(input: z.input<typeof shared.folderCreate>): Promise<void>;
+  renameFolder(id: string, name: string): Promise<void>;
+  reorderFolder(id: string, position: number): Promise<void>;
+  moveFolder(
+    id: string,
+    input: z.input<typeof shared.folderPlacement>,
+  ): Promise<void>;
+  deleteFolder(id: string): Promise<void>;
+  notes(filters?: NoteFilters): Promise<NoteSummary[]>;
+  note(id: string): Promise<Note>;
+  createNote(input: z.input<typeof shared.noteCreate>): Promise<Note>;
+  updateNote(
+    id: string,
+    input: z.input<typeof shared.noteUpdate>,
+  ): Promise<Note>;
+  deleteNote(id: string): Promise<void>;
+  restoreNote(id: string): Promise<Note>;
+  backlinks(id: string): Promise<NoteSummary[]>;
+  tags(): Promise<Tag[]>;
+  createTag(input: z.input<typeof shared.tagCreate>): Promise<Tag>;
+  renameTag(id: string, name: string): Promise<Tag>;
+  tagNote(id: string, tagId: string, attached: boolean): Promise<void>;
+  smartFolders(): Promise<SmartFolder[]>;
+  createSmartFolder(
+    input: z.input<typeof shared.smartFolderCreate>,
+  ): Promise<SmartFolder>;
+  updateSmartFolder(
+    id: string,
+    input: z.input<typeof shared.smartFolderUpdate>,
+  ): Promise<SmartFolder>;
+  deleteSmartFolder(id: string): Promise<void>;
+  smartNotes(id: string): Promise<NoteSummary[]>;
+  search(q: string, offset?: number): Promise<SearchHit[]>;
+  settings(): Promise<z.output<typeof settings>>;
+  updateSettings(data: shared.SettingsData): Promise<z.output<typeof settings>>;
+}
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+const failure = z.object({ message: z.string() });
+const pathId = (id: string) => shared.id.parse(id);
+function query(input: Record<string, unknown>) {
+  return new URLSearchParams(
+    Object.entries(input).flatMap(([key, value]) =>
+      value === undefined ? [] : [[key, String(value)]],
+    ),
+  ).toString();
+}
+
+export class ApiRepository implements NotesRepository {
+  constructor(
+    private transport: typeof fetch = globalThis.fetch.bind(globalThis),
+  ) {}
+
+  private async request<T>(
+    path: string,
+    schema: z.ZodType<T>,
+    method = 'GET',
+    body?: unknown,
+  ): Promise<T> {
+    const response = await this.transport(path, {
+      method,
+      credentials: 'include',
+      headers:
+        body === undefined
+          ? { Accept: 'application/json' }
+          : { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    if (!response.ok) {
+      const payload = failure.safeParse(
+        await response.json().catch(() => undefined),
+      );
+      throw new ApiError(
+        response.status,
+        payload.success
+          ? payload.data.message
+          : `Request failed (${response.status})`,
+      );
+    }
+    return schema.parse(
+      response.status === 204 ? undefined : await response.json(),
+    );
+  }
+
+  private async all<T>(
+    path: string,
+    schema: z.ZodType<T>,
+    filters: Record<string, unknown> = {},
+  ) {
+    const rows: T[] = [];
+    for (let offset = 0; ; offset += 100) {
+      const batch = await this.request(
+        `${path}?${query({ ...filters, limit: 100, offset })}`,
+        z.array(schema),
+      );
+      rows.push(...batch);
+      if (batch.length < 100) return rows;
+    }
+  }
+
+  me = () => this.request('/me', user);
+  login = (input: z.input<typeof shared.login>) =>
+    this.request('/auth/login', user, 'POST', shared.login.parse(input));
+  logout = () => this.request('/auth/logout', z.void(), 'POST');
+  sections = () => this.request('/sections', z.array(section));
+  createSection = (input: z.input<typeof shared.sectionCreate>) =>
+    this.request(
+      '/sections',
+      section,
+      'POST',
+      shared.sectionCreate.parse(input),
+    );
+  renameSection = (id: string, name: string) =>
+    this.request(
+      `/sections/${pathId(id)}`,
+      section,
+      'PATCH',
+      shared.rename.parse({ name }),
+    );
+  reorderSection = (id: string, position: number) =>
+    this.request(
+      `/sections/${pathId(id)}/reorder`,
+      section,
+      'PATCH',
+      shared.reorder.parse({ position }),
+    );
+  deleteSection = (id: string) =>
+    this.request(`/sections/${pathId(id)}`, z.void(), 'DELETE');
+  folders = () => this.request('/folders', z.array(folder));
+  createFolder = async (input: z.input<typeof shared.folderCreate>) => {
+    await this.request(
+      '/folders',
+      flatFolder,
+      'POST',
+      shared.folderCreate.parse(input),
+    );
+  };
+  renameFolder = async (id: string, name: string) => {
+    await this.request(
+      `/folders/${pathId(id)}`,
+      flatFolder,
+      'PATCH',
+      shared.rename.parse({ name }),
+    );
+  };
+  reorderFolder = async (id: string, position: number) => {
+    await this.request(
+      `/folders/${pathId(id)}/reorder`,
+      flatFolder,
+      'PATCH',
+      shared.reorder.parse({ position }),
+    );
+  };
+  moveFolder = async (
+    id: string,
+    input: z.input<typeof shared.folderPlacement>,
+  ) => {
+    await this.request(
+      `/folders/${pathId(id)}/move`,
+      flatFolder,
+      'PATCH',
+      shared.folderPlacement.parse(input),
+    );
+  };
+  deleteFolder = (id: string) =>
+    this.request(`/folders/${pathId(id)}`, z.void(), 'DELETE');
+  notes = (filters?: NoteFilters) => this.all('/notes', summary, filters);
+  note = (id: string) => this.request(`/notes/${pathId(id)}`, note);
+  createNote = (input: z.input<typeof shared.noteCreate>) =>
+    this.request('/notes', note, 'POST', shared.noteCreate.parse(input));
+  updateNote = (id: string, input: z.input<typeof shared.noteUpdate>) =>
+    this.request(
+      `/notes/${pathId(id)}`,
+      note,
+      'PATCH',
+      shared.noteUpdate.parse(input),
+    );
+  deleteNote = (id: string) =>
+    this.request(`/notes/${pathId(id)}`, z.void(), 'DELETE');
+  restoreNote = (id: string) =>
+    this.request(`/notes/${pathId(id)}/restore`, note, 'POST');
+  backlinks = (id: string) =>
+    this.all(`/notes/${pathId(id)}/backlinks`, summary);
+  tags = () => this.request('/tags', z.array(named));
+  createTag = (input: z.input<typeof shared.tagCreate>) =>
+    this.request('/tags', named, 'POST', shared.tagCreate.parse(input));
+  renameTag = (id: string, name: string) =>
+    this.request(
+      `/tags/${pathId(id)}`,
+      named,
+      'PATCH',
+      shared.rename.parse({ name }),
+    );
+  tagNote = (id: string, tagId: string, attached: boolean) =>
+    this.request(
+      `/notes/${pathId(id)}/tags/${pathId(tagId)}`,
+      z.void(),
+      attached ? 'PUT' : 'DELETE',
+    );
+  smartFolders = () => this.request('/smart-folders', z.array(smart));
+  createSmartFolder = (input: z.input<typeof shared.smartFolderCreate>) =>
+    this.request(
+      '/smart-folders',
+      smart,
+      'POST',
+      shared.smartFolderCreate.parse(input),
+    );
+  updateSmartFolder = (
+    id: string,
+    input: z.input<typeof shared.smartFolderUpdate>,
+  ) =>
+    this.request(
+      `/smart-folders/${pathId(id)}`,
+      smart,
+      'PATCH',
+      shared.smartFolderUpdate.parse(input),
+    );
+  deleteSmartFolder = (id: string) =>
+    this.request(`/smart-folders/${pathId(id)}`, z.void(), 'DELETE');
+  smartNotes = (id: string) =>
+    this.all(`/smart-folders/${pathId(id)}/notes`, summary);
+  search = (q: string, offset = 0) =>
+    this.request(
+      `/search?${query(shared.searchQuery.parse({ q, offset, limit: 50 }))}`,
+      z.array(hit),
+    );
+  settings = () => this.request('/settings', settings);
+  updateSettings = (data: shared.SettingsData) =>
+    this.request(
+      '/settings',
+      settings,
+      'PUT',
+      shared.settingsUpdate.parse({ data }),
+    );
+}

@@ -44,6 +44,7 @@ const noteSummary = {
   id: notes.id,
   folderId: notes.folderId,
   title: notes.title,
+  preview: sql<string>`left(${notes.bodyText}, 160)`,
   bodyHash: notes.bodyHash,
   pinned: notes.pinned,
   createdAt: notes.createdAt,
