@@ -40,7 +40,9 @@ it('retries the same body and edit timestamp after connectivity fails', async ()
     .mockResolvedValue(note('draft'));
   const drafts = new Drafts(repo, vi.fn());
   drafts.edit(id, body('draft'));
-  await vi.advanceTimersByTimeAsync(600);
+  await vi.advanceTimersByTimeAsync(1499);
+  expect(update).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
   expect(drafts.get(id)).toMatchObject({
     status: 'error',
     pending: { editedAt: time, body: body('draft') },
@@ -65,9 +67,9 @@ it('serializes writes and preserves edits typed while a stale submission resolve
   const saved = vi.fn();
   const drafts = new Drafts(repo, saved);
   drafts.edit(id, body('old attempt'));
-  await vi.advanceTimersByTimeAsync(600);
+  await vi.advanceTimersByTimeAsync(1500);
   drafts.edit(id, body('latest typing'));
-  await vi.advanceTimersByTimeAsync(600);
+  await vi.advanceTimersByTimeAsync(1500);
   expect(update).toHaveBeenCalledTimes(1);
   resolve(note('server winner'));
   await vi.advanceTimersByTimeAsync(0);
@@ -85,5 +87,9 @@ it('reports when the server keeps its newer body', async () => {
   drafts.edit(id, body('old attempt'));
   await drafts.flush(id);
   expect(saved).toHaveBeenCalledWith(note('server winner'));
-  expect(drafts.get(id)).toEqual({ status: 'saved', conflict: true });
+  expect(drafts.get(id)).toEqual({
+    status: 'saved',
+    conflict: true,
+    conflictBody: body('server winner'),
+  });
 });

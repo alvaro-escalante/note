@@ -44,6 +44,9 @@ return 404.
 - Sign in online once on each browser. Notes and edits are stored in that
   browser's IndexedDB database, including pending edits and files. Sync runs
   automatically while the app is open and can also be started from the sync bar.
+  Note text saves locally after 1.5 seconds of inactivity. Automatic pushes
+  wait for 3 seconds of quiet after a local write, up to 10 seconds when online
+  and not backing off after an error.
   Signing out retains the account's local data but hides it until the next
   sign-in; sign-in expiry pauses sync, not local editing. Do not clear browser
   site data while you have pending changes. Browser storage quotas and eviction

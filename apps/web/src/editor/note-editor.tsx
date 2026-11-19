@@ -4,6 +4,7 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import { TextSelection } from '@tiptap/pm/state';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useRepository } from '../data/context.js';
+import { hashBody } from '../data/localContent.js';
 import type { Note, NoteSummary } from '../data/repository.js';
 import { Drafts, sameBody } from './drafts.js';
 import { extensions } from './extensions.js';
@@ -12,6 +13,8 @@ import {
   attachmentExtension,
   type AttachmentService,
 } from '../attachments/index.js';
+
+const typingIdleMs = 2000;
 
 export function insertNoteLink(
   editor: NonNullable<ReturnType<typeof useEditor>>,
@@ -57,6 +60,11 @@ export function NoteEditor({
   const [url, setUrl] = useState<string>();
   const [attachmentError, setAttachmentError] = useState('');
   const anchor = useRef<HTMLInputElement>(null);
+  // The workspace keys this editor subtree by note id, not by revision.
+  const [initialBody] = useState(() => draft.pending?.body ?? note.body);
+  const lastIncoming = useRef(note.body);
+  const lastConflict = useRef<NoteBody | undefined>(undefined);
+  const lastEdit = useRef(-Infinity);
   const editor = useEditor({
     extensions: [
       ...extensions(() => sorted.current),
@@ -75,7 +83,7 @@ export function NoteEditor({
           : undefined,
       ),
     ],
-    content: draft.pending?.body ?? note.body,
+    content: initialBody,
     editable: !note.deletedAt,
     editorProps: {
       attributes: {
@@ -109,7 +117,9 @@ export function NoteEditor({
       },
     },
     onUpdate: ({ editor }) => {
+      lastEdit.current = Date.now();
       const body = noteBody.parse(editor.getJSON());
+      // Only queue the draft here; persistence runs outside the transaction.
       drafts.edit(note.id, body);
       const { $from, empty } = editor.state.selection;
       if (
@@ -134,21 +144,107 @@ export function NoteEditor({
     editor?.setEditable(!note.deletedAt, false);
   }, [editor, note.deletedAt]);
   useEffect(() => {
-    if (!editor || draft.pending) return;
+    const conflict = draft.conflictBody;
+    const confirmedConflict =
+      conflict &&
+      conflict !== lastConflict.current &&
+      sameBody(conflict, note.body);
+    if (
+      !editor ||
+      draft.pending ||
+      (!confirmedConflict && sameBody(lastIncoming.current, note.body))
+    )
+      return;
     const next = note.body;
-    const current = noteBody.parse(editor.getJSON());
-    if (!sameBody(current, next)) {
-      const { anchor, head } = editor.state.selection;
-      editor.commands.setContent(next, { emitUpdate: false });
-      const max = editor.state.doc.content.size;
-      editor.commands.command(({ tr }) => {
-        const at = tr.doc.resolve(Math.min(anchor, max));
-        const end = tr.doc.resolve(Math.min(head, max));
-        tr.setSelection(TextSelection.between(at, end));
-        return true;
-      });
-    }
-  }, [editor, draft.pending, note.body]);
+    const doc = editor.schema.nodeFromJSON(next);
+    const accept = () => {
+      lastIncoming.current = next;
+      lastConflict.current = conflict;
+    };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancelled = false;
+    const apply = async () => {
+      clearTimeout(timer);
+      if (cancelled || editor.isDestroyed || drafts.get(note.id).pending)
+        return;
+      const current = editor.state.doc;
+      if (current.eq(doc)) {
+        accept();
+        return;
+      }
+      const delay = lastEdit.current + typingIdleMs - Date.now();
+      if (editor.view.composing || (editor.isFocused && delay > 0)) {
+        timer = setTimeout(() => void apply(), Math.max(delay, 50));
+        return;
+      }
+      let isEcho = false;
+      if (note.bodyHash && globalThis.crypto?.subtle) {
+        try {
+          isEcho =
+            (await hashBody(noteBody.parse(current.toJSON()))) ===
+            note.bodyHash;
+        } catch (error) {
+          console.warn('Could not hash the editor document', error);
+        }
+      }
+      if (
+        cancelled ||
+        editor.isDestroyed ||
+        drafts.get(note.id).pending ||
+        editor.state.doc !== current
+      )
+        return;
+      if (editor.view.composing) {
+        timer = setTimeout(() => void apply(), 50);
+        return;
+      }
+      accept();
+      if (isEcho) return;
+      const { state, view } = editor;
+      const start = current.content.findDiffStart(doc.content) ?? 0;
+      const end = current.content.findDiffEnd(doc.content);
+      const overlap = Math.max(0, start - Math.min(end?.a ?? 0, end?.b ?? 0));
+      const patch = state.tr.replace(
+        start,
+        (end?.a ?? current.content.size) + overlap,
+        doc.slice(start, (end?.b ?? doc.content.size) + overlap),
+      );
+      // Some structural changes cannot be represented by the minimal slice.
+      const tr = patch.doc.eq(doc)
+        ? patch
+        : state.tr.replaceWith(0, current.content.size, doc.content);
+      if (tr !== patch && state.selection instanceof TextSelection) {
+        const { anchor, head } = state.selection;
+        const max = tr.doc.content.size;
+        tr.setSelection(
+          TextSelection.between(
+            tr.doc.resolve(Math.min(anchor, max)),
+            tr.doc.resolve(Math.min(head, max)),
+          ),
+        );
+      }
+      view.dispatch(
+        tr.setMeta('preventUpdate', true).setMeta('addToHistory', false),
+      );
+      setPopup(undefined);
+    };
+    const reconcile = () => void apply();
+    reconcile();
+    editor.on('blur', reconcile);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      editor.off('blur', reconcile);
+    };
+  }, [
+    editor,
+    drafts,
+    draft.pending,
+    draft.conflictBody,
+    note.id,
+    note.body,
+    note.bodyHash,
+  ]);
   if (!editor) return null;
   const choose = (choice: NoteSummary) => {
     if (!popup) return;

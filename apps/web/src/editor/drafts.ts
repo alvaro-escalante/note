@@ -5,10 +5,12 @@ type Edit = { body: NoteBody; editedAt: string };
 export type Draft = {
   pending?: Edit;
   conflict?: boolean;
+  conflictBody?: NoteBody;
   status: 'saved' | 'saving' | 'error';
   error?: string;
 };
 const idle: Draft = { status: 'saved' };
+const saveDelayMs = 1500;
 
 function stable(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`;
@@ -19,7 +21,8 @@ function stable(value: unknown): string {
       .join(',')}}`;
   return JSON.stringify(value);
 }
-export const sameBody = (a: NoteBody, b: NoteBody) => stable(a) === stable(b);
+export const sameBody = (a: NoteBody, b: NoteBody) =>
+  a === b || stable(a) === stable(b);
 
 export class Drafts {
   private drafts = new Map<string, Draft>();
@@ -30,7 +33,6 @@ export class Drafts {
   constructor(
     private repository: NotesRepository,
     private saved: (note: Note) => void,
-    private writeThrough = false,
   ) {}
   get = (id: string) => this.drafts.get(id) ?? idle;
   hasPending = () => [...this.drafts.values()].some((draft) => draft.pending);
@@ -64,10 +66,9 @@ export class Drafts {
       pending: { body, editedAt: new Date(time).toISOString() },
       status: 'saving',
       conflict: false,
+      conflictBody: undefined,
     });
-    if (this.writeThrough) {
-      if (!this.active.has(id)) void this.flush(id);
-    } else this.schedule(id, 600);
+    this.schedule(id, saveDelayMs);
   }
   retry = () => {
     for (const [id, draft] of this.drafts)
@@ -79,7 +80,8 @@ export class Drafts {
     const existing = this.active.get(id);
     if (existing) {
       await existing;
-      if (this.get(id).status !== 'error') await this.flush(id);
+      if (!this.timers.has(id) && this.get(id).status !== 'error')
+        await this.flush(id);
       return;
     }
     const { pending } = this.get(id);
@@ -93,7 +95,12 @@ export class Drafts {
           this.saved(note);
           if (current.pending === pending) {
             const conflict = !sameBody(pending.body, note.body);
-            if (conflict) this.set(id, { status: 'saved', conflict });
+            if (conflict)
+              this.set(id, {
+                status: 'saved',
+                conflict,
+                conflictBody: note.body,
+              });
             else {
               this.drafts.delete(id);
               for (const listener of this.listeners) listener();
@@ -111,14 +118,6 @@ export class Drafts {
       )
       .finally(() => {
         this.active.delete(id);
-        const current = this.get(id);
-        if (
-          this.writeThrough &&
-          current.pending &&
-          current.pending !== pending &&
-          current.status !== 'error'
-        )
-          void this.flush(id);
       });
     this.active.set(id, task);
     await task;

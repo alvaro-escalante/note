@@ -64,10 +64,13 @@ export function useSync(
     const visible = () => {
       if (document.visibilityState === 'visible') engine.wake(0);
     };
-    const fromTab = () => engine.wake();
+    const fromTab = (event: MessageEvent) => {
+      if (event.data === 'local-write') engine.localWrite();
+      else engine.wake();
+    };
     const uploadChanged = () => {
-      engine.wake();
-      channel?.postMessage('pending');
+      engine.localWrite();
+      channel?.postMessage('local-write');
     };
     channel?.addEventListener('message', fromTab);
     const estimate = async () => {

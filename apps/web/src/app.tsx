@@ -263,18 +263,18 @@ function Workspace({
   }, [client]);
   const [drafts] = useState(
     () =>
-      new Drafts(
-        repo,
-        (note) => {
-          client.setQueryData<Note>(['note', note.id], (cached) =>
-            !cached || BigInt(note.serverSeq) >= BigInt(cached.serverSeq)
-              ? note
-              : cached,
-          );
-          updateLists();
-        },
-        !!runtime,
-      ),
+      new Drafts(repo, (note) => {
+        const queryKey = ['note', note.id];
+        // A liveQuery-triggered read may have captured the pre-save body.
+        void client.cancelQueries({ queryKey, exact: true });
+        client.setQueryData<Note>(queryKey, (cached) =>
+          !cached || BigInt(note.serverSeq) >= BigInt(cached.serverSeq)
+            ? note
+            : cached,
+        );
+        if (runtime) void client.invalidateQueries({ queryKey, exact: true });
+        updateLists();
+      }),
   );
   useEffect(() => {
     if (noteId) usePanes.getState().show('editor');

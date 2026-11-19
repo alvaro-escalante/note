@@ -31,6 +31,9 @@ export type Lead = (
   signal: AbortSignal,
 ) => Promise<boolean>;
 
+const pushQuietMs = 3000;
+const pushMaxWaitMs = 10000;
+
 export class SyncEngine {
   private state: SyncState = { status: 'syncing', initial: true, rows: 0 };
   private listeners = new Set<() => void>();
@@ -40,6 +43,7 @@ export class SyncEngine {
   private failures = 0;
   private again = false;
   private nextRetry = 0;
+  private pushWindow?: { start: number; due: number };
 
   constructor(
     private store: SyncStore,
@@ -74,6 +78,7 @@ export class SyncEngine {
   retry = () => {
     this.nextRetry = 0;
     this.failures = 0;
+    this.pushWindow = undefined;
     if (this.state.status === 'auth')
       this.publish({ status: 'syncing', message: undefined });
     this.wake(0);
@@ -91,12 +96,29 @@ export class SyncEngine {
     }
     this.schedule(Math.max(delay, this.nextRetry - Date.now()));
   };
+  localWrite = () => {
+    if (!this.enabled || this.state.status === 'auth') return;
+    const now = Date.now();
+    const start = this.pushWindow?.start ?? now;
+    const due = Math.min(now + pushQuietMs, start + pushMaxWaitMs);
+    this.pushWindow = { start, due };
+    if (!this.active) this.schedule(Math.max(due, this.nextRetry) - now);
+  };
+  private pushIsDeferred() {
+    return this.pushWindow !== undefined && Date.now() < this.pushWindow.due;
+  }
   private schedule(delay: number) {
     clearTimeout(this.timer);
     if (this.enabled)
-      this.timer = setTimeout(() => {
-        void this.run();
-      }, delay);
+      this.timer = setTimeout(
+        () => void this.run(),
+        this.pushWindow
+          ? Math.min(
+              delay,
+              Math.max(this.pushWindow.due, this.nextRetry) - Date.now(),
+            )
+          : delay,
+      );
   }
   private async run() {
     if (!this.enabled || this.active || this.state.status === 'auth') return;
@@ -122,9 +144,11 @@ export class SyncEngine {
         const rejected: string[] = [];
         for (let batch = 0; batch < 12; batch++) {
           signal.throwIfAborted();
+          if (this.pushIsDeferred()) break;
+          this.pushWindow = undefined;
           // One operation per request keeps combined bodies below the API JSON envelope limit.
           const operations = await this.store.takeBatch(1);
-          if (!operations.length) break;
+          if (!operations.length || this.pushIsDeferred()) break;
           const result = await this.transport.push(operations, signal);
           signal.throwIfAborted();
           if (
