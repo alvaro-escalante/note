@@ -61,7 +61,7 @@ export function App({ local }: { local?: LocalRepository } = {}) {
         <button onClick={() => void session.refetch()}>Retry</button>
       </main>
     );
-  if (!session.data) return <main className="login">Loading notex...</main>;
+  if (!session.data) return <main className="login">Loading Notes...</main>;
   return (
     <Routes>
       <Route
@@ -107,7 +107,10 @@ function LoginForm({
           });
         }}
       >
-        <h1>notex</h1>
+        <h1 className="app-brand">
+          <img src="/icon-192.png" alt="" width={56} height={56} />
+          Notes
+        </h1>
         <label>
           Email{' '}
           <input required name="email" type="email" autoComplete="username" />
@@ -493,7 +496,10 @@ function Workspace({
   return (
     <div className="workspace">
       <header className="app-bar">
-        <strong>notex</strong>
+        <strong className="app-brand">
+          <img src="/icon-192.png" alt="" width={28} height={28} />
+          Notes
+        </strong>
         <button
           className="desktop-toggle"
           aria-pressed={panes.sidebar}

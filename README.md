@@ -1,4 +1,4 @@
-# notex
+# Notes
 
 A single-user notes app with a React PWA, a TipTap editor, and CodeMirror syntax
 highlighting. PostgreSQL backs the Fastify API. The desktop package is still a
@@ -47,7 +47,7 @@ return 404.
   Signing out retains the account's local data but hides it until the next
   sign-in; sign-in expiry pauses sync, not local editing. Do not clear browser
   site data while you have pending changes. Browser storage quotas and eviction
-  still apply even though notex requests persistent storage.
+  still apply even though Notes requests persistent storage.
 - To test an **offline reload**, use `pnpm dev:offline` with PostgreSQL running,
   visit `http://127.0.0.1:3000`, and wait for the service worker and first sync.
   Vite's normal hot-reload server is not an offline app shell. In production the

@@ -34,8 +34,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       manifest: {
-        name: 'notex',
-        short_name: 'notex',
+        name: 'Notes',
+        short_name: 'Notes',
         description: 'Personal notes with rich code highlighting',
         start_url: '/',
         display: 'standalone',

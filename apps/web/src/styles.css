@@ -92,6 +92,15 @@ label {
   font-size: 2rem;
   font-weight: 750;
 }
+.app-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  white-space: nowrap;
+}
+.app-brand img {
+  flex-shrink: 0;
+}
 .workspace {
   display: flex;
   flex-direction: column;
