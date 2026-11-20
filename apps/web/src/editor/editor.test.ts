@@ -149,6 +149,7 @@ describe('checklists', () => {
     await user.click(checkbox);
     expect(checkbox.checked).toBe(true);
     expect(checked()).toBe(true);
+    await vi.waitFor(() => expect(editor.view.hasFocus()).toBe(true));
     checkbox.focus();
     await user.keyboard('[Space]');
     expect(checkbox.checked).toBe(false);

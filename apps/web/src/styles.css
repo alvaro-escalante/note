@@ -11,6 +11,8 @@
   --control-line: #8d877f;
   --accent: #795300;
   --gold: #a56d00;
+  --task-ring: #757575;
+  --task-checked: #2da35f;
   --selected: #f5e8cb;
   --selection: #eed5ae;
   --hover: #eeece8;
@@ -47,6 +49,8 @@
     --control-line: #868078;
     --accent: #f4c561;
     --gold: #efb849;
+    --task-ring: #6b6b6b;
+    --task-checked: #36cc73;
     --selected: #4e4029;
     --selection: #655036;
     --hover: #373533;
@@ -675,7 +679,7 @@ label {
 .tiptap li[data-type='taskItem'] {
   display: flex;
   align-items: flex-start;
-  gap: 0.75rem;
+  gap: 0.5rem;
 }
 .tiptap li[data-type='taskItem'] > label {
   display: inline-flex;
@@ -686,21 +690,21 @@ label {
 .tiptap li[data-type='taskItem'] > label > input {
   appearance: none;
   box-sizing: border-box;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   margin: 0;
-  border: 1px solid var(--control-line);
+  border: 1.5px solid var(--task-ring);
   border-radius: 50%;
   cursor: pointer;
-  background: var(--paper) no-repeat center / 14px;
+  background: transparent no-repeat center / 14px;
   transition:
     background-color var(--ease-ui),
     border-color var(--ease-ui);
 }
 .tiptap li[data-type='taskItem'] > label > input:checked {
-  border-color: var(--gold);
-  background-color: var(--gold);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.3 8.3 3.1 3.1 6.3-6.3' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  border-color: var(--task-checked);
+  background-color: var(--task-checked);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.4 8.5 3.1 3.7 6.1-8.5' fill='none' stroke='%2314241b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 @media (prefers-reduced-motion: no-preference) {
   .tiptap li[data-type='taskItem'] > label > input:checked {
