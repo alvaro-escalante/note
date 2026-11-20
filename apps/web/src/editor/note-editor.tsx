@@ -40,12 +40,14 @@ export function NoteEditor({
   sortTasks,
   openNote,
   attachments,
+  focusOnOpen,
 }: {
   note: Note;
   drafts: Drafts;
   sortTasks: boolean;
   openNote: (id: string) => void;
   attachments?: AttachmentService;
+  focusOnOpen?: boolean;
 }) {
   const repo = useRepository();
   const draft = useSyncExternalStore(drafts.subscribe, () =>
@@ -143,6 +145,9 @@ export function NoteEditor({
   useEffect(() => {
     editor?.setEditable(!note.deletedAt, false);
   }, [editor, note.deletedAt]);
+  useEffect(() => {
+    if (focusOnOpen) editor?.commands.focus('start');
+  }, [editor, focusOnOpen]);
   useEffect(() => {
     const conflict = draft.conflictBody;
     const confirmedConflict =

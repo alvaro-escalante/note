@@ -9,6 +9,7 @@ COPY apps/web/package.json apps/web/
 COPY packages/shared/package.json packages/shared/
 RUN pnpm --filter @notex/api... --filter @notex/web... install --frozen-lockfile
 COPY packages/shared packages/shared
+COPY apps/desktop/src/contract.ts apps/desktop/src/contract.ts
 COPY apps/api apps/api
 COPY apps/web apps/web
 RUN pnpm --filter @notex/api... --filter @notex/web... build

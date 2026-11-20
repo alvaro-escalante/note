@@ -444,3 +444,19 @@ label {
     display: block;
   }
 }
+.desktop-preferences {
+  display: grid;
+  gap: 1rem;
+  min-width: min(26rem, 75vw);
+  padding: 1rem;
+}
+
+.desktop-preferences fieldset {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.desktop-preferences input:not([type='checkbox']) {
+  display: block;
+  width: 100%;
+}

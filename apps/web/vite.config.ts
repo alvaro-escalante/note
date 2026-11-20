@@ -26,48 +26,52 @@ const collectShellScripts: Plugin = {
   },
 };
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [
-    react(),
+    mode !== 'desktop' && react(),
     tailwind(),
     collectShellScripts,
-    VitePWA({
-      registerType: 'prompt',
-      manifest: {
-        name: 'Notes',
-        short_name: 'Notes',
-        description: 'Personal notes with rich code highlighting',
-        start_url: '/',
-        display: 'standalone',
-        theme_color: '#f5f2ea',
-        background_color: '#f5f2ea',
-        icons: [
-          { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
-          {
-            src: '/icon-maskable.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'maskable',
-          },
-        ],
-      },
-      workbox: {
-        globPatterns: ['index.html', 'assets/*.{js,css}', '*.png'],
-        manifestTransforms: [
-          (entries) => ({
-            manifest: entries.filter(
-              ({ url }) => !url.endsWith('.js') || shellScripts.has(url),
-            ),
-            warnings: [],
-          }),
-        ],
-        navigateFallbackDenylist: [new RegExp(api), /^\/assets\//],
-        runtimeCaching: [],
-        cleanupOutdatedCaches: true,
-      },
-    }),
+    mode !== 'desktop' &&
+      VitePWA({
+        registerType: 'prompt',
+        manifest: {
+          name: 'Notes',
+          short_name: 'Notes',
+          description: 'Personal notes with rich code highlighting',
+          start_url: '/',
+          display: 'standalone',
+          theme_color: '#f5f2ea',
+          background_color: '#f5f2ea',
+          icons: [
+            { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+            { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+            {
+              src: '/icon-maskable.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'maskable',
+            },
+          ],
+        },
+        workbox: {
+          globPatterns: ['index.html', 'assets/*.{js,css}', '*.png'],
+          manifestTransforms: [
+            (entries) => ({
+              manifest: entries.filter(
+                ({ url }) => !url.endsWith('.js') || shellScripts.has(url),
+              ),
+              warnings: [],
+            }),
+          ],
+          navigateFallbackDenylist: [new RegExp(api), /^\/assets\//],
+          runtimeCaching: [],
+          cleanupOutdatedCaches: true,
+        },
+      }),
   ],
-  server: { proxy: { [api]: 'http://127.0.0.1:3000' } },
+  server:
+    mode === 'desktop'
+      ? { hmr: false }
+      : { proxy: { [api]: 'http://127.0.0.1:3000' } },
   test: { environment: 'jsdom', setupFiles: ['./test/setup.ts'] },
-});
+}));

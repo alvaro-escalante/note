@@ -101,6 +101,7 @@ export class LocalRepository implements NotesRepository {
   constructor(
     private readonly auth: AuthClient = new ApiRepository(),
     private readonly name = 'notex-local',
+    private readonly requireDesktopCredential = false,
   ) {
     this.sessions = new LocalSessionDatabase(`${name}:session`);
   }
@@ -135,6 +136,11 @@ export class LocalRepository implements NotesRepository {
     const stored = await this.getSession();
     if (stored) {
       if (!stored.profile) throw signIn();
+      if (
+        this.requireDesktopCredential &&
+        (await this.auth.me()).id !== stored.profile.id
+      )
+        throw signIn();
       return stored.profile;
     }
     const profile = await this.auth.me();
@@ -153,13 +159,15 @@ export class LocalRepository implements NotesRepository {
   }
 
   async logout() {
+    if (this.requireDesktopCredential) await this.auth.logout();
     await this.sessions.sessions.put({
       key: 'active',
       profile: null,
       revision: crypto.randomUUID(),
     });
     // Explicit logout must take effect offline even if the cookie cannot be revoked.
-    await this.auth.logout().catch(() => undefined);
+    if (!this.requireDesktopCredential)
+      await this.auth.logout().catch(() => undefined);
   }
 
   private async scope(revision?: string): Promise<Scope> {

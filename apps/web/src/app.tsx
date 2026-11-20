@@ -26,6 +26,7 @@ import { Snippet } from './snippet.js';
 import { useSync, type SyncRuntime } from './data/use-sync.js';
 import { AttachmentService, AttachmentsView } from './attachments/index.js';
 import type { LocalRepository } from './data/localRepository.js';
+import { desktop, DesktopPreferences } from './desktop.js';
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : 'Something went wrong.';
@@ -97,6 +98,7 @@ function LoginForm({
   });
   return (
     <main className="login">
+      <DesktopPreferences />
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -256,6 +258,7 @@ function Workspace({
   const [searchPage, setSearchPage] = useState(0);
   const [menu, setMenu] = useState<string>();
   const [actionError, setActionError] = useState('');
+  const [focusNote, setFocusNote] = useState<string>();
   const searchInput = useRef<HTMLInputElement>(null);
   const updateLists = useCallback(() => {
     for (const key of ['notes', 'search', 'backlinks', 'link-picker'])
@@ -379,6 +382,7 @@ function Workspace({
   const create = useMutation({
     mutationFn: repo.createNote,
     onSuccess: (note) => {
+      if (desktop) setFocusNote(note.id);
       client.setQueryData(['note', note.id], note);
       if (
         q ||
@@ -417,6 +421,40 @@ function Workspace({
   const newNoteRef = useRef(newNote);
   newNoteRef.current = newNote;
   useEffect(() => {
+    const perform = (command: 'sidebar' | 'list' | 'find') => {
+      const state = usePanes.getState();
+      if (command === 'find') {
+        if (!state.list) state.toggle('list');
+        state.show('list');
+        requestAnimationFrame(() => searchInput.current?.focus());
+      } else {
+        state.toggle(command);
+        state.show(command);
+      }
+    };
+    if (desktop) {
+      const bridge = desktop;
+      let active = true;
+      const consume = () => {
+        void bridge
+          .takeQuickNote()
+          .then((pending) => {
+            if (active && pending) newNoteRef.current();
+          })
+          .catch((error: unknown) => {
+            if (active) setActionError(errorText(error));
+          });
+      };
+      const remove = bridge.onCommand((command) => {
+        if (command === 'new-note') consume();
+        else if (command !== 'preferences') perform(command);
+      });
+      consume();
+      return () => {
+        active = false;
+        remove();
+      };
+    }
     const onKey = (event: KeyboardEvent) => {
       if (
         (!event.metaKey && !event.ctrlKey) ||
@@ -425,31 +463,29 @@ function Workspace({
         event.repeat
       )
         return;
-      const state = usePanes.getState();
       if (event.shiftKey && event.code === 'KeyN') {
         event.preventDefault();
         newNoteRef.current();
       }
       if (!event.shiftKey && event.code === 'KeyK') {
         event.preventDefault();
-        if (!state.list) state.toggle('list');
-        state.show('list');
-        requestAnimationFrame(() => searchInput.current?.focus());
+        perform('find');
       }
       if (event.shiftKey && event.code === 'KeyB') {
         event.preventDefault();
-        state.toggle('sidebar');
-        state.show('sidebar');
+        perform('sidebar');
       }
       if (event.shiftKey && event.code === 'KeyL') {
         event.preventDefault();
-        state.toggle('list');
-        state.show('list');
+        perform('list');
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+  useEffect(() => {
+    desktop?.syncStatus(sync.status);
+  }, [sync.status]);
   const mutateNote = (note: NoteSummary, operation: () => Promise<unknown>) =>
     run(async () => {
       await drafts.flush(note.id);
@@ -559,6 +595,7 @@ function Workspace({
           />{' '}
           Move checked items down
         </label>
+        {desktop && <DesktopPreferences />}
         <button
           className="sign-out"
           disabled={actions.isPending}
@@ -819,6 +856,7 @@ function Workspace({
                 sortTasks={settings.data?.data.moveCheckedItems === true}
                 openNote={openNote}
                 attachments={attachments}
+                focusOnOpen={focusNote === activeNote.id}
               />
               <footer className="backlinks">
                 <h2>Backlinks</h2>
