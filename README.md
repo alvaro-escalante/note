@@ -40,6 +40,8 @@ folders, the note list, and the editor take turns filling the window.
   Shortcuts use **Cmd** on macOS and **Ctrl** elsewhere: **Shift+N** for a
   new note, **K** for search, **Shift+B** for the sidebar, and **Shift+L** for
   the note list. Pane visibility and collapsed sections stay on the device.
+- In the editor, click the chevron beside a heading to collapse or expand its
+  section. It points right when collapsed and down when expanded.
 - Type single backticks for inline code, or a triple-backtick fence (for
   example, ` ```ts `) followed by Space or Enter for a CodeMirror block.
   Type `>>` to link another note. Use Cmd/Ctrl-click to follow external links

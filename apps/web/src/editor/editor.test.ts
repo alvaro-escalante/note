@@ -82,6 +82,23 @@ function codeView(editor: Editor) {
   return cm;
 }
 
+it('toggles heading content with an accessible chevron button', () => {
+  const { view } = mount('<h1>Title</h1><p>Section text</p>');
+  view.dispatch(view.state.tr);
+  const expanded = getByRole(view.dom, 'button', { name: 'Collapse heading' });
+  expect(expanded.getAttribute('aria-expanded')).toBe('true');
+  expect(expanded.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  expanded.click();
+
+  const collapsed = getByRole(view.dom, 'button', { name: 'Expand heading' });
+  expect(collapsed.getAttribute('aria-expanded')).toBe('false');
+  expect(view.dom.querySelector('p.heading-hidden')?.textContent).toBe(
+    'Section text',
+  );
+  collapsed.click();
+  expect(view.dom.querySelector('.heading-hidden')).toBeNull();
+});
+
 describe('editor Markdown input', () => {
   it('creates an inline code mark without transforming its contents', () => {
     const editor = mount();

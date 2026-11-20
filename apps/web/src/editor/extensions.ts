@@ -128,11 +128,24 @@ const CollapsibleHeadings = Extension.create({
                   button.className = 'heading-toggle';
                   button.contentEditable = 'false';
                   const closed = collapsed.has(pos);
-                  button.textContent = closed ? '▸' : '▾';
+                  button.setAttribute('aria-expanded', String(!closed));
                   button.setAttribute(
                     'aria-label',
                     closed ? 'Expand heading' : 'Collapse heading',
                   );
+                  const svg = document.createElementNS(
+                    'http://www.w3.org/2000/svg',
+                    'svg',
+                  );
+                  svg.setAttribute('viewBox', '0 0 24 24');
+                  svg.setAttribute('aria-hidden', 'true');
+                  const path = document.createElementNS(
+                    svg.namespaceURI,
+                    'path',
+                  );
+                  path.setAttribute('d', 'M9 6l6 6-6 6');
+                  svg.append(path);
+                  button.append(svg);
                   button.addEventListener('mousedown', (event) =>
                     event.preventDefault(),
                   );
