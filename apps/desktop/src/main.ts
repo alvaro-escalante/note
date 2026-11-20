@@ -1,0 +1,504 @@
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  globalShortcut,
+  ipcMain,
+  Menu,
+  nativeImage,
+  protocol,
+  safeStorage,
+  screen,
+  session,
+  shell,
+  Tray,
+} from 'electron';
+import type { IpcMainEvent, IpcMainInvokeEvent, Rectangle } from 'electron';
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DesktopAuth } from './auth.js';
+import type { DesktopCommand, DesktopSync } from './contract.js';
+import { appOrigin, appProtocol, isAppUrl, isPage } from './protocol.js';
+import { loadPreferences, parsePreferences } from './settings.js';
+import { isMissing, TokenStore, writePrivate } from './token-store.js';
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'app',
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+    },
+  },
+]);
+
+const devOrigin = !app.isPackaged ? process.env.NOTEX_VITE_ORIGIN : undefined;
+if (!app.isPackaged && !app.commandLine.hasSwitch('user-data-dir')) {
+  const devData = join(app.getPath('appData'), 'notex-dev');
+  mkdirSync(devData, { recursive: true, mode: 0o700 });
+  app.setPath('userData', devData);
+}
+app.setName('notex');
+const data = app.getPath('userData');
+const preferencesPath = join(data, 'preferences.json');
+const windowPath = join(data, 'window.json');
+
+async function start() {
+  const preferences = { current: loadPreferences(preferencesPath) };
+  const tokenStore = () =>
+    new TokenStore(
+      join(
+        data,
+        `credential-${createHash('sha256')
+          .update(preferences.current.apiOrigin)
+          .digest('hex')}.bin`,
+      ),
+      safeStorage,
+    );
+  const auth = new DesktopAuth(() => preferences.current.apiOrigin, tokenStore);
+  const webRoot = app.isPackaged
+    ? join(process.resourcesPath, 'web')
+    : fileURLToPath(new URL('../../web/dist', import.meta.url));
+  const ses = session.defaultSession;
+  ses.setPermissionCheckHandler(() => false);
+  ses.setPermissionRequestHandler((_contents, _permission, callback) =>
+    callback(false),
+  );
+  ses.setDevicePermissionHandler(() => false);
+  ses.protocol.handle(
+    'app',
+    appProtocol({
+      webRoot,
+      devOrigin,
+      api: () => ({
+        origin: preferences.current.apiOrigin,
+        token: tokenStore().load()?.token,
+      }),
+    }),
+  );
+  app.setAboutPanelOptions({
+    applicationName: 'notex',
+    applicationVersion: app.getVersion(),
+  });
+
+  let window: BrowserWindow | undefined;
+  let tray: Tray | undefined;
+  let quitting = false;
+  let quickNote = false;
+  let lastShortcut = '';
+  let shortcutWarning = '';
+  let sync: DesktopSync = 'signed-out';
+  const syncLabels: Record<DesktopSync, string> = {
+    'signed-out': 'Signed out',
+    synced: 'Up to date',
+    syncing: 'Syncing',
+    offline: 'Offline',
+    error: 'Sync error',
+    auth: 'Sign in again',
+  };
+  const settings = () => ({
+    ...preferences.current,
+    signedIn: !!auth.profile(),
+    shortcutWarning,
+  });
+  const updateTray = () => {
+    app.dock?.setBadge(sync === 'error' || sync === 'auth' ? '!' : '');
+    tray?.setToolTip(`notex: ${syncLabels[sync]}`);
+    tray?.setContextMenu(
+      Menu.buildFromTemplate([
+        { label: 'New note', click: () => command('new-note') },
+        { label: 'Open notex', click: () => show() },
+        { label: `Sync status: ${syncLabels[sync]}`, enabled: false },
+        { type: 'separator' },
+        { role: 'quit' },
+      ]),
+    );
+  };
+  const createTray = () => {
+    // A small original monochrome template image, rendered by macOS in light/dark mode.
+    const size = 18;
+    const bitmap = Buffer.alloc(size * size * 4);
+    for (let y = 2; y < 16; y++)
+      for (let x = 3; x < 15; x++)
+        if (
+          x === 3 ||
+          x === 14 ||
+          y === 2 ||
+          y === 15 ||
+          (x >= 6 && x <= 11 && [6, 9, 12].includes(y))
+        )
+          bitmap[(y * size + x) * 4 + 3] = 255;
+    const icon = nativeImage.createFromBitmap(bitmap, {
+      width: size,
+      height: size,
+    });
+    icon.setTemplateImage(true);
+    tray = new Tray(icon);
+    updateTray();
+  };
+  const restore = (): { bounds?: Rectangle; maximized?: boolean } => {
+    try {
+      const { bounds, maximized } = JSON.parse(
+        readFileSync(windowPath, 'utf8'),
+      );
+      if (
+        !bounds ||
+        !['x', 'y', 'width', 'height'].every((key) =>
+          Number.isSafeInteger(bounds[key]),
+        ) ||
+        bounds.width < 480 ||
+        bounds.height < 360 ||
+        bounds.width > 10000 ||
+        bounds.height > 10000
+      )
+        return {};
+      const { x, y, width, height } =
+        screen.getDisplayMatching(bounds).workArea;
+      const w = Math.min(width, bounds.width);
+      const h = Math.min(height, bounds.height);
+      return {
+        bounds: {
+          x: Math.max(x, Math.min(bounds.x, x + width - w)),
+          y: Math.max(y, Math.min(bounds.y, y + height - h)),
+          width: w,
+          height: h,
+        },
+        maximized: maximized === true,
+      };
+    } catch (error) {
+      if (!isMissing(error))
+        console.warn('Could not restore the notex window.');
+      return {};
+    }
+  };
+  const createWindow = () => {
+    const saved = restore();
+    const current = new BrowserWindow({
+      width: 1160,
+      height: 780,
+      ...saved.bounds,
+      minWidth: 480,
+      minHeight: 360,
+      show: false,
+      title: 'notex',
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        webSecurity: true,
+        preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)),
+        backgroundThrottling: false,
+        devTools: !app.isPackaged,
+      },
+    });
+    window = current;
+    let timer: ReturnType<typeof setTimeout>;
+    const save = () => {
+      clearTimeout(timer);
+      try {
+        writePrivate(
+          windowPath,
+          JSON.stringify({
+            bounds: current.getNormalBounds(),
+            maximized: current.isMaximized(),
+          }),
+        );
+      } catch {
+        console.warn('Could not save the notex window position.');
+      }
+    };
+    const scheduleSave = () => {
+      clearTimeout(timer);
+      timer = setTimeout(save, 250);
+    };
+    current.on('resize', scheduleSave);
+    current.on('move', scheduleSave);
+    current.on('maximize', scheduleSave);
+    current.on('unmaximize', scheduleSave);
+    current.on('close', (event) => {
+      save();
+      if (!quitting && preferences.current.runInMenuBar) {
+        event.preventDefault();
+        current.hide();
+      }
+    });
+    current.on('closed', () => {
+      clearTimeout(timer);
+      window = undefined;
+    });
+    current.once('ready-to-show', () => {
+      if (saved.maximized) current.maximize();
+      current.show();
+    });
+    const external = (url: string) => {
+      const target = URL.parse(url);
+      if (
+        target &&
+        ['https:', 'http:'].includes(target.protocol) &&
+        !target.username &&
+        !target.password
+      )
+        void shell
+          .openExternal(target.href)
+          .catch(() =>
+            dialog.showErrorBox('notex', 'Could not open the link.'),
+          );
+    };
+    const allowed = (url: string) => {
+      const target = URL.parse(url);
+      return target && isAppUrl(target) && isPage(target.pathname);
+    };
+    current.webContents.on('will-navigate', (event, url) => {
+      if (allowed(url)) return;
+      event.preventDefault();
+      external(url);
+    });
+    current.webContents.on('will-redirect', (event) => event.preventDefault());
+    current.webContents.on('will-frame-navigate', (event) => {
+      if (!event.isMainFrame) event.preventDefault();
+    });
+    current.webContents.on('will-attach-webview', (event) =>
+      event.preventDefault(),
+    );
+    current.webContents.setWindowOpenHandler(({ url }) => {
+      external(url);
+      return { action: 'deny' };
+    });
+    current.webContents.on('will-prevent-unload', (event) => {
+      const choice = dialog.showMessageBoxSync(current, {
+        type: 'warning',
+        buttons: ['Keep editing', 'Discard unsaved edits'],
+        defaultId: 0,
+        cancelId: 0,
+        message: 'A note edit has not saved to this Mac yet.',
+      });
+      if (choice === 1) event.preventDefault();
+      else quitting = false;
+    });
+    void current.loadURL(`${appOrigin}/`).catch(() => {
+      dialog.showErrorBox('notex', 'Could not load the notex app.');
+    });
+    return current;
+  };
+  const show = () => {
+    if (!window) return createWindow();
+    if (window.isMinimized()) window.restore();
+    window.show();
+    window.focus();
+    return window;
+  };
+  const command = (name: DesktopCommand) => {
+    if (name === 'new-note') quickNote = true;
+    const target = show();
+    app.focus({ steal: true });
+    if (!target.webContents.isLoadingMainFrame())
+      target.webContents.send('notex:command', name);
+    else if (name === 'preferences')
+      target.webContents.once('did-finish-load', () =>
+        target.webContents.send('notex:command', name),
+      );
+  };
+  const registerShortcut = (next: string) => {
+    shortcutWarning = '';
+    if (next === lastShortcut) return;
+    if (next) {
+      try {
+        if (!globalShortcut.register(next, () => command('new-note')))
+          throw new Error('Shortcut unavailable');
+      } catch {
+        shortcutWarning = `${next} is unavailable. ${lastShortcut ? `${lastShortcut} is still active.` : 'No global shortcut is active.'}`;
+        return;
+      }
+    }
+    if (lastShortcut) globalShortcut.unregister(lastShortcut);
+    lastShortcut = next;
+  };
+  registerShortcut(preferences.current.shortcut);
+  if (preferences.current.runInMenuBar) createTray();
+  if (shortcutWarning)
+    void dialog.showMessageBox({ type: 'warning', message: shortcutWarning });
+
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      {
+        label: 'notex',
+        submenu: [
+          { role: 'about' },
+          {
+            label: 'Preferences…',
+            accelerator: 'Command+,',
+            click: () => command('preferences'),
+          },
+          { type: 'separator' },
+          { role: 'hide' },
+          { role: 'hideOthers' },
+          { role: 'unhide' },
+          { type: 'separator' },
+          { role: 'quit' },
+        ],
+      },
+      {
+        label: 'File',
+        submenu: [
+          {
+            label: 'New Note',
+            accelerator: 'Command+Shift+N',
+            click: () => command('new-note'),
+          },
+          { role: 'close' },
+        ],
+      },
+      {
+        label: 'Edit',
+        submenu: [
+          { role: 'undo' },
+          { role: 'redo' },
+          { type: 'separator' },
+          { role: 'cut' },
+          { role: 'copy' },
+          { role: 'paste' },
+          { role: 'selectAll' },
+          { type: 'separator' },
+          {
+            label: 'Find Notes',
+            accelerator: 'Command+K',
+            click: () => command('find'),
+          },
+        ],
+      },
+      {
+        label: 'View',
+        submenu: [
+          {
+            label: 'Toggle Sidebar',
+            accelerator: 'Command+Shift+B',
+            click: () => command('sidebar'),
+          },
+          {
+            label: 'Toggle Note List',
+            accelerator: 'Command+Shift+L',
+            click: () => command('list'),
+          },
+          { type: 'separator' },
+          { role: 'reload' },
+          { role: 'togglefullscreen' },
+        ],
+      },
+      { role: 'windowMenu' },
+      {
+        role: 'help',
+        submenu: [
+          { label: `notex ${app.getVersion()}`, enabled: false },
+          {
+            label: 'Manual Updates',
+            click: () =>
+              void dialog.showMessageBox({
+                message:
+                  'Install a newer notex DMG over /Applications/notex.app. Your local notes and settings are kept.',
+              }),
+          },
+        ],
+      },
+    ]),
+  );
+
+  function trusted(event: IpcMainEvent | IpcMainInvokeEvent) {
+    const frame = event.senderFrame;
+    return (
+      frame &&
+      event.sender === window?.webContents &&
+      frame === event.sender.mainFrame &&
+      isAppUrl(new URL(frame.url))
+    );
+  }
+  // Serialize credential and server changes; a login can never cross an origin switch.
+  let tail = Promise.resolve();
+  function handle(channel: string, operation: (input: unknown) => unknown) {
+    ipcMain.handle(`notex:${channel}`, (event, input: unknown) => {
+      if (!trusted(event)) throw new Error('Untrusted desktop frame.');
+      const next = tail.then(() => operation(input));
+      tail = next.then(
+        () => undefined,
+        () => undefined,
+      );
+      return next;
+    });
+  }
+  handle('settings', settings);
+  handle('profile', auth.profile);
+  handle('login', (input) => auth.login(input));
+  handle('logout', async () => {
+    await auth.logout();
+    sync = 'signed-out';
+    updateTray();
+  });
+  handle('take-quick-note', () => {
+    const pending = quickNote;
+    quickNote = false;
+    return pending;
+  });
+  handle('save-settings', (input) => {
+    const next = parsePreferences(input);
+    const previous = preferences.current;
+    if (next.apiOrigin !== previous.apiOrigin && auth.profile())
+      throw new Error('Sign out before changing the server URL.');
+    if (next.launchAtLogin !== previous.launchAtLogin && !app.isPackaged)
+      throw new Error(
+        'Launch at login is only available in the installed app.',
+      );
+    registerShortcut(next.shortcut);
+    if (shortcutWarning) throw new Error(shortcutWarning);
+    try {
+      writePrivate(preferencesPath, JSON.stringify(next));
+    } catch (error) {
+      registerShortcut(previous.shortcut);
+      throw error;
+    }
+    preferences.current = next;
+    if (next.launchAtLogin !== previous.launchAtLogin)
+      app.setLoginItemSettings({ openAtLogin: next.launchAtLogin });
+    if (next.runInMenuBar && !tray) createTray();
+    if (!next.runInMenuBar && tray) {
+      tray.destroy();
+      tray = undefined;
+    }
+    return settings();
+  });
+  ipcMain.on('notex:sync', (event, status: unknown) => {
+    if (
+      trusted(event) &&
+      typeof status === 'string' &&
+      Object.hasOwn(syncLabels, status)
+    ) {
+      sync = status as DesktopSync;
+      updateTray();
+    }
+  });
+  app.on('activate', show);
+  app.on('second-instance', show);
+  app.on('window-all-closed', () => {
+    if (!preferences.current.runInMenuBar) app.quit();
+  });
+  app.on('before-quit', () => {
+    quitting = true;
+  });
+  app.on('will-quit', () => globalShortcut.unregisterAll());
+  createWindow();
+}
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else
+  void app
+    .whenReady()
+    .then(start)
+    .catch(() => {
+      dialog.showErrorBox(
+        'notex',
+        'Could not start notex. Check the desktop preferences and app files.',
+      );
+      app.quit();
+    });
