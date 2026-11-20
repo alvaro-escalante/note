@@ -228,6 +228,24 @@ const SortTasks = Extension.create<{ enabled: () => boolean }>({
   },
 });
 
+const KeyboardTaskItem = TaskItem.extend({
+  addNodeView() {
+    const render = this.parent?.();
+    if (!render) return null;
+    return (props) => {
+      const nodeView = render(props);
+      const checkbox = (nodeView.dom as HTMLElement).querySelector('input');
+      checkbox?.addEventListener('keydown', (event) => {
+        if (event.key !== ' ' && event.key !== 'Enter') return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat) checkbox.click();
+      });
+      return nodeView;
+    };
+  },
+});
+
 export function extensions(sortTasks: () => boolean) {
   return [
     StarterKit.configure({
@@ -242,7 +260,7 @@ export function extensions(sortTasks: () => boolean) {
     CollapsibleHeadings,
     SortTasks.configure({ enabled: sortTasks }),
     TaskList,
-    TaskItem.configure({ nested: true }),
+    KeyboardTaskItem.configure({ nested: true }),
     TableKit,
     NoteLink,
   ];

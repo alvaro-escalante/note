@@ -1,6 +1,8 @@
 import { language } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
+import { getByRole } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
 import { Editor } from '@tiptap/core';
 import type { Content } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
@@ -28,12 +30,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function mount(content?: Content) {
+function mount(content?: Content, sortTasks = false) {
   const element = document.createElement('div');
   document.body.append(element);
   const editor = new Editor({
     element,
-    extensions: extensions(() => false),
+    extensions: extensions(() => sortTasks),
     content,
     // jsdom does not implement layout.
     editorProps: { handleScrollToSelection: () => true },
@@ -127,6 +129,40 @@ describe('editor Markdown input', () => {
       expect(cm.state.doc.toString()).toBe('');
     },
   );
+});
+
+describe('checklists', () => {
+  const taskList = `<ul data-type="taskList">
+    <li data-type="taskItem" data-checked="false"><p>First task</p></li>
+    <li data-type="taskItem" data-checked="false"><p>Second task</p></li>
+  </ul>`;
+
+  it('updates the native checkbox and document when clicked or toggled with Space', async () => {
+    const user = userEvent.setup();
+    const editor = mount(taskList);
+    const checkbox = getByRole<HTMLInputElement>(editor.view.dom, 'checkbox', {
+      name: /first task/i,
+    });
+    const checked = () =>
+      editor.state.doc.firstChild?.firstChild?.attrs.checked;
+
+    await user.click(checkbox);
+    expect(checkbox.checked).toBe(true);
+    expect(checked()).toBe(true);
+    checkbox.focus();
+    await user.keyboard('[Space]');
+    expect(checkbox.checked).toBe(false);
+    expect(checked()).toBe(false);
+  });
+
+  it('moves a checked item below unchecked items when sorting is enabled', () => {
+    const editor = mount(taskList, true);
+    getByRole(editor.view.dom, 'checkbox', { name: /first task/i }).click();
+    const list = editor.state.doc.firstChild;
+    expect(list?.firstChild?.textContent).toBe('Second task');
+    expect(list?.lastChild?.textContent).toBe('First task');
+    expect(list?.lastChild?.attrs.checked).toBe(true);
+  });
 });
 
 describe('embedded CodeMirror', () => {
