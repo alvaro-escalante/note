@@ -2,7 +2,10 @@ import { noteBody, type NoteBody } from '@notex/shared';
 import { useQuery } from '@tanstack/react-query';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { TextSelection } from '@tiptap/pm/state';
+import { Ellipsis, Link2, ListTodo, Table2 } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
+import { ToolbarPopover } from '../toolbar.js';
 import { useRepository } from '../data/context.js';
 import { hashBody } from '../data/localContent.js';
 import type { Note, NoteSummary } from '../data/repository.js';
@@ -15,6 +18,10 @@ import {
 } from '../attachments/index.js';
 
 const typingIdleMs = 2000;
+const noteDate = new Intl.DateTimeFormat(undefined, {
+  dateStyle: 'long',
+  timeStyle: 'short',
+});
 
 export function insertNoteLink(
   editor: NonNullable<ReturnType<typeof useEditor>>,
@@ -41,6 +48,7 @@ export function NoteEditor({
   openNote,
   attachments,
   focusOnOpen,
+  toolbarHost,
 }: {
   note: Note;
   drafts: Drafts;
@@ -48,6 +56,7 @@ export function NoteEditor({
   openNote: (id: string) => void;
   attachments?: AttachmentService;
   focusOnOpen?: boolean;
+  toolbarHost?: HTMLDivElement | null;
 }) {
   const repo = useRepository();
   const draft = useSyncExternalStore(drafts.subscribe, () =>
@@ -57,7 +66,11 @@ export function NoteEditor({
   sorted.current = sortTasks;
   const navigate = useRef(openNote);
   navigate.current = openNote;
-  const [popup, setPopup] = useState<{ from: number; to: number }>();
+  const [popup, setPopup] = useState<{
+    from: number;
+    to: number;
+    shortcut?: boolean;
+  }>();
   const [text, setText] = useState('');
   const [url, setUrl] = useState<string>();
   const [attachmentError, setAttachmentError] = useState('');
@@ -130,7 +143,7 @@ export function NoteEditor({
         $from.parent.textBetween(0, $from.parentOffset).endsWith('>>')
       ) {
         setText('');
-        setPopup({ from: $from.pos - 2, to: $from.pos });
+        setPopup({ from: $from.pos - 2, to: $from.pos, shortcut: true });
       } else setPopup(undefined);
     },
   });
@@ -255,7 +268,8 @@ export function NoteEditor({
     if (!popup) return;
     if (
       popup.to <= editor.state.doc.content.size &&
-      editor.state.doc.textBetween(popup.from, popup.to) === '>>'
+      (!popup.shortcut ||
+        editor.state.doc.textBetween(popup.from, popup.to) === '>>')
     ) {
       insertNoteLink(editor, popup, choice);
     }
@@ -263,91 +277,146 @@ export function NoteEditor({
   };
   const choices =
     results.data?.filter((choice) => choice.id !== note.id).slice(0, 10) ?? [];
-  const command = (label: string, run: () => boolean) => (
+  const command = (
+    label: string,
+    run: () => boolean,
+    icon?: React.ReactNode,
+  ) => (
     <button
       type="button"
       key={label}
+      className={icon ? 'toolbar-icon' : undefined}
+      title={icon ? label : undefined}
+      aria-label={label}
       onMouseDown={(event) => event.preventDefault()}
       onClick={run}
     >
-      {label}
+      {icon ?? label}
     </button>
   );
-  return (
-    <div className="document-frame">
-      {attachments && !note.deletedAt && <AttachmentPicker editor={editor} />}
-      {attachmentError && (
-        <p className="notice" role="alert">
-          {attachmentError}
-        </p>
-      )}
-      {!note.deletedAt && (
-        <div className="format-bar" aria-label="Formatting">
-          <select
-            aria-label="Text style"
-            value=""
-            onChange={(event) => {
-              const value = event.currentTarget.value;
-              const chain = editor.chain().focus();
-              if (
-                value === 'title' ||
-                value === 'heading' ||
-                value === 'subheading'
-              )
-                chain
-                  .setHeading({
-                    level: value === 'title' ? 1 : value === 'heading' ? 2 : 3,
-                  })
-                  .run();
-              else
-                chain
-                  .setParagraph()
-                  .updateAttributes('paragraph', {
-                    monostyled: value === 'mono',
-                  })
-                  .run();
+  const toolbar = !note.deletedAt && (
+    <>
+      <div className="toolbar-group" role="group" aria-label="Formatting">
+        <ToolbarPopover
+          label="Text formatting"
+          icon={<span aria-hidden="true">Aa</span>}
+          closeOnAction
+        >
+          <div className="format-styles" role="group" aria-label="Text style">
+            {(
+              [
+                ['Title', 1],
+                ['Heading', 2],
+                ['Subheading', 3],
+                ['Body', null],
+                ['Monostyled', null],
+              ] as const
+            ).map(([label, level]) =>
+              command(label, () => {
+                const chain = editor.chain().focus();
+                return level
+                  ? chain.setHeading({ level }).run()
+                  : chain
+                      .setParagraph()
+                      .updateAttributes('paragraph', {
+                        monostyled: label === 'Monostyled',
+                      })
+                      .run();
+              }),
+            )}
+          </div>
+          <div className="format-marks" role="group" aria-label="Text marks">
+            {command('Bold', () => editor.chain().focus().toggleBold().run())}
+            {command('Italic', () =>
+              editor.chain().focus().toggleItalic().run(),
+            )}
+            {command('Underline', () =>
+              editor.chain().focus().toggleUnderline().run(),
+            )}
+            {command('Strikethrough', () =>
+              editor.chain().focus().toggleStrike().run(),
+            )}
+          </div>
+          <div
+            className="format-lists"
+            role="group"
+            aria-label="Lists and quote"
+          >
+            {command('Bulleted list', () =>
+              editor
+                .chain()
+                .focus()
+                .toggleBulletList()
+                .updateAttributes('bulletList', { dashed: false })
+                .run(),
+            )}
+            {command('Dashed list', () =>
+              editor
+                .chain()
+                .focus()
+                .toggleBulletList()
+                .updateAttributes('bulletList', { dashed: true })
+                .run(),
+            )}
+            {command('Numbered list', () =>
+              editor.chain().focus().toggleOrderedList().run(),
+            )}
+            {command('Block quote', () =>
+              editor.chain().focus().toggleBlockquote().run(),
+            )}
+          </div>
+        </ToolbarPopover>
+        {command(
+          'Checklist',
+          () => editor.chain().focus().toggleTaskList().run(),
+          <ListTodo aria-hidden="true" />,
+        )}
+        {command(
+          'Table',
+          () =>
+            editor
+              .chain()
+              .focus()
+              .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+              .run(),
+          <Table2 aria-hidden="true" />,
+        )}
+      </div>
+      <div
+        className="toolbar-group"
+        role="group"
+        aria-label="Links and attachments"
+      >
+        <ToolbarPopover
+          label="Links"
+          icon={<Link2 aria-hidden="true" />}
+          closeOnAction
+        >
+          <button
+            type="button"
+            onClick={() => {
+              const { to } = editor.state.selection;
+              setText('');
+              setPopup({ from: to, to });
             }}
           >
-            <option value="" disabled>
-              Text style
-            </option>
-            <option value="title">Title</option>
-            <option value="heading">Heading</option>
-            <option value="subheading">Subheading</option>
-            <option value="body">Body</option>
-            <option value="mono">Monostyled</option>
-          </select>
-          {command('Bold', () => editor.chain().focus().toggleBold().run())}
-          {command('Italic', () => editor.chain().focus().toggleItalic().run())}
-          {command('Underline', () =>
-            editor.chain().focus().toggleUnderline().run(),
-          )}
-          {command('Strike', () => editor.chain().focus().toggleStrike().run())}
-          {command('Bullets', () =>
-            editor
-              .chain()
-              .focus()
-              .toggleBulletList()
-              .updateAttributes('bulletList', { dashed: false })
-              .run(),
-          )}
-          {command('Dashes', () =>
-            editor
-              .chain()
-              .focus()
-              .toggleBulletList()
-              .updateAttributes('bulletList', { dashed: true })
-              .run(),
-          )}
-          {command('Numbered', () =>
-            editor.chain().focus().toggleOrderedList().run(),
-          )}
-          {command('Checklist', () =>
-            editor.chain().focus().toggleTaskList().run(),
-          )}
-          {command('Quote', () =>
-            editor.chain().focus().toggleBlockquote().run(),
-          )}
+            Link to note
+          </button>
+          <button
+            type="button"
+            onClick={() => setUrl(editor.getAttributes('link').href ?? '')}
+          >
+            Web link
+          </button>
+        </ToolbarPopover>
+        {attachments && <AttachmentPicker editor={editor} />}
+      </div>
+      <div className="toolbar-group">
+        <ToolbarPopover
+          label="More editing options"
+          icon={<Ellipsis aria-hidden="true" />}
+          closeOnAction
+        >
           {command('Rule', () =>
             editor.chain().focus().setHorizontalRule().run(),
           )}
@@ -357,24 +426,13 @@ export function NoteEditor({
           {command('Code block', () =>
             editor.chain().focus().toggleNode('codeBlock', 'paragraph').run(),
           )}
-          <button
-            type="button"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => setUrl(editor.getAttributes('link').href ?? '')}
-          >
-            Link
-          </button>
-          {command('Table', () =>
-            editor
-              .chain()
-              .focus()
-              .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
-              .run(),
-          )}
           <select
             aria-label="Table operations"
             value=""
             onChange={(event) => {
+              event.currentTarget
+                .closest<HTMLElement>('[popover]')
+                ?.hidePopover();
               const chain = editor.chain().focus();
               switch (event.currentTarget.value) {
                 case 'row':
@@ -404,7 +462,17 @@ export function NoteEditor({
             <option value="remove-column">Remove column</option>
             <option value="remove-table">Remove table</option>
           </select>
-        </div>
+        </ToolbarPopover>
+      </div>
+    </>
+  );
+  return (
+    <div className="document-frame">
+      {toolbarHost ? createPortal(toolbar, toolbarHost) : toolbar}
+      {attachmentError && (
+        <p className="notice" role="alert">
+          {attachmentError}
+        </p>
       )}
       {url !== undefined && (
         <form
@@ -446,7 +514,11 @@ export function NoteEditor({
           A newer edit won. Your submitted text is in revision history.
         </div>
       )}
-      <EditorContent editor={editor} className="editor-content" />
+      <header className="editor-date">
+        <time dateTime={note.editedAt}>
+          {noteDate.format(new Date(note.editedAt))}
+        </time>
+      </header>
       {popup && (
         <div
           className="link-picker"
@@ -484,6 +556,7 @@ export function NoteEditor({
           ))}
         </div>
       )}
+      <EditorContent editor={editor} className="editor-content" />
       <div className="save-status" role="status">
         {note.deletedAt
           ? 'Recently deleted'

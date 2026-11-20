@@ -23,6 +23,7 @@
     "@tiptap/react": "3.32.2",
     "@tiptap/starter-kit": "3.32.2",
     "dexie": "4.4.7",
+    "lucide-react": "1.76.0",
     "react": "19.2.9",
     "react-dom": "19.2.9",
     "react-router-dom": "7.18.5",

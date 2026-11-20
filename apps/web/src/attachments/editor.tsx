@@ -1,4 +1,5 @@
 import { mergeAttributes, Node } from '@tiptap/core';
+import { Paperclip } from 'lucide-react';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import {
   NodeViewWrapper,
@@ -241,8 +242,8 @@ export function AttachmentPicker({
   editor: import('@tiptap/core').Editor | null;
 }) {
   return (
-    <label className="attachment-picker">
-      Attach files
+    <label className="attachment-picker toolbar-icon" title="Attach files">
+      <Paperclip aria-hidden="true" />
       <input
         aria-label="Attach files"
         type="file"

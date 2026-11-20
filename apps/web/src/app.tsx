@@ -1,5 +1,13 @@
 import { id as uuid } from '@notex/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Ellipsis,
+  PanelLeft,
+  Pin,
+  Rows3,
+  Search,
+  SquarePen,
+} from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Navigate,
@@ -27,6 +35,7 @@ import { useSync, type SyncRuntime } from './data/use-sync.js';
 import { AttachmentService, AttachmentsView } from './attachments/index.js';
 import type { LocalRepository } from './data/localRepository.js';
 import { desktop, DesktopPreferences } from './desktop.js';
+import { ToolbarPopover } from './toolbar.js';
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : 'Something went wrong.';
@@ -259,6 +268,7 @@ function Workspace({
   const [menu, setMenu] = useState<string>();
   const [actionError, setActionError] = useState('');
   const [focusNote, setFocusNote] = useState<string>();
+  const [toolbarHost, setToolbarHost] = useState<HTMLDivElement | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const updateLists = useCallback(() => {
     for (const key of ['notes', 'search', 'backlinks', 'link-picker'])
@@ -528,28 +538,62 @@ function Workspace({
     smart.error ??
     settings.error;
   const activeNote = selected.data;
+  const scopeName =
+    scope.kind === 'all'
+      ? 'All Notes'
+      : scope.kind === 'pinned'
+        ? 'Pinned'
+        : scope.kind === 'trash'
+          ? 'Recently Deleted'
+          : scope.kind === 'unsectioned'
+            ? 'Unsectioned'
+            : scope.kind === 'section'
+              ? sections.data?.find(({ id }) => id === scope.id)?.name
+              : scope.kind === 'folder'
+                ? findFolder(folders.data ?? [], scope.id)?.name
+                : scope.kind === 'tag'
+                  ? tags.data?.find(({ id }) => id === scope.id)?.name
+                  : smart.data?.find(({ id }) => id === scope.id)?.name;
+  // Search results retain their existing ranking and pagination.
+  const pinnedCount = q ? 0 : rows.filter((note) => note.pinned).length;
+  const listGroups = pinnedCount
+    ? [
+        { label: 'Pinned', notes: rows.slice(0, pinnedCount) },
+        { label: 'Notes', notes: rows.slice(pinnedCount) },
+      ]
+    : [{ label: undefined, notes: rows }];
 
   return (
-    <div className="workspace">
+    <div className="workspace" data-mobile={panes.mobile}>
       <header className="app-bar">
         <strong className="app-brand">
           <img src="/icon-192.png" alt="" width={28} height={28} />
           Notes
         </strong>
-        <button
-          className="desktop-toggle"
-          aria-pressed={panes.sidebar}
-          onClick={() => panes.toggle('sidebar')}
+        <div
+          className="toolbar-group desktop-toggle"
+          role="group"
+          aria-label="Panes"
         >
-          Sidebar
-        </button>
-        <button
-          className="desktop-toggle"
-          aria-pressed={panes.list}
-          onClick={() => panes.toggle('list')}
-        >
-          Note list
-        </button>
+          <button
+            className="toolbar-icon"
+            aria-label="Sidebar"
+            title="Sidebar"
+            aria-pressed={panes.sidebar}
+            onClick={() => panes.toggle('sidebar')}
+          >
+            <PanelLeft aria-hidden="true" />
+          </button>
+          <button
+            className="toolbar-icon"
+            aria-label="Note list"
+            title="Note list"
+            aria-pressed={panes.list}
+            onClick={() => panes.toggle('list')}
+          >
+            <Rows3 aria-hidden="true" />
+          </button>
+        </div>
         <button
           className="mobile-back"
           onClick={() =>
@@ -559,71 +603,102 @@ function Workspace({
         >
           {panes.mobile === 'editor' ? 'Back to notes' : 'Back to folders'}
         </button>
-        <button
-          onClick={newNote}
-          disabled={create.isPending || (!runtime && needsLogin)}
-        >
-          New note
-        </button>
-        {attachments && (
+        <div className="toolbar-group">
           <button
-            onClick={() => {
-              navigate('/app/attachments');
-              panes.show('editor');
-            }}
+            className="toolbar-icon"
+            aria-label="New note"
+            title="New note"
+            onClick={newNote}
+            disabled={create.isPending || (!runtime && needsLogin)}
           >
-            Attachments
+            <SquarePen aria-hidden="true" />
           </button>
-        )}
-        <label className="task-setting">
+        </div>
+        <div className="editor-toolbar" ref={setToolbarHost} />
+        <div className="toolbar-group">
+          <ToolbarPopover
+            label="More workspace options"
+            icon={<Ellipsis aria-hidden="true" />}
+          >
+            {attachments && (
+              <button
+                onClick={() => {
+                  navigate('/app/attachments');
+                  panes.show('editor');
+                }}
+              >
+                Attachments
+              </button>
+            )}
+            <label className="task-setting">
+              <input
+                type="checkbox"
+                checked={settings.data?.data.moveCheckedItems === true}
+                disabled={!settings.data || actions.isPending}
+                onChange={(event) => {
+                  const checked = event.target.checked;
+                  run(async () => {
+                    client.setQueryData(
+                      ['settings'],
+                      await repo.updateSettings({
+                        ...settings.data?.data,
+                        moveCheckedItems: checked,
+                      }),
+                    );
+                  });
+                }}
+              />{' '}
+              Move checked items down
+            </label>
+            {desktop && <DesktopPreferences />}
+            <button
+              className="sign-out"
+              disabled={actions.isPending}
+              onClick={() =>
+                run(async () => {
+                  if (drafts.hasPending())
+                    throw new Error(
+                      'Wait for your edits to save before signing out.',
+                    );
+                  if (
+                    runtime &&
+                    (await runtime.pendingCount()) &&
+                    !window.confirm(
+                      'There are unsynced changes on this device. Sign out and keep them for your next sign-in?',
+                    )
+                  )
+                    return;
+                  await repo.logout();
+                  client.removeQueries({
+                    predicate: (query) => query.queryKey[0] !== 'session',
+                  });
+                  await client.resetQueries({
+                    queryKey: ['session'],
+                    exact: true,
+                  });
+                  navigate('/app', { replace: true });
+                })
+              }
+            >
+              Sign out
+            </button>
+          </ToolbarPopover>
+        </div>
+        <label className="search-pill" data-list-hidden={!panes.list}>
+          <Search aria-hidden="true" />
           <input
-            type="checkbox"
-            checked={settings.data?.data.moveCheckedItems === true}
-            disabled={!settings.data || actions.isPending}
+            ref={searchInput}
+            aria-label="Search notes"
+            type="search"
+            maxLength={500}
+            placeholder="Search notes"
+            value={search}
             onChange={(event) => {
-              const checked = event.target.checked;
-              run(async () => {
-                client.setQueryData(
-                  ['settings'],
-                  await repo.updateSettings({
-                    ...settings.data?.data,
-                    moveCheckedItems: checked,
-                  }),
-                );
-              });
+              setSearch(event.target.value);
+              setSearchPage(0);
             }}
-          />{' '}
-          Move checked items down
+          />
         </label>
-        {desktop && <DesktopPreferences />}
-        <button
-          className="sign-out"
-          disabled={actions.isPending}
-          onClick={() =>
-            run(async () => {
-              if (drafts.hasPending())
-                throw new Error(
-                  'Wait for your edits to save before signing out.',
-                );
-              if (
-                runtime &&
-                (await runtime.pendingCount()) &&
-                !window.confirm(
-                  'There are unsynced changes on this device. Sign out and keep them for your next sign-in?',
-                )
-              )
-                return;
-              await repo.logout();
-              client.removeQueries({
-                predicate: (query) => query.queryKey[0] !== 'session',
-              });
-              await client.resetQueries({ queryKey: ['session'], exact: true });
-              navigate('/app', { replace: true });
-            })
-          }
-        >
-          Sign out
-        </button>
       </header>
       {runtime && (
         <div className="sync-bar">
@@ -700,6 +775,7 @@ function Workspace({
             tags={tags.data ?? []}
             smartFolders={smart.data ?? []}
             collapsed={panes.collapsed}
+            activeCount={!q && notes.isSuccess ? rows.length : undefined}
             toggleSection={panes.toggleSection}
             changed={structuralChange}
           />
@@ -709,19 +785,16 @@ function Workspace({
           data-hidden={!panes.list}
           aria-label="Notes"
         >
-          <div className="list-tools">
-            <input
-              ref={searchInput}
-              aria-label="Search notes"
-              type="search"
-              maxLength={500}
-              placeholder="Search notes"
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setSearchPage(0);
-              }}
-            />
+          <header className="list-tools">
+            <div className="list-heading">
+              <h1>{q ? 'Search Results' : (scopeName ?? 'Notes')}</h1>
+              {(q ? hits.isSuccess : notes.isSuccess) && (
+                <p>
+                  {rows.length} {rows.length === 1 ? 'note' : 'notes'}
+                  {q ? ' on this page' : ''}
+                </p>
+              )}
+            </div>
             <label>
               Sort{' '}
               <select
@@ -734,7 +807,7 @@ function Workspace({
                 <option value="title">Title</option>
               </select>
             </label>
-          </div>
+          </header>
           {listError ? (
             <p role="alert">{errorText(listError)}</p>
           ) : (q ? hits.isPending : notes.isPending) ? (
@@ -744,51 +817,61 @@ function Workspace({
               <p>{q ? 'No matching notes.' : 'No notes here.'}</p>
             )
           )}
-          <ul className="note-rows">
-            {rows.map((note) => (
-              <li
-                key={note.id}
-                aria-current={note.id === noteId}
-                onContextMenu={(event) => {
-                  event.preventDefault();
-                  setMenu(note.id);
-                }}
-              >
-                <button
-                  type="button"
-                  className="note-row"
-                  onClick={() => openNote(note.id)}
-                >
-                  <strong>
-                    {note.pinned && <span aria-label="Pinned">📌 </span>}
-                    {title(note)}
-                  </strong>
-                  <span>
-                    {'snippet' in note && typeof note.snippet === 'string' ? (
-                      <Snippet text={note.snippet} />
-                    ) : (
-                      note.preview || 'No additional text'
-                    )}
-                  </span>
-                  <time dateTime={note.editedAt}>
-                    {new Date(note.editedAt).toLocaleDateString()}
-                  </time>
-                </button>
-                <button
-                  aria-label={`Actions for ${title(note)}`}
-                  aria-expanded={menu === note.id}
-                  onClick={() =>
-                    setMenu(menu === note.id ? undefined : note.id)
-                  }
-                >
-                  ...
-                </button>
-                {menu === note.id && (
-                  <div className="row-actions">{noteActions(note)}</div>
-                )}
-              </li>
+          {listGroups
+            .filter((group) => group.notes.length)
+            .map((group) => (
+              <div className="note-section" key={group.label ?? 'all'}>
+                {group.label && <h2>{group.label}</h2>}
+                <ul className="note-rows" aria-label={group.label}>
+                  {group.notes.map((note) => (
+                    <li
+                      key={note.id}
+                      aria-current={note.id === noteId}
+                      onContextMenu={(event) => {
+                        event.preventDefault();
+                        setMenu(note.id);
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className="note-row"
+                        onClick={() => openNote(note.id)}
+                      >
+                        <strong>
+                          {note.pinned && <Pin aria-label="Pinned" />}
+                          {title(note)}
+                        </strong>
+                        <span className="note-preview">
+                          <time dateTime={note.editedAt}>
+                            {new Date(note.editedAt).toLocaleDateString()}
+                          </time>
+                          <span>
+                            {'snippet' in note &&
+                            typeof note.snippet === 'string' ? (
+                              <Snippet text={note.snippet} />
+                            ) : (
+                              note.preview || 'No additional text'
+                            )}
+                          </span>
+                        </span>
+                      </button>
+                      <button
+                        aria-label={`Actions for ${title(note)}`}
+                        aria-expanded={menu === note.id}
+                        onClick={() =>
+                          setMenu(menu === note.id ? undefined : note.id)
+                        }
+                      >
+                        <Ellipsis aria-hidden="true" />
+                      </button>
+                      {menu === note.id && (
+                        <div className="row-actions">{noteActions(note)}</div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
-          </ul>
           {q && (searchPage > 0 || rows.length === 50) && (
             <div className="inline-form">
               <button
@@ -857,6 +940,7 @@ function Workspace({
                 openNote={openNote}
                 attachments={attachments}
                 focusOnOpen={focusNote === activeNote.id}
+                toolbarHost={toolbarHost}
               />
               <footer className="backlinks">
                 <h2>Backlinks</h2>
@@ -878,6 +962,14 @@ function Workspace({
       </div>
     </div>
   );
+}
+
+function findFolder(folders: Folder[], id: string): Folder | undefined {
+  for (const folder of folders) {
+    if (folder.id === id) return folder;
+    const child = findFolder(folder.children, id);
+    if (child) return child;
+  }
 }
 
 function folderOptions(folders: Folder[], prefix = ''): React.ReactNode[] {

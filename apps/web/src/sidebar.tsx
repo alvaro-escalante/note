@@ -1,6 +1,15 @@
 import { rename, reorder, smartFilter, type SmartFilter } from '@notex/shared';
 import { useMutation } from '@tanstack/react-query';
 import {
+  ChevronRight,
+  Folder as FolderIcon,
+  FolderSearch,
+  Notebook,
+  Pin,
+  Tag as TagIcon,
+  Trash2,
+} from 'lucide-react';
+import {
   useEffect,
   useId,
   useState,
@@ -25,6 +34,7 @@ type SidebarProps = {
   tags: Tag[];
   smartFolders: SmartFolder[];
   collapsed: string[];
+  activeCount?: number;
   toggleSection: (id: string) => void;
   changed: () => void;
 };
@@ -32,6 +42,16 @@ type SidebarProps = {
 type Placement = Pick<Folder, 'parentId' | 'sectionId'>;
 type Positioned = Pick<Folder, 'id' | 'position'>;
 type Action = { label: string; run: () => void; disabled?: boolean };
+const scopeIcons = {
+  all: Notebook,
+  pinned: Pin,
+  trash: Trash2,
+  unsectioned: FolderIcon,
+  folder: FolderIcon,
+  smart: FolderSearch,
+  tag: TagIcon,
+  section: null,
+};
 type DeletableScope = Exclude<EntityScope, { kind: 'tag' }>;
 type Editor =
   | {
@@ -230,6 +250,7 @@ export function Sidebar({
   tags,
   smartFolders,
   collapsed,
+  activeCount,
   toggleSection,
   changed,
 }: SidebarProps) {
@@ -542,6 +563,7 @@ export function Sidebar({
       !pending && !editor && 'id' in target && target.kind !== 'tag';
     const expanded = menu === key;
     const actionId = `${idPrefix}-${key}-actions`;
+    const Icon = scopeIcons[target.kind];
     return (
       <div
         className={`sidebar-row sidebar-row-${target.kind}${selected ? ' sidebar-row-active' : ''}`}
@@ -610,7 +632,13 @@ export function Sidebar({
             select(target);
           }}
         >
-          {name}
+          {Icon && <Icon aria-hidden="true" />}
+          <span>{name}</span>
+          {selected && activeCount !== undefined && (
+            <span className="sidebar-count" aria-hidden="true">
+              {activeCount}
+            </span>
+          )}
         </button>
         {actions && (
           <button
@@ -910,7 +938,7 @@ export function Sidebar({
                       toggleSection(id);
                     }}
                   >
-                    {isCollapsed ? '▸' : '▾'}
+                    <ChevronRight aria-hidden="true" />
                   </button>
                 ),
                 actions: [
