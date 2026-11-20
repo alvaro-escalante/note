@@ -1,0 +1,87 @@
+name: Mac desktop release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: desktop-production
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main' && vars.DESKTOP_RELEASE_ENABLED == 'true'
+    runs-on: macos-15-intel
+    environment: desktop-production
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+
+      - name: Set desktop release version
+        run: |
+          node --input-type=module <<'JS'
+          import { appendFileSync, readFileSync } from 'node:fs';
+          const { version } = JSON.parse(readFileSync('apps/desktop/package.json', 'utf8'));
+          const match = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(version);
+          const run = Number(process.env.GITHUB_RUN_NUMBER);
+          if (!match || !Number.isSafeInteger(run) || run <= 0) {
+            throw new Error('Expected a stable package version and a positive workflow run number.');
+          }
+          const patch = Number(match[3]) + run;
+          if (!Number.isSafeInteger(patch)) throw new Error('Release patch is too large.');
+          appendFileSync(process.env.GITHUB_ENV, `NOTEX_RELEASE_VERSION=${match[1]}.${match[2]}.${patch}\n`);
+          appendFileSync(process.env.GITHUB_ENV, `NOTEX_RELEASE_ARTIFACT_SUFFIX=${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}\n`);
+          JS
+
+      - name: Install dependencies and build
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm build:desktop
+
+      - name: Test the desktop app
+        working-directory: apps/desktop
+        run: node --test dist/*.test.js
+
+      - name: Sign and notarize the Mac app
+        env:
+          NOTEX_UPDATE_URL: ${{ vars.NOTEX_UPDATE_URL }}
+          NOTEX_SIGNING_IDENTITY: ${{ vars.NOTEX_SIGNING_IDENTITY }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        run: |
+          : "${CSC_LINK:?Set CSC_LINK in desktop-production}"
+          : "${CSC_KEY_PASSWORD:?Set CSC_KEY_PASSWORD in desktop-production}"
+          pnpm --filter @notex/desktop dist:release
+          app=apps/desktop/dist/release/mac/notex.app
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")" = "$NOTEX_RELEASE_VERSION"
+          test -f "$app/Contents/Resources/app-update.yml"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -dv "$app" 2>&1 | grep -Fx "TeamIdentifier=$APPLE_TEAM_ID"
+          xcrun stapler validate "$app"
+
+      - name: Publish desktop update
+        env:
+          NOTEX_UPDATE_S3_URI: ${{ vars.NOTEX_UPDATE_S3_URI }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          NOTEX_UPDATE_URL: ${{ vars.NOTEX_UPDATE_URL }}
+        run: bash apps/desktop/scripts/publish-release.sh apps/desktop/dist/release

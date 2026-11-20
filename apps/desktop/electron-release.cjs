@@ -13,23 +13,55 @@ if (
   url.hash ||
   !url.pathname.endsWith('/')
 ) {
-  throw new Error('NOTEX_UPDATE_URL must be an HTTPS directory URL ending in /.');
+  throw new Error(
+    'NOTEX_UPDATE_URL must be an HTTPS directory URL ending in /.',
+  );
 }
 const identity = process.env.NOTEX_SIGNING_IDENTITY;
-if (!identity?.startsWith('Developer ID Application: ')) {
-  throw new Error('Set NOTEX_SIGNING_IDENTITY to a Developer ID Application identity.');
+const identityPrefix = 'Developer ID Application: ';
+const signingName = identity?.startsWith(identityPrefix)
+  ? identity.slice(identityPrefix.length).trim()
+  : '';
+if (!signingName) {
+  throw new Error(
+    'Set NOTEX_SIGNING_IDENTITY to a Developer ID Application identity.',
+  );
 }
-for (const name of ['APPLE_ID', 'APPLE_APP_SPECIFIC_PASSWORD', 'APPLE_TEAM_ID']) {
+for (const name of [
+  'APPLE_ID',
+  'APPLE_APP_SPECIFIC_PASSWORD',
+  'APPLE_TEAM_ID',
+]) {
   if (!process.env[name]) throw new Error(`Set ${name} to notarize the app.`);
+}
+
+const version = process.env.NOTEX_RELEASE_VERSION;
+const artifactSuffix = process.env.NOTEX_RELEASE_ARTIFACT_SUFFIX;
+if (
+  version !== undefined &&
+  !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)
+) {
+  throw new Error(
+    'NOTEX_RELEASE_VERSION must be a stable major.minor.patch version.',
+  );
+}
+if (artifactSuffix !== undefined && !/^\d+-\d+$/.test(artifactSuffix)) {
+  throw new Error(
+    'NOTEX_RELEASE_ARTIFACT_SUFFIX must be a run ID and attempt.',
+  );
 }
 
 module.exports = {
   ...build,
+  ...(version && { extraMetadata: { version } }),
+  ...(artifactSuffix && {
+    artifactName: `notex-\${version}-\${arch}-${artifactSuffix}.\${ext}`,
+  }),
   forceCodeSigning: true,
   publish: { provider: 'generic', url: url.href },
   mac: {
     ...build.mac,
-    identity,
+    identity: signingName,
     hardenedRuntime: true,
     notarize: true,
     target: [

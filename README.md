@@ -127,19 +127,51 @@ open. When a new build is downloaded, **Restart to update** saves pending note
 edits to this Mac before installing and reopening notex. Existing unsigned
 builds need a one-time manual installation of a signed release with updates enabled.
 
-To publish a desktop release, increment the version in `apps/desktop/package.json`
-and run `pnpm dist:desktop:release` on a Mac with a Developer ID Application
-certificate and its private key in the Keychain. Set `NOTEX_SIGNING_IDENTITY` to
-that certificate's full identity, `NOTEX_UPDATE_URL` to a stable HTTPS directory
-URL ending in `/`, and `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and
-`APPLE_TEAM_ID` for notarization.
+**Production:** Coolify's Docker build deploys the website and API only. Once
+configured, the [Mac desktop release workflow](.github/workflows/desktop-release.yml)
+runs automatically on pushes to `main`, independently of Coolify. It builds
+the same commit's UI into a signed, notarized Intel Mac app, adds the workflow
+run number to the base version's patch, and publishes the DMG (for fresh
+installs), the ZIP (for updates), and any blockmaps before switching
+`latest-mac.yml` to the new version. A GitHub tag or source
+release alone does not deliver updates.
 
-Upload the ZIP and any generated blockmaps to that directory, then publish
-`latest-mac.yml` last so clients only see complete releases. Serve the manifest
-without a long cache lifetime, and keep the same signing identity and feed URL
-for upgrades. The DMG is for first-time installation; a GitHub tag or source
-release alone does not deliver updates. The unsigned `pnpm dist:desktop` build
-remains available for local use and does not check for updates.
+1. Make a dedicated S3 bucket prefix available through a stable HTTPS URL
+   (for example via CloudFront with a private S3 origin). Only the packaged Mac
+   releases need to be readable without signing in. The HTTPS endpoint must
+   support `GET`, `HEAD` and byte ranges, and must not cache `latest-mac.yml`
+   (including cached errors for this path). Retain older downloads so an update
+   already in progress can finish. Keep the feed URL and Apple signing team stable.
+2. Set up a GitHub Actions environment named `desktop-production`, restricted to
+   `main`. Configure these values there:
+
+   | Variables                | Purpose                                                          |
+   | ------------------------ | ---------------------------------------------------------------- |
+   | `NOTEX_UPDATE_URL`       | HTTPS URL of the release directory, with a trailing `/`.         |
+   | `NOTEX_UPDATE_S3_URI`    | Corresponding `s3://bucket/desktop/mac` destination.             |
+   | `AWS_REGION`             | Region of the update bucket.                                     |
+   | `NOTEX_SIGNING_IDENTITY` | Full `Developer ID Application: NAME (TEAMID)` certificate name. |
+   | `APPLE_TEAM_ID`          | Apple Developer team ID of the certificate.                      |
+
+   Set the GitHub secrets `CSC_LINK` (base64 `.p12` containing the Developer ID
+   Application certificate and private key), `CSC_KEY_PASSWORD`, `APPLE_ID`,
+   `APPLE_APP_SPECIFIC_PASSWORD`, `AWS_ACCESS_KEY_ID`, and `AWS_SECRET_ACCESS_KEY`.
+   Scope the AWS credentials to reading/writing this release prefix
+   (`s3:GetObject`, `s3:PutObject`), with `s3:ListBucket` so the first release can
+   distinguish a missing manifest from a permission error. Do not grant the
+   publisher access to the notes database or attachments.
+
+3. Set the **repository-level** Actions variable `DESKTOP_RELEASE_ENABLED` to
+   `true`. Run **Mac desktop release** on `main` and install the signed DMG it
+   publishes. Push the next change to `main`, then open the installed copy and
+   verify it downloads the newer version, prompts to restart, and reopens into
+   the new build. Do not publish a second manifest manually alongside the workflow.
+
+For local use, `pnpm dist:desktop` still builds an unsigned DMG that does not
+check for updates. To build a signed release manually, import the Developer ID
+Application certificate into the Mac's Keychain, set `NOTEX_SIGNING_IDENTITY`,
+`NOTEX_UPDATE_URL`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and `APPLE_TEAM_ID`
+as above, and run `pnpm dist:desktop:release`.
 
 The desktop app serves the bundled UI at `app://notex`, so it does not need
 a service worker or the server to open saved notes. IndexedDB data is
