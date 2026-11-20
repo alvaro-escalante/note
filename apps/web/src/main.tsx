@@ -6,6 +6,10 @@ import { RepositoryProvider } from './data/context.js';
 import { LocalRepository } from './data/localRepository.js';
 import { desktop, desktopAuth } from './desktop.js';
 import './styles.css';
+import './mac-shell.css';
+
+if (desktop && navigator.platform.startsWith('Mac'))
+  document.documentElement.classList.add('mac-shell');
 
 const client = new QueryClient({
   defaultOptions: {

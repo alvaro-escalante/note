@@ -1,0 +1,40 @@
+.mac-shell body:has(.workspace),
+.mac-shell .pane.sidebar,
+.mac-shell .pane.sidebar > .sidebar {
+  background: transparent;
+}
+.mac-shell .app-bar {
+  -webkit-app-region: drag;
+  min-height: 4rem;
+  padding-inline-start: 5.75rem;
+}
+.mac-shell .app-bar :is(button, input, select, label, [popover], dialog) {
+  -webkit-app-region: no-drag;
+}
+.mac-shell
+  .workspace:has(.pane.sidebar[data-hidden='false'])
+  :is(.app-bar, .sync-bar) {
+  background: linear-gradient(
+    to right,
+    transparent var(--sidebar-width),
+    var(--paper) var(--sidebar-width)
+  );
+}
+.mac-shell body:not(:has(.workspace))::before {
+  content: '';
+  display: block;
+  height: 3.75rem;
+  -webkit-app-region: drag;
+}
+@media (max-width: 760px) {
+  .mac-shell
+    .workspace:has(.pane.sidebar[data-hidden='false']):not(
+      [data-mobile='sidebar']
+    )
+    :is(.app-bar, .sync-bar) {
+    background: var(--paper);
+  }
+  .mac-shell .workspace[data-mobile='sidebar'] :is(.app-bar, .sync-bar) {
+    background: transparent;
+  }
+}

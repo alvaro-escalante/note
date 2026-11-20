@@ -190,6 +190,13 @@ async function start() {
       minHeight: 360,
       show: false,
       title: 'notex',
+      ...(process.platform === 'darwin'
+        ? {
+            titleBarStyle: 'hiddenInset' as const,
+            trafficLightPosition: { x: 16, y: 22 },
+            vibrancy: 'sidebar' as const,
+          }
+        : {}),
       webPreferences: {
         contextIsolation: true,
         nodeIntegration: false,

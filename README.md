@@ -33,6 +33,9 @@ return 404.
 
 ### Using the web app
 
+The workspace follows the system light or dark appearance. On narrow screens,
+folders, the note list, and the editor take turns filling the window.
+
 - On a desktop, use the Sidebar and Note list buttons to hide either pane.
   Shortcuts use **Cmd** on macOS and **Ctrl** elsewhere: **Shift+N** for a
   new note, **K** for search, **Shift+B** for the sidebar, and **Shift+L** for
@@ -87,6 +90,9 @@ with a `CREATEDB` role and a maintenance database (typically `postgres`).
 | `TEST_DATABASE_URL` | No         | Test command only. Must be exported in the shell when overriding the default.                                                                                               |
 
 ## macOS desktop
+
+The Mac app uses an inset title bar with native window controls and a translucent
+sidebar. Browser and installed PWA windows keep opaque panes.
 
 Use Node 22 and the pinned pnpm version from the root `package.json`. The macOS
 app icon uses the same artwork as the web app, from `apps/web/public/icon-512.png`.
