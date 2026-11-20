@@ -20,6 +20,10 @@ export type DesktopCommand =
 export type DesktopSync =
   'synced' | 'syncing' | 'offline' | 'error' | 'auth' | 'signed-out';
 
+export type DesktopUpdate =
+  | { status: 'idle' }
+  | { status: 'ready' | 'restarting' | 'failed'; version: string };
+
 export interface DesktopBridge {
   settings(): Promise<DesktopSettings>;
   saveSettings(settings: Preferences): Promise<DesktopSettings>;
@@ -29,6 +33,9 @@ export interface DesktopBridge {
   onCommand(listener: (command: DesktopCommand) => void): () => void;
   takeQuickNote(): Promise<boolean>;
   syncStatus(status: DesktopSync): void;
+  updateStatus(): Promise<DesktopUpdate>;
+  onUpdate(listener: (update: DesktopUpdate) => void): () => void;
+  restartForUpdate(): Promise<void>;
 }
 
 declare global {

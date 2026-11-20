@@ -15,6 +15,7 @@ import type { DesktopBridge } from './contract.js';
 import { appProtocol } from './protocol.js';
 import { parsePreferences, defaults } from './settings.js';
 import { TokenStore } from './token-store.js';
+import { desktopUpdates } from './updates.js';
 
 const id = '18ec3033-a88f-40f3-af2a-4228c46f9352';
 const token = 'A'.repeat(43);
@@ -217,16 +218,20 @@ test('preload exposes named operations only and never passes the IPC event to th
     'login',
     'logout',
     'onCommand',
+    'onUpdate',
     'profile',
+    'restartForUpdate',
     'saveSettings',
     'settings',
     'syncStatus',
     'takeQuickNote',
+    'updateStatus',
   ]);
   const received: unknown[][] = [];
   const unsubscribe = bridge.onCommand((...args) => {
     received.push(args);
   });
+
   subscribed?.({ sender: 'private' }, 'new-note');
   assert.deepEqual(received, [['new-note']]);
   unsubscribe();
@@ -234,6 +239,34 @@ test('preload exposes named operations only and never passes the IPC event to th
   await bridge.logout();
   bridge.syncStatus('error');
   assert.deepEqual(calls, [['notex:logout'], ['notex:sync', 'error']]);
+});
+
+test('desktop updates only restart after a download and an explicit request', () => {
+  const states: string[] = [];
+  let installs = 0;
+  const updates = desktopUpdates(
+    () => {
+      installs++;
+    },
+    ({ status }) => states.push(status),
+  );
+  assert.throws(updates.restart, /No desktop update/);
+  updates.downloaded('0.4.2');
+  assert.deepEqual(updates.status(), { status: 'ready', version: '0.4.2' });
+  assert.equal(installs, 0);
+  updates.restart();
+  assert.throws(updates.restart, /No desktop update/);
+  assert.equal(installs, 1);
+  updates.cancelled();
+  updates.restart();
+  updates.failed();
+  assert.deepEqual(states, [
+    'ready',
+    'restarting',
+    'ready',
+    'restarting',
+    'failed',
+  ]);
 });
 
 test('preferences require HTTPS off loopback and validate shortcut syntax', () => {

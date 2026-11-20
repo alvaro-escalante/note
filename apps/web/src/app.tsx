@@ -35,6 +35,7 @@ import { useSync, type SyncRuntime } from './data/use-sync.js';
 import { AttachmentService, AttachmentsView } from './attachments/index.js';
 import type { LocalRepository } from './data/localRepository.js';
 import { desktop, DesktopPreferences } from './desktop.js';
+import { DesktopUpdateBanner } from './desktop-update.js';
 import { ToolbarPopover } from './toolbar.js';
 
 const errorText = (error: unknown) =>
@@ -108,6 +109,7 @@ function LoginForm({
   return (
     <main className="login">
       <DesktopPreferences />
+      {desktop && <DesktopUpdateBanner />}
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -700,6 +702,7 @@ function Workspace({
           />
         </label>
       </header>
+      {desktop && <DesktopUpdateBanner drafts={drafts} />}
       {runtime && (
         <div className="sync-bar">
           <span role="status">

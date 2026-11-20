@@ -95,7 +95,8 @@ The Mac app uses an inset title bar with native window controls and a translucen
 sidebar. Browser and installed PWA windows keep opaque panes.
 
 Use Node 22 and the pinned pnpm version from the root `package.json`. The macOS
-app icon uses the same artwork as the web app, from `apps/web/public/icon-512.png`.
+app uses the transparent artwork from `apps/web/public/icon-512.png` directly
+for its Dock icon while running.
 
 | Command                               | Result                                                                                                                                         |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -116,6 +117,27 @@ app icon uses the same artwork as the web app, from `apps/web/public/icon-512.pn
    `https://notes.alvaro-naves.net`. Choose **Preferences…** on the sign-in
    screen to point it at another server. Use HTTPS except for local development
    (`http://127.0.0.1:3000` is allowed). Sign out before changing servers.
+
+### Desktop updates
+
+Signed release builds check for updates shortly after launch and hourly while
+open. When a new build is downloaded, **Restart to update** saves pending note
+edits to this Mac before installing and reopening notex. Existing unsigned
+builds need a one-time manual installation of a signed release with updates enabled.
+
+To publish a desktop release, increment the version in `apps/desktop/package.json`
+and run `pnpm dist:desktop:release` on a Mac with a Developer ID Application
+certificate and its private key in the Keychain. Set `NOTEX_SIGNING_IDENTITY` to
+that certificate's full identity, `NOTEX_UPDATE_URL` to a stable HTTPS directory
+URL ending in `/`, and `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and
+`APPLE_TEAM_ID` for notarization.
+
+Upload the ZIP and any generated blockmaps to that directory, then publish
+`latest-mac.yml` last so clients only see complete releases. Serve the manifest
+without a long cache lifetime, and keep the same signing identity and feed URL
+for upgrades. The DMG is for first-time installation; a GitHub tag or source
+release alone does not deliver updates. The unsigned `pnpm dist:desktop` build
+remains available for local use and does not check for updates.
 
 The desktop app serves the bundled UI at `app://notex`, so it does not need
 a service worker or the server to open saved notes. IndexedDB data is

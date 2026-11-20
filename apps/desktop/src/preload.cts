@@ -1,7 +1,7 @@
 // Electron's sandboxed preload exposes Electron through CommonJS require.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 import electron = require('electron');
-import type { DesktopBridge, DesktopCommand } from './contract.js';
+import type { DesktopBridge, DesktopCommand, DesktopUpdate } from './contract.js';
 
 const { contextBridge, ipcRenderer } = electron;
 const bridge: DesktopBridge = {
@@ -21,5 +21,13 @@ const bridge: DesktopBridge = {
   },
   takeQuickNote: () => ipcRenderer.invoke('notex:take-quick-note'),
   syncStatus: (status) => ipcRenderer.send('notex:sync', status),
+  updateStatus: () => ipcRenderer.invoke('notex:update-status'),
+  onUpdate: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, update: DesktopUpdate) =>
+      listener(update);
+    ipcRenderer.on('notex:update', handler);
+    return () => ipcRenderer.removeListener('notex:update', handler);
+  },
+  restartForUpdate: () => ipcRenderer.invoke('notex:restart-for-update'),
 };
 contextBridge.exposeInMainWorld('notexDesktop', bridge);

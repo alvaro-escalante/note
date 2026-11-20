@@ -18,6 +18,7 @@
     "dev:desktop": "pnpm --filter @notex/shared --filter @notex/desktop build && pnpm --filter @notex/web exec node scripts/desktop-dev.mjs",
     "build:desktop": "pnpm --filter @notex/web... build && pnpm --filter @notex/desktop build",
     "dist:desktop": "pnpm build:desktop && pnpm --filter @notex/desktop dist",
+    "dist:desktop:release": "pnpm build:desktop && pnpm --filter @notex/desktop dist:release",
     "dev:offline": "pnpm --filter @notex/web... build && WEB_DIST_DIR=apps/web/dist pnpm dev",
     "dev:all": "pnpm --filter @notex/shared build && pnpm -r --parallel dev"
   },

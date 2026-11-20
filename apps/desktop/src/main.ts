@@ -1,5 +1,6 @@
 import {
   app,
+  autoUpdater as nativeUpdater,
   BrowserWindow,
   dialog,
   globalShortcut,
@@ -13,9 +14,10 @@ import {
   shell,
   Tray,
 } from 'electron';
+import updater from 'electron-updater';
 import type { IpcMainEvent, IpcMainInvokeEvent, Rectangle } from 'electron';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DesktopAuth } from './auth.js';
@@ -23,6 +25,7 @@ import type { DesktopCommand, DesktopSync } from './contract.js';
 import { appOrigin, appProtocol, isAppUrl, isPage } from './protocol.js';
 import { loadPreferences, parsePreferences } from './settings.js';
 import { isMissing, TokenStore, writePrivate } from './token-store.js';
+import { desktopUpdates } from './updates.js';
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -66,7 +69,8 @@ async function start() {
   const iconPath = app.isPackaged
     ? join(webRoot, 'icon-512.png')
     : fileURLToPath(new URL('../../web/public/icon-512.png', import.meta.url));
-  if (!app.isPackaged) app.dock?.setIcon(iconPath);
+  // Use the transparent artwork directly instead of macOS's framed bundle icon.
+  app.dock?.setIcon(iconPath);
   const ses = session.defaultSession;
   ses.setPermissionCheckHandler(() => false);
   ses.setPermissionRequestHandler((_contents, _permission, callback) =>
@@ -93,6 +97,14 @@ async function start() {
   let window: BrowserWindow | undefined;
   let tray: Tray | undefined;
   let quitting = false;
+  const updates = desktopUpdates(
+    () => updater.autoUpdater.quitAndInstall(),
+    (update) => window?.webContents.send('notex:update', update),
+  );
+  const updatesEnabled =
+    app.isPackaged &&
+    process.platform === 'darwin' &&
+    existsSync(join(process.resourcesPath, 'app-update.yml'));
   let quickNote = false;
   let lastShortcut = '';
   let shortcutWarning = '';
@@ -289,7 +301,10 @@ async function start() {
         message: 'A note edit has not saved to this Mac yet.',
       });
       if (choice === 1) event.preventDefault();
-      else quitting = false;
+      else {
+        quitting = false;
+        updates.cancelled();
+      }
     });
     void current.loadURL(`${appOrigin}/`).catch(() => {
       dialog.showErrorBox('notex', 'Could not load the notex app.');
@@ -405,14 +420,18 @@ async function start() {
         role: 'help',
         submenu: [
           { label: `notex ${app.getVersion()}`, enabled: false },
-          {
-            label: 'Manual Updates',
-            click: () =>
-              void dialog.showMessageBox({
-                message:
-                  'Install a newer notex DMG over /Applications/notex.app. Your local notes and settings are kept.',
-              }),
-          },
+          ...(!updatesEnabled
+            ? [
+                {
+                  label: 'Manual Updates',
+                  click: () =>
+                    void dialog.showMessageBox({
+                      message:
+                        'Install a newer notex DMG over /Applications/notex.app. Your local notes and settings are kept.',
+                    }),
+                },
+              ]
+            : []),
         ],
       },
     ]),
@@ -442,6 +461,8 @@ async function start() {
   }
   handle('settings', settings);
   handle('profile', auth.profile);
+  handle('update-status', updates.status);
+  handle('restart-for-update', updates.restart);
   handle('login', (input) => auth.login(input));
   handle('logout', async () => {
     await auth.logout();
@@ -500,6 +521,37 @@ async function start() {
   });
   app.on('will-quit', () => globalShortcut.unregisterAll());
   createWindow();
+  if (updatesEnabled) {
+    const { autoUpdater } = updater;
+    autoUpdater.autoInstallOnAppQuit = false;
+    autoUpdater.allowPrerelease = false;
+    autoUpdater.allowDowngrade = false;
+    autoUpdater.on('update-downloaded', ({ version }) =>
+      updates.downloaded(version),
+    );
+    autoUpdater.on('error', (error) => {
+      console.warn(
+        'Could not check for or prepare a notex update.',
+        error.message,
+      );
+      updates.failed();
+    });
+    nativeUpdater.on('before-quit-for-update', () => {
+      quitting = true;
+    });
+    const check = () => {
+      if (updates.status().status !== 'idle') return;
+      void autoUpdater.checkForUpdates().catch(() => {
+        // The updater emits the error above before rejecting.
+      });
+    };
+    const first = setTimeout(check, 5_000);
+    const interval = setInterval(check, 60 * 60 * 1000);
+    app.once('will-quit', () => {
+      clearTimeout(first);
+      clearInterval(interval);
+    });
+  }
 }
 
 if (!app.requestSingleInstanceLock()) app.quit();

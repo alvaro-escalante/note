@@ -74,6 +74,9 @@ export class Drafts {
     for (const [id, draft] of this.drafts)
       if (draft.pending) this.schedule(id, 0);
   };
+  async flushAll(): Promise<void> {
+    await Promise.all([...this.drafts.keys()].map((id) => this.flush(id)));
+  }
   async flush(id: string): Promise<void> {
     clearTimeout(this.timers.get(id));
     this.timers.delete(id);
