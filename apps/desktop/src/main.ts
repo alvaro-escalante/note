@@ -63,6 +63,10 @@ async function start() {
   const webRoot = app.isPackaged
     ? join(process.resourcesPath, 'web')
     : fileURLToPath(new URL('../../web/dist', import.meta.url));
+  const iconPath = app.isPackaged
+    ? join(webRoot, 'icon-512.png')
+    : fileURLToPath(new URL('../../web/public/icon-512.png', import.meta.url));
+  if (!app.isPackaged) app.dock?.setIcon(iconPath);
   const ses = session.defaultSession;
   ses.setPermissionCheckHandler(() => false);
   ses.setPermissionRequestHandler((_contents, _permission, callback) =>
@@ -83,6 +87,7 @@ async function start() {
   app.setAboutPanelOptions({
     applicationName: 'notex',
     applicationVersion: app.getVersion(),
+    iconPath,
   });
 
   let window: BrowserWindow | undefined;

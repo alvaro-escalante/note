@@ -88,7 +88,8 @@ with a `CREATEDB` role and a maintenance database (typically `postgres`).
 
 ## macOS desktop
 
-Use Node 22 and the pinned pnpm version from the root `package.json`.
+Use Node 22 and the pinned pnpm version from the root `package.json`. The macOS
+app icon uses the same artwork as the web app, from `apps/web/public/icon-512.png`.
 
 | Command                               | Result                                                                                                                                         |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
