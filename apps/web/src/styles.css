@@ -2,47 +2,96 @@
 
 :root {
   color-scheme: light dark;
-  --paper: #fffcf6;
-  --sidebar: #f3efe6;
-  --list: #faf6ed;
-  --ink: #26231d;
-  --muted: #625e54;
-  --line: #dfd9cd;
-  --accent: #825306;
-  --selected: #f6e1ad;
-  --code: #f0ede6;
+  --paper: #fff;
+  --sidebar: #f5f4f2;
+  --list: #fbfaf9;
+  --ink: #242323;
+  --muted: #64615d;
+  --line: #e4e0db;
+  --control-line: #8d877f;
+  --accent: #795300;
+  --gold: #a56d00;
+  --selected: #f5e8cb;
+  --selection: #eed5ae;
+  --hover: #eeece8;
+  --capsule: #fff;
+  --code: #f6f5f3;
+  --shadow-pill: 0 1px 5px #29221518, 0 0 0 1px #2922150c;
+  --shadow-panel: 0 8px 26px #29221526, 0 0 0 1px #29221518;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --radius-pill: 999px;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --font-ui:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  --font-mono: ui-monospace, monospace;
+  --text-small: 0.8125rem;
+  --text-body: 0.9375rem;
+  --text-title: 1.875rem;
+  --ease-ui: 120ms ease-out;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #1d1c19;
-    --sidebar: #272520;
-    --list: #22211d;
-    --ink: #f4eee1;
-    --muted: #c3bbac;
-    --line: #454138;
-    --accent: #f2bf59;
-    --selected: #4a391c;
-    --code: #292832;
+    --paper: #202020;
+    --sidebar: #2b2b2b;
+    --list: #252525;
+    --ink: #f3f1ee;
+    --muted: #b6b0a9;
+    --line: #3e3b38;
+    --control-line: #868078;
+    --accent: #f4c561;
+    --gold: #efb849;
+    --selected: #4e4029;
+    --selection: #655036;
+    --hover: #373533;
+    --capsule: #323130;
+    --code: #272625;
+    --shadow-pill: 0 1px 5px #0005, 0 0 0 1px #fff1;
+    --shadow-panel: 0 8px 26px #0007, 0 0 0 1px #fff2;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ease-ui: 0ms;
+  }
+}
+
+::selection {
+  background: var(--selection);
+  color: var(--ink);
 }
 
 body {
   background: var(--paper);
   color: var(--ink);
   margin: 0;
-  font:
-    15px/1.5 system-ui,
-    sans-serif;
+  font: var(--text-body)/1.5 var(--font-ui);
 }
 button,
 select,
 input:not([type='checkbox']) {
   border: 1px solid var(--line);
-  border-radius: 0.45rem;
+  border-radius: var(--radius-md);
   color: inherit;
   background: var(--paper);
-  padding: 0.3rem 0.6rem;
+  padding: var(--space-1) var(--space-3);
+  transition:
+    background-color var(--ease-ui),
+    box-shadow var(--ease-ui);
+}
+select,
+input:not([type='checkbox']) {
+  border-color: var(--control-line);
+}
+input[type='checkbox'] {
+  accent-color: var(--gold);
 }
 button,
 select {
