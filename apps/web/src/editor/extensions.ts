@@ -260,7 +260,10 @@ export function extensions(sortTasks: () => boolean) {
     CollapsibleHeadings,
     SortTasks.configure({ enabled: sortTasks }),
     TaskList,
-    KeyboardTaskItem.configure({ nested: true }),
+    KeyboardTaskItem.configure({
+      nested: true,
+      HTMLAttributes: { 'data-type': 'taskItem' },
+    }),
     TableKit,
     NoteLink,
   ];

@@ -143,11 +143,16 @@ describe('checklists', () => {
     const checkbox = getByRole<HTMLInputElement>(editor.view.dom, 'checkbox', {
       name: /first task/i,
     });
+    const item = checkbox.closest(
+      'ul[data-type="taskList"] li[data-type="taskItem"]',
+    );
+    expect(item?.getAttribute('data-checked')).toBe('false');
     const checked = () =>
       editor.state.doc.firstChild?.firstChild?.attrs.checked;
 
     await user.click(checkbox);
     expect(checkbox.checked).toBe(true);
+    expect(item?.getAttribute('data-checked')).toBe('true');
     expect(checked()).toBe(true);
     await vi.waitFor(() => expect(editor.view.hasFocus()).toBe(true));
     checkbox.focus();
