@@ -19,6 +19,7 @@ import { Node, textblockTypeInputRule } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, Selection, TextSelection } from '@tiptap/pm/state';
 import { insertPoint } from '@tiptap/pm/transform';
+import { createCodeHeader } from './code-header.js';
 
 const fence = /^```([\w+#.-]*)[ \t]$/;
 const languageFor = (value: string) =>
@@ -125,30 +126,34 @@ export const CodeBlock = Node.create<
       const dom = document.createElement('div');
       dom.className = 'code-block';
       dom.contentEditable = 'false';
-      const bar = document.createElement('div');
-      bar.className = 'code-bar';
-      const label = document.createElement('label');
-      label.textContent = 'Language ';
-      const picker = document.createElement('input');
-      picker.placeholder = 'Plain text';
-      const choices = document.createElement('datalist');
-      choices.id = `languages-${crypto.randomUUID()}`;
-      picker.setAttribute('list', choices.id);
-      for (const language of [...languages].sort((a, b) =>
-        a.name.localeCompare(b.name),
-      )) {
-        const choice = document.createElement('option');
-        choice.value = language.name;
-        choices.append(choice);
-      }
-      label.append(picker, choices);
-      const copy = document.createElement('button');
-      copy.type = 'button';
-      copy.textContent = 'Copy';
+      const header = createCodeHeader({
+        changeLanguage: (language) => {
+          const position = getPos();
+          const previous = current.attrs.language;
+          if (
+            typeof position === 'number' &&
+            view.editable &&
+            previous !== language &&
+            !(
+              typeof previous === 'string' &&
+              languageFor(previous)?.name === language
+            )
+          )
+            view.dispatch(
+              view.state.tr.setNodeMarkup(position, undefined, {
+                ...current.attrs,
+                language,
+              }),
+            );
+        },
+        readCode: () => cm.state.doc.toString(),
+        focusEditor: () => cm.focus(),
+      });
       const status = document.createElement('span');
+      status.className = 'sr-only';
       status.setAttribute('role', 'status');
-      bar.append(label, copy, status);
-      dom.append(bar);
+      header.dom.append(status);
+      dom.append(header.dom);
       const syntax = new Compartment();
       const theme = new Compartment();
       const editable = new Compartment();
@@ -306,8 +311,8 @@ export const CodeBlock = Node.create<
           typeof current.attrs.language === 'string'
             ? current.attrs.language
             : '';
-        picker.value = value;
         const entry = languageFor(value);
+        header.setLanguage(entry?.name ?? (value || 'Plain text'));
         const ticket = ++request;
         status.textContent = '';
         cm.dispatch({ effects: syntax.reconfigure([]) });
@@ -327,10 +332,10 @@ export const CodeBlock = Node.create<
         if (disposed || applying) return;
         const allowsEditing = view.editable;
         if (cm.state.facet(EditorState.readOnly) === allowsEditing) {
-          picker.disabled = !allowsEditing;
           cm.dispatch({
             effects: editable.reconfigure(editability(allowsEditing)),
           });
+          header.setEditable(allowsEditing);
         }
         if (cm.hasFocus) syncSelection();
       }
@@ -372,30 +377,12 @@ export const CodeBlock = Node.create<
           applying = false;
         }
       }
-      picker.addEventListener('change', () => {
-        const position = getPos();
-        if (typeof position === 'number' && view.editable)
-          view.dispatch(
-            view.state.tr.setNodeMarkup(position, undefined, {
-              ...current.attrs,
-              language: picker.value.trim().slice(0, 60) || null,
-            }),
-          );
-      });
-      copy.addEventListener('click', async () => {
-        try {
-          await navigator.clipboard.writeText(cm.state.doc.toString());
-          status.textContent = 'Copied';
-        } catch {
-          status.textContent = 'Clipboard unavailable';
-        }
-      });
       const refreshTheme = () =>
         cm.dispatch({
           effects: theme.reconfigure(dark.matches ? oneDark : []),
         });
       dark.addEventListener('change', refreshTheme);
-      picker.disabled = !view.editable;
+      header.setEditable(view.editable);
       syncViews.add(syncView);
       refreshLanguage();
       return {
@@ -448,6 +435,7 @@ export const CodeBlock = Node.create<
           disposed = true;
           syncViews.delete(syncView);
           dark.removeEventListener('change', refreshTheme);
+          header.destroy();
           cm.destroy();
         },
       };

@@ -166,7 +166,60 @@ describe('checklists', () => {
 });
 
 describe('embedded CodeMirror', () => {
-  it('loads real language support, clears it for plain text and copies the current code', async () => {
+  it('opens, filters and selects a language without changing stored aliases on open', async () => {
+    const user = userEvent.setup();
+    const editor = mount(
+      '<pre data-language="ts"><code>const n: number = 1;</code></pre>',
+    );
+    const cm = codeView(editor);
+    await vi.waitFor(() =>
+      expect(cm.state.facet(language)?.name).toBe('typescript'),
+    );
+    const root = editor.view.dom;
+    const picker = getByRole(root, 'button', {
+      name: 'Code language: TypeScript',
+    });
+    await user.click(picker);
+    expect(picker.getAttribute('aria-expanded')).toBe('true');
+    expect(editor.getJSON().content?.[0]?.attrs).toEqual({ language: 'ts' });
+    await user.click(getByRole(root, 'option', { name: 'TypeScript' }));
+    expect(editor.getJSON().content?.[0]?.attrs).toEqual({ language: 'ts' });
+    await user.click(picker);
+    const search = getByRole(root, 'combobox', { name: 'Search languages' });
+    expect(document.activeElement).toBe(search);
+    const initial = search.getAttribute('aria-activedescendant');
+    await user.keyboard('{ArrowDown}');
+    expect(search.getAttribute('aria-activedescendant')).not.toBe(initial);
+    await user.keyboard('{ArrowUp}');
+    expect(search.getAttribute('aria-activedescendant')).toBe(initial);
+    await user.keyboard('python');
+    expect(root.querySelectorAll('[role=option]')).toHaveLength(1);
+    expect(getByRole(root, 'option', { name: 'Python' })).toBeTruthy();
+    await user.keyboard('{Enter}');
+    expect(editor.getJSON().content?.[0]?.attrs).toEqual({
+      language: 'Python',
+    });
+    expect(picker.getAttribute('aria-expanded')).toBe('false');
+    expect(cm.hasFocus).toBe(true);
+    await vi.waitFor(() =>
+      expect(cm.state.facet(language)?.name).toBe('python'),
+    );
+
+    await user.click(picker);
+    await user.keyboard('{Escape}');
+    expect(picker.getAttribute('aria-expanded')).toBe('false');
+    expect(cm.hasFocus).toBe(true);
+    expect(editor.getJSON().content?.[0]?.attrs).toEqual({
+      language: 'Python',
+    });
+
+    await user.click(picker);
+    await user.click(getByRole(root, 'option', { name: 'Plain text' }));
+    expect(editor.getJSON().content?.[0]?.attrs).toEqual({ language: null });
+    expect(cm.state.facet(language)).toBeNull();
+  });
+
+  it('copies the current code and swaps the icon for 1.5 seconds', async () => {
     const writeText = vi
       .fn<(text: string) => Promise<void>>()
       .mockResolvedValue(undefined);
@@ -176,51 +229,33 @@ describe('embedded CodeMirror', () => {
       value: { writeText },
     });
     try {
-      const editor = mount(
-        '<pre data-language="ts"><code>const n: number = 1;</code></pre>',
-      );
+      const editor = mount('<pre><code>const n: number = 1;</code></pre>');
       const cm = codeView(editor);
-      await vi.waitFor(() =>
-        expect(cm.state.facet(language)?.name).toBe('typescript'),
-      );
-
-      const picker =
-        editor.view.dom.querySelector<HTMLInputElement>('.code-bar input')!;
-      picker.value = ' Python ';
-      picker.dispatchEvent(new Event('change', { bubbles: true }));
-      expect(editor.state.doc.firstChild?.attrs.language).toBe('Python');
-      await vi.waitFor(() =>
-        expect(cm.state.facet(language)?.name).toBe('python'),
-      );
-      picker.value = '';
-      picker.dispatchEvent(new Event('change', { bubbles: true }));
-      expect(cm.state.facet(language)).toBeNull();
-      expect(editor.state.doc.firstChild?.attrs.language).toBeNull();
-
       cm.dispatch({
         changes: { from: cm.state.doc.length, insert: '\n// updated' },
       });
-      editor.view.dom
-        .querySelector<HTMLButtonElement>('.code-bar button')!
-        .click();
-      await vi.waitFor(() =>
-        expect(
-          editor.view.dom.querySelector('[role=status]')?.textContent,
-        ).toBe('Copied'),
-      );
+      const copy = getByRole(editor.view.dom, 'button', { name: 'Copy code' });
+      const normalIcon = copy.innerHTML;
+      vi.useFakeTimers();
+      copy.click();
+      await Promise.resolve();
+      expect(copy.hasAttribute('data-copied')).toBe(true);
+      expect(copy.innerHTML).not.toBe(normalIcon);
       expect(writeText).toHaveBeenCalledWith(
         'const n: number = 1;\n// updated',
       );
+      await vi.advanceTimersByTimeAsync(1499);
+      expect(copy.hasAttribute('data-copied')).toBe(true);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(copy.innerHTML).toBe(normalIcon);
       writeText.mockRejectedValueOnce(new Error('Permission denied'));
-      editor.view.dom
-        .querySelector<HTMLButtonElement>('.code-bar button')!
-        .click();
-      await vi.waitFor(() =>
-        expect(
-          editor.view.dom.querySelector('[role=status]')?.textContent,
-        ).toBe('Clipboard unavailable'),
+      copy.click();
+      await Promise.resolve();
+      expect(editor.view.dom.querySelector('.code-bar')?.textContent).toContain(
+        'Clipboard unavailable',
       );
     } finally {
+      vi.useRealTimers();
       if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
       else Reflect.deleteProperty(navigator, 'clipboard');
     }
@@ -327,7 +362,10 @@ describe('embedded CodeMirror', () => {
     editor.setEditable(false, false);
     expect(cm.state.facet(EditorState.readOnly)).toBe(true);
     expect(cm.contentDOM.getAttribute('contenteditable')).toBe('false');
-    expect(editor.view.dom.querySelector('input')?.disabled).toBe(true);
+    expect(
+      editor.view.dom.querySelector<HTMLButtonElement>('.code-language')
+        ?.disabled,
+    ).toBe(true);
     editor.setEditable(true, false);
     expect(cm.state.facet(EditorState.readOnly)).toBe(false);
     expect(cm.contentDOM.getAttribute('contenteditable')).toBe('true');

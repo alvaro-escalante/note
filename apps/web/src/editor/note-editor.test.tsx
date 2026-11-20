@@ -80,8 +80,10 @@ it('does not constrain the width of the note, editor or toolbars', () => {
     for (const target of [
       pane,
       element,
-      ...pane.querySelectorAll(
-        'article, .document-frame, .editor-content, .note-tools, .editor-toolbar',
+      ...Array.from(
+        pane.querySelectorAll(
+          'article, .document-frame, .editor-content, .note-tools, .editor-toolbar',
+        ),
       ),
     ]) {
       expect(['', 'none']).toContain(getComputedStyle(target).maxWidth);
