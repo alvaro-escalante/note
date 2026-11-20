@@ -112,7 +112,8 @@ export function appProtocol(options: {
         .split('/')
         .some(
           (part) =>
-            part.startsWith('.') && !(options.devOrigin && part === '.vite'),
+            part.startsWith('.') &&
+            !(options.devOrigin && ['.vite', '.pnpm'].includes(part)),
         )
     )
       return errorResponse(404, 'Not found');

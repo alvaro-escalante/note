@@ -1,0 +1,256 @@
+import assert from 'node:assert/strict';
+import {
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
+import type { DesktopBridge } from './contract.js';
+import { appProtocol } from './protocol.js';
+import { parsePreferences, defaults } from './settings.js';
+import { TokenStore } from './token-store.js';
+
+const id = '18ec3033-a88f-40f3-af2a-4228c46f9352';
+const token = 'A'.repeat(43);
+const origin = 'https://notes.example.test';
+const credential = { id, token, profile: { id, email: 'person@example.test' } };
+
+test('shell routes fall back, assets keep their types and unsafe paths are denied', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'notex-protocol-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await writeFile(join(dir, 'index.html'), '<main>offline</main>');
+  await writeFile(join(dir, 'client.js'), 'export {}');
+  await symlink('/etc/hosts', join(dir, 'outside.txt'));
+  const handle = appProtocol({ webRoot: dir, api: () => ({ origin }) });
+  const get = (path: string) => handle(new Request(`app://notex${path}`));
+  const shell = await get(`/app/note/${id}`);
+  assert.equal(await shell.text(), '<main>offline</main>');
+  assert.match(
+    shell.headers.get('content-security-policy')!,
+    /script-src 'self';/,
+  );
+  assert.equal(
+    (await get('/client.js')).headers.get('content-type'),
+    'text/javascript',
+  );
+  for (const path of [
+    '/assets/missing.js',
+    '/outside.txt',
+    '/%2fetc/hosts',
+    '/sync/missing',
+    '/auth/token',
+  ])
+    assert.equal((await get(path)).status, 404, path);
+  assert.equal((await handle(new Request('app://other/'))).status, 403);
+  assert.equal(
+    (
+      await handle(
+        new Request('app://notex/', {
+          headers: { Origin: 'https://other.example.test' },
+        }),
+      )
+    ).status,
+    403,
+  );
+});
+
+test('proxy authenticates sync, tus and attachments without forwarding redirects or cookies', async () => {
+  const calls: Request[] = [];
+  let upstream = new Response(null, {
+    status: 201,
+    headers: {
+      Location: `${origin}/uploads/${id}`,
+      'Upload-Offset': '0',
+      'Set-Cookie': 'example=1',
+    },
+  });
+  let signedIn = true;
+  const handle = appProtocol({
+    webRoot: '/unused',
+    api: () => ({ origin, token: signedIn ? token : undefined }),
+    fetch: async (target, init) => {
+      calls.push(new Request(target, init));
+      return upstream;
+    },
+  });
+  const created = await handle(
+    new Request('app://notex/uploads', {
+      method: 'POST',
+      headers: {
+        'Upload-Length': '2',
+        'Tus-Resumable': '1.0.0',
+        Cookie: 'browser=1',
+      },
+    }),
+  );
+  assert.equal(created.status, 201);
+  assert.equal(created.headers.get('location'), `/uploads/${id}`);
+  assert.equal(created.headers.get('set-cookie'), null);
+  assert.equal(calls[0]?.headers.get('authorization'), `Bearer ${token}`);
+  assert.equal(calls[0]?.headers.get('cookie'), null);
+  assert.equal(calls[0]?.headers.get('upload-length'), '2');
+  upstream = new Response(null, {
+    status: 204,
+    headers: { 'Upload-Offset': '2' },
+  });
+  const patched = await handle(
+    new Request(`app://notex/uploads/${id}`, {
+      method: 'PATCH',
+      headers: { 'Upload-Offset': '0' },
+      body: 'ok',
+    }),
+  );
+  assert.equal(patched.headers.get('upload-offset'), '2');
+  assert.equal(await calls[1]?.text(), 'ok');
+  upstream = new Response('{"changes":[]}', {
+    headers: { 'Content-Type': 'application/json' },
+  });
+  assert.equal(
+    (
+      await handle(
+        new Request('app://notex/sync/pull?since=0', {
+          headers: { 'X-Notex-Account': id },
+        }),
+      )
+    ).status,
+    200,
+  );
+  assert.equal(calls[2]?.headers.get('x-notex-account'), id);
+  upstream = new Response('file', { headers: { 'Content-Type': 'text/html' } });
+  const file = await handle(
+    new Request(`app://notex/attachments/${id}`, {
+      headers: { Range: 'bytes=0-3' },
+    }),
+  );
+  assert.equal(file.headers.get('content-disposition'), 'attachment');
+  assert.equal(file.headers.get('content-type'), 'application/octet-stream');
+  assert.equal(calls[3]?.headers.get('range'), 'bytes=0-3');
+  upstream = Response.redirect('https://elsewhere.example.test');
+  assert.equal(
+    (await handle(new Request('app://notex/sync/pull'))).status,
+    502,
+  );
+  assert.equal(calls[4]?.redirect, 'manual');
+  signedIn = false;
+  assert.equal(
+    (await handle(new Request('app://notex/sync/pull'))).status,
+    401,
+  );
+  assert.equal(calls.length, 5);
+});
+
+test('token store writes only safeStorage ciphertext and fails closed if unavailable', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'notex-credential-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, 'credential.bin');
+  let unlocked = true;
+  let encryptedValue: string;
+  const encryption = {
+    isEncryptionAvailable: () => unlocked,
+    encryptString(value: string) {
+      encryptedValue = value;
+      return Buffer.from('mock ciphertext');
+    },
+    decryptString(value: Buffer) {
+      assert.equal(value.toString(), 'mock ciphertext');
+      return encryptedValue;
+    },
+  };
+  const store = new TokenStore(path, encryption);
+  assert.equal(store.load(), undefined);
+  store.save(credential);
+  assert.equal(await readFile(path, 'utf8'), 'mock ciphertext');
+  assert.equal((await stat(path)).mode & 0o777, 0o600);
+  assert.deepEqual(store.load(), credential);
+  unlocked = false;
+  assert.throws(() => store.load(), /Keychain/);
+  assert.throws(() => store.save(credential), /Keychain/);
+  store.clear();
+  assert.equal(store.load(), undefined);
+});
+
+test('preload exposes named operations only and never passes the IPC event to the renderer', async () => {
+  let bridge!: DesktopBridge;
+  let subscribed: ((event: object, command: string) => void) | undefined;
+  const calls: unknown[][] = [];
+  runInNewContext(
+    await readFile(new URL('./preload.cjs', import.meta.url), 'utf8'),
+    {
+      exports: {},
+      require(name: string) {
+        assert.equal(name, 'electron');
+        return {
+          contextBridge: {
+            exposeInMainWorld(key: string, value: DesktopBridge) {
+              assert.equal(key, 'notexDesktop');
+              bridge = value;
+            },
+          },
+          ipcRenderer: {
+            invoke: async (...args: unknown[]) => {
+              calls.push(args);
+            },
+            send: (...args: unknown[]) => {
+              calls.push(args);
+            },
+            on(channel: string, fn: typeof subscribed) {
+              assert.equal(channel, 'notex:command');
+              subscribed = fn;
+            },
+            removeListener(channel: string, fn: typeof subscribed) {
+              assert.equal(channel, 'notex:command');
+              assert.equal(fn, subscribed);
+              subscribed = undefined;
+            },
+          },
+        };
+      },
+    },
+  );
+  assert.deepEqual(Object.keys(bridge).sort(), [
+    'login',
+    'logout',
+    'onCommand',
+    'profile',
+    'saveSettings',
+    'settings',
+    'syncStatus',
+    'takeQuickNote',
+  ]);
+  const received: unknown[][] = [];
+  const unsubscribe = bridge.onCommand((...args) => {
+    received.push(args);
+  });
+  subscribed?.({ sender: 'private' }, 'new-note');
+  assert.deepEqual(received, [['new-note']]);
+  unsubscribe();
+  assert.equal(subscribed, undefined);
+  await bridge.logout();
+  bridge.syncStatus('error');
+  assert.deepEqual(calls, [['notex:logout'], ['notex:sync', 'error']]);
+});
+
+test('preferences require HTTPS off loopback and validate shortcut syntax', () => {
+  assert.deepEqual(parsePreferences(defaults), defaults);
+  assert.equal(
+    parsePreferences({ ...defaults, apiOrigin: 'http://127.0.0.1:3000/' })
+      .apiOrigin,
+    'http://127.0.0.1:3000',
+  );
+  for (const apiOrigin of [
+    'http://example.test',
+    'https://user@example.test',
+    'https://example.test/path',
+  ])
+    assert.throws(() => parsePreferences({ ...defaults, apiOrigin }), /HTTPS/);
+  assert.throws(
+    () => parsePreferences({ ...defaults, shortcut: 'N' }),
+    /two or more/,
+  );
+});

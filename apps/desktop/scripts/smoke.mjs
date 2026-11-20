@@ -1,0 +1,297 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import console from 'node:console';
+import { once } from 'node:events';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import process from 'node:process';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const dev = process.argv[2] === '--dev';
+const binary = dev
+  ? 'pnpm'
+  : (process.argv[2] ??
+    'apps/desktop/dist/release/mac/notex.app/Contents/MacOS/notex');
+const profile = await mkdtemp(join(tmpdir(), 'notex-smoke-'));
+const account = '29151ac3-fcf2-4e84-a98f-78afe758308a';
+const tokenId = '8d0b507e-2b18-49b0-b8f8-02980973f470';
+const attachment = '99ea16f5-0570-416f-99de-ce1195badf97';
+const fixtureToken = 'A'.repeat(43);
+let pushed = false;
+let revoked = false;
+let offline = false;
+const server = createServer(async (req, res) => {
+  const json = (body, status = 200) =>
+    res
+      .writeHead(status, { 'Content-Type': 'application/json' })
+      .end(JSON.stringify(body));
+  if (offline) return res.writeHead(503).end();
+  if (req.url === '/auth/token' && req.method === 'POST') {
+    req.resume();
+    return json({ id: tokenId, token: fixtureToken }, 201);
+  }
+  if (req.headers.authorization !== `Bearer ${fixtureToken}` || revoked)
+    return res.writeHead(401).end();
+  if (req.url === '/me')
+    return json({ id: account, email: 'smoke@example.test' });
+  if (
+    req.url?.startsWith('/sync/pull?') &&
+    req.headers['x-notex-account'] === account
+  )
+    return json({ changes: [], nextCursor: '0', hasMore: false });
+  if (req.url === '/sync/push' && req.headers['x-notex-account'] === account) {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    const { operations } = JSON.parse(body);
+    return json({
+      results: operations.map(({ opId, id, kind, action, input }) => {
+        if (kind !== 'note' || action !== 'create')
+          return { opId, status: 'applied' };
+        pushed = true;
+        const { body, editedAt, folderId = null, pinned = false } = input;
+        return {
+          opId,
+          status: 'applied',
+          current: {
+            kind: 'note',
+            row: {
+              id,
+              body,
+              folderId,
+              pinned,
+              editedAt,
+              updatedAt: editedAt,
+              createdAt: editedAt,
+              deletedAt: null,
+              version: 1,
+              serverSeq: '1',
+              title: '',
+              preview: '',
+              bodyText: '',
+              bodyHash: '',
+              tagIds: [],
+            },
+          },
+        };
+      }),
+    });
+  }
+  if (req.url === '/uploads' && req.headers['tus-resumable'] === '1.0.0')
+    return res
+      .writeHead(201, {
+        Location: `http://127.0.0.1:${server.address().port}/uploads/${attachment}`,
+      })
+      .end();
+  if (req.url === `/uploads/${attachment}` && req.method === 'PATCH') {
+    let bytes = 0;
+    for await (const chunk of req) bytes += chunk.length;
+    return res.writeHead(204, { 'Upload-Offset': String(bytes) }).end();
+  }
+  if (req.url === `/attachments/${attachment}`)
+    return res
+      .writeHead(200, { 'Content-Type': 'application/octet-stream' })
+      .end('smoke attachment');
+  if (req.url === `/auth/tokens/${tokenId}` && req.method === 'DELETE') {
+    revoked = true;
+    return res.writeHead(204).end();
+  }
+  res.writeHead(404).end();
+});
+server.listen(0, '127.0.0.1');
+await once(server, 'listening');
+const api = `http://127.0.0.1:${server.address().port}`;
+const child = spawn(
+  binary,
+  [
+    ...(dev ? ['dev:desktop'] : []),
+    `--user-data-dir=${profile}`,
+    '--remote-debugging-address=127.0.0.1',
+    '--remote-debugging-port=0',
+    '--headless',
+  ],
+  { stdio: ['ignore', 'ignore', 'inherit'] },
+);
+const exited = once(child, 'exit');
+let socket;
+let browserEndpoint;
+async function until(description, probe) {
+  const end = Date.now() + 25_000;
+  while (Date.now() < end) {
+    if (child.exitCode !== null) throw new Error('notex exited early.');
+    const result = await probe();
+    if (result) return result;
+    await delay(100);
+  }
+  throw new Error(`Timed out waiting for ${description}.`);
+}
+try {
+  const port = await until('DevTools port', async () => {
+    const file = await readFile(
+      join(profile, 'DevToolsActivePort'),
+      'utf8',
+    ).catch((error) => {
+      if (error.code !== 'ENOENT') throw error;
+    });
+    if (!file) return;
+    const [port, path] = file.split('\n');
+    browserEndpoint = `ws://127.0.0.1:${port}${path}`;
+    return port;
+  });
+  const page = await until('app window', async () => {
+    const pages = await (
+      await globalThis.fetch(`http://127.0.0.1:${port}/json/list`)
+    ).json();
+    return pages.find(({ url }) => url.startsWith('app://notex/'));
+  });
+  socket = new globalThis.WebSocket(page.webSocketDebuggerUrl);
+  await Promise.race([once(socket, 'open'), exited]);
+  let serial = 0;
+  const evaluate = async (expression) => {
+    const id = ++serial;
+    const reply = new Promise((resolve) => {
+      function receive(event) {
+        const message = JSON.parse(event.data);
+        if (message.id !== id) return;
+        socket.removeEventListener('message', receive);
+        resolve(message);
+      }
+      socket.addEventListener('message', receive);
+    });
+    socket.send(
+      JSON.stringify({
+        id,
+        method: 'Runtime.evaluate',
+        params: {
+          expression,
+          returnByValue: true,
+          awaitPromise: true,
+        },
+      }),
+    );
+    const { result, error } = await Promise.race([
+      reply,
+      exited.then(() => {
+        throw new Error('notex exited during evaluation.');
+      }),
+    ]);
+    if (error || result.exceptionDetails)
+      throw new Error(
+        error?.message ??
+          result.exceptionDetails.exception?.description ??
+          result.exceptionDetails.text,
+      );
+    return result.result.value;
+  };
+  await until('offline sign-in screen', () =>
+    evaluate('!!document.querySelector("input[name=email]")'),
+  );
+  assert.deepEqual(
+    await evaluate(`(async () => {
+    const response = await fetch('/app/note/test');
+    const cache = await caches.open('notex-smoke');
+    const key = 'https://cache.invalid/shell';
+    await cache.put(key, response);
+    const cached = await cache.match(key);
+    const database = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('notex-smoke');
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => { request.result.close(); resolve(true); };
+    });
+    return {
+      origin: location.origin, secure: isSecureContext, node: typeof require,
+      bridge: typeof window.notexDesktop?.profile, cache: !!cached, database,
+      signedOut: (await fetch('/sync/pull')).status === 401,
+    };
+  })()`),
+    {
+      origin: 'app://notex',
+      secure: true,
+      node: 'undefined',
+      bridge: 'function',
+      cache: true,
+      database: true,
+      signedOut: true,
+    },
+  );
+  await evaluate(`(async () => {
+    const settings = await notexDesktop.settings();
+    await notexDesktop.saveSettings({ ...settings, shortcut: '', apiOrigin: ${JSON.stringify(api)} });
+    setTimeout(() => location.reload(), 50);
+  })()`);
+  await delay(400);
+  await until('sign-in with local fixture', () =>
+    evaluate('!!document.querySelector("input[name=email]")'),
+  );
+  await evaluate(`(() => {
+    const email = document.querySelector('input[name=email]');
+    const password = document.querySelector('input[name=password]');
+    email.value = 'smoke@example.test';
+    password.value = 'fixture-password';
+    email.form.requestSubmit();
+  })()`);
+  await until('signed-in workspace', () =>
+    evaluate('!!document.querySelector(".workspace")'),
+  );
+  await evaluate(
+    `Array.from(document.querySelectorAll('button')).find(b => b.textContent === 'New note').click()`,
+  );
+  await until(
+    'editor focus and note sync',
+    async () =>
+      pushed &&
+      (await evaluate(
+        '!!document.activeElement?.classList.contains("tiptap")',
+      )),
+  );
+  assert.deepEqual(
+    await evaluate(`(async () => {
+    const create = await fetch('/uploads', {
+      method: 'POST', headers: { 'Tus-Resumable': '1.0.0', 'Upload-Length': '2' },
+    });
+    const upload = await fetch(create.headers.get('Location'), {
+      method: 'PATCH', headers: { 'Tus-Resumable': '1.0.0', 'Upload-Offset': '0' }, body: 'ok',
+    });
+    const file = await fetch('/attachments/${attachment}');
+    return [create.status, upload.status, upload.headers.get('Upload-Offset'), await file.text()];
+  })()`),
+    [201, 204, '2', 'smoke attachment'],
+  );
+  offline = true;
+  await evaluate('setTimeout(() => location.reload(), 50)');
+  await delay(400);
+  await until('local note on offline reload', () =>
+    evaluate(
+      '!!document.querySelector(".tiptap") && document.body.innerText.includes("Untitled note")',
+    ),
+  );
+  offline = false;
+  await evaluate('document.querySelector(".sign-out").click()');
+  await until(
+    'revocation and sign-out',
+    async () =>
+      revoked &&
+      (await evaluate('!!document.querySelector("input[name=email]")')),
+  );
+  console.log(
+    'Desktop shell, storage, sign-in, note sync, tus, attachment fetch, offline reload and logout passed.',
+  );
+} finally {
+  socket?.close();
+  if (dev && browserEndpoint && child.exitCode === null) {
+    const browser = new globalThis.WebSocket(browserEndpoint);
+    try {
+      await Promise.race([once(browser, 'open'), delay(1000)]);
+      if (browser.readyState === 1)
+        browser.send(JSON.stringify({ id: 1, method: 'Browser.close' }));
+      await Promise.race([exited, delay(2500)]);
+    } finally {
+      browser.close();
+    }
+  }
+  if (child.exitCode === null) child.kill('SIGTERM');
+  if (child.exitCode === null) await exited;
+  server.close();
+  await rm(profile, { recursive: true, force: true });
+}

@@ -1,9 +1,9 @@
 # Notes
 
 A single-user notes app with a React PWA, a TipTap editor, and CodeMirror syntax
-highlighting. PostgreSQL backs the Fastify API. The desktop package is still a
-placeholder. The web app supports offline editing and resumable attachments.
-Electron and the Apple Notes importer are not implemented.
+highlighting. PostgreSQL backs the Fastify API. Both the web app and the macOS
+desktop app support offline editing and resumable attachments. The Apple Notes
+importer is not implemented.
 
 ## Local development
 
@@ -85,6 +85,55 @@ with a `CREATEDB` role and a maintenance database (typically `postgres`).
 | `NODE_ENV`          | No         | The image sets `production`, enabling secure cookies and binding to all container interfaces. Keep it set in production.                                                    |
 | `POSTGRES_PASSWORD` | No         | Local Compose only. If changed from the development default, also update `DATABASE_URL` and `TEST_DATABASE_URL` as needed.                                                  |
 | `TEST_DATABASE_URL` | No         | Test command only. Must be exported in the shell when overriding the default.                                                                                               |
+
+## macOS desktop
+
+Use Node 22 and the pinned pnpm version from the root `package.json`.
+
+| Command                               | Result                                                                                                                                         |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev:desktop`                    | Builds the Electron code, then launches Vite on loopback and opens notex. Reload the window after web edits; restart for main/preload changes. |
+| `pnpm build:desktop`                  | Builds the desktop code and bundled web UI.                                                                                                    |
+| `pnpm dist:desktop`                   | Builds the unsigned, unnotarized Intel DMG on macOS at `apps/desktop/dist/release/notex-<version>-x64.dmg`.                                    |
+| `node apps/desktop/scripts/smoke.mjs` | Exercises the packaged app headlessly with a temporary profile and loopback API fixture. Pass `--dev` to exercise `pnpm dev:desktop` instead.  |
+
+1. Mount the DMG and drag **notex** into `/Applications`.
+2. For a build you made yourself or otherwise trust, remove its quarantine
+   attribute if Gatekeeper blocks it:
+
+   ```sh
+   xattr -dr com.apple.quarantine /Applications/notex.app
+   ```
+
+3. Open notex and sign in while online. The default server is
+   `https://notes.alvaro-naves.net`. Choose **Preferences…** on the sign-in
+   screen to point it at another server. Use HTTPS except for local development
+   (`http://127.0.0.1:3000` is allowed). Sign out before changing servers.
+
+The desktop app serves the bundled UI at `app://notex`, so it does not need
+a service worker or the server to open saved notes. IndexedDB data is
+separate from your browser and isolated by server and account. Cache Storage
+is available; Chromium still requires HTTP(S) keys for `Cache.put`, so the
+desktop shell is read directly from the bundle. As on the web, downloads are
+on demand and only small image previews have an offline cache.
+
+Electron's main process attaches the bearer token to sync, upload and download
+requests; no desktop CORS configuration is needed. The token is saved as
+`safeStorage` ciphertext under the app's data directory, encrypted with a
+key held in the macOS Keychain. Sign-out warns about pending changes and
+requires the server to be reachable to revoke the token. Pending local changes
+remain for the next sign-in.
+
+Use **Cmd+Option+N** for a quick note from another app. Preferences can
+change or disable the shortcut, enable launch at login in the installed app,
+and keep notex running in the menu bar when its window is closed. The tray
+menu shows sync status, and a **!** Dock badge signals sync or authentication
+errors.
+
+**Manual updates:** check **notex → About notex** for the installed version.
+Quit notex, mount the newer DMG, replace `/Applications/notex.app`, and
+repeat the quarantine step if needed. Do not delete the app's Application
+Support data or its Keychain entry. There is no auto-updater.
 
 ## API conventions
 
