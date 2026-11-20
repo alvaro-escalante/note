@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import type { Editor } from '@tiptap/core';
 import { afterEach, expect, it, vi } from 'vitest';
+import styles from '../styles.css?raw';
 import { RepositoryProvider } from '../data/context.js';
 import { hashBody } from '../data/localContent.js';
 import { ApiRepository, type Note } from '../data/repository.js';
@@ -47,7 +48,17 @@ function mount(note: Note, repo: ApiRepository, drafts: Drafts) {
       </RepositoryProvider>
     </QueryClientProvider>
   );
-  const view = render(tree(note));
+  const view = render(tree(note), {
+    wrapper: ({ children }) => (
+      <section className="editor-pane">
+        <div className="editor-toolbar" />
+        <article>
+          <div className="note-tools" />
+          {children}
+        </article>
+      </section>
+    ),
+  });
   const element = screen.getByRole('textbox', { name: 'Note body' });
   const editor = (element as HTMLElement & { editor: Editor }).editor;
   return { element, editor, show: (next: Note) => view.rerender(tree(next)) };
@@ -56,6 +67,28 @@ function mount(note: Note, repo: ApiRepository, drafts: Drafts) {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+});
+
+it('does not constrain the width of the note, editor or toolbars', () => {
+  const stylesheet = document.createElement('style');
+  stylesheet.textContent = styles.replace("@import 'tailwindcss';", '');
+  document.head.append(stylesheet);
+  const repo = new ApiRepository();
+  try {
+    const { element } = mount(original, repo, new Drafts(repo, vi.fn()));
+    const pane = element.closest('.editor-pane')!;
+    for (const target of [
+      pane,
+      element,
+      ...pane.querySelectorAll(
+        'article, .document-frame, .editor-content, .note-tools, .editor-toolbar',
+      ),
+    ]) {
+      expect(['', 'none']).toContain(getComputedStyle(target).maxWidth);
+    }
+  } finally {
+    stylesheet.remove();
+  }
 });
 
 it('keeps unsuperseded local text and selection while waiting for save echoes', async () => {

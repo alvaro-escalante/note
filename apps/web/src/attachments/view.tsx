@@ -70,13 +70,7 @@ function AttachmentImage({
       : image?.id === id && image.service === service
         ? image.url
         : undefined;
-  return src ? (
-    <img
-      src={src}
-      alt=""
-      style={{ display: 'block', maxWidth: '100%', maxHeight: '12rem' }}
-    />
-  ) : null;
+  return src ? <img src={src} alt="" className="attachment-image" /> : null;
 }
 
 export function AttachmentCard({

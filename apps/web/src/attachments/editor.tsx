@@ -44,6 +44,7 @@ function AttachmentNodeView({ node, extension, editor }: NodeViewProps) {
   return (
     <NodeViewWrapper
       as="span"
+      className="editor-attachment"
       contentEditable={false}
       style={{ display: 'inline-block', maxWidth: '100%' }}
     >
