@@ -1,5 +1,13 @@
+import { noteBody } from '@notex/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import type { Editor } from '@tiptap/core';
 import { afterEach, expect, it, vi } from 'vitest';
 import styles from '../styles.css?raw';
@@ -33,7 +41,12 @@ const original: Note = {
   updatedAt: time,
 };
 
-function mount(note: Note, repo: ApiRepository, drafts: Drafts) {
+function mount(
+  note: Note,
+  repo: ApiRepository,
+  drafts: Drafts,
+  openNote = vi.fn<(id: string) => void>(),
+) {
   const client = new QueryClient();
   const tree = (next: Note) => (
     <QueryClientProvider client={client}>
@@ -43,7 +56,7 @@ function mount(note: Note, repo: ApiRepository, drafts: Drafts) {
           note={next}
           drafts={drafts}
           sortTasks={false}
-          openNote={() => {}}
+          openNote={openNote}
         />
       </RepositoryProvider>
     </QueryClientProvider>
@@ -51,22 +64,259 @@ function mount(note: Note, repo: ApiRepository, drafts: Drafts) {
   const view = render(tree(note), {
     wrapper: ({ children }) => (
       <section className="editor-pane">
-        <div className="editor-toolbar" />
-        <article>
-          <div className="note-tools" />
-          {children}
-        </article>
+        <article>{children}</article>
       </section>
     ),
   });
   const element = screen.getByRole('textbox', { name: 'Note body' });
   const editor = (element as HTMLElement & { editor: Editor }).editor;
-  return { element, editor, show: (next: Note) => view.rerender(tree(next)) };
+  return {
+    element,
+    editor,
+    show: (next: Note) => view.rerender(tree(next)),
+  };
 }
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+function mountLinks() {
+  const nativeDialog = HTMLDialogElement.prototype;
+  if (!nativeDialog.showModal) {
+    Object.defineProperties(nativeDialog, {
+      showModal: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = true;
+        },
+      },
+      close: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = false;
+        },
+      },
+    });
+  }
+  const repo = new ApiRepository();
+  const destination = {
+    ...original,
+    id: '4726a3ac-1b87-46a1-9e83-38ab404d787a',
+    title: 'Meeting notes',
+    snippet: '',
+    rank: 0,
+  };
+  const search = vi.spyOn(repo, 'search').mockResolvedValue(
+    [original, destination].map((note) => ({
+      ...note,
+      snippet: '',
+      rank: 0,
+    })),
+  );
+  const openNote = vi.fn<(id: string) => void>();
+  const drafts = new Drafts(repo, vi.fn());
+  const workspace = mount(original, repo, drafts, openNote);
+  const dialog = (label = 'Add Link') =>
+    within(screen.getByRole('dialog', { name: label }));
+  const open = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Add Link' }));
+  const select = (from: number, to = from) =>
+    act(() => {
+      workspace.editor.commands.setTextSelection({ from, to });
+    });
+  // jsdom cannot resolve screen coordinates to a ProseMirror position.
+  vi.spyOn(workspace.editor.view, 'posAtCoords').mockImplementation(() => ({
+    pos: workspace.editor.state.selection.from,
+    inside: -1,
+  }));
+  return {
+    ...workspace,
+    dialog,
+    open,
+    select,
+    search,
+    openNote,
+    destination,
+    drafts,
+  };
+}
+
+it('creates and follows a web link while preserving selected text and formatting', () => {
+  const { element, editor, dialog, open, select, drafts } = mountLinks();
+  const external = vi.spyOn(window, 'open').mockImplementation(() => null);
+  select(1, 7);
+  act(() => {
+    editor.commands.setBold();
+  });
+  open();
+  const target = dialog().getByRole('textbox', { name: 'Link To' });
+  expect(document.activeElement).toBe(target);
+  expect(
+    dialog().getByRole<HTMLInputElement>('textbox', { name: 'Name' }).value,
+  ).toBe('A long');
+  fireEvent.change(target, { target: { value: 'example.com/notes' } });
+  fireEvent.click(dialog().getByRole('button', { name: 'OK' }));
+  const link = within(element).getByRole('link', { name: 'A long' });
+  expect(link.getAttribute('href')).toBe('https://example.com/notes');
+  expect(element.querySelector('strong a, a strong')).not.toBeNull();
+  expect(drafts.get(id).pending?.body).toEqual(editor.getJSON());
+  fireEvent.click(link, { ctrlKey: true });
+  expect(external).toHaveBeenCalledWith(
+    'https://example.com/notes',
+    '_blank',
+    'noopener,noreferrer',
+  );
+
+  select(3);
+  open();
+  const edit = dialog('Edit Link');
+  fireEvent.change(edit.getByRole('textbox', { name: 'Link To' }), {
+    target: { value: 'https://example.org/' },
+  });
+  fireEvent.click(edit.getByRole('button', { name: 'OK' }));
+  expect(within(element).getByRole('link').getAttribute('href')).toBe(
+    'https://example.org/',
+  );
+  select(3);
+  open();
+  fireEvent.click(
+    dialog('Edit Link').getByRole('button', { name: 'Remove Link' }),
+  );
+  expect(within(element).queryByRole('link')).toBeNull();
+  expect(element.textContent).toBe(text);
+});
+
+it('finds a note by title, inserts a named link, and opens that note', async () => {
+  const { element, dialog, open, select, search, openNote, destination } =
+    mountLinks();
+  select(1, 7);
+  open();
+  fireEvent.change(dialog().getByRole('textbox', { name: 'Link To' }), {
+    target: { value: 'Meeting' },
+  });
+  fireEvent.click(
+    await dialog().findByRole('button', { name: destination.title }),
+  );
+  expect(search).toHaveBeenCalledWith('Meeting');
+  fireEvent.change(dialog().getByRole('textbox', { name: 'Name' }), {
+    target: { value: 'Agenda' },
+  });
+  fireEvent.click(dialog().getByRole('button', { name: 'OK' }));
+  const link = within(element).getByRole('link', { name: 'Agenda' });
+  expect(link.getAttribute('data-note-id')).toBe(destination.id);
+  fireEvent.click(link);
+  expect(openNote).toHaveBeenCalledWith(destination.id);
+});
+
+it('rejects invalid URLs and preserves the document and selection on cancel', () => {
+  const { editor, dialog, open, select, drafts } = mountLinks();
+  const before = editor.state.doc;
+  select(1, 7);
+  open();
+  fireEvent.change(dialog().getByRole('textbox', { name: 'Link To' }), {
+    target: { value: 'javascript:alert(1)' },
+  });
+  fireEvent.click(dialog().getByRole('button', { name: 'OK' }));
+  expect(dialog().getByRole('alert').textContent).toContain('valid URL');
+  fireEvent.click(dialog().getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(editor.state.doc).toBe(before);
+  expect(editor.state.selection).toMatchObject({ from: 1, to: 7 });
+  expect(drafts.get(id).pending).toBeUndefined();
+});
+
+it('replaces the >> shortcut with a note link using its title', async () => {
+  const { element, editor, dialog, select, destination } = mountLinks();
+  select(1);
+  act(() => {
+    editor.commands.insertContent('>>');
+  });
+  fireEvent.change(dialog().getByRole('textbox', { name: 'Link To' }), {
+    target: { value: destination.title },
+  });
+  await dialog().findByRole('button', { name: destination.title });
+  fireEvent.click(dialog().getByRole('button', { name: 'OK' }));
+  expect(
+    within(element).getByRole('link', { name: destination.title }),
+  ).toBeTruthy();
+  expect(element.textContent).not.toContain('>>');
+});
+
+it('pastes Markdown as editable note content and keeps it in the draft', () => {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
+  );
+  const repo = new ApiRepository();
+  const drafts = new Drafts(repo, vi.fn());
+  const { element, editor } = mount(
+    { ...original, body: { type: 'doc', content: [{ type: 'paragraph' }] } },
+    repo,
+    drafts,
+  );
+  const markdown = [
+    '# Project',
+    '**Bold** and [Docs](https://example.com/).',
+    '- [x] Done\n- [ ] Next',
+    '| Name | Value |\n| --- | --- |\n| A | B |',
+    '```js\nconst x = 1;\n```',
+    '<strong>literal</strong>',
+  ].join('\n\n');
+  fireEvent.paste(element, {
+    clipboardData: {
+      getData: (type: string) => (type === 'text/plain' ? markdown : ''),
+    },
+  });
+  expect(element.querySelector('h1')?.textContent).toBe('Project');
+  expect(element.querySelector('strong')?.textContent).toBe('Bold');
+  expect(element.querySelector('a')?.getAttribute('href')).toBe(
+    'https://example.com/',
+  );
+  expect(element.querySelectorAll('li[data-type="taskItem"]')).toHaveLength(2);
+  expect(
+    element.querySelector('li[data-checked="true"] > div')?.textContent,
+  ).toBe('Done');
+  expect(element.querySelector('table')?.textContent).toContain('Value');
+  expect(editor.getJSON().content).toContainEqual({
+    type: 'codeBlock',
+    attrs: { language: 'js' },
+    content: [{ type: 'text', text: 'const x = 1;' }],
+  });
+  expect(element.textContent).toContain('<strong>literal</strong>');
+  expect(drafts.get(id).pending?.body).toEqual(editor.getJSON());
+});
+
+it('toggles a read-only viewer without changing the note and follows links with a click', () => {
+  const { element, editor, dialog, open, select, drafts } = mountLinks();
+  const external = vi.spyOn(window, 'open').mockImplementation(() => null);
+  select(1, 7);
+  open();
+  fireEvent.change(dialog().getByRole('textbox', { name: 'Link To' }), {
+    target: { value: 'https://example.com/' },
+  });
+  fireEvent.click(dialog().getByRole('button', { name: 'OK' }));
+  const before = drafts.get(id).pending;
+  fireEvent.click(screen.getByRole('button', { name: 'View note' }));
+  expect(editor.isEditable).toBe(false);
+  expect(element.getAttribute('contenteditable')).toBe('false');
+  expect(screen.queryByRole('button', { name: 'Add Link' })).toBeNull();
+  fireEvent.click(within(element).getByRole('link', { name: 'A long' }));
+  expect(external).toHaveBeenCalledWith(
+    'https://example.com/',
+    '_blank',
+    'noopener,noreferrer',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Edit note' }));
+  expect(editor.isEditable).toBe(true);
+  expect(drafts.get(id).pending).toBe(before);
 });
 
 it('does not constrain the width of the note, editor or toolbars', () => {
@@ -82,7 +332,7 @@ it('does not constrain the width of the note, editor or toolbars', () => {
       element,
       ...Array.from(
         pane.querySelectorAll(
-          'article, .document-frame, .editor-content, .note-tools, .editor-toolbar',
+          'article, .document-frame, .editor-content, .editor-toolbar',
         ),
       ),
     ]) {
@@ -91,6 +341,176 @@ it('does not constrain the width of the note, editor or toolbars', () => {
   } finally {
     stylesheet.remove();
   }
+});
+
+it('shows the edited date and time after the note body', () => {
+  const repo = new ApiRepository();
+  const { element } = mount(original, repo, new Drafts(repo, vi.fn()));
+  const timestamp = screen.getByRole('time');
+  expect(timestamp.getAttribute('datetime')).toBe(original.editedAt);
+  expect(timestamp.closest('footer')).toBe(
+    element.closest('.editor-content')?.nextElementSibling,
+  );
+});
+
+it('runs rule and code commands from their own toolbar buttons', () => {
+  vi.useFakeTimers();
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
+  );
+  const repo = new ApiRepository();
+  const drafts = new Drafts(repo, vi.fn());
+  const { editor, element } = mount(original, repo, drafts);
+  const toolbar = within(
+    screen.getByRole('group', { name: 'Note editing tools' }),
+  );
+  const button = (name: string) => {
+    const control = toolbar.getByRole('button', { name });
+    expect(control.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    return control;
+  };
+  expect(
+    toolbar.queryByRole('button', { name: 'More editing options' }),
+  ).toBeNull();
+  button('Table operations');
+
+  act(() => editor.commands.setTextSelection({ from: 1, to: 2 }));
+  fireEvent.click(button('Inline code'));
+  expect(element.querySelector('code')?.textContent).toBe(text[0]);
+  fireEvent.click(button('Inline code'));
+  fireEvent.click(button('Code block'));
+  expect(editor.state.doc.firstChild?.type.name).toBe('codeBlock');
+  fireEvent.click(button('Code block'));
+  expect(editor.state.doc.firstChild?.type.name).toBe('paragraph');
+  fireEvent.click(button('Rule'));
+  expect(element.querySelector('hr')).not.toBeNull();
+});
+
+it('checks the text style under the cursor or across the selection', () => {
+  const repo = new ApiRepository();
+  const { editor } = mount(
+    {
+      ...original,
+      body: {
+        type: 'doc',
+        content: [
+          {
+            type: 'heading',
+            attrs: { level: 1 },
+            content: [{ type: 'text', text: 'Title text' }],
+          },
+          {
+            type: 'paragraph',
+            attrs: { monostyled: true },
+            content: [{ type: 'text', text: 'Mono text' }],
+          },
+        ],
+      },
+    },
+    repo,
+    new Drafts(repo, vi.fn()),
+  );
+  act(() => editor.commands.setTextSelection({ from: 2, to: 5 }));
+  const styles = within(screen.getByLabelText('Text style'));
+  const checked = () =>
+    styles.queryAllByRole('button', { pressed: true, hidden: true });
+  const title = styles.getByText('Title').closest('button')!;
+  expect(checked()).toEqual([title]);
+  expect(title.querySelector('svg')).not.toBeNull();
+
+  act(() => editor.commands.setTextSelection(14));
+  expect(checked()).toEqual([styles.getByText('Monostyled').closest('button')]);
+  expect(screen.getByText('Mono text').matches('p[data-mono]')).toBe(true);
+
+  act(() => editor.commands.setTextSelection({ from: 2, to: 16 }));
+  expect(checked()).toHaveLength(0);
+  expect(title.querySelector('svg')).toBeNull();
+});
+
+it('saves the collapse option independently for a single heading', async () => {
+  const repo = new ApiRepository();
+  const note: Note = {
+    ...original,
+    body: {
+      type: 'doc',
+      content: [
+        ...[1, 2, 3].map((level) => ({
+          type: 'heading',
+          attrs: { level },
+          content: [{ type: 'text', text: `Level ${level}` }],
+        })),
+        { type: 'paragraph', content: [{ type: 'text', text: 'Body' }] },
+        {
+          type: 'heading',
+          attrs: { level: 3 },
+          content: [{ type: 'text', text: 'Another subheading' }],
+        },
+      ],
+    },
+  };
+  const onSaved = vi.fn<(note: Note) => void>();
+  const update = vi
+    .spyOn(repo, 'updateNote')
+    .mockImplementation(async (_, input) => ({
+      ...note,
+      body: noteBody.parse(input.body),
+      version: 2,
+    }));
+  const drafts = new Drafts(repo, onSaved);
+  const { editor, element } = mount(note, repo, drafts);
+  const chevrons = (root: HTMLElement) =>
+    Array.from(
+      root.querySelectorAll('.heading-toggle'),
+      (button) => button.parentElement?.textContent,
+    );
+  expect(chevrons(element)).toEqual([
+    'Level 2',
+    'Level 3',
+    'Another subheading',
+  ]);
+  expect(screen.queryByLabelText('Collapsible')).toBeNull();
+  const subheadingStart =
+    editor.state.doc.child(0).nodeSize + editor.state.doc.child(1).nodeSize + 1;
+  act(() =>
+    editor.commands.setTextSelection({ from: 2, to: subheadingStart + 1 }),
+  );
+  expect(screen.queryByLabelText('Collapsible')).toBeNull();
+  act(() => editor.commands.setTextSelection(subheadingStart));
+  const subheading =
+    element.querySelector<HTMLButtonElement>('h3 .heading-toggle')!;
+  act(() => subheading.click());
+  expect(element.querySelector('.heading-hidden')?.textContent).toBe('Body');
+
+  const option = screen.getByLabelText<HTMLInputElement>('Collapsible');
+  expect(option.checked).toBe(true);
+  fireEvent.click(option);
+  expect(option.checked).toBe(false);
+  expect(chevrons(element)).toEqual(['Level 2', 'Another subheading']);
+  expect(element.querySelector('.heading-hidden')).toBeNull();
+  expect(editor.getJSON().content?.[2]?.attrs?.collapsible).toBe(false);
+  await act(() => drafts.flush(note.id));
+  expect(update).toHaveBeenCalledTimes(1);
+  const saved = onSaved.mock.calls[0]?.[0];
+  if (!saved) throw new Error('Expected the edited note to be saved');
+  expect(saved.body.content?.[2]?.attrs?.collapsible).toBe(false);
+
+  cleanup();
+  const reopenedDrafts = new Drafts(repo, vi.fn());
+  const reopened = mount(saved, repo, reopenedDrafts);
+  expect(chevrons(reopened.element)).toEqual(['Level 2', 'Another subheading']);
+  act(() => reopened.editor.commands.setTextSelection(subheadingStart));
+  fireEvent.click(screen.getByLabelText('Collapsible'));
+  expect(chevrons(reopened.element)).toEqual([
+    'Level 2',
+    'Level 3',
+    'Another subheading',
+  ]);
+  await act(() => reopenedDrafts.flush(note.id));
 });
 
 it('keeps unsuperseded local text and selection while waiting for save echoes', async () => {

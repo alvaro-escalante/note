@@ -43,15 +43,33 @@ folders, the note list, and the editor take turns filling the window.
   Shortcuts use **Cmd** on macOS and **Ctrl** elsewhere: **Shift+N** for a
   new note, **K** for search, **Shift+B** for the sidebar, and **Shift+L** for
   the note list. Pane visibility and collapsed sections stay on the device.
-- In the editor, click the chevron beside a heading to collapse or expand its
-  section. It points right when collapsed and down when expanded.
+- Formatting controls are at the top of the open note. The **Aa** dropdown
+  checks the text style at the cursor or shared by the selection. To pin,
+  move, delete, or tag a note, open its actions menu in the note list. In the
+  editor, click the chevron beside a heading or subheading to collapse or
+  expand its section. To change one heading, place the cursor in it and
+  toggle **Collapsible** in the **Aa** dropdown. Titles never have a chevron.
+  The last edited date and time appear below the note body.
+- Choose **Monostyled** in the **Aa** dropdown to give a paragraph monospace
+  text and a rounded gray background without turning it into a code block.
+- The **Rule**, **Inline code**, and **Code block** buttons are in the note
+  toolbar. Use **Table operations** beside **Table** to manage rows, columns,
+  or remove the table.
+- Checklist item text is bold by default, whether checked or unchecked.
+- Paste Markdown as text to turn headings, lists, checklists, tables, links,
+  and code into editable note content. Use **View note** (the eye icon) to
+  read the formatted note without editing it, and **Edit note** to switch back.
 - Type single backticks for inline code, or a triple-backtick fence (for
   example, ` ```ts `) followed by Space or Enter for a CodeMirror block.
-  Type `>>` to link another note. Use Cmd/Ctrl-click to follow external links
-  while editing.
+- Use **Add Link** in the note toolbar to enter a web address or search for a
+  note by title. Selected text becomes the suggested link name. Type `>>` as
+  a shortcut, or place the cursor in a web link and use the same toolbar
+  button to edit or remove it. Use Cmd/Ctrl-click to follow web links while
+  editing.
 - Sign in online once on each browser. Notes and edits are stored in that
   browser's IndexedDB database, including pending edits and files. Sync runs
-  automatically while the app is open and can also be started from the sync bar.
+  automatically while the app is open. To start it manually, choose **Sync
+  now** from **More workspace options**.
   Note text saves locally after 1.5 seconds of inactivity. Automatic pushes
   wait for 3 seconds of quiet after a local write, up to 10 seconds when online
   and not backing off after an error.

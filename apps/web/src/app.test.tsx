@@ -7,6 +7,7 @@ import { RepositoryProvider } from './data/context.js';
 import {
   ApiError,
   ApiRepository,
+  type Note,
   type NotesRepository,
 } from './data/repository.js';
 import { readPanes, usePanes } from './panes.js';
@@ -67,14 +68,14 @@ function fake(overrides: Partial<NotesRepository> = {}): NotesRepository {
   };
 }
 
-function mount(repository: NotesRepository) {
+function mount(repository: NotesRepository, path = '/app') {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
       <RepositoryProvider repository={repository}>
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[path]}>
           <App />
         </MemoryRouter>
       </RepositoryProvider>
@@ -126,6 +127,56 @@ describe('workspace', () => {
     expect(readPanes()).toEqual({ sidebar: false, list: false, collapsed: [] });
     act(() => usePanes.getState().toggleSection(section.id));
     expect(readPanes().collapsed).toEqual([section.id]);
+  });
+
+  it('keeps formatting in the open note and management actions in the note list', async () => {
+    const text = 'Meeting notes';
+    const note: Note = {
+      ...section,
+      title: text,
+      preview: '',
+      bodyText: text,
+      body: {
+        type: 'doc',
+        content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+      },
+      bodyHash: '',
+      folderId: null,
+      pinned: false,
+      tagIds: [],
+      createdAt: section.updatedAt,
+      editedAt: section.updatedAt,
+    };
+    const backlinks = vi.fn(async () => []);
+    mount(
+      fake({ note: async () => note, notes: async () => [note], backlinks }),
+      `/app/note/${note.id}`,
+    );
+
+    const article = within(await screen.findByRole('article'));
+    expect(
+      article.getByRole('button', { name: 'Text formatting' }),
+    ).toBeTruthy();
+    expect(
+      screen.getAllByRole('button', { name: 'Text formatting' }),
+    ).toHaveLength(1);
+    expect(article.queryByText(/Backlinks|No incoming links/)).toBeNull();
+    expect(backlinks).not.toHaveBeenCalled();
+
+    const list = within(screen.getByRole('region', { name: 'Notes' }));
+    fireEvent.click(
+      await list.findByRole('button', { name: `Actions for ${text}` }),
+    );
+    for (const name of ['Pin', 'Delete', 'Add tag']) {
+      expect(article.queryByRole('button', { name })).toBeNull();
+      expect(list.getByRole('button', { name })).toBeTruthy();
+    }
+    expect(
+      article.queryByRole('combobox', { name: 'Move note to folder' }),
+    ).toBeNull();
+    expect(
+      list.getByRole('combobox', { name: 'Move note to folder' }),
+    ).toBeTruthy();
   });
 
   it('resizes the note list within the available space and remembers its width', async () => {

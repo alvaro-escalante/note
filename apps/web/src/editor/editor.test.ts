@@ -82,8 +82,10 @@ function codeView(editor: Editor) {
   return cm;
 }
 
-it('toggles heading content with an accessible chevron button', () => {
-  const { view } = mount('<h1>Title</h1><p>Section text</p>');
+it('toggles heading content without hiding the next title', () => {
+  const { view } = mount(
+    '<h2>Heading</h2><p>Section text</p><h1>Next title</h1><p>Next section</p>',
+  );
   view.dispatch(view.state.tr);
   const expanded = getByRole(view.dom, 'button', { name: 'Collapse heading' });
   expect(expanded.getAttribute('aria-expanded')).toBe('true');
@@ -95,6 +97,7 @@ it('toggles heading content with an accessible chevron button', () => {
   expect(view.dom.querySelector('p.heading-hidden')?.textContent).toBe(
     'Section text',
   );
+  expect(view.dom.querySelectorAll('.heading-hidden')).toHaveLength(1);
   collapsed.click();
   expect(view.dom.querySelector('.heading-hidden')).toBeNull();
 });

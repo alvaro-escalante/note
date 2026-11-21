@@ -11,9 +11,7 @@
 .mac-shell .app-bar :is(button, input, select, label, [popover], dialog) {
   -webkit-app-region: no-drag;
 }
-.mac-shell
-  .workspace:has(.pane.sidebar[data-hidden='false'])
-  :is(.app-bar, .sync-bar) {
+.mac-shell .workspace:has(.pane.sidebar[data-hidden='false']) .app-bar {
   background: linear-gradient(
     to right,
     transparent var(--sidebar-width),
@@ -31,10 +29,11 @@
     .workspace:has(.pane.sidebar[data-hidden='false']):not(
       [data-mobile='sidebar']
     )
-    :is(.app-bar, .sync-bar) {
-    background: var(--paper);
-  }
-  .mac-shell .workspace[data-mobile='sidebar'] :is(.app-bar, .sync-bar) {
+    .app-bar {
+      background: var(--paper);
+
+    }
+  .mac-shell .workspace[data-mobile='sidebar'] .app-bar {
     background: transparent;
   }
 }

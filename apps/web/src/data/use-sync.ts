@@ -23,7 +23,6 @@ const localKeys = new Set([
   'notes',
   'note',
   'search',
-  'backlinks',
   'link-picker',
   'attachments',
 ]);

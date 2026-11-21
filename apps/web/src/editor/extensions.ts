@@ -80,13 +80,40 @@ const Monostyled = Extension.create({
   },
 });
 
+export function isSectionHeading(node: PMNode | null): boolean {
+  return (
+    node?.type.name === 'heading' &&
+    (node.attrs.level === 2 || node.attrs.level === 3)
+  );
+}
+
+function isCollapsibleHeading(node: PMNode | null): boolean {
+  return isSectionHeading(node) && node?.attrs.collapsible !== false;
+}
+
 const CollapsibleHeadings = Extension.create({
   name: 'collapsibleHeadings',
+  addGlobalAttributes() {
+    return [
+      {
+        types: ['heading'],
+        attributes: {
+          collapsible: {
+            default: true,
+            parseHTML: (element) =>
+              !element.hasAttribute('data-static-heading'),
+            renderHTML: ({ collapsible }) =>
+              collapsible === false ? { 'data-static-heading': '' } : {},
+          },
+        },
+      },
+    ];
+  },
   addProseMirrorPlugins() {
     const collapsed = new Set<number>();
     const plugin: Plugin<DecorationSet> = new Plugin({
       state: {
-        init: () => DecorationSet.empty,
+        init: (_config, state) => decorate(state.doc),
         apply(tr) {
           if (tr.docChanged) {
             const previous = [...collapsed];
@@ -95,81 +122,78 @@ const CollapsibleHeadings = Extension.create({
               const mapped = tr.mapping.mapResult(pos, 1);
               if (
                 !mapped.deleted &&
-                tr.doc.nodeAt(mapped.pos)?.type.name === 'heading'
+                isCollapsibleHeading(tr.doc.nodeAt(mapped.pos))
               )
                 collapsed.add(mapped.pos);
             }
           }
-          const decorations: Decoration[] = [];
-          let hiddenLevel = Infinity;
-          tr.doc.forEach((node, pos) => {
-            const level =
-              node.type.name === 'heading'
-                ? Number(node.attrs.level)
-                : Infinity;
-            if (level <= hiddenLevel && level !== Infinity)
-              hiddenLevel = Infinity;
-            if (hiddenLevel !== Infinity) {
-              decorations.push(
-                Decoration.node(pos, pos + node.nodeSize, {
-                  class: 'heading-hidden',
-                }),
-              );
-              return;
-            }
-            if (level === Infinity) return;
-            if (collapsed.has(pos)) hiddenLevel = level;
-            decorations.push(
-              Decoration.widget(
-                pos + 1,
-                (view, getPos) => {
-                  const button = document.createElement('button');
-                  button.type = 'button';
-                  button.className = 'heading-toggle';
-                  button.contentEditable = 'false';
-                  const closed = collapsed.has(pos);
-                  button.setAttribute('aria-expanded', String(!closed));
-                  button.setAttribute(
-                    'aria-label',
-                    closed ? 'Expand heading' : 'Collapse heading',
-                  );
-                  const svg = document.createElementNS(
-                    'http://www.w3.org/2000/svg',
-                    'svg',
-                  );
-                  svg.setAttribute('viewBox', '0 0 24 24');
-                  svg.setAttribute('aria-hidden', 'true');
-                  const path = document.createElementNS(
-                    svg.namespaceURI,
-                    'path',
-                  );
-                  path.setAttribute('d', 'M9 6l6 6-6 6');
-                  svg.append(path);
-                  button.append(svg);
-                  button.addEventListener('mousedown', (event) =>
-                    event.preventDefault(),
-                  );
-                  button.addEventListener('click', () => {
-                    const at = getPos();
-                    if (typeof at !== 'number') return;
-                    if (!collapsed.delete(at - 1)) collapsed.add(at - 1);
-                    view.dispatch(view.state.tr.setMeta(plugin, true));
-                  });
-                  return button;
-                },
-                {
-                  key: `${pos}:${collapsed.has(pos)}`,
-                  side: -1,
-                  ignoreSelection: true,
-                },
-              ),
-            );
-          });
-          return DecorationSet.create(tr.doc, decorations);
+          return decorate(tr.doc);
         },
       },
       props: { decorations: (state) => plugin.getState(state) },
     });
+    function decorate(doc: PMNode) {
+      const decorations: Decoration[] = [];
+      let hiddenLevel = Infinity;
+      doc.forEach((node, pos) => {
+        const level =
+          node.type.name === 'heading' ? Number(node.attrs.level) : Infinity;
+        if (level <= hiddenLevel && level !== Infinity) hiddenLevel = Infinity;
+        if (hiddenLevel !== Infinity) {
+          decorations.push(
+            Decoration.node(pos, pos + node.nodeSize, {
+              class: 'heading-hidden',
+            }),
+          );
+          return;
+        }
+        if (!isCollapsibleHeading(node)) return;
+        if (collapsed.has(pos)) hiddenLevel = level;
+        decorations.push(
+          Decoration.widget(
+            pos + 1,
+            (view, getPos) => {
+              const button = document.createElement('button');
+              button.type = 'button';
+              button.className = 'heading-toggle';
+              button.contentEditable = 'false';
+              const closed = collapsed.has(pos);
+              button.setAttribute('aria-expanded', String(!closed));
+              button.setAttribute(
+                'aria-label',
+                closed ? 'Expand heading' : 'Collapse heading',
+              );
+              const svg = document.createElementNS(
+                'http://www.w3.org/2000/svg',
+                'svg',
+              );
+              svg.setAttribute('viewBox', '0 0 24 24');
+              svg.setAttribute('aria-hidden', 'true');
+              const path = document.createElementNS(svg.namespaceURI, 'path');
+              path.setAttribute('d', 'M9 6l6 6-6 6');
+              svg.append(path);
+              button.append(svg);
+              button.addEventListener('mousedown', (event) =>
+                event.preventDefault(),
+              );
+              button.addEventListener('click', () => {
+                const at = getPos();
+                if (typeof at !== 'number') return;
+                if (!collapsed.delete(at - 1)) collapsed.add(at - 1);
+                view.dispatch(view.state.tr.setMeta(plugin, true));
+              });
+              return button;
+            },
+            {
+              key: `${pos}:${collapsed.has(pos)}`,
+              side: -1,
+              ignoreSelection: true,
+            },
+          ),
+        );
+      });
+      return DecorationSet.create(doc, decorations);
+    }
     return [plugin];
   },
 });

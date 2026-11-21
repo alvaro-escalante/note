@@ -271,11 +271,10 @@ function Workspace({
   const [menu, setMenu] = useState<string>();
   const [actionError, setActionError] = useState('');
   const [focusNote, setFocusNote] = useState<string>();
-  const [toolbarHost, setToolbarHost] = useState<HTMLDivElement | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const editorPane = useRef<HTMLElement>(null);
   const updateLists = useCallback(() => {
-    for (const key of ['notes', 'search', 'backlinks', 'link-picker'])
+    for (const key of ['notes', 'search', 'link-picker'])
       void client.invalidateQueries({ queryKey: [key] });
   }, [client]);
   const [drafts] = useState(
@@ -342,11 +341,6 @@ function Workspace({
     enabled: !!noteId,
     queryFn: () => repo.note(noteId!),
   });
-  const backlinks = useQuery({
-    queryKey: ['backlinks', noteId],
-    enabled: !!noteId && !!selected.data && !selected.data.deletedAt,
-    queryFn: () => repo.backlinks(noteId!),
-  });
   const openNote = useCallback(
     (id: string) => {
       navigate(notePath(id));
@@ -391,7 +385,6 @@ function Workspace({
       notes.error,
       hits.error,
       selected.error,
-      backlinks.error,
     ].some(unauthorized);
   const create = useMutation({
     mutationFn: repo.createNote,
@@ -510,24 +503,48 @@ function Workspace({
       updateLists();
     });
   const noteActions = (note: NoteSummary) => (
-    <NoteActions
-      note={note}
-      folders={folders.data ?? []}
-      disabled={actions.isPending}
-      pin={() =>
-        mutateNote(note, () =>
-          repo.updateNote(note.id, { pinned: !note.pinned }),
-        )
-      }
-      move={(folderId) =>
-        mutateNote(note, () => repo.updateNote(note.id, { folderId }))
-      }
-      remove={() =>
-        mutateNote(note, () =>
-          note.deletedAt ? repo.restoreNote(note.id) : repo.deleteNote(note.id),
-        )
-      }
-    />
+    <>
+      <NoteActions
+        note={note}
+        folders={folders.data ?? []}
+        disabled={actions.isPending}
+        pin={() =>
+          mutateNote(note, () =>
+            repo.updateNote(note.id, { pinned: !note.pinned }),
+          )
+        }
+        move={(folderId) =>
+          mutateNote(note, () => repo.updateNote(note.id, { folderId }))
+        }
+        remove={() =>
+          mutateNote(note, () =>
+            note.deletedAt
+              ? repo.restoreNote(note.id)
+              : repo.deleteNote(note.id),
+          )
+        }
+      />
+      {!note.deletedAt && (
+        <NoteTags
+          note={note}
+          tags={tags.data ?? []}
+          disabled={actions.isPending}
+          change={(id, attached) =>
+            mutateNote(note, () => repo.tagNote(note.id, id, attached))
+          }
+          add={(name) =>
+            mutateNote(note, async () => {
+              const tag = await repo.createTag({
+                id: crypto.randomUUID(),
+                name,
+              });
+              void client.invalidateQueries({ queryKey: ['tags'] });
+              await repo.tagNote(note.id, tag.id, true);
+            })
+          }
+        />
+      )}
+    </>
   );
   const rows = q
     ? (hits.data ?? [])
@@ -618,7 +635,6 @@ function Workspace({
             <SquarePen aria-hidden="true" />
           </button>
         </div>
-        <div className="editor-toolbar" ref={setToolbarHost} />
         <div className="toolbar-group">
           <ToolbarPopover
             label="More workspace options"
@@ -632,6 +648,14 @@ function Workspace({
                 }}
               >
                 Attachments
+              </button>
+            )}
+            {engine && (
+              <button
+                onClick={() => engine.retry()}
+                disabled={sync.status === 'syncing' || sync.status === 'auth'}
+              >
+                Sync now
               </button>
             )}
             <label className="task-setting">
@@ -705,32 +729,10 @@ function Workspace({
         </label>
       </header>
       {desktop && <DesktopUpdateBanner drafts={drafts} />}
-      {runtime && (
-        <div className="sync-bar">
-          <span role="status">
-            {sync.status === 'auth'
-              ? 'Sign-in required'
-              : sync.status === 'syncing'
-                ? 'Syncing'
-                : sync.status === 'offline'
-                  ? 'Offline'
-                  : sync.status === 'error'
-                    ? 'Sync error'
-                    : 'Synced'}
-            {sync.initial && sync.status === 'syncing'
-              ? ` · Downloaded ${sync.rows} items`
-              : ''}
-            {sync.lastSynced
-              ? ` · Last synced ${new Date(sync.lastSynced).toLocaleTimeString()}`
-              : ''}
-          </span>
-          <button
-            onClick={() => engine?.retry()}
-            disabled={sync.status === 'syncing' || sync.status === 'auth'}
-          >
-            {sync.status === 'error' ? 'Retry sync' : 'Sync now'}
-          </button>
-          {sync.message && <span>{sync.message}</span>}
+      {engine && sync.status === 'error' && (
+        <div className="notice" role="alert">
+          Sync error{sync.message && `: ${sync.message}`}{' '}
+          <button onClick={() => engine.retry()}>Retry sync</button>
         </div>
       )}
       {storageWarning && (
@@ -909,31 +911,6 @@ function Workspace({
             </p>
           ) : (
             <article key={activeNote.id}>
-              <div className="note-tools">
-                {noteActions(activeNote)}
-                {!activeNote.deletedAt && (
-                  <NoteTags
-                    note={activeNote}
-                    tags={tags.data ?? []}
-                    disabled={actions.isPending}
-                    change={(id, attached) =>
-                      mutateNote(activeNote, () =>
-                        repo.tagNote(activeNote.id, id, attached),
-                      )
-                    }
-                    add={(name) =>
-                      mutateNote(activeNote, async () => {
-                        const tag = await repo.createTag({
-                          id: crypto.randomUUID(),
-                          name,
-                        });
-                        void client.invalidateQueries({ queryKey: ['tags'] });
-                        await repo.tagNote(activeNote.id, tag.id, true);
-                      })
-                    }
-                  />
-                )}
-              </div>
               <NoteEditor
                 note={activeNote}
                 drafts={drafts}
@@ -941,22 +918,7 @@ function Workspace({
                 openNote={openNote}
                 attachments={attachments}
                 focusOnOpen={focusNote === activeNote.id}
-                toolbarHost={toolbarHost}
               />
-              <footer className="backlinks">
-                <h2>Backlinks</h2>
-                {backlinks.isError && (
-                  <p role="alert">{errorText(backlinks.error)}</p>
-                )}
-                {!backlinks.isError && !backlinks.data?.length && (
-                  <p>No incoming links.</p>
-                )}
-                {backlinks.data?.map((link) => (
-                  <button key={link.id} onClick={() => openNote(link.id)}>
-                    {title(link)}
-                  </button>
-                ))}
-              </footer>
             </article>
           )}
         </main>
