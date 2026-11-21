@@ -128,6 +128,59 @@ describe('workspace', () => {
     expect(readPanes().collapsed).toEqual([section.id]);
   });
 
+  it('resizes the note list within the available space and remembers its width', async () => {
+    const { unmount } = mount(fake());
+    const divider = await screen.findByRole('separator', {
+      name: 'Resize note list',
+    });
+    const list = screen.getByRole('region', { name: 'Notes' });
+    const editor = screen.getByRole('main', { name: 'Editor' });
+    editor.style.minWidth = '320px';
+    const width = () =>
+      Number.parseInt(list.style.getPropertyValue('--note-list-width'), 10) ||
+      240;
+    vi.spyOn(list, 'getBoundingClientRect').mockImplementation(
+      () => new DOMRect(0, 0, width(), 500),
+    );
+    vi.spyOn(editor, 'getBoundingClientRect').mockImplementation(
+      () => new DOMRect(width(), 0, 570 - width(), 500),
+    );
+    Object.defineProperty(divider, 'setPointerCapture', { value: vi.fn() });
+    fireEvent.pointerDown(divider, { button: 0, pointerId: 1, clientX: 240 });
+    fireEvent.pointerMove(divider, { pointerId: 1, clientX: 400 });
+    expect(width()).toBe(250);
+    expect(readPanes().listWidth).toBeUndefined();
+    fireEvent.pointerUp(divider, { pointerId: 1, clientX: 400 });
+    expect(readPanes().listWidth).toBe(250);
+
+    fireEvent.pointerDown(divider, { button: 0, pointerId: 2, clientX: 250 });
+    fireEvent.pointerMove(divider, { pointerId: 2, clientX: 100 });
+    expect(width()).toBe(200);
+    fireEvent.pointerCancel(divider, { pointerId: 2 });
+    expect(width()).toBe(250);
+
+    fireEvent.keyDown(divider, { key: 'Home' });
+    expect(width()).toBe(200);
+    fireEvent.keyDown(divider, { key: 'ArrowRight' });
+    expect(width()).toBe(216);
+    const listToggle = screen.getByRole('button', { name: 'Note list' });
+    fireEvent.click(listToggle);
+    expect(
+      screen.queryByRole('separator', { name: 'Resize note list' }),
+    ).toBeNull();
+    fireEvent.click(listToggle);
+    act(() => usePanes.getState().toggleSection(section.id));
+    expect(readPanes().listWidth).toBe(216);
+
+    unmount();
+    usePanes.setState(readPanes());
+    mount(fake());
+    const restoredList = await screen.findByRole('region', { name: 'Notes' });
+    expect(restoredList.style.getPropertyValue('--note-list-width')).toBe(
+      '216px',
+    );
+  });
+
   it('renders highlighted snippets as text, not markup', () => {
     const { container } = render(
       <div data-testid="snippet">

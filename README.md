@@ -37,6 +37,9 @@ The workspace follows the system light or dark appearance. On narrow screens,
 folders, the note list, and the editor take turns filling the window.
 
 - On a desktop, use the Sidebar and Note list buttons to hide either pane.
+  Drag the divider between the note list and editor to resize the list, or
+  focus the divider and use the Left and Right arrow keys. The width is saved
+  on this device.
   Shortcuts use **Cmd** on macOS and **Ctrl** elsewhere: **Shift+N** for a
   new note, **K** for search, **Shift+B** for the sidebar, and **Shift+L** for
   the note list. Pane visibility and collapsed sections stay on the device.

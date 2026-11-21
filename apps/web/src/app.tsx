@@ -29,6 +29,7 @@ import {
 import { Drafts } from './editor/drafts.js';
 import { emptyBody, NoteEditor } from './editor/note-editor.js';
 import { usePanes } from './panes.js';
+import { ResizableNoteList } from './resizable-note-list.js';
 import { Sidebar, type Scope } from './sidebar.js';
 import { Snippet } from './snippet.js';
 import { useSync, type SyncRuntime } from './data/use-sync.js';
@@ -272,6 +273,7 @@ function Workspace({
   const [focusNote, setFocusNote] = useState<string>();
   const [toolbarHost, setToolbarHost] = useState<HTMLDivElement | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
+  const editorPane = useRef<HTMLElement>(null);
   const updateLists = useCallback(() => {
     for (const key of ['notes', 'search', 'backlinks', 'link-picker'])
       void client.invalidateQueries({ queryKey: [key] });
@@ -783,11 +785,7 @@ function Workspace({
             changed={structuralChange}
           />
         </aside>
-        <section
-          className="pane note-list"
-          data-hidden={!panes.list}
-          aria-label="Notes"
-        >
+        <ResizableNoteList hidden={!panes.list} editorRef={editorPane}>
           <header className="list-tools">
             <div className="list-heading">
               <h1>{q ? 'Search Results' : (scopeName ?? 'Notes')}</h1>
@@ -891,8 +889,8 @@ function Workspace({
               </button>
             </div>
           )}
-        </section>
-        <main className="pane editor-pane" aria-label="Editor">
+        </ResizableNoteList>
+        <main ref={editorPane} className="pane editor-pane" aria-label="Editor">
           {kind === 'attachments' && attachments ? (
             <AttachmentsView
               service={attachments}
