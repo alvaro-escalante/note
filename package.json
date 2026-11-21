@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "pnpm --filter @notex/api dev",
     "build": "pnpm -r build",
-    "test": "pnpm --filter @notex/shared build && pnpm -r --if-present test",
+    "test": "node --test scripts/desktop.test.mjs && pnpm --filter @notex/shared build && pnpm -r --if-present test",
     "lint": "eslint .",
     "format": "prettier --write .",
     "db:up": "docker compose up -d",
@@ -19,6 +19,8 @@
     "build:desktop": "pnpm --filter @notex/web... build && pnpm --filter @notex/desktop build",
     "dist:desktop": "pnpm build:desktop && pnpm --filter @notex/desktop dist",
     "dist:desktop:release": "pnpm build:desktop && pnpm --filter @notex/desktop dist:release",
+    "desktop:bump": "node scripts/desktop-bump.mjs",
+    "desktop:release": "node scripts/desktop-release.mjs",
     "dev:offline": "pnpm --filter @notex/web... build && WEB_DIST_DIR=apps/web/dist pnpm dev",
     "dev:all": "pnpm --filter @notex/shared build && pnpm -r --parallel dev"
   },

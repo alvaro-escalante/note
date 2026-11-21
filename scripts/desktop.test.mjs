@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { nextVersion, versionParts } from './desktop-common.mjs';
+import { preflight, releaseOptions } from './desktop-release.mjs';
+
+test('computes desktop bumps and accepts non-decreasing explicit versions', () => {
+  assert.equal(nextVersion('1.2.9'), '1.2.10');
+  assert.equal(nextVersion('1.2.9', 'minor'), '1.3.0');
+  assert.equal(nextVersion('1.2.9', 'major'), '2.0.0');
+  assert.equal(nextVersion('1.2.9', '1.10.0'), '1.10.0');
+  assert.equal(nextVersion('1.2.9', '1.2.9'), '1.2.9');
+  assert.throws(() => nextVersion('1.2.9', '1.2.8'), /Cannot lower/);
+});
+
+test('rejects malformed or out-of-range version components', () => {
+  for (const version of [
+    'v1.2.3',
+    '1.2',
+    '1.02.3',
+    '1.2.3-beta',
+    '1.2.3\n',
+    '-1.0.0',
+    '9007199254740992.0.0',
+    null,
+  ])
+    assert.throws(() => versionParts(version), /Expected a version/);
+  assert.throws(
+    () => nextVersion('1.2.9007199254740991'),
+    /Expected a version/,
+  );
+});
+
+test('release opts in to pushing and rejects ambiguous options', () => {
+  assert.deepEqual(releaseOptions(['--bump', 'patch', '--dry-run']), {
+    bump: 'patch',
+    push: false,
+    dryRun: true,
+  });
+  assert.equal(releaseOptions(['--push']).push, true);
+  assert.throws(() => releaseOptions(['--bump', '--push']), /requires/);
+  assert.throws(() => releaseOptions(['--push', '--push']), /repeated/);
+});
+
+const tag = 'v1.2.3';
+const ref = `refs/tags/${tag}`;
+const origin = 'https://github.com/example/notex.git';
+const steps = [
+  [
+    'git --no-optional-locks status --porcelain --untracked-files=all',
+    { out: '' },
+  ],
+  ['git branch --show-current', { out: 'main' }],
+  ['gh --version', {}],
+  ['gh auth status --hostname github.com', {}],
+  [`git show-ref --verify --quiet ${ref}`, { status: 1 }],
+  ['git remote get-url origin', { out: origin }],
+  [`git ls-remote --exit-code --refs origin ${ref}`, { status: 2 }],
+];
+
+function commands(expected) {
+  const pending = [...expected];
+  return {
+    run(program, args, { allowed = [0] } = {}) {
+      const [cmd, result] = pending.shift() ?? [];
+      assert.equal([program, ...args].join(' '), cmd);
+      if (result instanceof Error) throw result;
+      const status = result.status ?? 0;
+      if (!allowed.includes(status))
+        throw new Error(`${cmd} failed (${status})`);
+      return { status, out: result.out ?? '' };
+    },
+    done() {
+      assert.deepEqual(pending, []);
+    },
+  };
+}
+
+test('preflight performs only read operations before local release preparation', () => {
+  const { run, done } = commands(steps);
+  assert.equal(preflight(tag, false, run), 'example/notex');
+  done();
+});
+
+test('preflight stops on dirty trees, wrong branches, failed auth, and occupied tags', () => {
+  for (const [index, result, error] of [
+    [0, { out: '?? untracked' }, /must be clean/],
+    [1, { out: 'feature' }, /on main/],
+    [2, new Error('gh is required'), /gh is required/],
+    [3, new Error('no auth'), /Authenticate GitHub CLI/],
+    [4, { status: 0 }, /already exists locally/],
+    [6, { status: 0 }, /already exists on origin/],
+    [6, { status: 128 }, /ls-remote.*failed/],
+  ]) {
+    const { run, done } = commands([
+      ...steps.slice(0, index),
+      [steps[index][0], result],
+    ]);
+    assert.throws(() => preflight(tag, false, run), error);
+    done();
+  }
+});
+
+test('push preflight refuses a different push repository or an existing draft', () => {
+  const pushUrl = 'git remote get-url --push --all origin';
+  const wrongRemote = commands([
+    ...steps.slice(0, 6),
+    [pushUrl, { out: 'git@github.com:example/other.git' }],
+  ]);
+  assert.throws(() => preflight(tag, true, wrongRemote.run), /same repository/);
+  wrongRemote.done();
+  const draft = commands([
+    ...steps.slice(0, 6),
+    [pushUrl, { out: 'git@github.com:example/notex.git' }],
+    steps[6],
+    [
+      'gh api --hostname github.com --paginate repos/example/notex/releases --jq .[].tag_name',
+      { out: `v1.2.2\n${tag}` },
+    ],
+  ]);
+  assert.throws(
+    () => preflight(tag, true, draft.run),
+    /Release .* already exists/,
+  );
+  draft.done();
+});
