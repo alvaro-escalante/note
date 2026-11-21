@@ -123,6 +123,37 @@ for its Dock icon while running.
    screen to point it at another server. Use HTTPS except for local development
    (`http://127.0.0.1:3000` is allowed). Sign out before changing servers.
 
+### Releasing the desktop app (unsigned)
+
+Use macOS, Node 22, and an authenticated GitHub CLI (`gh auth login`). Prepare
+releases from a clean `main` with the test database running (`pnpm db:up`).
+These commands do not use Apple credentials, sign or notarize the DMG, or
+publish to the signed auto-update feed.
+
+| Command                                          | Result                                                                                                                                                                                                                            |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm desktop:bump`                              | Bumps the desktop package by one patch. Use `pnpm desktop:bump -- minor`, `major`, or `x.y.z` to select another version. Commit the bump before running the release helper.                                                       |
+| `pnpm desktop:release -- --bump patch --dry-run` | Runs read-only preflight and prints the plan; it does not run lint, tests, build, or packaging. Add `--push` to preview publication too.                                                                                          |
+| `pnpm desktop:release -- --bump patch`           | Runs lint, tests, and build; then bumps, commits, packages, writes a `.sha256` next to the DMG, and tags the release locally. Omit `--bump` if the version was already bumped and committed.                                      |
+| `pnpm desktop:release -- --bump patch --push`    | Performs the same steps, pushes `main` and the tag together, then creates a GitHub Release with generated notes, the DMG, and its checksum. Choose this **instead of** the local-only command if you want to publish immediately. |
+| `pnpm desktop:install`                           | Installs the most recently modified notex DMG from `apps/desktop/dist/release`, asking before replacing the app in `/Applications`.                                                                                               |
+
+If you already prepared a local release, use the exact push and `gh release
+create` commands printed by the helper rather than rerunning it against the
+same tag. If publishing fails after pushing, check for a draft in GitHub
+before retrying; the helper will not overwrite a release or asset.
+
+Build a new DMG for changes to `apps/web`, `apps/desktop`, or
+`packages/shared` so Mac users get the bundled changes. An `apps/api`-only
+deployment does not require a new DMG.
+
+To update manually, download the new DMG and its `.sha256` from a trusted
+release and run `shasum -a 256 -c notex-<version>-x64.dmg.sha256` in the
+download directory (replace `<version>` with the release version). Quit
+notex, mount the DMG, drag `notex.app` to `/Applications`, and confirm
+replacement. Eject the DMG, then run `xattr -dr com.apple.quarantine
+/Applications/notex.app` for the verified unsigned app and open it again.
+
 ### Desktop updates
 
 Signed release builds check for updates shortly after launch and hourly while
