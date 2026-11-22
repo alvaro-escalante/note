@@ -838,7 +838,10 @@ function Workspace({
                       <button
                         type="button"
                         className="note-row"
-                        onClick={() => openNote(note.id)}
+                        onClick={(event) => {
+                          event.currentTarget.focus({ preventScroll: true });
+                          openNote(note.id);
+                        }}
                       >
                         <strong>
                           {note.pinned && <Pin aria-label="Pinned" />}
@@ -859,6 +862,7 @@ function Workspace({
                         </span>
                       </button>
                       <button
+                        className="note-row-actions"
                         aria-label={`Actions for ${title(note)}`}
                         aria-expanded={menu === note.id}
                         onClick={() =>

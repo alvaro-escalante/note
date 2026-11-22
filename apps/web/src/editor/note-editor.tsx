@@ -2,7 +2,7 @@ import { noteBody, type NoteBody } from '@notex/shared';
 import { getMarkRange } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
-import { TextSelection, type Selection } from '@tiptap/pm/state';
+import { NodeSelection, TextSelection, type Selection } from '@tiptap/pm/state';
 import {
   Check,
   Code,
@@ -14,6 +14,7 @@ import {
   SquareCode,
   Table2,
   TableProperties,
+  Trash2,
 } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ToolbarPopover } from '../toolbar.js';
@@ -48,6 +49,12 @@ function selectedSectionHeading({ $from, $to }: Selection) {
     isSectionHeading($from.parent)
     ? $from
     : undefined;
+}
+
+function isTableNodeSelection(selection: Selection) {
+  return (
+    selection instanceof NodeSelection && selection.node.type.name === 'table'
+  );
 }
 
 type LinkSelection = {
@@ -290,13 +297,29 @@ export function NoteEditor({
       )?.[0];
       return {
         style,
+        canRemoveTable:
+          isTableNodeSelection(editor.state.selection) ||
+          editor.can().deleteTable(),
         collapsible: heading
-          ? heading.parent.attrs.collapsible !== false
+          ? heading.parent.attrs.collapsible === true
           : undefined,
       };
     },
   });
   if (!editor) return null;
+  const setParagraphStyle = (monostyled: boolean) =>
+    editor
+      .chain()
+      .focus()
+      .setParagraph()
+      .updateAttributes('paragraph', { monostyled })
+      .run();
+  const removeTable = () => {
+    const chain = editor.chain().focus();
+    return isTableNodeSelection(editor.state.selection)
+      ? chain.deleteSelection().run()
+      : chain.deleteTable().run();
+  };
   const openLink = () => {
     const { doc, selection, schema } = editor.state;
     const { $from } = selection;
@@ -425,15 +448,9 @@ export function NoteEditor({
                     aria-pressed={formatting?.style === label}
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => {
-                      const chain = editor.chain().focus();
-                      if (level) chain.setHeading({ level }).run();
-                      else
-                        chain
-                          .setParagraph()
-                          .updateAttributes('paragraph', {
-                            monostyled: label === 'Monostyled',
-                          })
-                          .run();
+                      if (level)
+                        editor.chain().focus().setHeading({ level }).run();
+                      else setParagraphStyle(label === 'Monostyled');
                     }}
                   >
                     {formatting?.style === label && (
@@ -544,10 +561,15 @@ export function NoteEditor({
               {command('Remove column', () =>
                 editor.chain().focus().deleteColumn().run(),
               )}
-              {command('Remove table', () =>
-                editor.chain().focus().deleteTable().run(),
-              )}
+              {formatting?.canRemoveTable &&
+                command('Remove table', removeTable)}
             </ToolbarPopover>
+            {formatting?.canRemoveTable &&
+              command(
+                'Remove current table',
+                removeTable,
+                <Trash2 aria-hidden="true" />,
+              )}
           </div>
           <div
             className="toolbar-group"
@@ -568,8 +590,8 @@ export function NoteEditor({
               <Minus aria-hidden="true" />,
             )}
             {command(
-              'Inline code',
-              () => editor.chain().focus().toggleCode().run(),
+              'Monostyled paragraph',
+              () => setParagraphStyle(formatting?.style !== 'Monostyled'),
               <Code aria-hidden="true" />,
             )}
             {command(

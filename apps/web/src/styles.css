@@ -11,6 +11,10 @@
   --control-line: #8d877f;
   --accent: #795300;
   --gold: #a56d00;
+  --note-link: var(--accent);
+  --note-row-selected: #e8e8e8;
+  --note-row-focused: #99823c;
+  --note-row-focused-ink: #fff;
   --task-ring: #757575;
   --task-checked: #2da35f;
   --selected: #f5e8cb;
@@ -51,6 +55,8 @@
     --control-line: #868078;
     --accent: #f4c561;
     --gold: #efb849;
+    --note-link: var(--gold);
+    --note-row-selected: #444;
     --task-ring: #6b6b6b;
     --task-checked: #36cc73;
     --selected: #4e4029;
@@ -105,7 +111,9 @@ button,
 select {
   cursor: pointer;
 }
-button:hover:enabled,
+button:hover:enabled:where(
+    :not(.note-row, .note-row-actions, .sidebar-row-all > .sidebar-row-label)
+  ),
 button[aria-pressed='true'],
 button[aria-current='true'] {
   background: var(--selected);
@@ -408,11 +416,14 @@ label {
   touch-action: none;
   user-select: none;
 }
+.note-list-divider:focus-visible {
+  outline-color: var(--control-line);
+}
 .note-list-divider:is(:hover, :focus-visible, [data-resizing='true'])::before {
   content: '';
   position: absolute;
   inset: 0 4px;
-  background: var(--accent);
+  background: var(--control-line);
 }
 .sidebar,
 .note-list {
@@ -580,10 +591,18 @@ label {
   border-radius: var(--radius-md);
 }
 .note-rows li[aria-current='true'] {
-  background: var(--selected);
+  background: var(--note-row-selected);
 }
-.note-rows li[aria-current='false']:hover {
-  background: var(--hover);
+.note-list:focus-within .note-rows li[aria-current='true'] {
+  background: var(--note-row-focused);
+  color: var(--note-row-focused-ink);
+}
+.note-list:focus-within
+  .note-rows
+  li[aria-current='true']
+  .note-row
+  :is(.note-preview, time, svg) {
+  color: inherit;
 }
 .note-rows li[aria-current='false'] + li[aria-current='false']::before {
   content: '';
@@ -625,14 +644,11 @@ label {
   color: var(--ink);
   flex: none;
 }
-.note-rows li > button:not(.note-row) {
+.note-rows .note-row-actions {
   margin: var(--space-2) var(--space-1) 0 0;
   border: 0;
   background: transparent;
   padding: var(--space-1);
-}
-.note-rows li > button:not(.note-row):hover {
-  background: var(--selected);
 }
 .note-rows li > button svg {
   width: 1rem;
@@ -675,6 +691,9 @@ label {
   padding-inline: var(--editor-inset) clamp(1.5rem, 4vw, 2rem);
   line-height: 1.65;
 }
+.editor-content a {
+  color: var(--note-link);
+}
 .editor-content:is(:hover, :focus, :focus-within),
 .tiptap:is(:hover, :focus, :focus-visible) {
   outline: none;
@@ -705,29 +724,32 @@ label {
 .tiptap .heading-hidden {
   display: none;
 }
+.tiptap > :is(h2, h3) {
+  position: relative;
+}
 .heading-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.15em;
-  height: 1.15em;
+  inline-size: var(--editor-inset);
+  block-size: 1.15em;
   padding: 0;
-  margin-inline-end: 0.2em;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--ink);
-  position: relative;
-  inset-block-start: -0.08em;
-  vertical-align: middle;
+  color: var(--muted);
+  position: absolute;
+  inset-inline-end: 100%;
+  inset-block-start: 0.5lh;
+  translate: 0 -50%;
 }
 .heading-toggle:hover:enabled {
   background: var(--hover);
 }
 .heading-toggle svg {
   display: block;
-  width: 0.8em;
-  height: 0.8em;
+  width: 0.75rem;
+  height: 0.75rem;
   fill: none;
   stroke: currentColor;
   stroke-width: 2.75;
@@ -736,11 +758,6 @@ label {
 }
 .heading-toggle[aria-expanded='true'] svg {
   transform: rotate(90deg);
-}
-@media (prefers-color-scheme: dark) {
-  .heading-toggle {
-    color: #fff;
-  }
 }
 .tiptap ul,
 .tiptap ol {
@@ -824,11 +841,12 @@ label {
   border: 0;
   border-top: 1px solid var(--line);
 }
-.tiptap p[data-mono],
 .tiptap code {
   font-family: var(--font-mono);
 }
 .tiptap p[data-mono] {
+  font-family: Monaco, var(--font-mono);
+  font-size: var(--text-small);
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-sm);
   background-color: var(--monostyled-bg);

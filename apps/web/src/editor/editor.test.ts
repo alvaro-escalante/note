@@ -82,9 +82,35 @@ function codeView(editor: Editor) {
   return cm;
 }
 
+it('keeps Enter and blank lines in one Monostyled paragraph', () => {
+  const editor = mount('<p data-mono>Title</p>');
+  const { view } = editor;
+  editor.commands.setTextSelection(6);
+  for (const line of ['First line', '', 'Last line']) {
+    expect(key(view.dom, 'Enter')).toBe(true);
+    if (line) view.dispatch(view.state.tr.insertText(line));
+  }
+  expect(view.state.doc.childCount).toBe(1);
+  expect(view.state.doc.firstChild?.attrs.monostyled).toBe(true);
+  expect(editor.getHTML()).toBe(
+    '<p data-mono="">Title<br>First line<br><br>Last line</p>',
+  );
+
+  const mod = /Mac/.test(navigator.platform)
+    ? { metaKey: true }
+    : { ctrlKey: true };
+  expect(key(view.dom, 'Enter', mod)).toBe(true);
+  expect(view.state.doc.childCount).toBe(2);
+  expect(view.state.doc.firstChild?.attrs.monostyled).toBe(true);
+  expect(view.state.doc.lastChild?.attrs.monostyled).toBe(false);
+
+  expect(key(view.dom, 'Enter')).toBe(true);
+  expect(view.state.doc.childCount).toBe(3);
+});
+
 it('toggles heading content without hiding the next title', () => {
   const { view } = mount(
-    '<h2>Heading</h2><p>Section text</p><h1>Next title</h1><p>Next section</p>',
+    '<h2 data-collapsible-heading>Heading</h2><p>Section text</p><h1>Next title</h1><h3>Plain heading</h3><p>Next section</p>',
   );
   view.dispatch(view.state.tr);
   const expanded = getByRole(view.dom, 'button', { name: 'Collapse heading' });

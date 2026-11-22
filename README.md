@@ -46,15 +46,21 @@ folders, the note list, and the editor take turns filling the window.
 - Formatting controls are at the top of the open note. The **Aa** dropdown
   checks the text style at the cursor or shared by the selection. To pin,
   move, delete, or tag a note, open its actions menu in the note list. In the
-  editor, click the chevron beside a heading or subheading to collapse or
-  expand its section. To change one heading, place the cursor in it and
-  toggle **Collapsible** in the **Aa** dropdown. Titles never have a chevron.
+  editor, headings and subheadings are not collapsible by default. To enable
+  it for one heading, place the cursor in it and turn on **Collapsible** in
+  the **Aa** dropdown. Click its gray chevron in the left gutter to collapse
+  or expand the section. Titles never have a chevron.
   The last edited date and time appear below the note body.
-- Choose **Monostyled** in the **Aa** dropdown to give a paragraph monospace
-  text and a rounded gray background without turning it into a code block.
-- The **Rule**, **Inline code**, and **Code block** buttons are in the note
-  toolbar. Use **Table operations** beside **Table** to manage rows, columns,
-  or remove the table.
+- Choose **Monostyled** in the **Aa** dropdown or use **Monostyled paragraph**
+  in the toolbar to give the whole paragraph smaller Monaco text and a
+  rounded gray background without turning it into a code block. Press
+  **Enter** to add a line inside the gray background, or **Cmd+Enter**
+  (**Ctrl+Enter** outside macOS) to start a regular paragraph. Use backticks
+  for inline code.
+- The **Rule** and **Code block** buttons are in the note
+  toolbar. Use **Table operations** beside **Table** to manage rows and
+  columns. To delete a table, click inside it and choose **Remove current
+  table** in the toolbar, or **Table operations → Remove table**.
 - Checklist item text is bold by default, whether checked or unchecked.
 - Paste Markdown as text to turn headings, lists, checklists, tables, links,
   and code into editable note content. Use **View note** (the eye icon) to
@@ -118,8 +124,13 @@ The Mac app uses an inset title bar with native window controls and a translucen
 sidebar. Browser and installed PWA windows keep opaque panes.
 
 Use Node 22 and the pinned pnpm version from the root `package.json`. The macOS
-app uses the transparent artwork from `apps/web/public/icon-512.png` directly
-for its Dock icon while running.
+app uses the transparent artwork from `apps/web/public/icon-512.png` for its
+bundle and overrides the Dock icon with the same artwork while running.
+If macOS Tahoe adds a frame to the pinned icon while Notex is quit, set
+`apps/web/public/icon-512.png` as a custom Finder icon for the installed app:
+copy the image in Preview, select the small icon in the app's **Get Info**
+window, and paste. Refresh the Dock if it still shows the old icon. You may
+need to reapply the custom icon after reinstalling.
 
 | Command                               | Result                                                                                                                                         |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |

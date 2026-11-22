@@ -9,6 +9,7 @@ import {
   within,
 } from '@testing-library/react';
 import type { Editor } from '@tiptap/core';
+import { NodeSelection } from '@tiptap/pm/state';
 import { afterEach, expect, it, vi } from 'vitest';
 import styles from '../styles.css?raw';
 import { RepositoryProvider } from '../data/context.js';
@@ -380,9 +381,11 @@ it('runs rule and code commands from their own toolbar buttons', () => {
   button('Table operations');
 
   act(() => editor.commands.setTextSelection({ from: 1, to: 2 }));
-  fireEvent.click(button('Inline code'));
-  expect(element.querySelector('code')?.textContent).toBe(text[0]);
-  fireEvent.click(button('Inline code'));
+  fireEvent.click(button('Monostyled paragraph'));
+  expect(element.querySelector('p[data-mono]')?.textContent).toBe(text);
+  expect(element.querySelector('code')).toBeNull();
+  fireEvent.click(button('Monostyled paragraph'));
+  expect(element.querySelector('p[data-mono]')).toBeNull();
   fireEvent.click(button('Code block'));
   expect(editor.state.doc.firstChild?.type.name).toBe('codeBlock');
   fireEvent.click(button('Code block'));
@@ -390,6 +393,62 @@ it('runs rule and code commands from their own toolbar buttons', () => {
   fireEvent.click(button('Rule'));
   expect(element.querySelector('hr')).not.toBeNull();
 });
+
+it.each(['cell cursor', 'whole table selection'] as const)(
+  'removes and saves only the active table with a %s',
+  async (selection) => {
+    const repo = new ApiRepository();
+    const update = vi
+      .spyOn(repo, 'updateNote')
+      .mockImplementation(async (_, input) => ({
+        ...original,
+        body: noteBody.parse(input.body),
+        version: 2,
+      }));
+    const drafts = new Drafts(repo, vi.fn());
+    const { editor, element } = mount(original, repo, drafts);
+    const toolbar = within(
+      screen.getByRole('group', { name: 'Note editing tools' }),
+    );
+    expect(
+      toolbar.queryByRole('button', { name: 'Remove current table' }),
+    ).toBeNull();
+
+    act(() =>
+      editor.commands.setTextSelection(editor.state.doc.content.size - 1),
+    );
+    fireEvent.click(toolbar.getByRole('button', { name: 'Table' }));
+    act(() =>
+      editor.commands.insertContentAt(
+        editor.state.doc.content.size,
+        '<table><tr><td>Keep this table</td></tr></table>',
+      ),
+    );
+    expect(element.querySelectorAll('table')).toHaveLength(2);
+
+    const pos = editor.state.doc.firstChild!.nodeSize;
+    act(() => {
+      if (selection === 'whole table selection')
+        editor.view.dispatch(
+          editor.state.tr.setSelection(
+            NodeSelection.create(editor.state.doc, pos),
+          ),
+        );
+      else editor.commands.setTextSelection(pos + 4);
+    });
+    fireEvent.click(
+      toolbar.getByRole('button', { name: 'Remove current table' }),
+    );
+    expect(element.querySelectorAll('table')).toHaveLength(1);
+    expect(element.querySelector('table')?.textContent).toBe('Keep this table');
+    expect(element.querySelector('p')?.textContent).toBe(text);
+    await act(() => drafts.flush(original.id));
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update.mock.calls[0]?.[1].body?.content).toEqual(
+      editor.getJSON().content,
+    );
+  },
+);
 
 it('checks the text style under the cursor or across the selection', () => {
   const repo = new ApiRepository();
@@ -468,11 +527,7 @@ it('saves the collapse option independently for a single heading', async () => {
       root.querySelectorAll('.heading-toggle'),
       (button) => button.parentElement?.textContent,
     );
-  expect(chevrons(element)).toEqual([
-    'Level 2',
-    'Level 3',
-    'Another subheading',
-  ]);
+  expect(chevrons(element)).toEqual([]);
   expect(screen.queryByLabelText('Collapsible')).toBeNull();
   const subheadingStart =
     editor.state.doc.child(0).nodeSize + editor.state.doc.child(1).nodeSize + 1;
@@ -481,35 +536,35 @@ it('saves the collapse option independently for a single heading', async () => {
   );
   expect(screen.queryByLabelText('Collapsible')).toBeNull();
   act(() => editor.commands.setTextSelection(subheadingStart));
+  const option = screen.getByLabelText<HTMLInputElement>('Collapsible');
+  expect(option.checked).toBe(false);
+  fireEvent.click(option);
+  expect(option.checked).toBe(true);
+  expect(chevrons(element)).toEqual(['Level 3']);
+
   const subheading =
     element.querySelector<HTMLButtonElement>('h3 .heading-toggle')!;
   act(() => subheading.click());
   expect(element.querySelector('.heading-hidden')?.textContent).toBe('Body');
 
-  const option = screen.getByLabelText<HTMLInputElement>('Collapsible');
-  expect(option.checked).toBe(true);
   fireEvent.click(option);
   expect(option.checked).toBe(false);
-  expect(chevrons(element)).toEqual(['Level 2', 'Another subheading']);
+  expect(chevrons(element)).toEqual([]);
   expect(element.querySelector('.heading-hidden')).toBeNull();
-  expect(editor.getJSON().content?.[2]?.attrs?.collapsible).toBe(false);
+  fireEvent.click(option);
   await act(() => drafts.flush(note.id));
   expect(update).toHaveBeenCalledTimes(1);
   const saved = onSaved.mock.calls[0]?.[0];
   if (!saved) throw new Error('Expected the edited note to be saved');
-  expect(saved.body.content?.[2]?.attrs?.collapsible).toBe(false);
+  expect(saved.body.content?.[2]?.attrs?.collapsible).toBe(true);
 
   cleanup();
   const reopenedDrafts = new Drafts(repo, vi.fn());
   const reopened = mount(saved, repo, reopenedDrafts);
-  expect(chevrons(reopened.element)).toEqual(['Level 2', 'Another subheading']);
+  expect(chevrons(reopened.element)).toEqual(['Level 3']);
   act(() => reopened.editor.commands.setTextSelection(subheadingStart));
   fireEvent.click(screen.getByLabelText('Collapsible'));
-  expect(chevrons(reopened.element)).toEqual([
-    'Level 2',
-    'Level 3',
-    'Another subheading',
-  ]);
+  expect(chevrons(reopened.element)).toEqual([]);
   await act(() => reopenedDrafts.flush(note.id));
 });
 

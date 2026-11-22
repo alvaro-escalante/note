@@ -63,6 +63,7 @@ export const NoteLink = Node.create({
 
 const Monostyled = Extension.create({
   name: 'monostyled',
+  priority: 110,
   addGlobalAttributes() {
     return [
       {
@@ -78,6 +79,27 @@ const Monostyled = Extension.create({
       },
     ];
   },
+  addKeyboardShortcuts() {
+    const isMonostyledParagraph = () => {
+      const { $from, $to } = this.editor.state.selection;
+      return (
+        $from.sameParent($to) &&
+        $from.parent.type.name === 'paragraph' &&
+        $from.parent.attrs.monostyled === true
+      );
+    };
+    return {
+      Enter: () =>
+        isMonostyledParagraph() && this.editor.commands.setHardBreak(),
+      'Mod-Enter': () =>
+        isMonostyledParagraph() &&
+        this.editor
+          .chain()
+          .splitBlock({ keepMarks: false })
+          .updateAttributes('paragraph', { monostyled: false })
+          .run(),
+    };
+  },
 });
 
 export function isSectionHeading(node: PMNode | null): boolean {
@@ -88,7 +110,7 @@ export function isSectionHeading(node: PMNode | null): boolean {
 }
 
 function isCollapsibleHeading(node: PMNode | null): boolean {
-  return isSectionHeading(node) && node?.attrs.collapsible !== false;
+  return isSectionHeading(node) && node?.attrs.collapsible === true;
 }
 
 const CollapsibleHeadings = Extension.create({
@@ -99,11 +121,11 @@ const CollapsibleHeadings = Extension.create({
         types: ['heading'],
         attributes: {
           collapsible: {
-            default: true,
+            default: false,
             parseHTML: (element) =>
-              !element.hasAttribute('data-static-heading'),
+              element.hasAttribute('data-collapsible-heading'),
             renderHTML: ({ collapsible }) =>
-              collapsible === false ? { 'data-static-heading': '' } : {},
+              collapsible === true ? { 'data-collapsible-heading': '' } : {},
           },
         },
       },
