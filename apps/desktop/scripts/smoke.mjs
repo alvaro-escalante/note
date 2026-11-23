@@ -348,6 +348,39 @@ try {
   } else if (unavailable) {
     offline = true;
     const unique = 'Local persistence sentinel';
+    const folder = 'Offline folder';
+    const tag = 'Offline tag';
+    const clickButton = (selector, text) =>
+      until(`button ${text}`, () =>
+        evaluate(`(() => {
+          const button = [...document.querySelectorAll(${JSON.stringify(selector)})]
+            .find(button => button.textContent.trim() === ${JSON.stringify(text)} && !button.disabled);
+          button?.click();
+          return !!button;
+        })()`),
+      );
+    const openActions = () =>
+      until('note actions', () =>
+        evaluate(`(() => {
+          const button = document.querySelector('[aria-label="Note actions"]');
+          if (!button) return false;
+          if (button.getAttribute('aria-expanded') !== 'true') button.click();
+          return true;
+        })()`),
+      );
+    const search = '[aria-label="Search notes"]';
+    const findNote = (present = true) =>
+      evaluate(
+        `[...document.querySelectorAll('.note-row')].some(row => row.textContent.includes(${JSON.stringify(unique)})) === ${present}`,
+      );
+    const reopenNote = () =>
+      until('open sentinel note', () =>
+        evaluate(`(() => {
+          const row = [...document.querySelectorAll('.note-row')].find(row => row.textContent.includes(${JSON.stringify(unique)}));
+          row?.click();
+          return !!row;
+        })()`),
+      );
     const clickNew = `document.querySelector('[aria-label="New note"]').click()`;
     await evaluate(clickNew);
     await until('offline editor focus', () =>
@@ -361,7 +394,7 @@ try {
     );
     await evaluate(`(() => {
       const data = new DataTransfer();
-      data.setData('text/html', '<p><font color="red">pasted sentinel</font></p>');
+      data.setData('text/html', '<p><font color="red">pasted sentinel</font></p><p>offlinebodyword</p>');
       document.querySelector('.tiptap').dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
     })()`);
     await until('pasted text', () =>
@@ -384,20 +417,73 @@ try {
       ),
     );
     await restart();
-    await until('offline note after restart', () =>
-      evaluate(`(() => {
-      const row = [...document.querySelectorAll('.note-row')].find(row => row.textContent.includes(${JSON.stringify(unique)}));
-      row?.click();
-      return !!row;
-    })()`),
-    );
+    await reopenNote();
     await until('persisted editor body', () =>
       evaluate(
         `document.querySelector('.tiptap')?.textContent.includes('pasted sentinel')`,
       ),
     );
+
+    await evaluate(`document.querySelector(${JSON.stringify(search)}).focus()`);
+    await command('Input.insertText', { text: 'offlinebodyword' });
+    await until('offline full-text search result', () =>
+      evaluate(`[...document.querySelectorAll('.note-row')].some(row =>
+        row.textContent.includes(${JSON.stringify(unique)}) &&
+        [...row.querySelectorAll('mark')].some(mark => mark.textContent === 'offlinebodyword'))`),
+    );
+    await clickButton('.sidebar-row-all .sidebar-row-label', 'All Notes');
+    await clickButton('.sidebar-toolbar button', 'New folder');
+    await evaluate(`(() => {
+      const input = document.querySelector('.sidebar-form input[name=name]');
+      input.value = ${JSON.stringify(folder)};
+      input.form.requestSubmit();
+    })()`);
+    await until('offline folder', () =>
+      evaluate(
+        `document.querySelector('.sidebar-row-folder')?.textContent.includes(${JSON.stringify(folder)})`,
+      ),
+    );
+    await reopenNote();
+    await openActions();
+    await clickButton('.note-menu-item', 'Pin Note');
+    await clickButton('.sidebar-row-pinned .sidebar-row-label', 'Pinned');
+    await until('pinned note', () => findNote());
+    await reopenNote();
+    await openActions();
+    assert.equal(
+      await evaluate(`(() => {
+      const select = document.querySelector('[aria-label="Move note to folder"]');
+      const target = [...select.options].find(option => option.textContent === ${JSON.stringify(folder)});
+      if (!target) return false;
+      select.value = target.value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      return true;
+    })()`),
+      true,
+    );
+    await clickButton('.sidebar-row-folder .sidebar-row-label', folder);
+    await until('moved note in folder', () => findNote());
+    await reopenNote();
+    await openActions();
+    await clickButton('.note-tags button', 'Add tag');
+    await evaluate(
+      `document.querySelector('[aria-label="Find or create tag"]').focus()`,
+    );
+    await command('Input.insertText', { text: tag });
+    await clickButton('.note-tags button', `Create #${tag}`);
+    await clickButton('.sidebar-row-tag .sidebar-row-label', tag);
+    await until('tagged note', () => findNote());
+    await reopenNote();
+    await openActions();
+    await clickButton('.note-menu-item', 'Delete');
+    await until('deleted note leaves tag results', () => findNote(false));
+    await clickButton(
+      '.sidebar-row-trash .sidebar-row-label',
+      'Recently Deleted',
+    );
+    await until('deleted note in trash', () => findNote());
     console.log(
-      `Packaged desktop ${unavailable}: create, focus, type, paste, switch, reload, restart and reopen passed.`,
+      `Packaged desktop ${unavailable}: create, focus, type, paste, switch, reload, restart, reopen, search, pin, move, tag and delete passed.`,
     );
   } else {
     await evaluate(`document.querySelector('[aria-label="New note"]').click()`);
