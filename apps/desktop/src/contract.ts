@@ -2,6 +2,7 @@ export interface Profile {
   id: string;
   email: string;
 }
+export const desktopQuitGraceMs = 3000;
 
 export interface Preferences {
   apiOrigin: string;
@@ -31,6 +32,7 @@ export interface DesktopBridge {
   login(input: { email: string; password: string }): Promise<Profile>;
   logout(): Promise<void>;
   onCommand(listener: (command: DesktopCommand) => void): () => void;
+  onBeforeQuit?(flush: () => Promise<void>): () => void;
   takeQuickNote(): Promise<boolean>;
   syncStatus(status: DesktopSync): void;
   updateStatus(): Promise<DesktopUpdate>;

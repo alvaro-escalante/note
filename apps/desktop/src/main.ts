@@ -21,7 +21,11 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DesktopAuth } from './auth.js';
-import type { DesktopCommand, DesktopSync } from './contract.js';
+import {
+  desktopQuitGraceMs,
+  type DesktopCommand,
+  type DesktopSync,
+} from './contract.js';
 import { appOrigin, appProtocol, isAppUrl, isPage } from './protocol.js';
 import { loadPreferences, parsePreferences } from './settings.js';
 import { isMissing, TokenStore, writePrivate } from './token-store.js';
@@ -516,8 +520,25 @@ async function start() {
   app.on('window-all-closed', () => {
     if (!preferences.current.runInMenuBar) app.quit();
   });
-  app.on('before-quit', () => {
-    quitting = true;
+  let finishQuit: (() => void) | undefined;
+  ipcMain.on('notex:quit-flushed', (event) => {
+    if (trusted(event)) finishQuit?.();
+  });
+  app.on('before-quit', (event) => {
+    if (quitting || !window || window.webContents.isLoading()) {
+      quitting = true;
+      return;
+    }
+    event.preventDefault();
+    if (finishQuit) return;
+    const timer = setTimeout(() => finishQuit?.(), desktopQuitGraceMs);
+    finishQuit = () => {
+      clearTimeout(timer);
+      finishQuit = undefined;
+      quitting = true;
+      app.quit();
+    };
+    window.webContents.send('notex:before-quit');
   });
   app.on('will-quit', () => globalShortcut.unregisterAll());
   createWindow();

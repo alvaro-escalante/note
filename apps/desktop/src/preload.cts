@@ -1,7 +1,11 @@
 // Electron's sandboxed preload exposes Electron through CommonJS require.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 import electron = require('electron');
-import type { DesktopBridge, DesktopCommand, DesktopUpdate } from './contract.js';
+import type {
+  DesktopBridge,
+  DesktopCommand,
+  DesktopUpdate,
+} from './contract.js';
 
 const { contextBridge, ipcRenderer } = electron;
 const bridge: DesktopBridge = {
@@ -19,12 +23,25 @@ const bridge: DesktopBridge = {
     ipcRenderer.on('notex:command', handler);
     return () => ipcRenderer.removeListener('notex:command', handler);
   },
+  onBeforeQuit: (flush) => {
+    const handler = () => {
+      void flush().then(
+        () => ipcRenderer.send('notex:quit-flushed'),
+        (error: unknown) =>
+          console.error('Could not flush notes before quit', error),
+      );
+    };
+    ipcRenderer.on('notex:before-quit', handler);
+    return () => ipcRenderer.removeListener('notex:before-quit', handler);
+  },
   takeQuickNote: () => ipcRenderer.invoke('notex:take-quick-note'),
   syncStatus: (status) => ipcRenderer.send('notex:sync', status),
   updateStatus: () => ipcRenderer.invoke('notex:update-status'),
   onUpdate: (listener) => {
-    const handler = (_event: Electron.IpcRendererEvent, update: DesktopUpdate) =>
-      listener(update);
+    const handler = (
+      _event: Electron.IpcRendererEvent,
+      update: DesktopUpdate,
+    ) => listener(update);
     ipcRenderer.on('notex:update', handler);
     return () => ipcRenderer.removeListener('notex:update', handler);
   },
