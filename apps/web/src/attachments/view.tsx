@@ -9,7 +9,7 @@ import {
   MAX_IMAGE_BYTES,
   type AttachmentItem,
 } from './storage.js';
-import { attachmentHref } from './transport.js';
+import { attachmentHref } from './href.js';
 
 export function useAttachmentEntries(
   service: AttachmentService,

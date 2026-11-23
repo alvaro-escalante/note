@@ -9,6 +9,7 @@ import type {
 import {
   LocalDatabase,
   LocalSessionDatabase,
+  splitNote,
   type LocalSession,
   type OutboxEntry,
 } from './localDatabase.js';
@@ -193,20 +194,61 @@ export class LocalRepository implements NotesRepository {
     this.sessions.close();
   }
 
-  private async projection({ db, session }: Scope) {
-    const [entities, pending] = await Promise.all([
+  private async projection(
+    { db, session }: Scope,
+    bodyId?: string,
+    withSearch = false,
+  ) {
+    const [entities, pending, summaries, body, search] = await Promise.all([
       db.entities.toArray(),
       db.outbox.orderBy('order').toArray(),
+      db.noteSummaries.toArray(),
+      bodyId ? db.noteBodies.get(bodyId) : undefined,
+      withSearch
+        ? db.noteSearch.toArray()
+        : bodyId
+          ? db.noteSearch.get(bodyId).then((row) => (row ? [row] : []))
+          : [],
     ]);
-    return new LocalProjection(session.profile, entities, pending);
+    const indexed = new Map(search.map((row) => [row.id, row]));
+    for (const summary of summaries) {
+      entities.push({
+        key: syncedKey('note', summary.id),
+        change: {
+          kind: 'note',
+          row: {
+            ...summary,
+            body: body?.id === summary.id ? body.body : { type: 'doc' },
+            bodyText: indexed.get(summary.id)?.bodyText ?? '',
+          },
+        },
+      });
+    }
+    return new LocalProjection(
+      session.profile,
+      entities,
+      pending,
+      new Map(search.map((row) => [row.id, row.links])),
+    );
   }
 
-  private async read<T>(read: (view: LocalProjection) => T) {
+  private async read<T>(
+    read: (view: LocalProjection) => T,
+    bodyId?: string,
+    withSearch = false,
+  ) {
     const scope = await this.scope();
-    return scope.db.transaction(
+    const { db } = scope;
+    return db.transaction(
       'r',
-      [scope.db.entities, scope.db.outbox],
-      async () => read(await this.projection(scope)),
+      [
+        db.entities,
+        db.outbox,
+        db.noteSummaries,
+        ...(bodyId ? [db.noteBodies] : []),
+        ...(withSearch || bodyId ? [db.noteSearch] : []),
+      ],
+      async () => read(await this.projection(scope, bodyId, withSearch)),
     );
   }
 
@@ -236,34 +278,48 @@ export class LocalRepository implements NotesRepository {
         : undefined;
     const prepared = body && (await prepareContent(body, immediate));
     await this.scope(scope.session.revision);
-    return db.transaction('rw', [db.entities, db.outbox, db.meta], async () => {
-      const view = await this.projection(scope);
-      if (
-        action === 'create' &&
-        (kind === 'note'
-          ? view.notes.has(target) || view.purgedNotes.has(target)
-          : kind === 'section'
-            ? view.sections.has(target)
-            : kind === 'folder'
-              ? view.folders.has(target)
-              : kind === 'tag'
-                ? view.tags.has(target)
-                : view.smartFolders.has(target))
-      )
-        throw new ApiError(409, 'This ID is already in use');
-      const next = {
-        operation,
-        opId: operation.opId,
-        sealed: false,
-        at: new Date().toISOString(),
-        ...prepared,
-      };
-      view.apply(next);
-      const entry = combine(await db.outbox.orderBy('order').last(), next);
-      await db.outbox.put(entry);
-      await db.meta.put({ key: 'localWrite', value: crypto.randomUUID() });
-      return read(view, target);
-    });
+    return db.transaction(
+      'rw',
+      [
+        db.entities,
+        db.outbox,
+        db.meta,
+        db.noteSummaries,
+        db.noteBodies,
+        db.noteSearch,
+      ],
+      async () => {
+        const view = await this.projection(
+          scope,
+          kind === 'note' && action !== 'create' ? target : undefined,
+        );
+        if (
+          action === 'create' &&
+          (kind === 'note'
+            ? view.notes.has(target) || view.purgedNotes.has(target)
+            : kind === 'section'
+              ? view.sections.has(target)
+              : kind === 'folder'
+                ? view.folders.has(target)
+                : kind === 'tag'
+                  ? view.tags.has(target)
+                  : view.smartFolders.has(target))
+        )
+          throw new ApiError(409, 'This ID is already in use');
+        const next = {
+          operation,
+          opId: operation.opId,
+          sealed: false,
+          at: new Date().toISOString(),
+          ...prepared,
+        };
+        view.apply(next);
+        const entry = combine(await db.outbox.orderBy('order').last(), next);
+        await db.outbox.put(entry);
+        await db.meta.put({ key: 'localWrite', value: crypto.randomUUID() });
+        return read(view, target);
+      },
+    );
   }
 
   sections = () => this.read((view) => live(view.sections).sort(byPosition));
@@ -304,8 +360,9 @@ export class LocalRepository implements NotesRepository {
   notes = (filters?: NoteFilters) =>
     this.read((view) => view.listNotes(filters).map(summarize));
   note = (id: string) =>
-    this.read((view) =>
-      requireRow(view.notes, shared.id.parse(id), 'Note', true),
+    this.read(
+      (view) => requireRow(view.notes, shared.id.parse(id), 'Note', true),
+      id,
     );
   createNote = ({
     id,
@@ -335,13 +392,17 @@ export class LocalRepository implements NotesRepository {
       view.notes.get(key)!,
     );
   backlinks = (id: string) =>
-    this.read((view) => {
-      const key = shared.id.parse(id);
-      return view
-        .listNotes()
-        .filter((note) => view.linksTo(note, key))
-        .map(summarize);
-    });
+    this.read(
+      (view) => {
+        const key = shared.id.parse(id);
+        return view
+          .listNotes()
+          .filter((note) => view.linksTo(note, key))
+          .map(summarize);
+      },
+      undefined,
+      true,
+    );
 
   tags = () => this.read((view) => live(view.tags).sort(byName));
   createTag = ({ id, ...input }: Parameters<NotesRepository['createTag']>[0]) =>
@@ -371,40 +432,51 @@ export class LocalRepository implements NotesRepository {
   deleteSmartFolder = (id: string) =>
     this.write('smartFolder', 'delete', id, undefined, () => undefined);
   smartNotes = (id: string) =>
-    this.read((view) => {
-      const { filter } = requireRow(
-        view.smartFolders,
-        shared.id.parse(id),
-        'Smart folder',
-      );
-      const match = filter.text ? localTextSearch(filter.text) : undefined;
-      const within = (value: string, range?: { from?: string; to?: string }) =>
-        (!range?.from || Date.parse(value) >= Date.parse(range.from)) &&
-        (!range?.to || Date.parse(value) <= Date.parse(range.to));
-      return view
-        .listNotes({ pinned: filter.pinned })
-        .filter(
-          (row) =>
-            (filter.tags?.every((tag) => row.tagIds.includes(tag)) ?? true) &&
-            (!match || match(row.bodyText)) &&
-            within(row.createdAt, filter.created) &&
-            within(row.editedAt, filter.edited),
-        )
-        .map(summarize);
-    });
+    this.read(
+      (view) => {
+        const { filter } = requireRow(
+          view.smartFolders,
+          shared.id.parse(id),
+          'Smart folder',
+        );
+        const match = filter.text ? localTextSearch(filter.text) : undefined;
+        const within = (
+          value: string,
+          range?: { from?: string; to?: string },
+        ) =>
+          (!range?.from || Date.parse(value) >= Date.parse(range.from)) &&
+          (!range?.to || Date.parse(value) <= Date.parse(range.to));
+        return view
+          .listNotes({ pinned: filter.pinned })
+          .filter(
+            (row) =>
+              (filter.tags?.every((tag) => row.tagIds.includes(tag)) ?? true) &&
+              (!match || match(row.bodyText)) &&
+              within(row.createdAt, filter.created) &&
+              within(row.editedAt, filter.edited),
+          )
+          .map(summarize);
+      },
+      undefined,
+      true,
+    );
   search = (q: string, offset = 0) =>
-    this.read((view) => {
-      const query = shared.searchQuery.parse({ q, offset });
-      const match = localTextSearch(query.q);
-      return view
-        .listNotes()
-        .flatMap((note) => {
-          const hit = match(note.bodyText);
-          return hit ? [{ ...summarize(note), ...hit }] : [];
-        })
-        .sort((a, b) => b.rank - a.rank)
-        .slice(query.offset, query.offset + query.limit);
-    });
+    this.read(
+      (view) => {
+        const query = shared.searchQuery.parse({ q, offset });
+        const match = localTextSearch(query.q);
+        return view
+          .listNotes()
+          .flatMap((note) => {
+            const hit = match(note.bodyText);
+            return hit ? [{ ...summarize(note), ...hit }] : [];
+          })
+          .sort((a, b) => b.rank - a.rank)
+          .slice(query.offset, query.offset + query.limit);
+      },
+      undefined,
+      true,
+    );
   settings = () => this.read((view) => view.settings);
   updateSettings = async (data: shared.SettingsData) => {
     const { session } = await this.scope();
@@ -422,15 +494,18 @@ export class LocalRepository implements NotesRepository {
     const scope = await this.scope();
     const { db } = scope;
     if (database && database !== db) return false;
-    return db.transaction('r', [db.entities, db.outbox], async () => {
-      const key = shared.id.parse(id);
-      const base = (await db.entities.get(syncedKey('note', key)))?.change;
-      return (
-        base?.kind === 'note' &&
-        base.row.deletedAt === null &&
-        (await this.projection(scope)).notes.get(key)?.deletedAt === null
-      );
-    });
+    return db.transaction(
+      'r',
+      [db.entities, db.outbox, db.noteSummaries],
+      async () => {
+        const key = shared.id.parse(id);
+        const base = await db.noteSummaries.get(key);
+        return (
+          base?.deletedAt === null &&
+          (await this.projection(scope)).notes.get(key)?.deletedAt === null
+        );
+      },
+    );
   }
 
   private async storeChange(
@@ -455,16 +530,28 @@ export class LocalRepository implements NotesRepository {
       }
       return;
     }
-    const existing = await db.entities.get(key);
-    if (existing && !newer(seq, existing.change.row.serverSeq)) return;
+    const existing =
+      change.kind === 'note'
+        ? (await db.noteSummaries.get(id))?.serverSeq
+        : (await db.entities.get(key))?.change.row.serverSeq;
+    if (existing !== undefined && !newer(seq, existing)) return;
     if (
       change.kind === 'note' &&
       (await db.entities.get(syncedKey('purgedNote', id)))
     )
       return;
-    await db.entities.put({ key, change });
+    if (change.kind === 'note') {
+      const { summary, body, search } = splitNote(change.row);
+      await db.noteSummaries.put(summary);
+      await db.noteBodies.put(body);
+      await db.noteSearch.put(search);
+    } else {
+      await db.entities.put({ key, change });
+    }
     if (change.kind === 'purgedNote') {
-      await db.entities.delete(syncedKey('note', id));
+      await db.noteSummaries.delete(id);
+      await db.noteBodies.delete(id);
+      await db.noteSearch.delete(id);
       await db.attachments.where('noteId').equals(id).delete();
       await db.pendingAttachments.where('noteId').equals(id).delete();
       await db.attachmentImages.where('noteId').equals(id).delete();
@@ -488,6 +575,9 @@ export class LocalRepository implements NotesRepository {
         db.attachments,
         db.attachmentImages,
         db.pendingAttachments,
+        db.noteSummaries,
+        db.noteBodies,
+        db.noteSearch,
       ],
       () => callback(scope),
     );

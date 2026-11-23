@@ -1,6 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import type { SyncChange, SyncOperation } from '@notex/shared';
-import type { deriveContent } from './localContent.js';
+import { deriveContent } from './localContent.js';
 import type {
   CachedAttachmentImage,
   PendingAttachment,
@@ -8,6 +8,18 @@ import type {
 
 type EntityChange = Exclude<SyncChange, { kind: 'attachment' }>;
 type AttachmentRow = Extract<SyncChange, { kind: 'attachment' }>['row'];
+type NoteRow = Extract<SyncChange, { kind: 'note' }>['row'];
+export type StoredNoteSummary = Omit<NoteRow, 'body' | 'bodyText'>;
+type StoredNoteBody = Pick<NoteRow, 'id' | 'body'>;
+type StoredNoteSearch = Pick<NoteRow, 'id' | 'bodyText'> & { links: string[] };
+
+export function splitNote({ body, bodyText, ...summary }: NoteRow) {
+  return {
+    summary,
+    body: { id: summary.id, body },
+    search: { id: summary.id, bodyText, links: deriveContent(body).links },
+  };
+}
 
 export type LocalEntity = { key: string; change: EntityChange };
 export type OutboxEntry = {
@@ -27,6 +39,9 @@ export class LocalDatabase extends Dexie {
   attachments!: Table<AttachmentRow, string>;
   pendingAttachments!: Table<PendingAttachment, string>;
   attachmentImages!: Table<CachedAttachmentImage, string>;
+  noteSummaries!: Table<StoredNoteSummary, string>;
+  noteBodies!: Table<StoredNoteBody, string>;
+  noteSearch!: Table<StoredNoteSearch, string>;
 
   constructor(name: string) {
     super(name);
@@ -38,6 +53,25 @@ export class LocalDatabase extends Dexie {
       pendingAttachments: 'id,noteId,state',
       attachmentImages: 'id,noteId,accessedAt',
     });
+    this.version(2)
+      .stores({ noteSummaries: 'id', noteBodies: 'id', noteSearch: 'id' })
+      .upgrade(async (tx) => {
+        const entities = tx.table<LocalEntity, string>('entities');
+        const notes = entities.where('key').startsWith('note:');
+        for (let offset = 0; ; offset += 50) {
+          const batch = await notes.clone().offset(offset).limit(50).toArray();
+          if (!batch.length) break;
+          const rows = batch.flatMap(({ change }) =>
+            change.kind === 'note' ? [splitNote(change.row)] : [],
+          );
+          await tx
+            .table('noteSummaries')
+            .bulkPut(rows.map((row) => row.summary));
+          await tx.table('noteBodies').bulkPut(rows.map((row) => row.body));
+          await tx.table('noteSearch').bulkPut(rows.map((row) => row.search));
+        }
+        await notes.delete();
+      });
   }
 }
 

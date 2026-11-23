@@ -1,5 +1,7 @@
 import { DefaultHttpStack, DetailedError, Upload } from 'tus-js-client';
 import type { PendingAttachment } from './storage.js';
+import { attachmentHref } from './href.js';
+export { attachmentHref };
 
 export class AttachmentHttpError extends Error {
   constructor(readonly status: number) {
@@ -15,10 +17,6 @@ export function httpStatus(error: unknown): number | undefined {
     );
   }
 }
-
-const publicId = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
-export const attachmentHref = (id: string) =>
-  publicId.test(id) ? `/attachments/${id}` : undefined;
 
 export interface UploadCallbacks {
   progress(bytes: number): void;

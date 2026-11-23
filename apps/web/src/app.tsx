@@ -340,7 +340,7 @@ function Workspace({
   } = useSync(runtime, uploads, drafts.flushAll);
   const flush = useCallback(async () => {
     await drafts.flushAll();
-    await engine?.flush();
+    void engine?.flush();
   }, [drafts, engine]);
   useEffect(() => {
     if (noteId) usePanes.getState().show('editor');
@@ -972,7 +972,7 @@ function Workspace({
               key={group.label ?? 'all'}
               label={group.label}
               rows={group.notes}
-              virtual={rows.length > 300}
+              virtual={rows.length > 100}
               selected={noteId}
               menu={menu?.source === 'list' ? menu.id : undefined}
               openNote={openNote}

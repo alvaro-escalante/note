@@ -52,6 +52,56 @@ afterEach(async () => {
 });
 
 describe('LocalRepository', () => {
+  it('migrates a v1 note without losing its body, search text or cursor', async () => {
+    const { repo, name } = open();
+    await repo.login(credentials);
+    const id = crypto.randomUUID();
+    const body = text('Migration sentinel');
+    const previous = new Dexie(`${name}:account:${a.id}`);
+    previous.version(1).stores({
+      entities: 'key',
+      outbox: '++order,&opId',
+      meta: 'key',
+      attachments: 'id,noteId',
+      pendingAttachments: 'id,noteId,state',
+      attachmentImages: 'id,noteId,accessedAt',
+    });
+    try {
+      await previous.table('entities').add({
+        key: `note:${id}`,
+        change: {
+          kind: 'note',
+          row: {
+            ...stamps('8'),
+            id,
+            body,
+            bodyHash: '',
+            bodyText: 'Migration sentinel',
+            title: 'Migration sentinel',
+            preview: '',
+            editedAt: at,
+            createdAt: at,
+            folderId: null,
+            pinned: false,
+            tagIds: [],
+          },
+        },
+      });
+      await previous.table('meta').add({ key: 'cursor', value: '8' });
+    } finally {
+      previous.close();
+    }
+    expect(await repo.note(id)).toMatchObject({
+      body,
+      bodyText: 'Migration sentinel',
+    });
+    expect(await repo.notes()).toMatchObject([
+      { id, title: 'Migration sentinel' },
+    ]);
+    expect(await repo.search('sentinel')).toMatchObject([{ id }]);
+    expect(await repo.getCursor()).toBe('8');
+    expect(await (await repo.database()).entities.count()).toBe(0);
+  });
   it('reopens the correct account offline, observes logout and rejects stale sync handles', async () => {
     const { repo, name } = open();
     const second = open(name);

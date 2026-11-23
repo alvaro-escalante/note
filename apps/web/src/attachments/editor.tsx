@@ -9,7 +9,7 @@ import {
 import { AttachmentCard, useAttachmentEntries } from './view.js';
 import type { AttachmentService } from './service.js';
 import type { AttachmentItem } from './storage.js';
-import { attachmentHref } from './transport.js';
+import { attachmentHref } from './href.js';
 
 interface EditorAttachmentsOptions {
   service: AttachmentService;

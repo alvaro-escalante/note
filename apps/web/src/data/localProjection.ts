@@ -61,7 +61,7 @@ export class LocalProjection {
   sections = new Map<string, Section>();
   folders = new Map<string, FlatFolder>();
   notes = new Map<string, Note>();
-  private pendingLinks = new Map<string, string[]>();
+  private pendingLinks: Map<string, string[]>;
   tags = new Map<string, Tag>();
   smartFolders = new Map<string, SmartFolder>();
   purgedNotes = new Set<string>();
@@ -78,7 +78,9 @@ export class LocalProjection {
     profile: Profile,
     entities: LocalEntity[],
     pending: OutboxEntry[],
+    indexedLinks = new Map<string, string[]>(),
   ) {
+    this.pendingLinks = indexedLinks;
     this.settings = { userId: profile.id, version: 0, data: {} };
     for (const { change } of entities) {
       switch (change.kind) {
