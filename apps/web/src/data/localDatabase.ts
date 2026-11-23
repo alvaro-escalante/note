@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import type { SyncChange, SyncOperation } from '@notex/shared';
+import type { deriveContent } from './localContent.js';
 import type {
   CachedAttachmentImage,
   PendingAttachment,
@@ -16,6 +17,7 @@ export type OutboxEntry = {
   sealed: boolean;
   at: string;
   bodyHash?: string;
+  content?: ReturnType<typeof deriveContent>;
 };
 
 export class LocalDatabase extends Dexie {

@@ -1,6 +1,6 @@
 import * as shared from '@notex/shared';
 import type { LocalEntity, OutboxEntry, Profile } from './localDatabase.js';
-import { deriveContent } from './localContent.js';
+import { deriveContent, readContent } from './localContent.js';
 import {
   ApiError,
   type Folder,
@@ -11,6 +11,12 @@ import {
   type SmartFolder,
   type Tag,
 } from './repository.js';
+
+const noteContent = ({
+  bodyText,
+  title,
+  preview,
+}: ReturnType<typeof deriveContent>) => ({ bodyText, title, preview });
 
 type FlatFolder = Omit<Folder, 'children'>;
 type Settings = { userId: string; version: number; data: shared.SettingsData };
@@ -55,10 +61,18 @@ export class LocalProjection {
   sections = new Map<string, Section>();
   folders = new Map<string, FlatFolder>();
   notes = new Map<string, Note>();
+  private pendingLinks = new Map<string, string[]>();
   tags = new Map<string, Tag>();
   smartFolders = new Map<string, SmartFolder>();
   purgedNotes = new Set<string>();
   settings: Settings;
+
+  linksTo(note: Note, target: string) {
+    return (
+      this.pendingLinks.get(note.id)?.includes(target) ??
+      readContent(note.body).links.has(target)
+    );
+  }
 
   constructor(
     profile: Profile,
@@ -116,7 +130,7 @@ export class LocalProjection {
     return { parentId, sectionId: parent.sectionId };
   }
 
-  apply({ operation, at, bodyHash }: OutboxEntry) {
+  apply({ operation, at, bodyHash, content }: OutboxEntry) {
     const { id, kind, action } = operation;
     const stamp: SyncFields = {
       id,
@@ -222,9 +236,11 @@ export class LocalProjection {
           const value = operation.input;
           if (value.folderId)
             requireRow(this.folders, value.folderId, 'Folder');
+          const derived = content ?? deriveContent(value.body);
+          this.pendingLinks.set(id, derived.links);
           this.notes.set(id, {
             ...stamp,
-            ...deriveContent(value.body),
+            ...noteContent(derived),
             body: value.body,
             bodyHash: bodyHash!,
             folderId: value.folderId ?? null,
@@ -257,7 +273,9 @@ export class LocalProjection {
           if (value.folderId !== undefined) changes.folderId = value.folderId;
           if (value.pinned !== undefined) changes.pinned = value.pinned;
           if (value.body && bodyHash !== row.bodyHash) {
-            Object.assign(changes, deriveContent(value.body), {
+            const derived = content ?? deriveContent(value.body);
+            this.pendingLinks.set(id, derived.links);
+            Object.assign(changes, noteContent(derived), {
               body: value.body,
               bodyHash,
               editedAt: new Date(

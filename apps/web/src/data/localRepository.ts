@@ -12,7 +12,7 @@ import {
   type LocalSession,
   type OutboxEntry,
 } from './localDatabase.js';
-import { readContent, hashBody, localTextSearch } from './localContent.js';
+import { prepareContent, localTextSearch } from './localContent.js';
 import {
   byName,
   byPosition,
@@ -217,6 +217,7 @@ export class LocalRepository implements NotesRepository {
     input: unknown,
     read: (view: LocalProjection, id: string) => T,
     revision?: string,
+    immediate = false,
   ) {
     const scope = await this.scope(revision);
     const { db } = scope;
@@ -233,7 +234,7 @@ export class LocalRepository implements NotesRepository {
       (operation.action === 'create' || operation.action === 'update')
         ? operation.input.body
         : undefined;
-    const bodyHash = body && (await hashBody(body));
+    const prepared = body && (await prepareContent(body, immediate));
     await this.scope(scope.session.revision);
     return db.transaction('rw', [db.entities, db.outbox, db.meta], async () => {
       const view = await this.projection(scope);
@@ -255,7 +256,7 @@ export class LocalRepository implements NotesRepository {
         opId: operation.opId,
         sealed: false,
         at: new Date().toISOString(),
-        bodyHash,
+        ...prepared,
       };
       view.apply(next);
       const entry = combine(await db.outbox.orderBy('order').last(), next);
@@ -316,9 +317,16 @@ export class LocalRepository implements NotesRepository {
   updateNote = (
     id: string,
     input: Parameters<NotesRepository['updateNote']>[1],
+    options?: { immediate?: boolean },
   ) =>
-    this.write('note', 'update', id, input, (view, key) =>
-      view.notes.get(key)!,
+    this.write(
+      'note',
+      'update',
+      id,
+      input,
+      (view, key) => view.notes.get(key)!,
+      undefined,
+      options?.immediate,
     );
   deleteNote = (id: string) =>
     this.write('note', 'delete', id, undefined, () => undefined);
@@ -331,7 +339,7 @@ export class LocalRepository implements NotesRepository {
       const key = shared.id.parse(id);
       return view
         .listNotes()
-        .filter((note) => readContent(note.body).links.has(key))
+        .filter((note) => view.linksTo(note, key))
         .map(summarize);
     });
 
@@ -621,6 +629,18 @@ export class LocalRepository implements NotesRepository {
       applyPull: (response: SyncPullResponse) =>
         this.applyPull(response, revision),
       pendingCount: () => this.pendingCount(revision),
+      pendingNote: async (id: string) => {
+        const { db } = await this.scope(revision);
+        return (
+          (await db.outbox
+            .filter(
+              ({ operation }) =>
+                operation.kind === 'note' && operation.id === id,
+            )
+            .limit(1)
+            .count()) > 0
+        );
+      },
       observeChanges: (listener: () => void) => this.observeChanges(listener),
     };
   }

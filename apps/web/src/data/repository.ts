@@ -76,6 +76,7 @@ export interface NotesRepository {
   updateNote(
     id: string,
     input: z.input<typeof shared.noteUpdate>,
+    options?: { immediate?: boolean },
   ): Promise<Note>;
   deleteNote(id: string): Promise<void>;
   restoreNote(id: string): Promise<Note>;

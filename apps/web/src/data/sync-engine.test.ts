@@ -144,7 +144,7 @@ it('pushes after the trailing quiet period even if a pull wakes it early', async
   await vi.advanceTimersByTimeAsync(2000);
   engine.localWrite();
   engine.wake(0);
-  await vi.advanceTimersByTimeAsync(2999);
+  await vi.advanceTimersByTimeAsync(9999);
   expect(take).toHaveBeenCalledTimes(1);
   expect(push).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1);
@@ -152,7 +152,7 @@ it('pushes after the trailing quiet period even if a pull wakes it early', async
   stop();
 });
 
-it('does not defer a pending push past ten seconds of repeated writes', async () => {
+it('does not defer a pending push past sixty seconds of repeated writes', async () => {
   const { store, transport } = fixture();
   vi.spyOn(store, 'takeBatch').mockResolvedValueOnce([]);
   const push = vi.spyOn(transport, 'push');
@@ -160,11 +160,11 @@ it('does not defer a pending push past ten seconds of repeated writes', async ()
   const stop = engine.start();
   await vi.advanceTimersByTimeAsync(0);
   engine.localWrite();
-  for (let i = 0; i < 4; i++) {
-    await vi.advanceTimersByTimeAsync(2000);
+  for (let i = 0; i < 7; i++) {
+    await vi.advanceTimersByTimeAsync(8000);
     engine.localWrite();
   }
-  await vi.advanceTimersByTimeAsync(1999);
+  await vi.advanceTimersByTimeAsync(3999);
   expect(push).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1);
   expect(push).toHaveBeenCalledTimes(1);

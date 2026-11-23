@@ -5,6 +5,7 @@ import type {
 } from '@notex/shared';
 import type { output } from 'zod';
 import { ApiError } from './repository.js';
+import { saveTiming } from './save-config.js';
 
 export type PullPage = output<typeof syncPullResponse>;
 export type PushResult = output<typeof syncPushResponse>;
@@ -25,14 +26,13 @@ export type SyncState = {
   message?: string;
   initial: boolean;
   rows: number;
+  total?: number;
+  pushingNoteId?: string;
 };
 export type Lead = (
   work: (signal: AbortSignal) => Promise<void>,
   signal: AbortSignal,
 ) => Promise<boolean>;
-
-const pushQuietMs = 3000;
-const pushMaxWaitMs = 10000;
 
 export class SyncEngine {
   private state: SyncState = { status: 'syncing', initial: true, rows: 0 };
@@ -44,6 +44,9 @@ export class SyncEngine {
   private again = false;
   private nextRetry = 0;
   private pushWindow?: { start: number; due: number };
+  private urgent = false;
+  private flushWaiters: (() => void)[] = [];
+  preparePush?: () => Promise<void>;
 
   constructor(
     private store: SyncStore,
@@ -74,7 +77,18 @@ export class SyncEngine {
     this.enabled = false;
     clearTimeout(this.timer);
     this.active?.abort();
+    for (const resolve of this.flushWaiters.splice(0)) resolve();
   }
+  flush = () => {
+    if (!this.enabled || this.state.status === 'auth' || !this.online())
+      return Promise.resolve();
+    this.urgent = true;
+    const done = new Promise<void>((resolve) =>
+      this.flushWaiters.push(resolve),
+    );
+    this.retry();
+    return done;
+  };
   retry = () => {
     this.nextRetry = 0;
     this.failures = 0;
@@ -96,11 +110,14 @@ export class SyncEngine {
     }
     this.schedule(Math.max(delay, this.nextRetry - Date.now()));
   };
-  localWrite = () => {
+  localWrite = (editedAt = Date.now()) => {
     if (!this.enabled || this.state.status === 'auth') return;
     const now = Date.now();
-    const start = this.pushWindow?.start ?? now;
-    const due = Math.min(now + pushQuietMs, start + pushMaxWaitMs);
+    const start = this.pushWindow?.start ?? editedAt;
+    const due = Math.min(
+      Math.max(editedAt + saveTiming.pushIdleMs, this.pushWindow?.due ?? 0),
+      start + saveTiming.pushMaxWaitMs,
+    );
     this.pushWindow = { start, due };
     if (!this.active) this.schedule(Math.max(due, this.nextRetry) - now);
   };
@@ -124,11 +141,15 @@ export class SyncEngine {
     if (!this.enabled || this.active || this.state.status === 'auth') return;
     if (!this.online()) {
       this.publish({ status: 'offline' });
+      for (const resolve of this.flushWaiters.splice(0)) resolve();
       this.schedule(15000);
       return;
     }
     const active = new AbortController();
     this.active = active;
+    const forced = this.urgent;
+    this.urgent = false;
+    const waiters = this.flushWaiters.splice(0);
     let delay = 30000;
     try {
       const led = await this.lead(async (signal) => {
@@ -144,12 +165,23 @@ export class SyncEngine {
         const rejected: string[] = [];
         for (let batch = 0; batch < 12; batch++) {
           signal.throwIfAborted();
-          if (this.pushIsDeferred()) break;
+          if (!forced && this.pushIsDeferred()) break;
+          if (batch === 0) await this.preparePush?.();
+          if (!forced && this.pushIsDeferred()) break;
           this.pushWindow = undefined;
           // One operation per request keeps combined bodies below the API JSON envelope limit.
           const operations = await this.store.takeBatch(1);
-          if (!operations.length || this.pushIsDeferred()) break;
-          const result = await this.transport.push(operations, signal);
+          if (!operations.length || (!forced && this.pushIsDeferred())) break;
+          const operation = operations[0]!;
+          this.publish({
+            pushingNoteId: operation.kind === 'note' ? operation.id : undefined,
+          });
+          let result: PushResult;
+          try {
+            result = await this.transport.push(operations, signal);
+          } finally {
+            this.publish({ pushingNoteId: undefined });
+          }
           signal.throwIfAborted();
           if (
             result.results.length !== operations.length ||
@@ -179,8 +211,16 @@ export class SyncEngine {
             throw new Error('Sync cursor did not advance.');
           await this.store.applyPull(page);
           cursor = page.nextCursor;
-          if (this.state.initial)
-            this.publish({ rows: this.state.rows + page.changes.length });
+          if (this.state.initial) {
+            const rows = this.state.rows + page.changes.length;
+            this.publish({
+              rows,
+              total:
+                page.remaining === undefined
+                  ? this.state.total
+                  : rows + page.remaining,
+            });
+          }
           more = page.hasMore;
         }
         this.publish({
@@ -227,7 +267,9 @@ export class SyncEngine {
       const needsAuth = this.getSnapshot().status === 'auth';
       if (this.again && !needsAuth && this.nextRetry === 0) delay = 750;
       this.again = false;
-      if (!needsAuth) this.schedule(delay);
+      for (const resolve of waiters) resolve();
+      if (!needsAuth) this.schedule(this.urgent ? 0 : delay);
+      else for (const resolve of this.flushWaiters.splice(0)) resolve();
     }
   }
 }

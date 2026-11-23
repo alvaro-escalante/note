@@ -1,4 +1,5 @@
 import { id, type Json, type NoteBody, type TipTapNode } from '@notex/shared';
+import { saveTiming } from './save-config.js';
 
 function canonical(value: Json): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
@@ -60,14 +61,38 @@ export function readContent(body: NoteBody) {
   return {
     bodyText,
     title: (bodyText.split('\n', 1)[0] ?? '').trim(),
-    preview: Array.from(bodyText).slice(0, 160).join(''),
+    preview:
+      bodyText
+        .slice(0, 320)
+        .match(/[\s\S]/gu)
+        ?.slice(0, 160)
+        .join('') ?? '',
     links,
   };
 }
 
 export function deriveContent(body: NoteBody) {
-  const { bodyText, title, preview } = readContent(body);
-  return { bodyText, title, preview };
+  const { bodyText, title, preview, links } = readContent(body);
+  return { bodyText, title, preview, links: [...links] };
+}
+
+export async function prepareContent(body: NoteBody, immediate: boolean) {
+  if (!immediate && typeof requestIdleCallback === 'function') {
+    await new Promise<void>((resolve) => {
+      const run = () => {
+        clearTimeout(timer);
+        cancelIdleCallback(idle);
+        resolve();
+      };
+      const idle = requestIdleCallback(run, {
+        timeout: saveTiming.contentIdleTimeoutMs,
+      });
+      const timer = setTimeout(run, saveTiming.contentIdleTimeoutMs);
+    });
+  }
+  const hash = hashBody(body);
+  const content = deriveContent(body);
+  return { bodyHash: await hash, content };
 }
 
 const words = (value: string) => value.match(/[\p{L}\p{N}]+/gu) ?? [];
