@@ -2,7 +2,7 @@
   "name": "@notex/desktop",
   "private": true,
   "type": "module",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "description": "Personal notes, offline on your Mac",
   "author": "Alvaro Naves",
   "main": "dist/main.js",
