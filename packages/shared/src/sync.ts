@@ -159,6 +159,7 @@ export const syncPullResponse = z.strictObject({
   changes: z.array(syncChange),
   nextCursor: syncCursor,
   hasMore: z.boolean(),
+  remaining: z.number().int().nonnegative().optional(),
 });
 export type SyncPullResponse = z.infer<typeof syncPullResponse>;
 

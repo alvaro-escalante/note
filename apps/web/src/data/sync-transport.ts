@@ -16,6 +16,7 @@ async function request<T>(
     method: body === undefined ? 'GET' : 'POST',
     headers: {
       'X-Notex-Account': account,
+      ...(body === undefined ? { 'X-Notex-Sync-Progress': '1' } : {}),
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),

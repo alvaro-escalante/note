@@ -322,6 +322,19 @@ function registerSyncTests() {
         nextCursor: since,
         hasMore: false,
       });
+      const full = await pull('0');
+      const progress = syncPullResponse.parse(
+        (
+          await app!.inject({
+            url: `${pullPath}?since=0&limit=2`,
+            headers: { cookie, 'x-notex-sync-progress': '1' },
+          })
+        ).json(),
+      );
+      expect(progress.hasMore).toBe(true);
+      expect(progress.remaining).toBe(
+        full.changes.length - progress.changes.length,
+      );
       await push({
         opId: randomUUID(),
         kind: 'tag',

@@ -115,6 +115,7 @@ async function pull(
   userId: string,
   cursor: string,
   limit: number,
+  progress: boolean,
 ): Promise<SyncPullResponse> {
   return db.transaction(
     async (tx) => {
@@ -144,10 +145,39 @@ async function pull(
       changes.sort((a, b) =>
         BigInt(a.row.serverSeq) < BigInt(b.row.serverSeq) ? -1 : 1,
       );
+      const nextCursor = changes.at(-1)?.row.serverSeq ?? cursor;
+      const hasMore = window.length > limit;
+      const counts =
+        progress && hasMore && cursor === '0'
+          ? await tx.execute<{ count: string }>(
+              sql`${sql.join(
+                kinds.map((kind) => {
+                  const table = tables[kind];
+                  const after = gt(table.serverSeq, BigInt(nextCursor));
+                  const where =
+                    kind === 'settings'
+                      ? and(after, eq(userSettings.userId, userId))
+                      : after;
+                  return sql`select count(*) as count from ${table} where ${where}`;
+                }),
+                sql` union all `,
+              )}`,
+            )
+          : undefined;
       return {
         changes,
-        nextCursor: changes.at(-1)?.row.serverSeq ?? cursor,
-        hasMore: window.length > limit,
+        nextCursor,
+        hasMore,
+        ...(progress && !hasMore
+          ? { remaining: 0 }
+          : counts
+            ? {
+                remaining: counts.reduce(
+                  (total, row) => total + Number(row.count),
+                  0,
+                ),
+              }
+            : {}),
       };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' },
@@ -317,18 +347,21 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
     reply.header('cache-control', 'no-store');
     assertAccount(request);
     const { since, limit } = parse(syncPullQuery, request.query);
-    return pull(db, request.userId, since, limit);
+    return pull(
+      db,
+      request.userId,
+      since,
+      limit,
+      request.headers['x-notex-sync-progress'] === '1',
+    );
   });
-  app.post(
-    '/sync/push',
-    async (request, reply): Promise<SyncPushResponse> => {
-      reply.header('cache-control', 'no-store');
-      assertAccount(request);
-      const { operations } = parse(syncPushRequest, request.body);
-      const results: SyncPushResult[] = [];
-      for (const op of operations)
-        results.push(await perform(db, request.userId, op));
-      return { results };
-    },
-  );
+  app.post('/sync/push', async (request, reply): Promise<SyncPushResponse> => {
+    reply.header('cache-control', 'no-store');
+    assertAccount(request);
+    const { operations } = parse(syncPushRequest, request.body);
+    const results: SyncPushResult[] = [];
+    for (const op of operations)
+      results.push(await perform(db, request.userId, op));
+    return { results };
+  });
 }

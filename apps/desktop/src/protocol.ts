@@ -54,6 +54,7 @@ const requestHeaders = [
   'upload-metadata',
   'upload-defer-length',
   'x-notex-account',
+  'x-notex-sync-progress',
 ];
 const responseHeaders = [
   'content-type',
