@@ -33,7 +33,7 @@ import { LinkDialog, noteLabel, type LinkTarget } from './link-dialog.js';
 import { pasteMarkdown } from './markdown-paste.js';
 import { cleanClipboard } from './sanitize-paste.js';
 import { saveTiming } from '../data/save-config.js';
-import { NoteFooter, type SaveStatus } from './note-footer.js';
+import { DraftNoteFooter, type SaveStatus } from './note-footer.js';
 import {
   AttachmentPicker,
   attachmentExtension,
@@ -100,8 +100,9 @@ export function NoteEditor({
   menuOpen?: boolean;
   onNoteActions?: (anchor: HTMLButtonElement) => void;
 }) {
-  const draft = useSyncExternalStore(drafts.subscribe, () =>
-    drafts.get(note.id),
+  const hasConflict = useSyncExternalStore(
+    drafts.subscribe,
+    () => !!drafts.get(note.id).conflict,
   );
   const sorted = useRef(sortTasks);
   sorted.current = sortTasks;
@@ -121,7 +122,7 @@ export function NoteEditor({
   );
   // The workspace keys this editor subtree by note id, not by revision.
   const [initialBody] = useState(() => {
-    const pending = draft.pending?.body;
+    const pending = drafts.get(note.id).pending?.body;
     return typeof pending === 'function'
       ? noteBody.parse(pending())
       : (pending ?? note.body);
@@ -221,42 +222,39 @@ export function NoteEditor({
     if (focusOnOpen) editor?.commands.focus('start');
   }, [editor, focusOnOpen]);
   useEffect(() => {
-    const conflict = draft.conflictBody;
-    const confirmedConflict =
-      conflict &&
-      conflict !== lastConflict.current &&
-      sameBody(conflict, note.body);
-    if (
-      !editor ||
-      draft.pending ||
-      (!confirmedConflict && lastIncoming.current === note.body)
-    )
-      return;
-    if (!confirmedConflict && drafts.isOwnBody(note)) {
-      lastIncoming.current = note.body;
-      return;
-    }
+    if (!editor) return;
     const next = note.body;
-    const doc = editor.schema.nodeFromJSON(next);
-    const accept = () => {
-      lastIncoming.current = next;
-      lastConflict.current = conflict;
-    };
+    let doc: ProseMirrorNode | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let cancelled = false;
     const apply = async () => {
       clearTimeout(timer);
       if (cancelled || editor.isDestroyed || drafts.get(note.id).pending)
         return;
-      const current = editor.state.doc;
-      if (current.eq(doc)) {
-        accept();
+      const conflict = drafts.get(note.id).conflictBody;
+      const confirmedConflict =
+        conflict &&
+        conflict !== lastConflict.current &&
+        sameBody(conflict, next);
+      if (!confirmedConflict && lastIncoming.current === next) return;
+      if (!confirmedConflict && drafts.isOwnBody(note)) {
+        lastIncoming.current = next;
         return;
       }
+      const accept = () => {
+        lastIncoming.current = next;
+        lastConflict.current = conflict;
+      };
       const delay =
         lastEdit.current + saveTiming.remoteApplyIdleMs - Date.now();
       if (editor.view.composing || (editor.isFocused && delay > 0)) {
         timer = setTimeout(() => void apply(), Math.max(delay, 50));
+        return;
+      }
+      doc ??= editor.schema.nodeFromJSON(next);
+      const current = editor.state.doc;
+      if (current.eq(doc)) {
+        accept();
         return;
       }
       let isEcho = false;
@@ -311,21 +309,15 @@ export function NoteEditor({
     };
     const reconcile = () => void apply();
     reconcile();
+    const unsubscribe = drafts.subscribe(reconcile);
     editor.on('blur', reconcile);
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      unsubscribe();
       editor.off('blur', reconcile);
     };
-  }, [
-    editor,
-    drafts,
-    draft.pending,
-    draft.conflictBody,
-    note.id,
-    note.body,
-    note.bodyHash,
-  ]);
+  }, [editor, drafts, note]);
   const formatting = useEditorState({
     editor,
     selector: ({ editor }) => {
@@ -684,7 +676,7 @@ export function NoteEditor({
           {attachmentError}
         </p>
       )}
-      {draft.conflict && (
+      {hasConflict && (
         <div className="notice" role="status">
           A newer edit won. Your submitted text is in revision history.
         </div>
@@ -729,9 +721,9 @@ export function NoteEditor({
       >
         <EditorContent editor={editor} className="editor-content" />
       </div>
-      <NoteFooter
+      <DraftNoteFooter
         note={note}
-        draft={draft}
+        drafts={drafts}
         status={saveStatus}
         backlinks={backlinks}
         openNote={openNote}

@@ -389,6 +389,7 @@ export const CodeBlock = Node.create<
         dom,
         update(next: PMNode) {
           if (next.type !== current.type) return false;
+          if (next === current) return true;
           const changedLanguage =
             next.attrs.language !== current.attrs.language;
           current = next;

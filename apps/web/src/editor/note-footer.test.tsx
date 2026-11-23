@@ -35,15 +35,18 @@ it('renders each save state and retries a failed draft', () => {
     />
   );
   const { rerender } = render(tree('local'));
-  expect(screen.getByRole('status').textContent).toBe('Saved locally');
+  expect(screen.getByRole('status').getAttribute('aria-label')).toBe(
+    'Sync pending',
+  );
   for (const [status, label] of [
-    ['saving', 'Saving...'],
+    ['saving', 'Syncing'],
     ['offline', 'Offline'],
-    ['saved', 'Saved'],
-    ['error', 'Error'],
+    ['saved', null],
+    ['error', 'Sync paused'],
   ] as const) {
     rerender(tree(status));
-    expect(screen.getByRole('status').textContent).toBe(label);
+    expect(screen.getByRole('status').getAttribute('aria-label')).toBe(label);
+    expect(screen.getByRole('status').textContent).toBe('');
   }
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(retry).toHaveBeenCalledOnce();

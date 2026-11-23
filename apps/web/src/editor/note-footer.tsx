@@ -1,13 +1,12 @@
+import { Cloud, CloudOff, TriangleAlert } from 'lucide-react';
 import {
-  Check,
-  CloudOff,
-  HardDrive,
-  LoaderCircle,
-  TriangleAlert,
-} from 'lucide-react';
-import { useId, useRef } from 'react';
+  useId,
+  useRef,
+  useSyncExternalStore,
+  type ComponentProps,
+} from 'react';
 import type { Note, NoteSummary } from '../data/repository.js';
-import type { Draft } from './drafts.js';
+import type { Draft, Drafts } from './drafts.js';
 
 const date = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
@@ -21,12 +20,30 @@ const time = new Intl.DateTimeFormat('en-GB', {
 
 export type SaveStatus = 'saved' | 'local' | 'offline' | 'saving' | 'error';
 const states = {
-  saved: [Check, 'Saved'],
-  local: [HardDrive, 'Saved locally'],
+  saved: [null, ''],
+  local: [Cloud, 'Sync pending'],
   offline: [CloudOff, 'Offline'],
-  saving: [LoaderCircle, 'Saving...'],
-  error: [TriangleAlert, 'Error'],
+  saving: [Cloud, 'Syncing'],
+  error: [CloudOff, 'Sync paused'],
 } as const;
+
+export function DraftNoteFooter({
+  drafts,
+  ...props
+}: Omit<ComponentProps<typeof NoteFooter>, 'draft'> & { drafts: Drafts }) {
+  const error = useSyncExternalStore(drafts.subscribe, () => {
+    const draft = drafts.get(props.note.id);
+    return draft.status === 'error'
+      ? (draft.error ?? 'Save failed')
+      : undefined;
+  });
+  return (
+    <NoteFooter
+      {...props}
+      draft={error ? { status: 'error', error } : { status: 'saved' }}
+    />
+  );
+}
 
 export function NoteFooter({
   note,
@@ -46,19 +63,25 @@ export function NoteFooter({
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
   const [Icon, label] =
-    draft.status === 'error' ? states.error : states[status];
+    draft.status === 'error'
+      ? ([TriangleAlert, 'Could not save on this device'] as const)
+      : states[status];
   const edited = new Date(note.editedAt);
   const failed = draft.status === 'error' || status === 'error';
   return (
     <footer className="editor-footer">
       <span className="editor-footer-status">
-        <span role="status" title={draft.error}>
-          <Icon aria-hidden="true" />
+        <span
+          role="status"
+          title={draft.error ?? (label || undefined)}
+          aria-label={note.deletedAt ? undefined : label || undefined}
+        >
+          {Icon && <Icon aria-hidden="true" />}
           {note.deletedAt
             ? 'Recently deleted'
-            : draft.status === 'pending' && status !== 'saving'
-              ? 'Unsaved'
-              : label}
+            : draft.status === 'error'
+              ? label
+              : ''}
         </span>
         {failed && (
           <button type="button" onClick={retry}>

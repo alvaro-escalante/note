@@ -2,10 +2,32 @@ import { Extension, Node, wrappingInputRule } from '@tiptap/core';
 import { BulletList, TaskItem, TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { Plugin } from '@tiptap/pm/state';
+import { Plugin, type Transaction } from '@tiptap/pm/state';
+import { AddMarkStep, RemoveMarkStep, ReplaceStep } from '@tiptap/pm/transform';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
 import { CodeBlock } from './code-block.js';
+
+function inlineOnly(tr: Transaction) {
+  return tr.steps.every((step, index) => {
+    if (step instanceof AddMarkStep || step instanceof RemoveMarkStep)
+      return true;
+    if (
+      !(step instanceof ReplaceStep) ||
+      step.slice.openStart ||
+      step.slice.openEnd
+    )
+      return false;
+    const from = tr.docs[index]!.resolve(step.from);
+    const to = tr.docs[index]!.resolve(step.to);
+    if (!from.parent.inlineContent || !from.sameParent(to)) return false;
+    let inline = true;
+    step.slice.content.forEach((node) => {
+      inline &&= node.isInline;
+    });
+    return inline;
+  });
+}
 
 const DashedList = BulletList.extend({
   addAttributes() {
@@ -136,11 +158,12 @@ const CollapsibleHeadings = Extension.create({
     const plugin: Plugin<DecorationSet> = new Plugin({
       state: {
         init: (_config, state) => decorate(state.doc),
-        apply(tr) {
+        apply(tr, previous) {
+          if (!tr.docChanged && !tr.getMeta(plugin)) return previous;
           if (tr.docChanged) {
-            const previous = [...collapsed];
+            const collapsedPositions = [...collapsed];
             collapsed.clear();
-            for (const pos of previous) {
+            for (const pos of collapsedPositions) {
               const mapped = tr.mapping.mapResult(pos, 1);
               if (
                 !mapped.deleted &&
@@ -148,6 +171,8 @@ const CollapsibleHeadings = Extension.create({
               )
                 collapsed.add(mapped.pos);
             }
+            if (!tr.getMeta(plugin) && inlineOnly(tr))
+              return previous.map(tr.mapping, tr.doc);
           }
           return decorate(tr.doc);
         },
@@ -179,7 +204,8 @@ const CollapsibleHeadings = Extension.create({
               button.type = 'button';
               button.className = 'heading-toggle';
               button.contentEditable = 'false';
-              const closed = collapsed.has(pos);
+              const at = getPos();
+              const closed = typeof at === 'number' && collapsed.has(at - 1);
               button.setAttribute('aria-expanded', String(!closed));
               button.setAttribute(
                 'aria-label',
@@ -229,15 +255,39 @@ const SortTasks = Extension.create<{ enabled: () => boolean }>({
         appendTransaction: (transactions, _old, state) => {
           if (
             !this.options.enabled() ||
-            !transactions.some((tr) => tr.docChanged)
+            !transactions.some((tr) => tr.docChanged && !inlineOnly(tr))
           )
             return null;
-          const lists: { pos: number; node: PMNode }[] = [];
-          state.doc.descendants((node, pos) => {
-            if (node.type.name === 'taskList') lists.push({ pos, node });
+          const lists = new Set<number>();
+          transactions.forEach((change, index) => {
+            if (!change.docChanged || inlineOnly(change)) return;
+            const collect = (from: number, to: number, step: number) => {
+              const rest = change.mapping.slice(step + 1);
+              from = rest.map(from, -1);
+              to = rest.map(to, 1);
+              for (let next = index + 1; next < transactions.length; next++) {
+                from = transactions[next]!.mapping.map(from, -1);
+                to = transactions[next]!.mapping.map(to, 1);
+              }
+              const $from = state.doc.resolve(from);
+              for (let depth = 1; depth <= $from.depth; depth++)
+                if ($from.node(depth).type.name === 'taskList')
+                  lists.add($from.before(depth));
+              state.doc.nodesBetween(from, to, (node, pos) => {
+                if (node.type.name === 'taskList') lists.add(pos);
+              });
+            };
+            change.steps.forEach((step, stepIndex) => {
+              step
+                .getMap()
+                .forEach((_a, _b, from, to) => collect(from, to, stepIndex));
+              // Attribute steps can change a checkbox without moving positions.
+              if ('pos' in step && typeof step.pos === 'number')
+                collect(step.pos, step.pos, stepIndex);
+            });
           });
           const tr = state.tr;
-          for (const { pos } of lists.reverse()) {
+          for (const pos of [...lists].sort((a, b) => b - a)) {
             const node = tr.doc.nodeAt(pos);
             if (!node) continue;
             const items: { node: PMNode; from: number }[] = [];
