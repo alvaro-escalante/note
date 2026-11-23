@@ -69,7 +69,7 @@ export default defineConfig(({ mode }) => ({
                 ({ url }) =>
                   !url.endsWith('.js') ||
                   shellScripts.has(url) ||
-                  /^assets\/(?:content|sync)\.worker-/.test(url),
+                  /^assets\/(?:content|search|sync)\.worker-/.test(url),
               ),
               warnings: [],
             }),

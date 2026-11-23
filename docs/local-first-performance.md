@@ -61,7 +61,9 @@ New local notes appear in the list and open in the editor before the IndexedDB c
 
 Small attachments are cached on preview or download in the profile's IndexedDB, including on Electron's `app://` origin. The cache admits up to 2 MiB per file, retains at most 20 MiB or 32 entries, and evicts least-recently accessed entries first. Large attachments show a download link instead of fetching a preview automatically. Uncached downloads still require the server.
 
-**Still open:** an independent Chrome production web run; measured create/focus, large paste, scroll and cold-start milestones; budget gates. Large paste parsing and ProseMirror serialization still run on the renderer. Local search still scans text, and list projections still replay compact pending operations.
+Full-text search reads IndexedDB and builds a bounded positional token cache in a dedicated worker. The worker returns paginated matches and snippets; it still walks the local search projection on each query. Smart-folder text filters still run on the renderer.
+
+**Still open:** an independent Chrome production web run; measured create/focus, large paste, scroll and cold-start milestones; budget gates. Large paste parsing and ProseMirror serialization still run on the renderer, and list projections still replay compact pending operations.
 
 ## Apple Silicon build
 

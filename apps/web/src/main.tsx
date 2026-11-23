@@ -5,6 +5,7 @@ import { App, WorkspaceSkeleton } from './app.js';
 import { RepositoryProvider } from './data/context.js';
 import { LocalRepository } from './data/localRepository.js';
 import { configureContentWorker } from './data/localContent.js';
+import { configureSearchWorker } from './data/search-client.js';
 import { desktop, desktopAuth } from './desktop.js';
 import './styles.css';
 import './mac-shell.css';
@@ -12,6 +13,12 @@ import './mac-shell.css';
 configureContentWorker(
   () =>
     new Worker(new URL('./data/content.worker.ts', import.meta.url), {
+      type: 'module',
+    }),
+);
+configureSearchWorker(
+  () =>
+    new Worker(new URL('./data/search.worker.ts', import.meta.url), {
       type: 'module',
     }),
 );

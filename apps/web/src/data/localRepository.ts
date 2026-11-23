@@ -14,7 +14,12 @@ import {
   type LocalSession,
   type OutboxEntry,
 } from './localDatabase.js';
-import { prepareContent, localTextSearch } from './localContent.js';
+import {
+  prepareContent,
+  localTextSearch,
+  type createTextIndex,
+} from './localContent.js';
+import { createBackgroundSearch } from './search-client.js';
 import {
   byName,
   byPosition,
@@ -99,6 +104,7 @@ function combine(
 export class LocalRepository implements NotesRepository {
   private readonly sessions: LocalSessionDatabase;
   private readonly accounts = new Map<string, LocalDatabase>();
+  private backgroundSearch: ReturnType<typeof createBackgroundSearch>;
 
   constructor(
     private readonly auth: AuthClient = new ApiRepository(),
@@ -130,6 +136,8 @@ export class LocalRepository implements NotesRepository {
         profile,
         revision: crypto.randomUUID(),
       });
+      this.backgroundSearch?.close();
+      this.backgroundSearch = undefined;
       return true;
     });
   }
@@ -167,6 +175,8 @@ export class LocalRepository implements NotesRepository {
       profile: null,
       revision: crypto.randomUUID(),
     });
+    this.backgroundSearch?.close();
+    this.backgroundSearch = undefined;
     // Explicit logout must take effect offline even if the cookie cannot be revoked.
     if (!this.requireDesktopCredential)
       await this.auth.logout().catch(() => undefined);
@@ -190,6 +200,8 @@ export class LocalRepository implements NotesRepository {
   }
 
   close() {
+    this.backgroundSearch?.close();
+    this.backgroundSearch = undefined;
     for (const db of this.accounts.values()) db.close();
     this.accounts.clear();
     this.sessions.close();
@@ -267,8 +279,9 @@ export class LocalRepository implements NotesRepository {
     bodyId?: string,
     withSearch = false,
     backlinkTarget?: string,
+    revision?: string,
   ) {
-    const scope = await this.scope();
+    const scope = await this.scope(revision);
     const { db } = scope;
     return db.transaction(
       'r',
@@ -496,11 +509,48 @@ export class LocalRepository implements NotesRepository {
       undefined,
       true,
     );
-  search = (q: string, offset = 0) =>
-    this.read(
+  search = async (q: string, offset = 0) => {
+    shared.searchQuery.parse({ q, offset });
+    const {
+      session: { revision },
+    } = await this.scope();
+    let worker: typeof this.backgroundSearch;
+    try {
+      worker = this.backgroundSearch ??= createBackgroundSearch();
+      if (worker) {
+        const hits = await worker.search({
+          database: this.name,
+          revision,
+          query: q,
+          offset,
+        });
+        await this.scope(revision);
+        return hits;
+      }
+    } catch (error) {
+      await this.scope(revision);
+      if (worker && this.backgroundSearch === worker) {
+        worker.close();
+        this.backgroundSearch = undefined;
+      }
+      console.warn(
+        'Local search worker unavailable; searching without it.',
+        error,
+      );
+    }
+    return this.searchLocal(q, offset, revision);
+  };
+
+  async searchLocal(
+    q: string,
+    offset = 0,
+    revision?: string,
+    index?: ReturnType<typeof createTextIndex>,
+  ) {
+    const query = shared.searchQuery.parse({ q, offset });
+    const hits = await this.read(
       (view) => {
-        const query = shared.searchQuery.parse({ q, offset });
-        const match = localTextSearch(query.q);
+        const match = localTextSearch(query.q, index);
         return view
           .listNotes()
           .flatMap((note) => {
@@ -512,7 +562,12 @@ export class LocalRepository implements NotesRepository {
       },
       undefined,
       true,
+      undefined,
+      revision,
     );
+    if (revision) await this.scope(revision);
+    return hits;
+  }
   settings = () => this.read((view) => view.settings);
   updateSettings = async (data: shared.SettingsData) => {
     const { session } = await this.scope();

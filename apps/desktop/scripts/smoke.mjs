@@ -453,13 +453,29 @@ try {
       ),
     );
 
-    await evaluate(`document.querySelector(${JSON.stringify(search)}).focus()`);
+    await evaluate(`(() => {
+      const send = Worker.prototype.postMessage;
+      globalThis.searchWorkerReplied = false;
+      Worker.prototype.postMessage = function(message, ...rest) {
+        if (message?.query === 'offlinebodyword') {
+          this.addEventListener('message', ({ data }) => {
+            if (data.id === message.id && data.hits?.some(hit =>
+              hit.snippet.includes('[[offlinebodyword]]'))) {
+              globalThis.searchWorkerReplied = true;
+            }
+          });
+        }
+        return send.call(this, message, ...rest);
+      };
+      document.querySelector(${JSON.stringify(search)}).focus();
+    })()`);
     await command('Input.insertText', { text: 'offlinebodyword' });
     await until('offline full-text search result', () =>
       evaluate(`[...document.querySelectorAll('.note-row')].some(row =>
         row.textContent.includes(${JSON.stringify(unique)}) &&
         [...row.querySelectorAll('mark')].some(mark => mark.textContent === 'offlinebodyword'))`),
     );
+    assert.equal(await evaluate('globalThis.searchWorkerReplied'), true);
     await clickButton('.sidebar-row-all .sidebar-row-label', 'All Notes');
     await clickButton('.sidebar-toolbar button', 'New folder');
     await evaluate(`(() => {

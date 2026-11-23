@@ -173,7 +173,41 @@ export async function prepareContent(body: NoteBody, immediate: boolean) {
 }
 
 const words = (value: string) => value.match(/[\p{L}\p{N}]+/gu) ?? [];
-export function localTextSearch(query: string) {
+function indexText(text: string) {
+  const tokens = [...text.matchAll(/[\p{L}\p{N}]+/gu)];
+  const lower = tokens.map(([word]) => word.toLowerCase());
+  const positions = new Map<string, number[]>();
+  lower.forEach((word, i) => {
+    const indexes = positions.get(word);
+    if (indexes) indexes.push(i);
+    else positions.set(word, [i]);
+  });
+  return { tokens, lower, positions };
+}
+
+export function createTextIndex() {
+  const entries = new Map<string, ReturnType<typeof indexText>>();
+  const budget = 250_000;
+  let weight = 0;
+  return (text: string) => {
+    const cached = entries.get(text);
+    const entry = cached ?? indexText(text);
+    const cost = Math.max(1, entry.tokens.length, Math.ceil(text.length / 8));
+    if (cached) entries.delete(text);
+    else if (cost <= budget) {
+      while (weight + cost > budget) {
+        const [key, removed] = entries.entries().next().value!;
+        entries.delete(key);
+        weight -= Math.max(1, removed.tokens.length, Math.ceil(key.length / 8));
+      }
+      weight += cost;
+    }
+    if (cost <= budget) entries.set(text, entry);
+    return entry;
+  };
+}
+
+export function localTextSearch(query: string, index = indexText) {
   const clauses = query.match(/-?"[^"]*"|-?[\p{L}\p{N}]+/gu) ?? [];
   const groups: { terms: string[]; excluded: boolean }[][] = [[]];
   for (const clause of clauses) {
@@ -186,8 +220,7 @@ export function localTextSearch(query: string) {
       groups.at(-1)!.push({ terms, excluded: clause.startsWith('-') });
   }
   return (text: string) => {
-    const tokens = [...text.matchAll(/[\p{L}\p{N}]+/gu)];
-    const lower = tokens.map(([word]) => word.toLowerCase());
+    const { tokens, lower, positions } = index(text);
     const matched = new Set<number>();
     let qualifies = false;
     for (const group of groups) {
@@ -195,11 +228,13 @@ export function localTextSearch(query: string) {
       const indexes: number[] = [];
       const matches = group.every(({ terms, excluded }) => {
         let found = false;
-        lower.forEach((_, i) => {
-          if (!terms.every((term, delta) => lower[i + delta] === term)) return;
+        for (const i of positions.get(terms[0]!) ?? []) {
+          if (!terms.every((term, delta) => lower[i + delta] === term))
+            continue;
+          if (excluded) return false;
           found = true;
-          if (!excluded) terms.forEach((_, delta) => indexes.push(i + delta));
-        });
+          terms.forEach((_, delta) => indexes.push(i + delta));
+        }
         return found !== excluded;
       });
       if (matches) {
