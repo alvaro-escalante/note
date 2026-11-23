@@ -22,6 +22,7 @@
     "dist:desktop:release": "pnpm build:desktop && pnpm --filter @notex/desktop dist:release",
     "desktop:bump": "node scripts/desktop-bump.mjs",
     "desktop:release": "node scripts/desktop-release.mjs",
+    "desktop:release:patch": "pnpm desktop:release -- --bump patch --push",
     "desktop:install": "node scripts/desktop-install.mjs",
     "dev:offline": "pnpm --filter @notex/web... build && WEB_DIST_DIR=apps/web/dist pnpm dev",
     "dev:all": "pnpm --filter @notex/shared build && pnpm -r --parallel dev"
