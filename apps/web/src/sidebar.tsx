@@ -3,9 +3,11 @@ import { useMutation } from '@tanstack/react-query';
 import {
   ChevronRight,
   Folder as FolderIcon,
+  FolderPlus,
   FolderSearch,
   ListFilter,
   Notebook,
+  NotebookPen,
   Pin,
   Tag as TagIcon,
   Trash2,
@@ -22,6 +24,12 @@ import { useRepository } from './data/context.js';
 import type { Folder, Section, SmartFolder, Tag } from './data/repository.js';
 
 type EntityKind = 'section' | 'folder' | 'tag' | 'smart';
+const createIcons = {
+  section: NotebookPen,
+  folder: FolderPlus,
+  tag: TagIcon,
+  smart: FolderSearch,
+} satisfies Record<EntityKind, typeof FolderPlus>;
 type BuiltinKind = 'all' | 'pinned' | 'trash' | 'unsectioned';
 type EntityScope = { [K in EntityKind]: { kind: K; id: string } }[EntityKind];
 export type Scope =
@@ -884,14 +892,17 @@ export function Sidebar({
       <div className="sidebar-toolbar">
         {(['section', 'folder', 'tag', 'smart'] as const).map((kind) => {
           const { label, run } = createAction(kind);
+          const Icon = createIcons[kind];
           return (
             <button
               type="button"
               key={kind}
+              aria-label={label}
+              title={label}
               disabled={pending || !!editor}
               onClick={run}
             >
-              {label}
+              <Icon aria-hidden="true" />
             </button>
           );
         })}

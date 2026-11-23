@@ -574,7 +574,7 @@ try {
       until(`button ${text}`, () =>
         evaluate(`(() => {
           const button = [...document.querySelectorAll(${JSON.stringify(selector)})]
-            .find(button => button.textContent.trim() === ${JSON.stringify(text)} && !button.disabled);
+            .find(button => (button.getAttribute('aria-label') ?? button.textContent.trim()) === ${JSON.stringify(text)} && !button.disabled);
           button?.click();
           return !!button;
         })()`),

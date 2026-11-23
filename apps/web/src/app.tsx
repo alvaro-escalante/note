@@ -2,6 +2,7 @@ import { id as uuid, type NoteBody } from '@notex/shared';
 import branding from '../../desktop/src/branding.json' with { type: 'json' };
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ChevronDown,
   Copy,
   Ellipsis,
   FolderInput,
@@ -12,6 +13,7 @@ import {
   Rows3,
   Search,
   SquarePen,
+  Tag as TagIcon,
   Trash2,
 } from 'lucide-react';
 import {
@@ -1254,18 +1256,21 @@ function NoteActions({
         <Copy aria-hidden="true" /> Copy Note Link
       </button>
       <hr />
-      <label className="note-menu-item">
+      <label className="note-menu-item note-menu-move">
         <FolderInput aria-hidden="true" />
         <span>Move to</span>
-        <select
-          aria-label="Move note to folder"
-          disabled={disabled}
-          value={note.folderId ?? ''}
-          onChange={(event) => move(event.target.value || null)}
-        >
-          <option value="">No folder</option>
-          {folderOptions(folders)}
-        </select>
+        <span className="note-menu-destination">
+          <select
+            aria-label="Move note to folder"
+            disabled={disabled}
+            value={note.folderId ?? ''}
+            onChange={(event) => move(event.target.value || null)}
+          >
+            <option value="">No folder</option>
+            {folderOptions(folders)}
+          </select>
+          <ChevronDown aria-hidden="true" />
+        </span>
       </label>
       <button className="note-menu-item" disabled={disabled} onClick={remove}>
         <Trash2 aria-hidden="true" /> Delete
@@ -1289,6 +1294,7 @@ function NoteTags({
 }) {
   const [text, setText] = useState('');
   const [show, setShow] = useState(false);
+  const attached = tags.filter((tag) => note.tagIds.includes(tag.id));
   const matching = tags.filter(
     (tag) =>
       !note.tagIds.includes(tag.id) &&
@@ -1296,21 +1302,29 @@ function NoteTags({
   );
   return (
     <div className="note-tags">
-      {tags
-        .filter((tag) => note.tagIds.includes(tag.id))
-        .map((tag) => (
-          <button
-            key={tag.id}
-            disabled={disabled}
-            aria-label={`Remove tag ${tag.name}`}
-            onClick={() => change(tag.id, false)}
-          >
-            #{tag.name} ×
-          </button>
-        ))}
-      <button aria-expanded={show} onClick={() => setShow(!show)}>
-        Add tag
+      <button
+        className="note-menu-item note-menu-tag-toggle"
+        disabled={disabled}
+        aria-expanded={show}
+        onClick={() => setShow(!show)}
+      >
+        <TagIcon aria-hidden="true" /> Add tag
+        <ChevronDown aria-hidden="true" className="note-menu-chevron" />
       </button>
+      {attached.length > 0 && (
+        <div className="note-tag-chips">
+          {attached.map((tag) => (
+            <button
+              key={tag.id}
+              disabled={disabled}
+              aria-label={`Remove tag ${tag.name}`}
+              onClick={() => change(tag.id, false)}
+            >
+              #{tag.name} ×
+            </button>
+          ))}
+        </div>
+      )}
       {show && (
         <div className="tag-picker">
           <input

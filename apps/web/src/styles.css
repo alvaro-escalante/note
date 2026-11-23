@@ -516,7 +516,20 @@ label {
   padding: 0.2rem;
 }
 .sidebar-toolbar button {
-  font-size: var(--text-small);
+  display: grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+.sidebar-toolbar button:hover:enabled {
+  background: var(--selected);
+}
+.sidebar-toolbar svg {
+  inline-size: 1.05rem;
+  block-size: 1.05rem;
 }
 .sidebar-row > button {
   background: transparent;
@@ -692,6 +705,7 @@ label {
 }
 .note-context-menu hr {
   inline-size: 100%;
+  margin: var(--space-1) 0;
   border: 0;
   border-top: 1px solid var(--line);
 }
@@ -699,11 +713,17 @@ label {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-block-size: 2rem;
+  padding: var(--space-1) var(--space-2);
+  box-sizing: border-box;
   text-align: start;
   border: 0;
+  border-radius: var(--radius-md);
   background: transparent;
 }
-.note-context-menu button.note-menu-item:hover:enabled {
+.note-context-menu button.note-menu-item:hover:enabled,
+.note-context-menu
+  .note-menu-move:has(select:enabled):is(:hover, :focus-within) {
   background: var(--selected);
 }
 .note-menu-item svg {
@@ -711,9 +731,39 @@ label {
   block-size: 1rem;
   flex: none;
 }
-.note-menu-item select {
+.note-menu-destination {
+  position: relative;
   flex: 1;
   min-inline-size: 0;
+}
+.note-menu-destination select {
+  appearance: none;
+  inline-size: 100%;
+  padding: 0.15rem 1.3rem 0.15rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  text-align: end;
+  text-overflow: ellipsis;
+}
+.note-menu-destination svg {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.note-menu-destination svg,
+.note-menu-item .note-menu-chevron {
+  inline-size: 0.85rem;
+  block-size: 0.85rem;
+  color: var(--muted);
+}
+.note-menu-chevron {
+  margin-inline-start: auto;
+}
+.note-menu-tag-toggle[aria-expanded='true'] .note-menu-chevron {
+  transform: rotate(180deg);
 }
 .note-lock-label {
   margin-inline-start: auto;
@@ -725,12 +775,22 @@ label {
 .tag-picker input {
   max-inline-size: 100%;
 }
-.note-tags,
+.note-tags {
+  display: grid;
+  min-inline-size: 0;
+}
+.note-tag-chips,
 .tag-picker {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.3rem;
+  padding: var(--space-1) var(--space-2) var(--space-1) 2rem;
+}
+.tag-picker input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  box-sizing: border-box;
 }
 .note-tags button {
   overflow-wrap: anywhere;
