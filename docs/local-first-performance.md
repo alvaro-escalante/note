@@ -80,7 +80,9 @@ After moving new-note focus into the editor's layout effect rather than handing 
 
 At `131163a`, clipboard cleanup reduced DOM mutations in `sanitizePasteDOM`. A regression covers large rich paste and single-step undo. In a connected Intel run, the same 416,024-byte paste took 256.9 ms inside dispatch and 257.5 ms to the first frame callback with the inserted content. This single run still shows a visible stall. Creation reached a focused new editor at 28.5 ms. An experimental animation-frame probe measured open/switch at 81.7 ms (empty), 47.6 ms (one page), 71.0 ms (20k words), and 56.5 ms (code/checklist); these are not comparable to the earlier polling measurements. The packaged functional smoke passed with the fixture API connected, blocked, and nonresponding.
 
-**Still open:** an independent Chrome production web run, a cold-start timeline, paint-based latency gates in all network modes, and initial bundle reduction. Large paste parsing and ProseMirror serialization still run on the renderer, and list projections still replay compact pending operations. The blocked and nonresponding smoke results verify functionality, not latency.
+The web shell now loads the editor separately when a note opens. The production entry is about 641 kB (200 kB gzip), down from 1,555 kB (496 kB gzip); the separate editor chunk is about 907 kB (295 kB gzip) and is precached by the PWA for offline use. This reduces the initial shell payload, not the total bytes needed to edit a note.
+
+**Still open:** an independent Chrome production web run, a cold-start timeline, and paint-based latency gates in all network modes, including first-note focus with the editor split. Large paste parsing and ProseMirror serialization still run on the renderer, and list projections still replay compact pending operations. The blocked and nonresponding smoke results verify functionality, not latency.
 
 ## Apple Silicon build
 

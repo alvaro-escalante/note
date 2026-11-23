@@ -1,4 +1,4 @@
-import { id as uuid } from '@notex/shared';
+import { id as uuid, type NoteBody } from '@notex/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Copy,
@@ -39,7 +39,6 @@ import {
   type Tag,
 } from './data/repository.js';
 import { Drafts } from './editor/drafts.js';
-import { emptyBody, NoteEditor } from './editor/note-editor.js';
 import { usePanes } from './panes.js';
 import { ResizableNoteList } from './resizable-note-list.js';
 import { Sidebar, type Scope } from './sidebar.js';
@@ -59,6 +58,15 @@ const unauthorized = (error: unknown) =>
   error instanceof ApiError && error.status === 401;
 const notePath = (id: string) => `/app/note/${id}`;
 type NewNote = Parameters<ReturnType<typeof useRepository>['createNote']>[0];
+const emptyBody: NoteBody = {
+  type: 'doc',
+  content: [{ type: 'paragraph' }],
+};
+const NoteEditor = lazy(() =>
+  import('./editor/note-editor.js').then(({ NoteEditor }) => ({
+    default: NoteEditor,
+  })),
+);
 const AttachmentsView = lazy(() =>
   import('./attachments/view.js').then(({ AttachmentsView }) => ({
     default: AttachmentsView,
@@ -1130,32 +1138,34 @@ function Workspace({
             )
           ) : (
             <article key={activeNote.id}>
-              <NoteEditor
-                note={activeNote}
-                drafts={drafts}
-                sortTasks={settings.data?.data.moveCheckedItems === true}
-                openNote={openNote}
-                attachments={attachments}
-                focusOnOpen={focusNote === activeNote.id}
-                saveStatus={saveStatus}
-                backlinks={backlinks.data}
-                retry={() => void flush()}
-                scrollPositions={scrollPositions.current}
-                locked={lockedNotes.has(activeNote.id)}
-                menuOpen={
-                  menu?.id === activeNote.id && menu.source === 'editor'
-                }
-                onNoteActions={
-                  isProvisional
-                    ? undefined
-                    : (anchor) =>
-                        setMenu(
-                          menu?.anchor === anchor
-                            ? undefined
-                            : { id: activeNote.id, anchor, source: 'editor' },
-                        )
-                }
-              />
+              <Suspense fallback={<EditorSkeleton />}>
+                <NoteEditor
+                  note={activeNote}
+                  drafts={drafts}
+                  sortTasks={settings.data?.data.moveCheckedItems === true}
+                  openNote={openNote}
+                  attachments={attachments}
+                  focusOnOpen={focusNote === activeNote.id}
+                  saveStatus={saveStatus}
+                  backlinks={backlinks.data}
+                  retry={() => void flush()}
+                  scrollPositions={scrollPositions.current}
+                  locked={lockedNotes.has(activeNote.id)}
+                  menuOpen={
+                    menu?.id === activeNote.id && menu.source === 'editor'
+                  }
+                  onNoteActions={
+                    isProvisional
+                      ? undefined
+                      : (anchor) =>
+                          setMenu(
+                            menu?.anchor === anchor
+                              ? undefined
+                              : { id: activeNote.id, anchor, source: 'editor' },
+                          )
+                  }
+                />
+              </Suspense>
             </article>
           )}
         </main>

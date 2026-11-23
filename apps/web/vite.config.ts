@@ -8,6 +8,8 @@ const api =
   '^/(?:auth|health|me|sections|folders|notes|tags|smart-folders|search|settings|sync|uploads|attachments)(?:[/?]|$)';
 
 const shellScripts = new Set<string>();
+const offlineModules =
+  /(?:\/attachments\/view\.tsx|\/editor\/note-editor\.tsx|\/data\/content\.worker\.ts)$/;
 const collectShellScripts: Plugin = {
   name: 'notex-shell-scripts',
   apply: 'build',
@@ -24,9 +26,7 @@ const collectShellScripts: Plugin = {
       if (
         chunk.type === 'chunk' &&
         (chunk.isEntry ||
-          /(?:\/attachments\/view\.tsx|\/data\/content\.worker\.ts)$/.test(
-            chunk.facadeModuleId ?? '',
-          ))
+          chunk.moduleIds.some((id) => offlineModules.test(id)))
       )
         visit(chunk.fileName);
     }

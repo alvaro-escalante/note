@@ -738,8 +738,3 @@ export function NoteEditor({
     </div>
   );
 }
-
-export const emptyBody: NoteBody = {
-  type: 'doc',
-  content: [{ type: 'paragraph' }],
-};
