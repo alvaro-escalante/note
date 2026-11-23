@@ -370,6 +370,30 @@ it('cleans rich clipboard HTML without losing note structure or semantic marks',
   ).toBeNull();
 });
 
+it('unwraps a large rich paste at the selection as a single undoable edit', () => {
+  const { element, editor, select } = mountLinks();
+  const original = editor.getJSON();
+  select(1, 7);
+  const html =
+    '<p><font>' +
+    '<span class="apple">word </span><em>marked</em> '.repeat(2500) +
+    '</font><strong>end sentinel</strong></p>';
+  fireEvent.paste(element, {
+    clipboardData: {
+      files: [],
+      getData: (type: string) => (type === 'text/html' ? html : ''),
+    },
+  });
+  expect(element.textContent).toContain('word marked');
+  expect(element.querySelectorAll('em')).toHaveLength(2500);
+  expect(element.querySelector('strong')?.textContent).toBe('end sentinel');
+  expect(element.querySelector('font, .apple')).toBeNull();
+  act(() => {
+    expect(editor.commands.undo()).toBe(true);
+  });
+  expect(editor.getJSON()).toEqual(original);
+});
+
 it('toggles a read-only viewer without changing the note and follows links with a click', () => {
   const { element, editor, dialog, open, select, drafts } = mountLinks();
   const external = vi.spyOn(window, 'open').mockImplementation(() => null);

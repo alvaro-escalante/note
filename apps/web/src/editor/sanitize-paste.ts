@@ -11,25 +11,44 @@ export function sanitizePasteDOM(root: ParentNode) {
       element.remove();
       continue;
     }
-    const inline = element.getAttribute('style') ?? '';
+    const inline = element.getAttribute('style');
     const bold =
+      inline &&
       /(?:^|;)\s*font-weight:\s*(?:bold|bolder|[6-9]00)\s*(?:;|$)/i.test(
         inline,
       );
-    const italic = /(?:^|;)\s*font-style:\s*(?:italic|oblique)\s*(?:;|$)/i.test(
-      inline,
-    );
+    const italic =
+      inline &&
+      /(?:^|;)\s*font-style:\s*(?:italic|oblique)\s*(?:;|$)/i.test(inline);
     if (bold || italic) {
-      const mark = document.createElement(bold ? 'strong' : 'em');
-      const inner = bold && italic ? document.createElement('em') : mark;
+      const mark = element.ownerDocument.createElement(bold ? 'strong' : 'em');
+      const inner =
+        bold && italic ? element.ownerDocument.createElement('em') : mark;
       if (inner !== mark) mark.append(inner);
       while (element.firstChild) inner.append(element.firstChild);
       element.append(mark);
     }
-    element.removeAttribute('style');
-    element.removeAttribute('class');
-    if (tag === 'font' || (tag === 'span' && element.attributes.length === 0))
-      element.replaceWith(...Array.from(element.childNodes));
+    const style = inline !== null;
+    const classes = element.hasAttribute('class');
+    if (
+      tag === 'font' ||
+      (tag === 'span' &&
+        element.attributes.length === Number(style) + Number(classes))
+    ) {
+      const first = element.firstChild;
+      if (!first || first === element.lastChild) {
+        if (first) element.replaceWith(first);
+        else element.remove();
+      } else {
+        // Move children without spreading an unbounded clipboard node list.
+        const children = element.ownerDocument.createDocumentFragment();
+        while (element.firstChild) children.append(element.firstChild);
+        element.replaceWith(children);
+      }
+    } else {
+      if (style) element.removeAttribute('style');
+      if (classes) element.removeAttribute('class');
+    }
   }
 }
 
