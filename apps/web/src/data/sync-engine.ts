@@ -45,6 +45,7 @@ export class SyncEngine {
   private nextRetry = 0;
   private pushWindow?: { start: number; due: number };
   private urgent = false;
+  private lastEdit = -Infinity;
   private flushWaiters: (() => void)[] = [];
   preparePush?: () => Promise<void>;
 
@@ -120,6 +121,10 @@ export class SyncEngine {
     );
     this.pushWindow = { start, due };
     if (!this.active) this.schedule(Math.max(due, this.nextRetry) - now);
+  };
+  userEdit = (editedAt: number) => {
+    this.lastEdit = Math.min(Date.now(), Math.max(this.lastEdit, editedAt));
+    this.localWrite(editedAt);
   };
   private pushIsDeferred() {
     return this.pushWindow !== undefined && Date.now() < this.pushWindow.due;
@@ -202,8 +207,19 @@ export class SyncEngine {
         let more = true;
         while (more) {
           signal.throwIfAborted();
+          const idle = () =>
+            Date.now() >= this.lastEdit + saveTiming.pullEditIdleMs;
+          if (!idle()) {
+            delay = saveTiming.pullEditIdleMs;
+            return;
+          }
           const page = await this.transport.pull(cursor, signal);
           signal.throwIfAborted();
+          if (!idle()) {
+            // Leave the durable cursor unchanged; retry this page after idle.
+            delay = saveTiming.pullEditIdleMs;
+            return;
+          }
           if (
             BigInt(page.nextCursor) < BigInt(cursor) ||
             (page.hasMore && BigInt(page.nextCursor) <= BigInt(cursor))

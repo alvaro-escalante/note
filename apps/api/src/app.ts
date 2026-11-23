@@ -1,4 +1,5 @@
 import cookie from '@fastify/cookie';
+import compress from '@fastify/compress';
 import rateLimit from '@fastify/rate-limit';
 import { sql } from 'drizzle-orm';
 import Fastify, { LogController } from 'fastify';
@@ -66,6 +67,11 @@ export async function buildApp(
   if (options.attachments)
     await attachmentRoutes(app, db, authenticate, options.attachments);
   await app.register(async (secured) => {
+    await secured.register(compress, {
+      encodings: ['br', 'gzip'],
+      global: true,
+      globalDecompression: false,
+    });
     secured.addHook('onRequest', authenticate);
     sidebarRoutes(secured, db);
     noteRoutes(secured, db);

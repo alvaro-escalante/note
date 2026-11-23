@@ -39,7 +39,7 @@ async function request<T>(
 export const syncTransport = (account: string): SyncTransport => ({
   pull: (cursor, signal) =>
     request(
-      `/sync/pull?${new URLSearchParams({ since: cursor, limit: '50' })}`,
+      `/sync/pull?${new URLSearchParams({ since: cursor, limit: '20' })}`,
       syncPullResponse,
       signal,
       account,

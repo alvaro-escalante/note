@@ -76,6 +76,69 @@ export function deriveContent(body: NoteBody) {
   return { bodyText, title, preview, links: [...links] };
 }
 
+export async function deriveAndHash(body: NoteBody) {
+  const hash = hashBody(body);
+  const content = deriveContent(body);
+  return { bodyHash: await hash, content };
+}
+
+type Prepared = Awaited<ReturnType<typeof deriveAndHash>>;
+let worker: Worker | undefined;
+let createWorker: (() => Worker) | undefined;
+export function configureContentWorker(create: () => Worker) {
+  createWorker = create;
+}
+let serial = 0;
+const pending = new Map<
+  number,
+  {
+    resolve(value: Prepared): void;
+    reject(error: Error): void;
+    timeout: ReturnType<typeof setTimeout>;
+  }
+>();
+
+function workerContent(body: NoteBody): Promise<Prepared> {
+  if (!worker) {
+    worker = createWorker!();
+    const fail = () => {
+      worker?.terminate();
+      worker = undefined;
+      for (const job of pending.values()) {
+        clearTimeout(job.timeout);
+        job.reject(new Error('Document processing worker failed.'));
+      }
+      pending.clear();
+    };
+    worker.onerror = fail;
+    worker.onmessageerror = fail;
+    worker.onmessage = ({
+      data,
+    }: MessageEvent<{ id: number; result?: Prepared; error?: string }>) => {
+      const job = pending.get(data.id);
+      pending.delete(data.id);
+      clearTimeout(job?.timeout);
+      if (data.result) job?.resolve(data.result);
+      else job?.reject(new Error(data.error ?? 'Document processing failed.'));
+    };
+  }
+  const id = ++serial;
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      pending.delete(id);
+      reject(new Error('Document processing timed out.'));
+    }, 5000);
+    pending.set(id, { resolve, reject, timeout });
+    try {
+      worker!.postMessage({ id, body });
+    } catch (error) {
+      pending.delete(id);
+      clearTimeout(timeout);
+      reject(error);
+    }
+  });
+}
+
 export async function prepareContent(body: NoteBody, immediate: boolean) {
   if (!immediate && typeof requestIdleCallback === 'function') {
     await new Promise<void>((resolve) => {
@@ -90,9 +153,23 @@ export async function prepareContent(body: NoteBody, immediate: boolean) {
       const timer = setTimeout(run, saveTiming.contentIdleTimeoutMs);
     });
   }
-  const hash = hashBody(body);
-  const content = deriveContent(body);
-  return { bodyHash: await hash, content };
+  // Single large text blocks and documents with many top-level blocks both qualify.
+  const large =
+    (body.content?.length ?? 0) >= 75 ||
+    body.content?.some((node) =>
+      node.content?.some((child) => (child.text?.length ?? 0) >= 16_000),
+    );
+  if (large && createWorker && typeof Worker === 'function') {
+    try {
+      return await workerContent(body);
+    } catch (error) {
+      console.warn(
+        'Document worker unavailable; saving on the renderer',
+        error,
+      );
+    }
+  }
+  return deriveAndHash(body);
 }
 
 const words = (value: string) => value.match(/[\p{L}\p{N}]+/gu) ?? [];

@@ -63,17 +63,21 @@ export function useSync(
         : undefined;
     engine.preparePush = flushDrafts;
     const stop = engine.start();
+    let lastBroadcast = -Infinity;
     const edit = (event: Event) => {
       const at = (event as CustomEvent<number>).detail;
-      engine.localWrite(at);
-      channel?.postMessage({ editedAt: at });
+      engine.userEdit(at);
+      if (at - lastBroadcast >= 250) {
+        lastBroadcast = at;
+        channel?.postMessage({ editedAt: at });
+      }
     };
     const visible = () => {
       if (document.visibilityState === 'visible') engine.wake(0);
     };
     const fromTab = (event: MessageEvent) => {
       if (typeof event.data?.editedAt === 'number')
-        engine.localWrite(event.data.editedAt);
+        engine.userEdit(event.data.editedAt);
       else if (event.data === 'local-write') engine.localWrite();
       else engine.wake();
     };

@@ -4,9 +4,17 @@ import { BrowserRouter } from 'react-router-dom';
 import { App } from './app.js';
 import { RepositoryProvider } from './data/context.js';
 import { LocalRepository } from './data/localRepository.js';
+import { configureContentWorker } from './data/localContent.js';
 import { desktop, desktopAuth } from './desktop.js';
 import './styles.css';
 import './mac-shell.css';
+
+configureContentWorker(
+  () =>
+    new Worker(new URL('./data/content.worker.ts', import.meta.url), {
+      type: 'module',
+    }),
+);
 
 if (desktop && navigator.platform.startsWith('Mac'))
   document.documentElement.classList.add('mac-shell');

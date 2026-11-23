@@ -5,4 +5,5 @@ export const saveTiming = {
   pushMaxWaitMs: 60_000,
   remoteApplyIdleMs: 2000,
   contentIdleTimeoutMs: 200,
+  pullEditIdleMs: 750,
 } as const;
