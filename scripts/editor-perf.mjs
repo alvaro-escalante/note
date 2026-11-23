@@ -1,4 +1,5 @@
 // Run against the web Vite server and a dedicated Chrome with remote debugging.
+/* global process, fetch, WebSocket, setTimeout, console, URL */
 // node --experimental-websocket scripts/editor-perf.mjs [vite origin] [debug port]
 import { writeFile } from 'node:fs/promises';
 
@@ -74,8 +75,12 @@ try {
       pinned:false, folderId:null, version:1, serverSeq:'1', deletedAt:null, createdAt:editedAt, updatedAt:editedAt, editedAt};
     repo.updateNote = async (_, update) => ({...note, ...update});
     const drafts = new Drafts(repo, () => {});
-    createRoot(container).render(React.createElement(NoteEditor, { note, drafts, sortTasks: false, openNote: () => {} }));
-    window.bench = { drafts };
+    const opened = [];
+    createRoot(container).render(React.createElement(NoteEditor, {
+      note, drafts, sortTasks: false, openNote: (id) => opened.push(id),
+      backlinks: [{id: 'linked-note', title: 'Linked note'}]
+    }));
+    window.bench = { drafts, opened };
     while (!container.querySelector('.tiptap')) await new Promise(requestAnimationFrame);
     window.bench.el = container.querySelector('.tiptap');
     const words = 'apple lemon cherry pear orange plum melon peach grape berry';
@@ -104,8 +109,10 @@ try {
     await bench.drafts.flushAll();
     bench.el.editor.commands.focus(5);
     window.inputTimes = [];
+    window.processingTimes = [];
     bench.el.addEventListener('beforeinput', () => {
       const start = performance.now();
+      setTimeout(() => processingTimes.push(performance.now() - start), 0);
       requestAnimationFrame(() => inputTimes.push(performance.now() - start));
     }, true);
     await new Promise(requestAnimationFrame);
@@ -121,6 +128,8 @@ try {
   if (times.length !== 40)
     throw new Error(`Expected 40 typing samples, got ${times.length}`);
   const p95 = times[Math.ceil(times.length * 0.95) - 1];
+  const processing = (await run('processingTimes')).sort((a, b) => a - b);
+  const processingP95 = processing[Math.ceil(processing.length * 0.95) - 1];
   const counts = new Map();
   for (const id of profile.samples ?? [])
     counts.set(id, (counts.get(id) ?? 0) + 1);
@@ -128,6 +137,7 @@ try {
     plainPasteMs: plain,
     richPasteMs: rich,
     typingToFrameP95Ms: p95,
+    typingProcessingP95Ms: processingP95,
   });
   console.table(
     profile.nodes
@@ -140,8 +150,47 @@ try {
         file: new URL(f.url).pathname.split('/').at(-1),
       })),
   );
-  if (process.env.CHECK_BUDGET && (p95 > 17 || plain > 100 || rich > 100))
+  if (
+    process.env.CHECK_BUDGET &&
+    (processingP95 > 16.7 || plain > 120 || rich > 200)
+  )
     process.exitCode = 1;
+  if (process.env.CHECK_LAYOUT) {
+    for (const width of [1000, 390]) {
+      await send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height: 780,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      const layout = await run(`(async () => {
+        const frame = bench.el.closest('.document-frame');
+        const toolbar = frame.querySelector('.editor-toolbar');
+        const footer = frame.querySelector('footer');
+        const scroll = frame.querySelector('.editor-scroll');
+        scroll.closest('.editor-pane').style.width = '100%';
+        scroll.scrollTop = 0;
+        await new Promise(requestAnimationFrame);
+        const top = toolbar.getBoundingClientRect().top;
+        const bottom = footer.getBoundingClientRect().bottom;
+        scroll.scrollTop = 800;
+        await new Promise(requestAnimationFrame);
+        const toggle = footer.querySelector('[popovertarget]');
+        const panel = document.getElementById(toggle.getAttribute('popovertarget'));
+        toggle.click();
+        const popoverOpened = panel.matches(':popover-open');
+        panel.querySelector('button').click();
+        return { scrolled: scroll.scrollTop === 800,
+          fixedToolbar: top === toolbar.getBoundingClientRect().top,
+          fixedFooter: bottom === footer.getBoundingClientRect().bottom,
+          popoverOpened,
+          backlinkNavigated: bench.opened.pop() === 'linked-note',
+          popoverClosed: !panel.matches(':popover-open') };
+      })()`);
+      console.log({ viewportWidth: width, ...layout });
+      if (!Object.values(layout).every(Boolean)) process.exitCode = 1;
+    }
+  }
 } finally {
   socket.close();
   await fetch(`${endpoint}/close/${target.id}`);

@@ -76,9 +76,12 @@ folders, the note list, and the editor take turns filling the window.
   browser's IndexedDB database, including pending edits and files. Sync runs
   automatically while the app is open. To start it manually, choose **Sync
   now** from **More workspace options**.
-  Note text saves locally after 1.5 seconds of inactivity. Automatic pushes
-  wait for 3 seconds of quiet after a local write, up to 10 seconds when online
-  and not backing off after an error.
+  Note text saves locally after 1 second of inactivity. Automatic pushes
+  wait for 10 seconds of typing inactivity, up to 60 seconds when online and
+  not backing off after an error. Switching notes, leaving the window,
+  reconnecting, and Sync now flush local drafts before pushing. Closing the
+  tab checkpoints still-pending text for recovery if IndexedDB has not
+  completed; Electron gives an in-progress flush a short grace period on quit.
   Signing out retains the account's local data but hides it until the next
   sign-in; sign-in expiry pauses sync, not local editing. Do not clear browser
   site data while you have pending changes. Browser storage quotas and eviction
@@ -103,6 +106,13 @@ Tests require a running PostgreSQL 16 instance. They create and drop a randomly
 named database and never modify the application's database. They default to
 the Compose instance; for a different test server, export `TEST_DATABASE_URL`
 with a `CREATEDB` role and a maintenance database (typically `postgres`).
+
+For the editor benchmark, run Vite on port 4178 and an isolated Chrome with
+`--remote-debugging-port=9337`. Run
+`CHECK_BUDGET=1 CHECK_LAYOUT=1 node scripts/editor-perf.mjs`. Set `PROFILE_PATH`
+to save a CPU profile for Chrome DevTools. The fixture uses 20,000 words and
+synthetic Apple Notes–style markup. The budgets are 16.7 ms p95 for keystroke
+processing, 120 ms for plain paste, and 200 ms for rich paste.
 
 | Variable            | Required   | Behavior                                                                                                                                                                    |
 | ------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
