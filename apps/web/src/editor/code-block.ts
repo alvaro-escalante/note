@@ -35,7 +35,11 @@ const editability = (allowsEditing: boolean) => [
 
 export const CodeBlock = Node.create<
   Record<string, never>,
-  { syncViews: Set<() => void> }
+  {
+    syncViews: Set<() => void>;
+    mountViews: Map<Element, () => void>;
+    observer?: IntersectionObserver;
+  }
 >({
   name: 'codeBlock',
   group: 'block',
@@ -44,7 +48,7 @@ export const CodeBlock = Node.create<
   code: true,
   defining: true,
   addStorage() {
-    return { syncViews: new Set() };
+    return { syncViews: new Set(), mountViews: new Map() };
   },
   addAttributes() {
     return { language: { default: null } };
@@ -117,12 +121,15 @@ export const CodeBlock = Node.create<
   },
   addNodeView() {
     const editor = this.editor;
-    const { syncViews } = this.storage;
+    const storage = this.storage;
+    const { syncViews, mountViews } = storage;
     return ({ node, view, getPos }) => {
       let current = node;
       let applying = false;
       let disposed = false;
       let request = 0;
+      let cm: EditorView | undefined;
+      let headerEditable = view.editable;
       const dom = document.createElement('div');
       dom.className = 'code-block';
       dom.contentEditable = 'false';
@@ -146,14 +153,21 @@ export const CodeBlock = Node.create<
               }),
             );
         },
-        readCode: () => cm.state.doc.toString(),
-        focusEditor: () => cm.focus(),
+        readCode: () => current.textContent,
+        focusEditor: () => mount().focus(),
       });
       const status = document.createElement('span');
       status.className = 'sr-only';
       status.setAttribute('role', 'status');
       header.dom.append(status);
       dom.append(header.dom);
+      const preview = document.createElement('pre');
+      preview.className = 'code-preview';
+      preview.textContent = current.textContent;
+      preview.tabIndex = 0;
+      preview.setAttribute('aria-label', 'Code editor');
+      preview.addEventListener('focus', () => mount().focus());
+      dom.append(preview);
       const syntax = new Compartment();
       const theme = new Compartment();
       const editable = new Compartment();
@@ -210,117 +224,137 @@ export const CodeBlock = Node.create<
         if (!next.eq(view.state.selection))
           view.dispatch(view.state.tr.setSelection(next));
       }
-      const cm = new EditorView({
-        parent: dom,
-        doc: current.textContent,
-        extensions: [
-          // Use the same offsets as ProseMirror, including for stored CRLF text.
-          EditorState.lineSeparator.of('\n'),
-          EditorView.clipboardInputFilter.of((text) =>
-            text.replace(/\r\n?/g, '\n'),
-          ),
-          lineNumbers(),
-          foldGutter(),
-          indentOnInput(),
-          bracketMatching(),
-          syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
-          syntax.of([]),
-          theme.of(dark.matches ? oneDark : []),
-          editable.of(editability(view.editable)),
-          EditorView.contentAttributes.of({
-            'aria-label': 'Code editor',
-            spellcheck: 'false',
-          }),
-          EditorView.domEventHandlers({
-            focus: (_event, inner) => {
-              forwardSelection(inner);
-            },
-          }),
-          keymap.of([
-            { key: 'ArrowUp', run: (inner) => escape(inner, -1, 'line') },
-            { key: 'ArrowDown', run: (inner) => escape(inner, 1, 'line') },
-            { key: 'ArrowLeft', run: (inner) => escape(inner, -1, 'char') },
-            { key: 'ArrowRight', run: (inner) => escape(inner, 1, 'char') },
-            { key: 'Escape', run: (inner) => escape(inner, 1) },
-            {
-              key: 'Backspace',
-              run: (inner) => {
-                const position = getPos();
-                const paragraph = view.state.schema.nodes.paragraph?.create();
-                if (
-                  !view.editable ||
-                  inner.state.doc.length ||
-                  typeof position !== 'number' ||
-                  !paragraph
-                )
-                  return false;
-                const tr = view.state.tr.replaceWith(
-                  position,
-                  position + current.nodeSize,
-                  paragraph,
-                );
-                view.dispatch(
-                  tr.setSelection(TextSelection.create(tr.doc, position + 1)),
-                );
-                view.focus();
-                return true;
+      function unobserve() {
+        mountViews.delete(dom);
+        storage.observer?.unobserve(dom);
+        if (!mountViews.size) {
+          storage.observer?.disconnect();
+          storage.observer = undefined;
+        }
+      }
+      function mount() {
+        if (cm) return cm;
+        unobserve();
+        preview.remove();
+        const inner = new EditorView({
+          parent: dom,
+          doc: current.textContent,
+          extensions: [
+            // Use the same offsets as ProseMirror, including for stored CRLF text.
+            EditorState.lineSeparator.of('\n'),
+            EditorView.clipboardInputFilter.of((text) =>
+              text.replace(/\r\n?/g, '\n'),
+            ),
+            lineNumbers(),
+            foldGutter(),
+            indentOnInput(),
+            bracketMatching(),
+            syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+            syntax.of([]),
+            theme.of(dark.matches ? oneDark : []),
+            editable.of(editability(view.editable)),
+            EditorView.contentAttributes.of({
+              'aria-label': 'Code editor',
+              spellcheck: 'false',
+            }),
+            EditorView.domEventHandlers({
+              focus: (_event, inner) => {
+                forwardSelection(inner);
               },
-            },
-            {
-              key: 'Mod-z',
-              run: () => view.editable && editor.commands.undo(),
-            },
-            {
-              key: 'Mod-Shift-z',
-              run: () => view.editable && editor.commands.redo(),
-            },
-            {
-              key: 'Ctrl-y',
-              run: () => view.editable && editor.commands.redo(),
-            },
-            { key: 'Ctrl-m', mac: 'Shift-Alt-m', run: toggleTabFocusMode },
-            indentWithTab,
-            ...foldKeymap,
-            ...standardKeymap,
-          ]),
-          EditorView.updateListener.of((update) => {
-            if (applying) return;
-            const position = getPos();
-            if (update.docChanged && typeof position === 'number') {
-              const tr = view.state.tr;
-              update.changes.iterChanges((from, to, newFrom, _newTo, text) => {
-                const start = position + 1 + newFrom;
-                tr.insertText(text.toString(), start, start + to - from);
-              });
-              const { anchor, head } = update.state.selection.main;
-              view.dispatch(
-                tr.setSelection(
-                  TextSelection.create(
-                    tr.doc,
-                    position + 1 + anchor,
-                    position + 1 + head,
+            }),
+            keymap.of([
+              { key: 'ArrowUp', run: (inner) => escape(inner, -1, 'line') },
+              { key: 'ArrowDown', run: (inner) => escape(inner, 1, 'line') },
+              { key: 'ArrowLeft', run: (inner) => escape(inner, -1, 'char') },
+              { key: 'ArrowRight', run: (inner) => escape(inner, 1, 'char') },
+              { key: 'Escape', run: (inner) => escape(inner, 1) },
+              {
+                key: 'Backspace',
+                run: (inner) => {
+                  const position = getPos();
+                  const paragraph = view.state.schema.nodes.paragraph?.create();
+                  if (
+                    !view.editable ||
+                    inner.state.doc.length ||
+                    typeof position !== 'number' ||
+                    !paragraph
+                  )
+                    return false;
+                  const tr = view.state.tr.replaceWith(
+                    position,
+                    position + current.nodeSize,
+                    paragraph,
+                  );
+                  view.dispatch(
+                    tr.setSelection(TextSelection.create(tr.doc, position + 1)),
+                  );
+                  view.focus();
+                  return true;
+                },
+              },
+              {
+                key: 'Mod-z',
+                run: () => view.editable && editor.commands.undo(),
+              },
+              {
+                key: 'Mod-Shift-z',
+                run: () => view.editable && editor.commands.redo(),
+              },
+              {
+                key: 'Ctrl-y',
+                run: () => view.editable && editor.commands.redo(),
+              },
+              { key: 'Ctrl-m', mac: 'Shift-Alt-m', run: toggleTabFocusMode },
+              indentWithTab,
+              ...foldKeymap,
+              ...standardKeymap,
+            ]),
+            EditorView.updateListener.of((update) => {
+              if (applying) return;
+              const position = getPos();
+              if (update.docChanged && typeof position === 'number') {
+                const tr = view.state.tr;
+                update.changes.iterChanges(
+                  (from, to, newFrom, _newTo, text) => {
+                    const start = position + 1 + newFrom;
+                    tr.insertText(text.toString(), start, start + to - from);
+                  },
+                );
+                const { anchor, head } = update.state.selection.main;
+                view.dispatch(
+                  tr.setSelection(
+                    TextSelection.create(
+                      tr.doc,
+                      position + 1 + anchor,
+                      position + 1 + head,
+                    ),
                   ),
-                ),
-              );
-            } else if (update.selectionSet) forwardSelection(update.view);
-          }),
-        ],
-      });
-      function refreshLanguage() {
+                );
+              } else if (update.selectionSet) forwardSelection(update.view);
+            }),
+          ],
+        });
+        cm = inner;
+        refreshLanguage(inner);
+        dark.addEventListener('change', refreshTheme);
+        return inner;
+      }
+      function refreshLanguage(inner?: EditorView) {
         const value =
           typeof current.attrs.language === 'string'
             ? current.attrs.language
             : '';
         const entry = languageFor(value);
         header.setLanguage(entry?.name ?? (value || 'Plain text'));
+        if (!inner) return;
         const ticket = ++request;
         status.textContent = '';
-        cm.dispatch({ effects: syntax.reconfigure([]) });
+        inner.dispatch({ effects: syntax.reconfigure([]) });
         if (entry)
           void entry.load().then(
             (support) => {
               if (!disposed && ticket === request)
-                cm.dispatch({ effects: syntax.reconfigure(support) });
+                inner.dispatch({ effects: syntax.reconfigure(support) });
             },
             () => {
               if (!disposed && ticket === request)
@@ -331,11 +365,15 @@ export const CodeBlock = Node.create<
       function syncView() {
         if (disposed || applying) return;
         const allowsEditing = view.editable;
+        if (headerEditable !== allowsEditing) {
+          headerEditable = allowsEditing;
+          header.setEditable(allowsEditing);
+        }
+        if (!cm) return;
         if (cm.state.facet(EditorState.readOnly) === allowsEditing) {
           cm.dispatch({
             effects: editable.reconfigure(editability(allowsEditing)),
           });
-          header.setEditable(allowsEditing);
         }
         if (cm.hasFocus) syncSelection();
       }
@@ -344,7 +382,7 @@ export const CodeBlock = Node.create<
         if (
           typeof position !== 'number' ||
           disposed ||
-          (!view.hasFocus() && !cm.hasFocus)
+          (!view.hasFocus() && !cm?.hasFocus)
         )
           return;
         const selection = view.state.selection;
@@ -354,37 +392,45 @@ export const CodeBlock = Node.create<
           selection.from < start ||
           selection.to >= position + current.nodeSize
         ) {
-          if (cm.hasFocus && view.editable) view.focus();
+          if (cm?.hasFocus && view.editable) view.focus();
           return;
         }
+        const inner = mount();
         const anchor = selection.anchor - start;
         const head = selection.head - start;
         if (
-          cm.hasFocus &&
-          cm.state.selection.main.anchor === anchor &&
-          cm.state.selection.main.head === head
+          inner.hasFocus &&
+          inner.state.selection.main.anchor === anchor &&
+          inner.state.selection.main.head === head
         )
           return;
         applying = true;
         try {
           const clamp = (offset: number) =>
-            Math.min(offset, cm.state.doc.length);
-          cm.dispatch({
+            Math.min(offset, inner.state.doc.length);
+          inner.dispatch({
             selection: EditorSelection.single(clamp(anchor), clamp(head)),
           });
-          if (!cm.hasFocus) cm.focus();
+          if (!inner.hasFocus) inner.focus();
         } finally {
           applying = false;
         }
       }
       const refreshTheme = () =>
-        cm.dispatch({
+        cm?.dispatch({
           effects: theme.reconfigure(dark.matches ? oneDark : []),
         });
-      dark.addEventListener('change', refreshTheme);
-      header.setEditable(view.editable);
+      header.setEditable(headerEditable);
       syncViews.add(syncView);
       refreshLanguage();
+      if (typeof IntersectionObserver === 'function') {
+        storage.observer ??= new IntersectionObserver((entries) => {
+          for (const entry of entries)
+            if (entry.isIntersecting) mountViews.get(entry.target)?.();
+        });
+        mountViews.set(dom, mount);
+        storage.observer.observe(dom);
+      } else mount();
       return {
         dom,
         update(next: PMNode) {
@@ -393,6 +439,11 @@ export const CodeBlock = Node.create<
           const changedLanguage =
             next.attrs.language !== current.attrs.language;
           current = next;
+          if (!cm) {
+            preview.textContent = next.textContent;
+            if (changedLanguage) refreshLanguage();
+            return true;
+          }
           applying = true;
           try {
             const old = cm.state.doc.toString();
@@ -420,7 +471,7 @@ export const CodeBlock = Node.create<
                 },
               });
             }
-            if (changedLanguage) refreshLanguage();
+            if (changedLanguage) refreshLanguage(cm);
           } finally {
             applying = false;
           }
@@ -434,10 +485,11 @@ export const CodeBlock = Node.create<
         ignoreMutation: () => true,
         destroy() {
           disposed = true;
+          unobserve();
           syncViews.delete(syncView);
           dark.removeEventListener('change', refreshTheme);
           header.destroy();
-          cm.destroy();
+          cm?.destroy();
         },
       };
     };

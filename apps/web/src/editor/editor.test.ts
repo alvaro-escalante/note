@@ -218,6 +218,54 @@ describe('checklists', () => {
 });
 
 describe('embedded CodeMirror', () => {
+  it('defers offscreen editors until intersection or selection enters the block', async () => {
+    let notify!: IntersectionObserverCallback;
+    const observer = {
+      observe: vi.fn(),
+      unobserve: vi.fn(),
+      disconnect: vi.fn(),
+    };
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: IntersectionObserverCallback) {
+          notify = callback;
+          return observer;
+        }
+      },
+    );
+    const editor = mount(
+      '<p>Before</p><pre><code>first</code></pre><pre><code>second</code></pre>',
+    );
+    const root = editor.view.dom;
+    const blocks = Array.from(root.querySelectorAll('.code-block'));
+    expect(observer.observe).toHaveBeenCalledTimes(2);
+    expect(root.querySelectorAll('.cm-editor')).toHaveLength(0);
+
+    const target = blocks[0]!;
+    notify(
+      [{ target, isIntersecting: true } as IntersectionObserverEntry],
+      observer as unknown as IntersectionObserver,
+    );
+    expect(target.querySelector('.cm-content')?.textContent).toBe('first');
+    expect(blocks[1]?.querySelector('.cm-editor')).toBeNull();
+
+    editor.view.focus();
+    const second =
+      editor.state.doc.child(0).nodeSize +
+      editor.state.doc.child(1).nodeSize +
+      1;
+    editor.commands.setTextSelection(second + 2);
+    await vi.waitFor(() => {
+      const element = blocks[1]?.querySelector<HTMLElement>('.cm-editor');
+      const cm = element && EditorView.findFromDOM(element);
+      expect(cm?.hasFocus).toBe(true);
+      expect(cm?.state.selection.main.head).toBe(2);
+      expect(cm?.state.doc.toString()).toBe('second');
+    });
+    expect(observer.disconnect).toHaveBeenCalledOnce();
+  });
+
   it('opens, filters and selects a language without changing stored aliases on open', async () => {
     const user = userEvent.setup();
     const editor = mount(

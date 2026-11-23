@@ -40,7 +40,9 @@ Initial JavaScript entry: 1,542.57 → 1,547.14 kB, or 491.40 → 492.97 kB gzip
 
 A React Profiler regression test checks that successive ordinary inline edits produce no React commits within the mounted editor subtree. It is not a keystroke latency benchmark. Sync now parses responses and commits pulled pages and push acknowledgments in a dedicated worker when supported. Only receipt IDs and control metadata return to the renderer; it still handles scheduling, outbox batch selection, and attachment uploads. The packaged Intel smoke test passed sign-in, note sync, tus routing, attachment fetch, offline reload, and logout with this setup.
 
-**Still open:** independent Chrome measurements and React renderer-mode evidence; measured create/focus, large paste, scroll and cold-start milestones; budget gates; full organization/search coverage under network faults. CodeMirror still mounts eagerly, and large paste parsing and ProseMirror serialization still run on the renderer. Local summaries, bodies and searchable text are separate, but local search still scans text and the projection still replays the durable outbox. Note creation still waits for the local transaction; saved attachments outside the image cache still depend on the server.
+Offscreen code blocks render a plain-text preview and mount CodeMirror when they enter the viewport or receive focus or selection. The editor test covers both intersection and selection activation, including the caret offset. The benchmark table predates this change.
+
+**Still open:** independent Chrome measurements and React renderer-mode evidence; measured create/focus, large paste, scroll and cold-start milestones; budget gates; full organization/search coverage under network faults. Large paste parsing and ProseMirror serialization still run on the renderer. Local summaries, bodies and searchable text are separate, but local search still scans text and the projection still replays the durable outbox. Note creation still waits for the local transaction; saved attachments outside the image cache still depend on the server.
 
 ## Apple Silicon build
 

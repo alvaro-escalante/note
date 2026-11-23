@@ -1072,6 +1072,15 @@ label {
 .code-block .cm-editor {
   min-height: 2.4rem;
 }
+.code-preview {
+  min-height: 2.4rem;
+  overflow: auto;
+  margin: 0;
+  padding: 4px 8px 4px 2.5em;
+  font-family: var(--font-mono);
+  line-height: 1.4;
+  white-space: pre;
+}
 .code-block .cm-editor,
 .code-block .cm-editor .cm-gutters {
   color: var(--ink);
