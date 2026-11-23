@@ -40,6 +40,11 @@ export const MAX_CACHED_ATTACHMENT_BYTES = 2 * 1024 * 1024;
 const CACHE_BYTES = 20 * 1024 * 1024;
 const CACHE_COUNT = 32;
 
+// Upper bound per-file enforced synchronously at drop/pick time, before any
+// upload starts. Distinct from MAX_CACHED_ATTACHMENT_BYTES, which bounds the
+// local preview cache for already-uploaded images.
+export const MAX_ATTACHMENT_UPLOAD_BYTES = 500 * 1024 * 1024;
+
 export function isPreviewable(item: AttachmentItem) {
   return /^image\/(?:png|jpeg|gif|webp|avif|bmp|x-icon)$/i.test(item.mime);
 }
