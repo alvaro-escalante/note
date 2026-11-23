@@ -567,8 +567,9 @@ function Workspace({
     const pending = create.mutateAsync({ input, optimisticScope });
     drafts.trackCreation(input.id, pending);
   };
-  const newNote = () => {
-    if (create.isPending || provisional || (!runtime && needsLogin)) return;
+  const newNote = (): string | undefined => {
+    if (create.isPending || provisional || (!runtime && needsLogin))
+      return undefined;
     setActionError('');
     const input = {
       id: crypto.randomUUID(),
@@ -584,7 +585,7 @@ function Workspace({
     };
     if (!runtime) {
       create.mutate({ input });
-      return;
+      return input.id;
     }
     const nextScope =
       q ||
@@ -614,6 +615,7 @@ function Workspace({
     setProvisional({ input, note, scope: nextScope });
     openNote(note.id);
     persistNewNote(input, nextScope);
+    return input.id;
   };
   const newNoteRef = useRef(newNote);
   newNoteRef.current = newNote;
