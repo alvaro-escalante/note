@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import {
   formatBytes,
   type AttachmentEntry,
@@ -6,7 +12,7 @@ import {
 } from './service.js';
 import {
   isPreviewable,
-  MAX_IMAGE_BYTES,
+  MAX_CACHED_ATTACHMENT_BYTES,
   type AttachmentItem,
 } from './storage.js';
 import { attachmentHref } from './href.js';
@@ -49,7 +55,7 @@ function AttachmentImage({
   useEffect(() => {
     const abort = new AbortController();
     let url: string | undefined;
-    if (size > MAX_IMAGE_BYTES) return;
+    if (size > MAX_CACHED_ATTACHMENT_BYTES) return;
     void service
       .preview({ id, noteId, size, mime, originalName }, abort.signal)
       .then((blob) => {
@@ -65,11 +71,7 @@ function AttachmentImage({
     };
   }, [service, id, noteId, size, mime, originalName]);
   const src =
-    size > MAX_IMAGE_BYTES
-      ? attachmentHref(id)
-      : image?.id === id && image.service === service
-        ? image.url
-        : undefined;
+    image?.id === id && image.service === service ? image.url : undefined;
   return src ? <img src={src} alt="" className="attachment-image" /> : null;
 }
 
@@ -88,6 +90,44 @@ export function AttachmentCard({
   const live = useSyncExternalStore(service.subscribe, service.progress);
   const uploading = live?.id === item.id && pending?.state === 'queued';
   const href = available ? attachmentHref(item.id) : undefined;
+  const [downloadState, setDownloadState] = useState<string>();
+  const download = useRef<AbortController>(null);
+  useEffect(() => () => download.current?.abort(), [service, item.id, href]);
+  const downloadSmall = () => {
+    const controller = new AbortController();
+    download.current?.abort();
+    download.current = controller;
+    setDownloadState('pending');
+    const signal = AbortSignal.any([
+      controller.signal,
+      AbortSignal.timeout(30_000),
+    ]);
+    void service
+      .openSmallAttachment(item, signal)
+      .then((blob) => {
+        signal.throwIfAborted();
+        if (!blob)
+          throw new Error('This attachment is not available on this device.');
+        const url = URL.createObjectURL(
+          blob.slice(0, blob.size, 'application/octet-stream'),
+        );
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = item.originalName;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1_000);
+        setDownloadState(undefined);
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        const message =
+          error instanceof Error ? error.message : 'Could not open attachment.';
+        setDownloadState(message);
+      })
+      .finally(() => {
+        if (download.current === controller) download.current = null;
+      });
+  };
   const invoke = (action: Promise<void>) => {
     void action.catch(onError ?? (() => undefined));
   };
@@ -100,7 +140,13 @@ export function AttachmentCard({
         <a
           href={href}
           download={item.originalName}
-          onClick={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation();
+            if (item.size > MAX_CACHED_ATTACHMENT_BYTES) return;
+            event.preventDefault();
+            if (!download.current || download.current.signal.aborted)
+              downloadSmall();
+          }}
         >
           {item.originalName}
         </a>
@@ -109,6 +155,16 @@ export function AttachmentCard({
       )}
       {Number.isFinite(item.size) && item.size >= 0 && (
         <small> · {formatBytes(item.size)}</small>
+      )}
+      {href && item.size > MAX_CACHED_ATTACHMENT_BYTES && (
+        <small> · Download on demand</small>
+      )}
+      {href && downloadState && (
+        <small role="status">
+          {downloadState === 'pending'
+            ? ' Opening attachment…'
+            : ` ${downloadState}`}
+        </small>
       )}
       {!available && (
         <small>

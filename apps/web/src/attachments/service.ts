@@ -1,10 +1,10 @@
 import { liveQuery } from 'dexie';
 import { ApiError } from '../data/repository.js';
 import {
-  cacheImage,
+  cacheAttachment,
   isPreviewable,
-  MAX_IMAGE_BYTES,
-  readCachedImage,
+  MAX_CACHED_ATTACHMENT_BYTES,
+  readCachedAttachment,
   reconcileImageCache,
   type AttachmentDatabase,
   type AttachmentItem,
@@ -359,30 +359,50 @@ export class AttachmentService {
     item: AttachmentItem,
     signal: AbortSignal,
   ): Promise<Blob | undefined> {
-    if (item.size > MAX_IMAGE_BYTES || !isPreviewable(item)) return;
-    const cached = await readCachedImage(this.db, item).catch(() => undefined);
-    if (cached) return cached;
+    if (!isPreviewable(item)) return;
+    return this.openSmallAttachment(item, signal, true);
+  }
+
+  async openSmallAttachment(
+    item: AttachmentItem,
+    signal: AbortSignal,
+    preview = false,
+  ): Promise<Blob | undefined> {
+    if (item.size > MAX_CACHED_ATTACHMENT_BYTES) return;
+    const accepts = (mime: string) =>
+      !preview || isPreviewable({ ...item, mime });
+    const cached = await readCachedAttachment(this.db, item).catch(
+      () => undefined,
+    );
+    signal.throwIfAborted();
+    if (cached && accepts(cached.type)) return cached;
     const url = attachmentHref(item.id);
     if (!url) return;
     const response = await fetch(url, { credentials: 'same-origin', signal });
     if (response.status === 401) this.unauthorized();
-    if (!response.ok || !response.body) return;
+    if (!response.ok || !response.body)
+      throw new Error(
+        `Could not download ${item.originalName} (${response.status}).`,
+      );
     const mime = response.headers.get('Content-Type')?.split(';')[0] ?? '';
     const reader = response.body.getReader();
     try {
-      if (!isPreviewable({ ...item, mime })) return;
+      if (!accepts(mime)) return;
       const parts: BlobPart[] = [];
       let total = 0;
       for (;;) {
         const { value, done } = await reader.read();
         if (done) break;
         total += value.byteLength;
-        if (total > MAX_IMAGE_BYTES) return;
+        if (total > MAX_CACHED_ATTACHMENT_BYTES)
+          throw new Error(
+            `${item.originalName} exceeds the local attachment size limit.`,
+          );
         parts.push(new Uint8Array(value));
       }
-      const image = new Blob(parts, { type: mime });
-      await cacheImage(this.db, item, image).catch(() => undefined);
-      return image;
+      const blob = new Blob(parts, { type: mime });
+      void cacheAttachment(this.db, item, blob).catch(() => undefined);
+      return blob;
     } finally {
       await reader.cancel().catch(() => undefined);
       reader.releaseLock();

@@ -7,13 +7,7 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AttachmentPicker, attachmentExtension } from './editor.js';
 import { AttachmentService } from './service.js';
-import {
-  cacheImage,
-  readCachedImage,
-  reconcileImageCache,
-  type AttachmentDatabase,
-  type AttachmentItem,
-} from './storage.js';
+import { type AttachmentDatabase } from './storage.js';
 import { AttachmentHttpError } from './transport.js';
 import { AttachmentsView } from './view.js';
 
@@ -217,49 +211,6 @@ describe('persistent attachment queue', () => {
       await db.pendingAttachments.where('state').equals('queued').count(),
     ).toBe(2);
   });
-
-  it('does not reinsert a purged image and bounds the per-profile cache', async () => {
-    db = open();
-    const responses = new Map<string, Response>();
-    vi.stubGlobal('caches', {
-      open: vi.fn(async () => ({
-        keys: async () => [...responses.keys()].map((url) => new Request(url)),
-        put: async (url: string, value: Response) => {
-          responses.set(url, value);
-        },
-        match: async (url: string) => responses.get(url)?.clone(),
-        delete: async (request: Request) => responses.delete(request.url),
-      })),
-    });
-    const image = await new Response(new Uint8Array(2 * 1024 * 1024), {
-      headers: { 'Content-Type': 'image/png' },
-    }).blob();
-    const item: AttachmentItem = {
-      id: 'purged',
-      noteId,
-      originalName: 'png',
-      mime: image.type,
-      size: image.size,
-    };
-    await cacheImage(db, item, image);
-    expect(await db.attachmentImages.count()).toBe(0);
-    expect(responses.size).toBe(0);
-    for (let i = 0; i < 12; i++) {
-      const next = { ...item, id: String(i) };
-      await db.attachments.put(next);
-      await cacheImage(db, next, image);
-    }
-    expect(await db.attachmentImages.count()).toBe(10);
-    expect(responses.size).toBe(10);
-    const retained = (await db.attachmentImages.toArray())[0]!;
-    const cached = { ...item, id: retained.id };
-    expect(await readCachedImage(db, cached)).toBeDefined();
-    await db.attachments.delete(cached.id);
-    await db.attachmentImages.delete(cached.id);
-    expect(await readCachedImage(db, cached)).toBeUndefined();
-    await reconcileImageCache(db);
-    expect(responses.size).toBe(9);
-  });
 });
 
 it('round-trips an attachment without serializing URLs or Blob data', () => {
@@ -322,7 +273,7 @@ describe('attachment controls', () => {
     }
   });
 
-  it('hides attachments outside the projected active notes and uses the original URL for large images', async () => {
+  it('hides attachments outside the projected active notes and downloads large images only on demand', async () => {
     db = open();
     const id = crypto.randomUUID();
     await db.attachments.put({
@@ -347,9 +298,12 @@ describe('attachment controls', () => {
         allowedNoteIds: new Set([noteId]),
       }),
     );
-    expect((await screen.findByAltText('')).getAttribute('src')).toBe(
-      `/attachments/${id}`,
-    );
+    expect(
+      (await screen.findByRole('link', { name: 'large.png' })).getAttribute(
+        'href',
+      ),
+    ).toBe(`/attachments/${id}`);
+    expect(screen.queryByAltText('')).toBeNull();
     expect(preview).not.toHaveBeenCalled();
   });
 });

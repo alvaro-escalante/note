@@ -36,7 +36,7 @@ export type AttachmentDatabase = Dexie & {
   attachments: Table<AttachmentItem, string>;
 };
 
-export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+export const MAX_CACHED_ATTACHMENT_BYTES = 2 * 1024 * 1024;
 const CACHE_BYTES = 20 * 1024 * 1024;
 const CACHE_COUNT = 32;
 
@@ -62,86 +62,73 @@ export async function reconcileImageCache(db: AttachmentDatabase) {
       db.attachmentImages.get(id),
       db.attachments.get(id),
     ]);
-    if (!row || metadata?.noteId !== row.noteId || metadata.deletedAt) {
+    if (
+      !row ||
+      row.blob ||
+      metadata?.noteId !== row.noteId ||
+      metadata.deletedAt
+    ) {
       await cache.delete(request);
     }
   }
 }
 
-export async function readCachedImage(
+export async function readCachedAttachment(
   db: AttachmentDatabase,
   item: AttachmentItem,
 ) {
-  const cache = await imageCache(db);
-  if (!cache) return;
-  const usable = async () => {
-    const metadata = await db.attachments.get(item.id);
-    return (
-      metadata?.noteId === item.noteId &&
-      !metadata.deletedAt &&
-      (await db.attachmentImages.get(item.id))?.noteId === item.noteId
-    );
-  };
-  if (!(await usable())) return;
-  const result = await cache.match(imageKey(item.id));
-  if (!result) return;
-  const blob = await result.blob();
-  if (!(await usable())) return;
-  await db.attachmentImages
-    .update(item.id, { accessedAt: Date.now() })
-    .catch(() => undefined);
+  const lookup = () =>
+    db.transaction('rw', [db.attachments, db.attachmentImages], async () => {
+      const metadata = await db.attachments.get(item.id);
+      if (metadata?.noteId !== item.noteId || metadata.deletedAt) return;
+      const row = await db.attachmentImages.get(item.id);
+      if (row?.noteId !== item.noteId) return;
+      await db.attachmentImages.update(item.id, { accessedAt: Date.now() });
+      return row;
+    });
+  const row = await lookup();
+  if (!row) return;
+  if (row.blob) return row.blob;
+  const result = await (await imageCache(db))?.match(imageKey(item.id));
+  const blob = await result?.blob();
+  if (!blob || !(await lookup())) return;
   return blob;
 }
 
-export async function cacheImage(
+export async function cacheAttachment(
   db: AttachmentDatabase,
   item: AttachmentItem,
   blob: Blob,
 ) {
-  if (
-    blob.size > MAX_IMAGE_BYTES ||
-    !isPreviewable({ ...item, mime: blob.type })
-  )
-    return;
-  const cache = await imageCache(db);
-  if (!cache) return;
-  const reserved = await db.transaction(
+  if (blob.size > MAX_CACHED_ATTACHMENT_BYTES) return;
+  // Cache Storage cannot write responses keyed by Electron's app:// URLs.
+  await db.transaction(
     'rw',
     [db.attachments, db.attachmentImages],
     async () => {
-      // The metadata may have been purged while the image was downloading.
+      // Metadata may have been purged while the attachment was downloading.
       const confirmed = await db.attachments.get(item.id);
-      if (confirmed?.noteId !== item.noteId || confirmed.deletedAt)
-        return false;
+      if (confirmed?.noteId !== item.noteId || confirmed.deletedAt) return;
       await db.attachmentImages.put({
         id: item.id,
         noteId: item.noteId,
         size: blob.size,
+        blob,
         accessedAt: Date.now(),
       });
       const newest = await db.attachmentImages
         .orderBy('accessedAt')
         .reverse()
         .toArray();
-      let bytes = 0;
+      let retainedBytes = 0;
       await db.attachmentImages.bulkDelete(
         newest
           .filter((row, index) => {
-            bytes += row.size ?? row.blob?.size ?? 0;
-            return index >= CACHE_COUNT || bytes > CACHE_BYTES;
+            retainedBytes += row.size ?? row.blob?.size ?? 0;
+            return index >= CACHE_COUNT || retainedBytes > CACHE_BYTES;
           })
           .map((row) => row.id),
       );
-      return true;
     },
   );
-  if (reserved) {
-    await cache.put(
-      imageKey(item.id),
-      new Response(blob, {
-        headers: { 'Content-Type': blob.type },
-      }),
-    );
-    await reconcileImageCache(db);
-  }
 }

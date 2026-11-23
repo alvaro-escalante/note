@@ -57,7 +57,9 @@ The v3 migration adds a compact projection of pending operations without changin
 
 New local notes appear in the list and open in the editor before the IndexedDB commit. A regression test delays creation and verifies that edits made and flushed during that interval are persisted after creation without replacing the editor DOM.
 
-**Still open:** an independent Chrome production web run; measured create/focus, large paste, scroll and cold-start milestones; budget gates. Large paste parsing and ProseMirror serialization still run on the renderer. Local search still scans text, and list projections still replay compact pending operations. Saved attachments outside the image cache still depend on the server.
+Small attachments are cached on preview or download in the profile's IndexedDB, including on Electron's `app://` origin. The cache admits up to 2 MiB per file, retains at most 20 MiB or 32 entries, and evicts least-recently accessed entries first. Large attachments show a download link instead of fetching a preview automatically. Uncached downloads still require the server.
+
+**Still open:** an independent Chrome production web run; measured create/focus, large paste, scroll and cold-start milestones; budget gates. Large paste parsing and ProseMirror serialization still run on the renderer. Local search still scans text, and list projections still replay compact pending operations.
 
 ## Apple Silicon build
 
