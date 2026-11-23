@@ -46,7 +46,10 @@ export function DesktopUpdateBanner({ drafts }: { drafts?: Drafts }) {
       }
       await restart();
     } catch (error) {
-      console.warn('Could not restart notex for the update.', error);
+      console.warn(
+        `Could not restart ${branding.APP_NAME} for the update.`,
+        error,
+      );
       setError('Could not restart to update. Try again.');
     } finally {
       setSaving(false);
@@ -57,10 +60,10 @@ export function DesktopUpdateBanner({ drafts }: { drafts?: Drafts }) {
     <aside className="desktop-update" aria-label="App update">
       <span role="status">
         {update.status === 'failed'
-          ? 'Could not install the update. Quit and reopen notex to try again.'
+          ? `Could not install the update. Quit and reopen ${branding.APP_NAME} to try again.`
           : update.status === 'restarting'
             ? 'Installing the update and restarting…'
-            : `notex ${update.version} is ready to install.`}
+            : `${branding.APP_NAME} ${update.version} is ready to install.`}
       </span>
       {update.status === 'ready' && (
         <button type="button" disabled={saving} onClick={() => void apply()}>
@@ -71,3 +74,4 @@ export function DesktopUpdateBanner({ drafts }: { drafts?: Drafts }) {
     </aside>
   );
 }
+import branding from '../../desktop/src/branding.json' with { type: 'json' };

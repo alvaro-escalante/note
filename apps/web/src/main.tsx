@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
+import branding from '../../desktop/src/branding.json' with { type: 'json' };
 import { App, WorkspaceSkeleton } from './app.js';
 import { RepositoryProvider } from './data/context.js';
 import { LocalRepository } from './data/localRepository.js';
@@ -68,7 +69,9 @@ void mount().catch((error: unknown) =>
   root.render(
     <main className="login">
       <p role="alert">
-        {error instanceof Error ? error.message : 'Could not open notex.'}
+        {error instanceof Error
+          ? error.message
+          : `Could not open ${branding.APP_NAME}.`}
       </p>
       <button onClick={() => window.location.reload()}>Retry</button>
     </main>,

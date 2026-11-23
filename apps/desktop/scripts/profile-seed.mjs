@@ -1,5 +1,5 @@
 // Passed as a function to CDP, in a disposable browser profile only.
-export async function seedProfile(database) {
+export async function seedProfile(database, count = 1000) {
   const db = await new Promise((resolve, reject) => {
     const request = globalThis.indexedDB.open(database);
     request.onsuccess = () => resolve(request.result);
@@ -19,7 +19,7 @@ export async function seedProfile(database) {
     tx.onabort = () => reject(tx.error);
   });
   const ids = [];
-  for (let i = 0; i < 1000; i++) {
+  for (let i = 0; i < count; i++) {
     const id = globalThis.crypto.randomUUID();
     ids.push(id);
     const title =

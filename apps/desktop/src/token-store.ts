@@ -1,4 +1,5 @@
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import branding from './branding.json' with { type: 'json' };
 import type { Profile } from './contract.js';
 
 export interface Credential {
@@ -50,7 +51,7 @@ export class TokenStore {
 
   requireEncryption() {
     if (!this.encryption.isEncryptionAvailable())
-      throw new Error('Unlock the macOS Keychain to use notex.');
+      throw new Error(`Unlock the macOS Keychain to use ${branding.APP_NAME}.`);
   }
 
   load(): Credential | undefined {
@@ -65,7 +66,12 @@ export class TokenStore {
       }
       throw error;
     }
-    this.requireEncryption();
+    if (!this.encryption.isEncryptionAvailable()) {
+      console.warn(
+        'Desktop credential unavailable while the Keychain is locked.',
+      );
+      return undefined;
+    }
     try {
       const value = JSON.parse(this.encryption.decryptString(bytes));
       if (
@@ -76,11 +82,16 @@ export class TokenStore {
       )
         return (this.cached = value);
     } catch {
-      throw new Error(
-        'Could not decrypt the desktop credential. Check the macOS Keychain.',
+      console.warn(
+        'Could not decrypt the desktop credential. Sign in again to resume sync.',
       );
+      return undefined;
     }
-    throw new Error('The saved desktop credential is invalid.');
+    console.warn(
+      'The saved desktop credential is invalid. Sign in again to resume sync.',
+    );
+    this.cached = null;
+    return undefined;
   }
 
   save(value: Credential) {

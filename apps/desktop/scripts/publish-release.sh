@@ -11,7 +11,8 @@ set -euo pipefail
 export AWS_DEFAULT_REGION="$AWS_REGION" AWS_PAGER=
 
 dir=${1:?Pass the release output directory}
-base="notex-$NOTEX_RELEASE_VERSION-x64-$NOTEX_RELEASE_ARTIFACT_SUFFIX"
+app_name=$(node -p "require('./apps/desktop/src/branding.json').APP_NAME")
+base="$app_name-$NOTEX_RELEASE_VERSION-x64-$NOTEX_RELEASE_ARTIFACT_SUFFIX"
 manifest="$dir/latest-mac.yml"
 zip="$base.zip"
 dmg="$base.dmg"

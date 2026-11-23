@@ -21,6 +21,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import branding from './branding.json' with { type: 'json' };
+import { backupProfile } from './profile-backup.js';
 import { DesktopAuth } from './auth.js';
 import {
   desktopQuitGraceMs,
@@ -45,17 +47,19 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 const devOrigin = !app.isPackaged ? process.env.NOTEX_VITE_ORIGIN : undefined;
-if (!app.isPackaged && !app.commandLine.hasSwitch('user-data-dir')) {
-  const devData = join(app.getPath('appData'), 'notex-dev');
-  mkdirSync(devData, { recursive: true, mode: 0o700 });
-  app.setPath('userData', devData);
-}
-app.setName('notex');
-const data = app.getPath('userData');
+const { APP_NAME } = branding;
+const data = app.commandLine.hasSwitch('user-data-dir')
+  ? app.getPath('userData')
+  : join(app.getPath('appData'), app.isPackaged ? 'notex' : 'notex-dev');
+mkdirSync(data, { recursive: true, mode: 0o700 });
+app.setPath('userData', data);
+app.setPath('sessionData', data);
+app.setName(APP_NAME);
 const preferencesPath = join(data, 'preferences.json');
 const windowPath = join(data, 'window.json');
 
 async function start() {
+  if (app.isPackaged) await backupProfile(data, APP_NAME, app.getVersion());
   const preferences = { current: loadPreferences(preferencesPath) };
   let credential: { origin: string; store: TokenStore } | undefined;
   const tokenStore = () => {
@@ -96,7 +100,7 @@ async function start() {
     }),
   );
   app.setAboutPanelOptions({
-    applicationName: 'notex',
+    applicationName: APP_NAME,
     applicationVersion: app.getVersion(),
     iconPath,
   });
@@ -131,11 +135,11 @@ async function start() {
   });
   const updateTray = () => {
     app.dock?.setBadge(sync === 'error' || sync === 'auth' ? '!' : '');
-    tray?.setToolTip(`notex: ${syncLabels[sync]}`);
+    tray?.setToolTip(`${APP_NAME}: ${syncLabels[sync]}`);
     tray?.setContextMenu(
       Menu.buildFromTemplate([
         { label: 'New note', click: () => command('new-note') },
-        { label: 'Open notex', click: () => show() },
+        { label: `Open ${APP_NAME}`, click: () => show() },
         { label: `Sync status: ${syncLabels[sync]}`, enabled: false },
         { type: 'separator' },
         { role: 'quit' },
@@ -195,7 +199,7 @@ async function start() {
       };
     } catch (error) {
       if (!isMissing(error))
-        console.warn('Could not restore the notex window.');
+        console.warn(`Could not restore the ${APP_NAME} window.`);
       return {};
     }
   };
@@ -209,7 +213,7 @@ async function start() {
       minHeight: 360,
       show: false,
       backgroundColor: nativeTheme.shouldUseDarkColors ? '#202124' : '#f5f2ea',
-      title: 'notex',
+      title: APP_NAME,
       ...(process.platform === 'darwin'
         ? {
             titleBarStyle: 'hiddenInset' as const,
@@ -240,7 +244,7 @@ async function start() {
           }),
         );
       } catch {
-        console.warn('Could not save the notex window position.');
+        console.warn(`Could not save the ${APP_NAME} window position.`);
       }
     };
     const scheduleSave = () => {
@@ -286,7 +290,7 @@ async function start() {
         void shell
           .openExternal(target.href)
           .catch(() =>
-            dialog.showErrorBox('notex', 'Could not open the link.'),
+            dialog.showErrorBox(APP_NAME, 'Could not open the link.'),
           );
     };
     const allowed = (url: string) => {
@@ -324,7 +328,7 @@ async function start() {
       }
     });
     void current.loadURL(`${appOrigin}/`).catch(() => {
-      dialog.showErrorBox('notex', 'Could not load the notex app.');
+      dialog.showErrorBox(APP_NAME, `Could not load ${APP_NAME}.`);
     });
     return current;
   };
@@ -368,7 +372,7 @@ async function start() {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       {
-        label: 'notex',
+        label: APP_NAME,
         submenu: [
           { role: 'about' },
           {
@@ -435,15 +439,14 @@ async function start() {
       {
         role: 'help',
         submenu: [
-          { label: `notex ${app.getVersion()}`, enabled: false },
+          { label: `${APP_NAME} ${app.getVersion()}`, enabled: false },
           ...(!updatesEnabled
             ? [
                 {
                   label: 'Manual Updates',
                   click: () =>
                     void dialog.showMessageBox({
-                      message:
-                        'Install a newer notex DMG over /Applications/notex.app. Your local notes and settings are kept.',
+                      message: `Install a newer ${APP_NAME} DMG over /Applications/${APP_NAME}.app. Your local notes and settings are kept.`,
                     }),
                 },
               ]
@@ -564,7 +567,7 @@ async function start() {
     );
     autoUpdater.on('error', (error) => {
       console.warn(
-        'Could not check for or prepare a notex update.',
+        `Could not check for or prepare a ${APP_NAME} update.`,
         error.message,
       );
       updates.failed();
@@ -594,8 +597,8 @@ else
     .then(start)
     .catch(() => {
       dialog.showErrorBox(
-        'notex',
-        'Could not start notex. Check the desktop preferences and app files.',
+        APP_NAME,
+        `Could not start ${APP_NAME}. Check the desktop preferences and app files.`,
       );
       app.quit();
     });

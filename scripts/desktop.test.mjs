@@ -1,11 +1,59 @@
 import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import process from 'node:process';
 import { test } from 'node:test';
 import { nextVersion, versionParts } from './desktop-common.mjs';
+import { candidates, copyApp } from './desktop-install.mjs';
 import {
   preflight,
   releaseOptions,
   releasePackages,
 } from './desktop-release.mjs';
+
+test(
+  'replaces a lowercase Mac bundle, restoring it on interruption',
+  {
+    skip: process.platform !== 'darwin',
+  },
+  async (t) => {
+    const root = await mkdtemp(
+      join(
+        process.env.NOTEX_INSTALL_TEST_TMPDIR ?? tmpdir(),
+        'notex-install-test-',
+      ),
+    );
+    t.after(() => rm(root, { recursive: true }));
+    const destination = join(root, 'Applications');
+    const incoming = join(root, 'incoming', 'Notex.app');
+    const original = join(destination, 'notex.app');
+    const plist =
+      '<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>net.alvaro-naves.notex</string></dict></plist>';
+    for (const app of [incoming, original]) {
+      await mkdir(join(app, 'Contents'), { recursive: true });
+      await writeFile(join(app, 'Contents', 'Info.plist'), plist);
+    }
+    await writeFile(join(original, 'old-marker'), '');
+    await writeFile(join(incoming, 'new-marker'), '');
+    const replacing = await candidates(destination);
+    let check = 0;
+    await assert.rejects(
+      copyApp(incoming, destination, replacing, () => {
+        if (++check === 2) throw new Error('test interruption');
+      }),
+      /test interruption/,
+    );
+    assert.deepEqual(await readdir(destination), ['notex.app']);
+    assert.ok((await readdir(original)).includes('old-marker'));
+    await copyApp(incoming, destination, replacing, () => {});
+    assert.deepEqual(await readdir(destination), ['Notex.app']);
+    assert.deepEqual((await readdir(join(destination, 'Notex.app'))).sort(), [
+      'Contents',
+      'new-marker',
+    ]);
+  },
+);
 
 test('computes desktop bumps and accepts non-decreasing explicit versions', () => {
   assert.equal(nextVersion('1.2.9'), '1.2.10');
@@ -48,8 +96,8 @@ test('release opts in to pushing and rejects ambiguous options', () => {
 test('release builds and expects both Mac architectures', () => {
   assert.deepEqual(releasePackages('1.2.3'), {
     dmgs: [
-      'apps/desktop/dist/release/notex-1.2.3-x64.dmg',
-      'apps/desktop/dist/release/notex-1.2.3-arm64.dmg',
+      'apps/desktop/dist/release/Notex-1.2.3-x64.dmg',
+      'apps/desktop/dist/release/Notex-1.2.3-arm64.dmg',
     ],
     buildArgs: ['dist:desktop', '--x64', '--arm64', '--publish', 'never'],
   });

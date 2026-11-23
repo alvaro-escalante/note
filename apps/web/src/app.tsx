@@ -1,4 +1,5 @@
 import { id as uuid, type NoteBody } from '@notex/shared';
+import branding from '../../desktop/src/branding.json' with { type: 'json' };
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Copy,
@@ -172,7 +173,7 @@ function LoginForm({
       >
         <h1 className="app-brand">
           <img src="/icon-192.png" alt="" width={56} height={56} />
-          Notes
+          {branding.APP_NAME}
         </h1>
         <label>
           Email{' '}

@@ -19,14 +19,14 @@
   },
   "build": {
     "appId": "net.alvaro-naves.notex",
-    "productName": "notex",
-    "artifactName": "notex-${version}-${arch}.${ext}",
+    "artifactName": "${productName}-${version}-${arch}.${ext}",
     "directories": {
       "output": "dist/release"
     },
     "files": [
       "dist/*.js",
       "dist/*.cjs",
+      "dist/branding.json",
       "!dist/*.test.js"
     ],
     "extraResources": [

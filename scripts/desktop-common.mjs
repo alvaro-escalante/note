@@ -3,11 +3,13 @@ import console from 'node:console';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import process from 'node:process';
+import branding from '../apps/desktop/src/branding.json' with { type: 'json' };
 
+export const { APP_NAME } = branding;
 export const root = resolve(import.meta.dirname, '..');
 export const manifest = 'apps/desktop/package.json';
 export const releaseDir = 'apps/desktop/dist/release';
-export const dmgName = (version, arch) => `notex-${version}-${arch}.dmg`;
+export const dmgName = (version, arch) => `${APP_NAME}-${version}-${arch}.dmg`;
 
 export function versionParts(version) {
   const parts =

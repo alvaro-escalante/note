@@ -1,25 +1,42 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import console from 'node:console';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import {
+  cp,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
 import { setTimeout as delay } from 'node:timers/promises';
+import { URL } from 'node:url';
 import { seedProfile } from './profile-seed.mjs';
+import { upgradeFixture } from './upgrade-fixture.mjs';
+import branding from '../src/branding.json' with { type: 'json' };
 
+const { APP_NAME } = branding;
 const dev = process.argv[2] === '--dev';
 const profiling = process.argv.includes('--profile');
 const unavailable = process.argv.find((arg) =>
-  ['--blocked', '--hanging'].includes(arg),
+  ['--blocked', '--hanging', '--offline'].includes(arg),
 );
+const upgrade = process.argv
+  .find((arg) => arg.startsWith('--upgrade-from='))
+  ?.slice(15);
 const binary = dev
   ? 'pnpm'
   : (process.argv[2] ??
-    'apps/desktop/dist/release/mac/notex.app/Contents/MacOS/notex');
-const profile = await mkdtemp(join(tmpdir(), 'notex-smoke-'));
+    `apps/desktop/dist/release/mac/${APP_NAME}.app/Contents/MacOS/${APP_NAME}`);
+const root = await mkdtemp(join(tmpdir(), 'notex-smoke-'));
+let profile = join(root, 'baseline');
+let executable = upgrade || binary;
 const account = '29151ac3-fcf2-4e84-a98f-78afe758308a';
 const tokenId = '8d0b507e-2b18-49b0-b8f8-02980973f470';
 const attachment = '99ea16f5-0570-416f-99de-ce1195badf97';
@@ -27,14 +44,24 @@ const fixtureToken = 'A'.repeat(43);
 let pushed = false;
 let revoked = false;
 let offline = false;
+let upgraded = false;
+let unavailableRequests = 0;
+const pullCursors = [];
+const appliedOps = [];
+const uploadBodies = [];
+let uploadCreates = 0;
 const connections = new Set();
+const stalled = new Set();
 const server = createServer(async (req, res) => {
   const json = (body, status = 200) =>
     res
       .writeHead(status, { 'Content-Type': 'application/json' })
       .end(JSON.stringify(body));
+  if (offline && upgraded) unavailableRequests++;
   if (offline && unavailable === '--hanging') {
     req.resume();
+    stalled.add(res);
+    res.once('close', () => stalled.delete(res));
     return;
   }
   if (offline && unavailable === '--blocked') return req.socket.destroy();
@@ -45,19 +72,27 @@ const server = createServer(async (req, res) => {
   }
   if (req.headers.authorization !== `Bearer ${fixtureToken}` || revoked)
     return res.writeHead(401).end();
-  if (req.url === '/me')
+  if (req.url === '/me') {
+    if (upgraded && unavailable) offline = true;
     return json({ id: account, email: 'smoke@example.test' });
+  }
   if (
     req.url?.startsWith('/sync/pull?') &&
     req.headers['x-notex-account'] === account
-  )
-    return json({ changes: [], nextCursor: '0', hasMore: false });
+  ) {
+    const since = new URL(req.url, 'http://localhost').searchParams.get(
+      'since',
+    );
+    if (upgraded) pullCursors.push(since);
+    return json({ changes: [], nextCursor: since ?? '0', hasMore: false });
+  }
   if (req.url === '/sync/push' && req.headers['x-notex-account'] === account) {
     let body = '';
     for await (const chunk of req) body += chunk;
     const { operations } = JSON.parse(body);
     return json({
       results: operations.map(({ opId, id, kind, action, input }) => {
+        if (upgraded) appliedOps.push(opId);
         if (kind !== 'note' || action !== 'create')
           return { opId, status: 'applied' };
         pushed = true;
@@ -77,7 +112,7 @@ const server = createServer(async (req, res) => {
               createdAt: editedAt,
               deletedAt: null,
               version: 1,
-              serverSeq: '1',
+              serverSeq: upgraded ? '43' : '1',
               title: '',
               preview: '',
               bodyText: '',
@@ -89,16 +124,20 @@ const server = createServer(async (req, res) => {
       }),
     });
   }
-  if (req.url === '/uploads' && req.headers['tus-resumable'] === '1.0.0')
+  if (req.url === '/uploads' && req.headers['tus-resumable'] === '1.0.0') {
+    uploadCreates++;
     return res
       .writeHead(201, {
         Location: `http://127.0.0.1:${server.address().port}/uploads/${attachment}`,
       })
       .end();
+  }
   if (req.url === `/uploads/${attachment}` && req.method === 'PATCH') {
-    let bytes = 0;
-    for await (const chunk of req) bytes += chunk.length;
-    return res.writeHead(204, { 'Upload-Offset': String(bytes) }).end();
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const bytes = globalThis.Buffer.concat(chunks);
+    uploadBodies.push(bytes.toString());
+    return res.writeHead(204, { 'Upload-Offset': String(bytes.length) }).end();
   }
   if (req.url === `/attachments/${attachment}`)
     return res
@@ -119,10 +158,11 @@ await once(server, 'listening');
 const api = `http://127.0.0.1:${server.address().port}`;
 const launch = () =>
   spawn(
-    binary,
+    executable,
     [
       ...(dev ? ['dev:desktop'] : []),
       `--user-data-dir=${profile}`,
+      '--use-mock-keychain',
       '--remote-debugging-address=127.0.0.1',
       '--remote-debugging-port=0',
       '--headless',
@@ -136,7 +176,7 @@ let browserEndpoint;
 async function until(description, probe) {
   const end = Date.now() + 25_000;
   while (Date.now() < end) {
-    if (child.exitCode !== null) throw new Error('notex exited early.');
+    if (child.exitCode !== null) throw new Error(`${APP_NAME} exited early.`);
     const result = await probe();
     if (result) return result;
     await delay(100);
@@ -165,7 +205,7 @@ async function attach() {
   socket = new globalThis.WebSocket(page.webSocketDebuggerUrl);
   await Promise.race([once(socket, 'open'), exited]);
 }
-async function restart() {
+async function quit() {
   socket.close();
   const browser = new globalThis.WebSocket(browserEndpoint);
   await once(browser, 'open');
@@ -181,6 +221,9 @@ async function restart() {
     browser.close();
   }
   await rm(join(profile, 'DevToolsActivePort'), { force: true });
+}
+async function restart() {
+  await quit();
   child = launch();
   exited = once(child, 'exit');
   await attach();
@@ -209,7 +252,7 @@ try {
     const { result, error } = await Promise.race([
       reply,
       exited.then(() => {
-        throw new Error('notex exited during evaluation.');
+        throw new Error(`${APP_NAME} exited during evaluation.`);
       }),
     ]);
     if (error || result.exceptionDetails)
@@ -268,19 +311,123 @@ try {
   await until('sign-in with local fixture', () =>
     evaluate('!!document.querySelector("input[name=email]")'),
   );
-  await evaluate(`(() => {
+  const signIn = () =>
+    evaluate(`(() => {
     const email = document.querySelector('input[name=email]');
     const password = document.querySelector('input[name=password]');
     email.value = 'smoke@example.test';
     password.value = 'fixture-password';
     email.form.requestSubmit();
   })()`);
-  await until('signed-in workspace', () =>
-    evaluate(
-      '!!document.querySelector(\'.workspace [aria-label="New note"]\')',
-    ),
-  );
-  if (profiling) {
+  const workspace = () =>
+    until('signed-in workspace', () =>
+      evaluate(
+        '!!document.querySelector(\'.workspace [aria-label="New note"]\')',
+      ),
+    );
+  await signIn();
+  await workspace();
+
+  if (upgrade) {
+    const database = `notex-desktop:${api}:account:${account}`;
+    await until('account database', () =>
+      evaluate(
+        `indexedDB.databases().then(dbs => dbs.some(db => db.name === ${JSON.stringify(database)}))`,
+      ),
+    );
+    offline = true;
+    const ids = await evaluate(
+      `(${seedProfile})(${JSON.stringify(database)}, 3)`,
+    );
+    const fixture = {
+      noteId: ids[1],
+      queuedId: randomUUID(),
+      opId: randomUUID(),
+      attachment,
+      payload: 'upgrade attachment',
+    };
+    const snapshot = (seed = false) =>
+      evaluate(
+        `(${upgradeFixture})(${JSON.stringify(database)}, ${JSON.stringify(fixture)}, ${seed})`,
+      );
+    await snapshot(true);
+    const before = await snapshot();
+    assert.deepEqual(before.notes, [...ids].sort());
+    assert.equal(before.cursor, '42');
+    assert.equal(before.outbox[0].opId, fixture.opId);
+    assert.equal(before.blob, fixture.payload);
+    assert.match(before.draft, /Recovered upgrade draft/);
+    await quit();
+    const credential = (await readdir(profile)).find((name) =>
+      /^credential-.*\.bin$/.test(name),
+    );
+    assert.ok(credential, 'baseline did not persist a fixture credential');
+    const baseline = profile;
+    profile = join(root, 'upgrade-copy');
+    await cp(baseline, profile, { recursive: true });
+    if (unavailable === '--offline') await rm(join(profile, credential));
+    else
+      await writeFile(
+        join(profile, credential),
+        'unreadable fixture ciphertext',
+      );
+    executable = binary;
+    upgraded = true;
+    offline = !!unavailable;
+    child = launch();
+    exited = once(child, 'exit');
+    await attach();
+    await until('upgrade sign-in screen', () =>
+      evaluate(
+        'document.title === "Notex" && !!document.querySelector("input[name=email]")',
+      ),
+    );
+    assert.deepEqual(await snapshot(), before);
+    const backups = await readdir(`${profile}-backups`);
+    assert.equal(backups.length, 1);
+    assert.deepEqual(
+      (await readdir(join(`${profile}-backups`, backups[0]))).sort(),
+      ['IndexedDB', 'Local Storage'],
+    );
+    offline = false;
+    await signIn();
+    await workspace();
+    if (unavailable) {
+      await until(
+        'authenticated request during an API outage',
+        () => unavailableRequests > 0,
+      );
+      if (unavailable === '--hanging') {
+        await delay(500);
+        assert.ok(stalled.size, 'fixture did not hold a request open');
+        for (const response of stalled) response.writeHead(503).end();
+      }
+      offline = false;
+      await evaluate('window.dispatchEvent(new Event("online"))');
+    }
+    await until('incremental sync and pending upload', async () => {
+      const contents = await snapshot();
+      return (
+        contents.cursor === '42' &&
+        !contents.outbox.length &&
+        contents.uploadState === 'uploaded'
+      );
+    });
+    assert.equal(pullCursors[0], '42');
+    await restart();
+    await workspace();
+    const after = await snapshot();
+    assert.deepEqual(after.notes, [...ids, fixture.queuedId].sort());
+    assert.equal(after.cursor, '42');
+    assert.equal(after.blob, undefined);
+    assert.equal(appliedOps.filter((id) => id === fixture.opId).length, 1);
+    assert.equal(uploadCreates, 1);
+    assert.deepEqual(uploadBodies, [fixture.payload]);
+    assert.deepEqual(await readdir(`${profile}-backups`), backups);
+    console.log(
+      `Upgrade preserved local data and resumed sync once (${unavailable ?? 'connected'}).`,
+    );
+  } else if (profiling) {
     const database = `notex-desktop:${api}:account:${account}`;
     await until('local notes database', () =>
       evaluate(
@@ -634,5 +781,5 @@ try {
   if (child.exitCode === null) await exited;
   for (const connection of connections) connection.destroy();
   server.close();
-  await rm(profile, { recursive: true, force: true });
+  await rm(root, { recursive: true, force: true });
 }

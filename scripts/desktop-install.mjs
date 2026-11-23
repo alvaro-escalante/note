@@ -14,13 +14,19 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { createInterface } from 'node:readline/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
-import { desktopMain, releaseDir, root } from './desktop-common.mjs';
+import { APP_NAME, desktopMain, releaseDir, root } from './desktop-common.mjs';
 
 const exec = promisify(execFile);
 const applications = '/Applications';
-const installed = join(applications, 'notex.app');
+const bundleName = `${APP_NAME}.app`;
+const installed = join(applications, bundleName);
 const bundleId = 'net.alvaro-naves.notex';
+export const candidates = async (directory) =>
+  (await readdir(directory))
+    .filter((name) => name.toLowerCase() === bundleName.toLowerCase())
+    .sort();
 
 async function exists(path) {
   try {
@@ -35,7 +41,12 @@ async function exists(path) {
 async function newestDmg(dir) {
   let latest;
   for (const entry of await readdir(dir, { withFileTypes: true })) {
-    if (!entry.isFile() || !/^notex-.*\.dmg$/.test(entry.name)) continue;
+    if (
+      !entry.isFile() ||
+      !entry.name.startsWith(`${APP_NAME}-`) ||
+      !entry.name.endsWith(`-${process.arch}.dmg`)
+    )
+      continue;
     const path = join(dir, entry.name);
     const { mtimeMs } = await stat(path);
     if (
@@ -47,7 +58,7 @@ async function newestDmg(dir) {
   }
   if (!latest)
     throw new Error(
-      `No notex DMG in ${releaseDir}. Run pnpm dist:desktop first.`,
+      `No ${APP_NAME} ${process.arch} DMG in ${releaseDir}. Build it first.`,
     );
   return latest.path;
 }
@@ -87,34 +98,49 @@ async function quitNotex(checkInterrupted) {
     if (!(await running())) return;
     await sleep(200);
   }
-  throw new Error('notex is still running. Quit it before installing.');
+  throw new Error(`${APP_NAME} is still running. Quit it before installing.`);
 }
 
-async function copyApp(source, replacing, checkInterrupted) {
-  const staging = await mkdtemp(join(applications, '.notex-install-'));
-  const stagedApp = join(staging, 'notex.app');
-  const backup = join(staging, 'previous.app');
+export async function copyApp(source, directory, replacing, checkInterrupted) {
+  const staging = await mkdtemp(join(directory, '.notex-install-'));
+  const stagedApp = join(staging, 'incoming.app');
+  const backups = [];
   let preserveBackup = false;
   try {
     await exec('/usr/bin/ditto', [source, stagedApp]);
     checkInterrupted();
-    if (await exists(installed)) {
-      if (!replacing)
-        throw new Error(
-          `${installed} appeared during installation; nothing was replaced.`,
-        );
-      await rename(installed, backup);
+    const current = await candidates(directory);
+    if (current.join('\0') !== replacing.join('\0'))
+      throw new Error(
+        `The installed ${APP_NAME} bundles changed during installation.`,
+      );
+    for (const name of current) {
+      const path = join(directory, name);
+      const { stdout } = await exec('/usr/libexec/PlistBuddy', [
+        '-c',
+        'Print :CFBundleIdentifier',
+        join(path, 'Contents', 'Info.plist'),
+      ]);
+      if (!(await lstat(path)).isDirectory() || stdout.trim() !== bundleId)
+        throw new Error(`Refusing to replace an unexpected bundle at ${path}.`);
     }
     try {
-      await rename(stagedApp, installed);
+      for (const name of current) {
+        const path = join(directory, name);
+        const backup = join(staging, `previous-${backups.length}.app`);
+        await rename(path, backup);
+        backups.push({ path, backup });
+      }
+      checkInterrupted();
+      await rename(stagedApp, join(directory, bundleName));
     } catch (error) {
-      if (await exists(backup)) {
+      for (const { path, backup } of backups.reverse()) {
         try {
-          await rename(backup, installed);
+          await rename(backup, path);
         } catch (restoreError) {
           preserveBackup = true;
           throw new Error(
-            `Installation failed and could not restore the old app. It is at ${backup}: ${restoreError.message}`,
+            `Installation failed and could not restore all old apps. Remaining bundles are in ${staging}: ${restoreError.message}`,
             { cause: error },
           );
         }
@@ -126,72 +152,75 @@ async function copyApp(source, replacing, checkInterrupted) {
   }
 }
 
-await desktopMain(async (args) => {
-  if (args.length) throw new Error('Usage: pnpm desktop:install');
-  const dir = join(root, releaseDir);
-  if (!(await exists(dir)))
-    throw new Error(
-      `No notex DMG in ${releaseDir}. Run pnpm dist:desktop first.`,
-    );
-  const dmg = await newestDmg(dir);
-  const replacing = await exists(installed);
-  if (replacing && !(await confirmReplacement())) {
-    console.log('Installation cancelled.');
-    return;
-  }
-  console.log(`Installing from ${dmg}`);
-  const mount = await mkdtemp(join(tmpdir(), 'notex-dmg-'));
-  let mounted = false;
-  let interrupted = false;
-  const interrupt = () => {
-    interrupted = true;
-  };
-  const checkInterrupted = () => {
-    if (interrupted) throw new Error('Installation interrupted.');
-  };
-  process.on('SIGINT', interrupt);
-  process.on('SIGTERM', interrupt);
-  try {
-    const device = (await stat(mount)).dev;
-    await quitNotex(checkInterrupted);
-    checkInterrupted();
-    try {
-      await exec('/usr/bin/hdiutil', [
-        'attach',
-        '-readonly',
-        '-nobrowse',
-        '-mountpoint',
-        mount,
-        dmg,
-      ]);
-      mounted = true;
-      checkInterrupted();
-      const source = join(mount, 'notex.app');
-      const { stdout } = await exec('/usr/libexec/PlistBuddy', [
-        '-c',
-        'Print :CFBundleIdentifier',
-        join(source, 'Contents', 'Info.plist'),
-      ]);
-      if (stdout.trim() !== bundleId)
-        throw new Error('The DMG does not contain the expected notex app.');
-      checkInterrupted();
-      await copyApp(source, replacing, checkInterrupted);
-    } finally {
-      // Attach may have mounted the volume before being interrupted.
-      if (mounted || (await stat(mount)).dev !== device)
-        await exec('/usr/bin/hdiutil', ['detach', mount]);
-    }
-  } finally {
-    process.off('SIGINT', interrupt);
-    process.off('SIGTERM', interrupt);
-    // Never recursively remove a mount point, even when detach fails.
-    await rmdir(mount).catch((error) => {
-      console.error(
-        `Could not remove mount directory ${mount}: ${error.message}`,
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url)
+  await desktopMain(async (args) => {
+    if (args.length) throw new Error('Usage: pnpm desktop:install');
+    const dir = join(root, releaseDir);
+    if (!(await exists(dir)))
+      throw new Error(
+        `No ${APP_NAME} DMG in ${releaseDir}. Run pnpm dist:desktop first.`,
       );
-    });
-  }
-  checkInterrupted();
-  await exec('/usr/bin/xattr', ['-dr', 'com.apple.quarantine', installed]);
-  await exec('/usr/bin/open', [installed]);
-});
+    const dmg = await newestDmg(dir);
+    const replacing = await candidates(applications);
+    if (replacing.length && !(await confirmReplacement())) {
+      console.log('Installation cancelled.');
+      return;
+    }
+    console.log(`Installing from ${dmg}`);
+    const mount = await mkdtemp(join(tmpdir(), 'notex-dmg-'));
+    let mounted = false;
+    let interrupted = false;
+    const interrupt = () => {
+      interrupted = true;
+    };
+    const checkInterrupted = () => {
+      if (interrupted) throw new Error('Installation interrupted.');
+    };
+    process.on('SIGINT', interrupt);
+    process.on('SIGTERM', interrupt);
+    try {
+      const device = (await stat(mount)).dev;
+      await quitNotex(checkInterrupted);
+      checkInterrupted();
+      try {
+        await exec('/usr/bin/hdiutil', [
+          'attach',
+          '-readonly',
+          '-nobrowse',
+          '-mountpoint',
+          mount,
+          dmg,
+        ]);
+        mounted = true;
+        checkInterrupted();
+        const source = join(mount, bundleName);
+        const { stdout } = await exec('/usr/libexec/PlistBuddy', [
+          '-c',
+          'Print :CFBundleIdentifier',
+          join(source, 'Contents', 'Info.plist'),
+        ]);
+        if (stdout.trim() !== bundleId)
+          throw new Error(
+            `The DMG does not contain the expected ${APP_NAME} app.`,
+          );
+        checkInterrupted();
+        await copyApp(source, applications, replacing, checkInterrupted);
+      } finally {
+        // Attach may have mounted the volume before being interrupted.
+        if (mounted || (await stat(mount)).dev !== device)
+          await exec('/usr/bin/hdiutil', ['detach', mount]);
+      }
+    } finally {
+      process.off('SIGINT', interrupt);
+      process.off('SIGTERM', interrupt);
+      // Never recursively remove a mount point, even when detach fails.
+      await rmdir(mount).catch((error) => {
+        console.error(
+          `Could not remove mount directory ${mount}: ${error.message}`,
+        );
+      });
+    }
+    checkInterrupted();
+    await exec('/usr/bin/xattr', ['-dr', 'com.apple.quarantine', installed]);
+    await exec('/usr/bin/open', [installed]);
+  });

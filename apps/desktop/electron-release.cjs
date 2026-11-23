@@ -1,6 +1,8 @@
 /* global require, module, process, URL */
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { build } = require('./package.json');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { APP_NAME } = require('./src/branding.json');
 
 const feed = process.env.NOTEX_UPDATE_URL;
 const url = feed && URL.parse(feed);
@@ -53,9 +55,10 @@ if (artifactSuffix !== undefined && !/^\d+-\d+$/.test(artifactSuffix)) {
 
 module.exports = {
   ...build,
+  productName: APP_NAME,
   ...(version && { extraMetadata: { version } }),
   ...(artifactSuffix && {
-    artifactName: `notex-\${version}-\${arch}-${artifactSuffix}.\${ext}`,
+    artifactName: `\${productName}-\${version}-\${arch}-${artifactSuffix}.\${ext}`,
   }),
   forceCodeSigning: true,
   publish: { provider: 'generic', url: url.href },

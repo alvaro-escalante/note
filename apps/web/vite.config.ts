@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
+import branding from '../desktop/src/branding.json' with { type: 'json' };
 
 const api =
   '^/(?:auth|health|me|sections|folders|notes|tags|smart-folders|search|settings|sync|uploads|attachments)(?:[/?]|$)';
@@ -25,8 +26,7 @@ const collectShellScripts: Plugin = {
     for (const chunk of Object.values(bundle)) {
       if (
         chunk.type === 'chunk' &&
-        (chunk.isEntry ||
-          chunk.moduleIds.some((id) => offlineModules.test(id)))
+        (chunk.isEntry || chunk.moduleIds.some((id) => offlineModules.test(id)))
       )
         visit(chunk.fileName);
     }
@@ -35,6 +35,11 @@ const collectShellScripts: Plugin = {
 
 export default defineConfig(({ mode }) => ({
   plugins: [
+    {
+      name: 'app-title',
+      transformIndexHtml: (html) =>
+        html.replace('%APP_NAME%', branding.APP_NAME),
+    },
     mode !== 'desktop' && react(),
     tailwind(),
     collectShellScripts,
@@ -43,8 +48,8 @@ export default defineConfig(({ mode }) => ({
         registerType: 'prompt',
         injectRegister: false,
         manifest: {
-          name: 'Notes',
-          short_name: 'Notes',
+          name: branding.APP_NAME,
+          short_name: branding.APP_NAME,
           description: 'Personal notes with rich code highlighting',
           start_url: '/',
           display: 'standalone',

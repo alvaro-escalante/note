@@ -5,7 +5,7 @@
 Intel Core i9-9880H, macOS 26.7.1, installed x64 Electron app, isolated headless profile. Reproduce with Node 22:
 
 ```sh
-node apps/desktop/scripts/smoke.mjs /Applications/Notex.app/Contents/MacOS/notex --profile
+node apps/desktop/scripts/smoke.mjs /Applications/Notex.app/Contents/MacOS/Notex --profile
 ```
 
 The fixture seeds 1,000 IndexedDB notes, including 20 rich large notes, using the editor's stored JSON representation. The harness sends real text input through Chrome DevTools Protocol and collects CPU samples and long-task observations. The typing timings span two animation frames and include refresh scheduling; they are not a direct physical paint measurement. Open timings include polling (up to roughly 100 ms) and, for the initial open, pending list loading.
@@ -88,6 +88,6 @@ Keep Tiptap initialization deferred until React commits the lazy editor. Creatin
 
 ## Apple Silicon build
 
-Run `pnpm dist:desktop:arm64` on macOS for a local ARM64 DMG in `apps/desktop/dist/release/`. This command does not sign, notarize, or publish. The existing signed-release command is unchanged.
+Run `pnpm dist:desktop:arm64` on macOS for a local ARM64 DMG in `apps/desktop/dist/release/`. This command signs the app ad hoc but does not notarize or publish it.
 
 The local `notex-0.4.4-arm64.dmg` built from `131163a` passed disk-image checksum verification, and its app executable was identified as ARM64. SHA-256: `42297301fa0e577ae93bb53929091f37b608face1a2f066c285c322508e684e5`. It was not run on Apple Silicon hardware.
