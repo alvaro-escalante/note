@@ -132,6 +132,8 @@ export function NoteEditor({
   const lastConflict = useRef<NoteBody | undefined>(undefined);
   const lastEdit = useRef(-Infinity);
   const editor = useEditor({
+    // Suspense can delay committing this component after its initial render.
+    immediatelyRender: false,
     shouldRerenderOnTransaction: false,
     enablePasteRules: false,
     extensions: [
@@ -215,12 +217,12 @@ export function NoteEditor({
     },
   });
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || editor.isDestroyed) return;
     editor.setEditable(editable, false);
     editor.view.dom.setAttribute('aria-readonly', String(!editable));
   }, [editor, editable]);
   useLayoutEffect(() => {
-    if (!focusOnOpen || !editor) return;
+    if (!focusOnOpen || !editor || editor.isDestroyed) return;
     const { view } = editor;
     const selection = Selection.atStart(view.state.doc);
     if (!view.state.selection.eq(selection))

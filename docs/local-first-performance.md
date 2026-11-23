@@ -82,6 +82,8 @@ At `131163a`, clipboard cleanup reduced DOM mutations in `sanitizePasteDOM`. A r
 
 The web shell now loads the editor separately when a note opens. The production entry is about 641 kB (200 kB gzip), down from 1,555 kB (496 kB gzip); the separate editor chunk is about 907 kB (295 kB gzip) and is precached by the PWA for offline use. This reduces the initial shell payload, not the total bytes needed to edit a note.
 
+Keep Tiptap initialization deferred until React commits the lazy editor. Creating it during render can leave the view unavailable on the first note open in a production build. The packaged `--profile` and `--blocked` smoke scenarios exercise opening an existing note and focusing a new note, respectively.
+
 **Still open:** an independent Chrome production web run, a cold-start timeline, and paint-based latency gates in all network modes, including first-note focus with the editor split. Large paste parsing and ProseMirror serialization still run on the renderer, and list projections still replay compact pending operations. The blocked and nonresponding smoke results verify functionality, not latency.
 
 ## Apple Silicon build
