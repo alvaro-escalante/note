@@ -7,7 +7,7 @@ import process from 'node:process';
 export const root = resolve(import.meta.dirname, '..');
 export const manifest = 'apps/desktop/package.json';
 export const releaseDir = 'apps/desktop/dist/release';
-export const dmgName = (version) => `notex-${version}-x64.dmg`;
+export const dmgName = (version, arch) => `notex-${version}-${arch}.dmg`;
 
 export function versionParts(version) {
   const parts =

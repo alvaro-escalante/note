@@ -143,14 +143,27 @@ function pushCommand(tag) {
 
 const checks = ['lint', 'test', 'build'];
 
+export function releasePackages(version) {
+  const arches = ['x64', 'arm64'];
+  return {
+    dmgs: arches.map((arch) => join(releaseDir, dmgName(version, arch))),
+    buildArgs: [
+      'dist:desktop',
+      ...arches.map((arch) => `--${arch}`),
+      '--publish',
+      'never',
+    ],
+  };
+}
+
 async function release(args) {
   const { bump, push, dryRun } = releaseOptions(args);
   const current = readVersion();
   const version = bump === undefined ? current : nextVersion(current, bump);
   const tag = `v${version}`;
   const message = `chore(desktop): release ${tag}`;
-  const dmg = join(releaseDir, dmgName(version));
-  const path = join(root, dmg);
+  const { dmgs, buildArgs } = releasePackages(version);
+  const assets = dmgs.flatMap((dmg) => [dmg, `${dmg}.sha256`]);
   const commitArgs = ['commit', '--allow-empty', '-m', message];
   const repo = preflight(tag, push);
   const create = [
@@ -161,8 +174,7 @@ async function release(args) {
     `github.com/${repo}`,
     '--verify-tag',
     '--generate-notes',
-    dmg,
-    `${dmg}.sha256`,
+    ...assets,
   ];
 
   if (dryRun) {
@@ -173,8 +185,8 @@ async function release(args) {
     console.log(
       `  git add -- ${manifest}\n` +
         `  git commit --allow-empty -m "${message}"\n` +
-        `  pnpm dist:desktop --publish never\n` +
-        `  Verify ${dmg}, write ${dmg}.sha256, and print path, size, and SHA-256\n` +
+        `  pnpm ${buildArgs.join(' ')}\n` +
+        `  Verify both DMGs, write their .sha256 files, and print path, size, and SHA-256\n` +
         `  git tag -a ${tag} <release-commit> -m "${message}"\n` +
         `  Verify that the tag, committed version, and DMG filename match`,
     );
@@ -190,7 +202,8 @@ async function release(args) {
     return;
   }
 
-  for (const output of [path, `${path}.sha256`]) {
+  for (const asset of assets) {
+    const output = join(root, asset);
     if (lstatSync(output, { throwIfNoEntry: false }))
       throw new Error(
         `Output already exists: ${output}. Move it aside before preparing this release.`,
@@ -206,26 +219,28 @@ async function release(args) {
   git(['add', '--', manifest]);
   git(commitArgs);
   const commit = git(['rev-parse', 'HEAD'], captured).out;
-  command('pnpm', ['dist:desktop', '--publish', 'never']);
-  const info = lstatSync(path, { throwIfNoEntry: false });
-  if (!info?.isFile() || !info.size)
-    throw new Error(`Packaging did not produce the expected DMG: ${path}`);
-  const hash = createHash('sha256');
-  for await (const chunk of createReadStream(path)) hash.update(chunk);
-  const sha256 = hash.digest('hex');
-  writeFileSync(`${path}.sha256`, `${sha256}  ${basename(path)}\n`, {
-    flag: 'wx',
+  command('pnpm', buildArgs);
+  const images = dmgs.map((dmg) => {
+    const path = join(root, dmg);
+    const info = lstatSync(path, { throwIfNoEntry: false });
+    if (!info?.isFile() || !info.size)
+      throw new Error(`Packaging did not produce the expected DMG: ${path}`);
+    return { path, size: info.size };
   });
-  console.log(`DMG: ${path}\nSize: ${info.size} bytes\nSHA-256: ${sha256}`);
+  for (const { path, size } of images) {
+    const hash = createHash('sha256');
+    for await (const chunk of createReadStream(path)) hash.update(chunk);
+    const sha256 = hash.digest('hex');
+    writeFileSync(`${path}.sha256`, `${sha256}  ${basename(path)}\n`, {
+      flag: 'wx',
+    });
+    console.log(`DMG: ${path}\nSize: ${size} bytes\nSHA-256: ${sha256}`);
+  }
 
   const committedVersion = readVersion(
     git(['show', `${commit}:${manifest}`], captured).out,
   );
-  if (
-    readVersion() !== version ||
-    tag !== `v${committedVersion}` ||
-    basename(path) !== dmgName(committedVersion)
-  )
+  if (readVersion() !== version || tag !== `v${committedVersion}`)
     throw new Error(
       'Release tag, desktop version, and DMG filename do not agree.',
     );

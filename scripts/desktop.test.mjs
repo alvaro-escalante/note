@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { nextVersion, versionParts } from './desktop-common.mjs';
-import { preflight, releaseOptions } from './desktop-release.mjs';
+import {
+  preflight,
+  releaseOptions,
+  releasePackages,
+} from './desktop-release.mjs';
 
 test('computes desktop bumps and accepts non-decreasing explicit versions', () => {
   assert.equal(nextVersion('1.2.9'), '1.2.10');
@@ -39,6 +43,16 @@ test('release opts in to pushing and rejects ambiguous options', () => {
   assert.equal(releaseOptions(['--push']).push, true);
   assert.throws(() => releaseOptions(['--bump', '--push']), /requires/);
   assert.throws(() => releaseOptions(['--push', '--push']), /repeated/);
+});
+
+test('release builds and expects both Mac architectures', () => {
+  assert.deepEqual(releasePackages('1.2.3'), {
+    dmgs: [
+      'apps/desktop/dist/release/notex-1.2.3-x64.dmg',
+      'apps/desktop/dist/release/notex-1.2.3-arm64.dmg',
+    ],
+    buildArgs: ['dist:desktop', '--x64', '--arm64', '--publish', 'never'],
+  });
 });
 
 const tag = 'v1.2.3';
