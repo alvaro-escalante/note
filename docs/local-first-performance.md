@@ -40,9 +40,20 @@ Initial JavaScript entry: 1,542.57 → 1,547.14 kB, or 491.40 → 492.97 kB gzip
 
 A React Profiler regression test checks that successive ordinary inline edits produce no React commits within the mounted editor subtree. It is not a keystroke latency benchmark. Sync now parses responses and commits pulled pages and push acknowledgments in a dedicated worker when supported. Only receipt IDs and control metadata return to the renderer; it still handles scheduling, outbox batch selection, and attachment uploads. The packaged Intel smoke test passed sign-in, note sync, tus routing, attachment fetch, offline reload, and logout with this setup.
 
-Offscreen code blocks render a plain-text preview and mount CodeMirror when they enter the viewport or receive focus or selection. The editor test covers both intersection and selection activation, including the caret offset. The benchmark table predates this change.
+Offscreen code blocks render a plain-text preview and mount CodeMirror when they enter the viewport or receive focus or selection. The editor test covers both intersection and selection activation, including the caret offset.
 
-**Still open:** independent Chrome measurements and React renderer-mode evidence; measured create/focus, large paste, scroll and cold-start milestones; budget gates. Large paste parsing and ProseMirror serialization still run on the renderer. Local summaries, bodies and searchable text are separate, but local search still scans text and the projection still replays the durable outbox. Note creation still waits for the local transaction; saved attachments outside the image cache still depend on the server.
+A follow-up Intel run after the worker and lazy mounts recorded React DOM 19.2.9 with `bundleType: 0` (production) using a hook injected before the renderer's scripts. First paint was 32 ms and first contentful paint was 48 ms **from a seeded page reload**, not from app launch.
+
+| Scenario           | Follow-up typing range (ms) | Follow-up open/switch proxy (ms) |
+| ------------------ | --------------------------: | -------------------------------: |
+| Empty              |                    2.4–30.5 |                            112.4 |
+| One page           |                    2.6–32.8 |                            117.4 |
+| Large              |                    4.0–32.3 |                            121.7 |
+| Code and checklist |                   12.0–31.8 |                            145.2 |
+
+No long-task entries were delivered in the follow-up typing windows. The code/checklist spike was not reproduced in this run. These short runs and timing proxies do not establish the budgets.
+
+**Still open:** an independent Chrome production web run; measured create/focus, large paste, scroll and cold-start milestones; budget gates. Large paste parsing and ProseMirror serialization still run on the renderer. Local summaries, bodies and searchable text are separate, but local search still scans text and the projection still replays the durable outbox. Note creation still waits for the local transaction; saved attachments outside the image cache still depend on the server.
 
 ## Apple Silicon build
 

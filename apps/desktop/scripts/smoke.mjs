@@ -289,10 +289,31 @@ try {
     );
     const ids = await evaluate(`(${seedProfile})(${JSON.stringify(database)})`);
     assert.equal(ids.length, 1000);
-    await evaluate('setTimeout(() => location.reload(), 50)');
-    await delay(400);
+    await command('Page.enable');
+    await command('Page.addScriptToEvaluateOnNewDocument', {
+      source: `(() => {
+        const renderers = new Map();
+        window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
+          supportsFiber: true,
+          renderers,
+          inject(renderer) {
+            const id = renderers.size + 1;
+            renderers.set(id, renderer);
+            return id;
+          },
+          onCommitFiberRoot() {},
+          onCommitFiberUnmount() {},
+        };
+      })()`,
+    });
+    await command('Page.reload');
     await until('seeded list', () =>
-      evaluate('!!document.querySelector(".note-row")'),
+      evaluate(
+        '!!window.__REACT_DEVTOOLS_GLOBAL_HOOK__ && !!document.querySelector(".note-row")',
+      ).catch((error) => {
+        if (/context|navigation/i.test(error.message)) return false;
+        throw error;
+      }),
     );
     const result = await evaluate(`(() => {
       const paints = Object.fromEntries(performance.getEntriesByType('paint').map(p => [p.name, p.startTime]));
@@ -302,6 +323,14 @@ try {
       new PerformanceObserver(list => tasks.push(...list.getEntries().map(e => e.duration))).observe({type:'longtask'});
       return { paints, renderers };
     })()`);
+    assert.ok(
+      result.renderers.length,
+      'React did not register with the profiler hook.',
+    );
+    assert.ok(
+      result.renderers.every(({ bundleType }) => bundleType === 0),
+      'The packaged renderer must use production React.',
+    );
     await command('Profiler.enable');
     await command('Profiler.start');
     for (const [index, name] of [
