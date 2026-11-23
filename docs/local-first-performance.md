@@ -78,8 +78,12 @@ No long-task entries were delivered in the typing windows. Creation took 54.0 ms
 
 After moving new-note focus into the editor's layout effect rather than handing it to Tiptap's deferred focus command, the same connected creation probe measured 29.6 ms. The delayed-create regression also verifies focus before the local write completes.
 
-**Still open:** an independent Chrome production web run, a cold-start timeline, paint-based latency gates in all network modes, and initial bundle reduction. Large paste parsing and ProseMirror serialization still run on the renderer, and list projections still replay compact pending operations.
+At `131163a`, clipboard cleanup reduced DOM mutations in `sanitizePasteDOM`. A regression covers large rich paste and single-step undo. In a connected Intel run, the same 416,024-byte paste took 256.9 ms inside dispatch and 257.5 ms to the first frame callback with the inserted content. This single run still shows a visible stall. Creation reached a focused new editor at 28.5 ms. An experimental animation-frame probe measured open/switch at 81.7 ms (empty), 47.6 ms (one page), 71.0 ms (20k words), and 56.5 ms (code/checklist); these are not comparable to the earlier polling measurements. The packaged functional smoke passed with the fixture API connected, blocked, and nonresponding.
+
+**Still open:** an independent Chrome production web run, a cold-start timeline, paint-based latency gates in all network modes, and initial bundle reduction. Large paste parsing and ProseMirror serialization still run on the renderer, and list projections still replay compact pending operations. The blocked and nonresponding smoke results verify functionality, not latency.
 
 ## Apple Silicon build
 
 Run `pnpm dist:desktop:arm64` on macOS for a local ARM64 DMG in `apps/desktop/dist/release/`. This command does not sign, notarize, or publish. The existing signed-release command is unchanged.
+
+The local `notex-0.4.4-arm64.dmg` built from `131163a` passed disk-image checksum verification, and its app executable was identified as ARM64. SHA-256: `42297301fa0e577ae93bb53929091f37b608face1a2f066c285c322508e684e5`. It was not run on Apple Silicon hardware.
