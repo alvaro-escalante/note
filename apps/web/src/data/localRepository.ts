@@ -199,20 +199,25 @@ export class LocalRepository implements NotesRepository {
     { db, session }: Scope,
     bodyId?: string,
     withSearch = false,
+    backlinkTarget?: string,
   ) {
-    const [entities, pending, summaries, body, search] = await Promise.all([
-      db.entities.toArray(),
-      this.projectedOutbox(db, bodyId, withSearch),
-      bodyId
-        ? db.noteSummaries.get(bodyId).then((row) => (row ? [row] : []))
-        : db.noteSummaries.toArray(),
-      bodyId ? db.noteBodies.get(bodyId) : undefined,
-      withSearch
-        ? db.noteSearch.toArray()
-        : bodyId
-          ? db.noteSearch.get(bodyId).then((row) => (row ? [row] : []))
+    const [entities, pending, summaries, body, search, backlinkIds] =
+      await Promise.all([
+        db.entities.toArray(),
+        this.projectedOutbox(db, bodyId, withSearch),
+        bodyId
+          ? db.noteSummaries.get(bodyId).then((row) => (row ? [row] : []))
+          : db.noteSummaries.toArray(),
+        bodyId ? db.noteBodies.get(bodyId) : undefined,
+        withSearch
+          ? db.noteSearch.toArray()
+          : bodyId
+            ? db.noteSearch.get(bodyId).then((row) => (row ? [row] : []))
+            : [],
+        backlinkTarget
+          ? db.noteSearch.where('links').equals(backlinkTarget).primaryKeys()
           : [],
-    ]);
+      ]);
     const indexed = new Map(search.map((row) => [row.id, row]));
     for (const summary of summaries) {
       entities.push({
@@ -231,7 +236,9 @@ export class LocalRepository implements NotesRepository {
       session.profile,
       entities,
       pending,
-      new Map(search.map((row) => [row.id, row.links])),
+      backlinkTarget
+        ? new Map(backlinkIds.map((id) => [id, [backlinkTarget]]))
+        : new Map(search.map((row) => [row.id, row.links])),
     );
   }
 
@@ -259,6 +266,7 @@ export class LocalRepository implements NotesRepository {
     read: (view: LocalProjection) => T,
     bodyId?: string,
     withSearch = false,
+    backlinkTarget?: string,
   ) {
     const scope = await this.scope();
     const { db } = scope;
@@ -270,9 +278,10 @@ export class LocalRepository implements NotesRepository {
         db.outboxSummaries,
         db.noteSummaries,
         ...(bodyId ? [db.noteBodies] : []),
-        ...(withSearch || bodyId ? [db.noteSearch] : []),
+        ...(withSearch || bodyId || backlinkTarget ? [db.noteSearch] : []),
       ],
-      async () => read(await this.projection(scope, bodyId, withSearch)),
+      async () =>
+        read(await this.projection(scope, bodyId, withSearch, backlinkTarget)),
     );
   }
 
@@ -417,18 +426,19 @@ export class LocalRepository implements NotesRepository {
     this.write('note', 'restore', id, undefined, (view, key) =>
       view.notes.get(key)!,
     );
-  backlinks = (id: string) =>
-    this.read(
-      (view) => {
-        const key = shared.id.parse(id);
-        return view
+  backlinks = async (id: string) => {
+    const key = shared.id.parse(id);
+    return this.read(
+      (view) =>
+        view
           .listNotes()
           .filter((note) => view.linksTo(note, key))
-          .map(summarize);
-      },
+          .map(summarize),
       undefined,
-      true,
+      false,
+      key,
     );
+  };
 
   tags = () => this.read((view) => live(view.tags).sort(byName));
   createTag = ({ id, ...input }: Parameters<NotesRepository['createTag']>[0]) =>

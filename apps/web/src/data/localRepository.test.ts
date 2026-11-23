@@ -344,6 +344,7 @@ describe('LocalRepository', () => {
       parentId: folderId,
       name: 'Child',
     });
+
     await expect(
       repo.moveFolder(folderId!, { parentId: childId! }),
     ).rejects.toMatchObject({ status: 400 });
@@ -398,6 +399,30 @@ describe('LocalRepository', () => {
     await repo.updateSettings({ theme: 'light' });
     expect(await repo.settings()).toMatchObject({ data: { theme: 'light' } });
     expect((await repo.settings()).data).not.toHaveProperty('extra');
+  });
+
+  it('looks up synced backlinks by index and overlays queued link removals', async () => {
+    const { repo } = open();
+    await repo.login(credentials);
+    const id = crypto.randomUUID();
+    const target = crypto.randomUUID();
+    const db = await repo.database();
+    await db.noteSummaries.put({
+      ...stamps('1'),
+      id,
+      bodyHash: 'synced',
+      title: 'Source',
+      preview: '',
+      editedAt: at,
+      createdAt: at,
+      folderId: null,
+      pinned: false,
+      tagIds: [],
+    });
+    await db.noteSearch.put({ id, bodyText: 'Source', links: [target] });
+    expect(await repo.backlinks(target)).toMatchObject([{ id }]);
+    await repo.updateNote(id, { body: text('Link removed'), editedAt: at });
+    expect(await repo.backlinks(target)).toEqual([]);
   });
 
   it('gates uploads on confirmed live notes and removes blobs on attachment tombstones and note purge', async () => {

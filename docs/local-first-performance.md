@@ -55,6 +55,8 @@ No long-task entries were delivered in the follow-up typing windows. The code/ch
 
 The v3 migration adds a compact projection of pending operations without changing their original, retryable payloads. List reads no longer clone queued bodies, individual note reads and writes only load the target note's full payloads, and pending-note checks use an index.
 
+The v4 migration indexes existing link targets. Backlink lookups use matching note IDs and compact queued changes, without loading saved text or note bodies.
+
 New local notes appear in the list and open in the editor before the IndexedDB commit. A regression test delays creation and verifies that edits made and flushed during that interval are persisted after creation without replacing the editor DOM.
 
 Small attachments are cached on preview or download in the profile's IndexedDB, including on Electron's `app://` origin. The cache admits up to 2 MiB per file, retains at most 20 MiB or 32 entries, and evicts least-recently accessed entries first. Large attachments show a download link instead of fetching a preview automatically. Uncached downloads still require the server.

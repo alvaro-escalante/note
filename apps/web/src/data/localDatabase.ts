@@ -117,6 +117,7 @@ export class LocalDatabase extends Dexie {
           order = entries.at(-1)!.order!;
         }
       });
+    this.version(4).stores({ noteSearch: 'id,*links' });
   }
 }
 
