@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Folder as FolderIcon,
   FolderSearch,
+  ListFilter,
   Notebook,
   Pin,
   Tag as TagIcon,
@@ -46,7 +47,7 @@ const scopeIcons = {
   all: Notebook,
   pinned: Pin,
   trash: Trash2,
-  unsectioned: FolderIcon,
+  unsectioned: ListFilter,
   folder: FolderIcon,
   smart: FolderSearch,
   tag: TagIcon,
@@ -913,10 +914,8 @@ export function Sidebar({
         {row({ kind: 'unsectioned' }, 'Unsectioned', {
           actions: [createAction('folder'), createAction('smart')],
         })}
-        <div className="sidebar-children">
-          {renderFolders(siblings(unsectioned), 1)}
-          {renderSmart(null, 1)}
-        </div>
+        {renderFolders(siblings(unsectioned), 0)}
+        {renderSmart(null, 0)}
         {sectionsInOrder.map((section) => {
           const { id, name } = section;
           const target = { kind: 'section', id } as const;

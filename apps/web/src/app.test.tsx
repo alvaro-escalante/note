@@ -8,6 +8,7 @@ import { RepositoryProvider } from './data/context.js';
 import {
   ApiError,
   ApiRepository,
+  type Folder,
   type Note,
   type NotesRepository,
 } from './data/repository.js';
@@ -90,6 +91,45 @@ beforeEach(() => {
 });
 
 describe('workspace', () => {
+  it('creates folders at the sidebar root from the toolbar', async () => {
+    const folders: Folder[] = [];
+    const createFolder = vi.fn<NotesRepository['createFolder']>(
+      async (input) => {
+        folders.push({
+          ...section,
+          id: input.id,
+          name: input.name,
+          position: input.position ?? 0,
+          sectionId: input.sectionId ?? null,
+          parentId: input.parentId ?? null,
+          children: [],
+        });
+      },
+    );
+    mount(fake({ folders: async () => [...folders], createFolder }));
+    const sidebar = await screen.findByRole('navigation', {
+      name: 'Notes sidebar',
+    });
+    fireEvent.click(
+      within(sidebar).getByRole('button', { name: /^new folder$/i }),
+    );
+    const form = within(sidebar).getByRole('form', { name: /new folder/i });
+    fireEvent.change(within(form).getByLabelText('Name'), {
+      target: { value: 'Projects' },
+    });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    const folder = await within(sidebar).findByRole('button', {
+      name: 'Projects',
+    });
+    expect(createFolder).toHaveBeenCalledWith(
+      expect.objectContaining({ sectionId: null, parentId: null }),
+    );
+    expect(folder.closest('.sidebar-children')).toBeNull();
+    expect(folder.closest('[data-depth]')?.getAttribute('data-depth')).toBe(
+      '0',
+    );
+  });
+
   it('signs in and loads notes through a replaceable repository', async () => {
     const login = vi.fn(async () => user);
     const notes = vi.fn(async () => []);

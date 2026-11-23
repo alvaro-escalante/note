@@ -67,6 +67,8 @@ folders, the note list, and the editor take turns filling the window.
   read the formatted note without editing it, and **Edit note** to switch back.
 - Type single backticks for inline code, or a triple-backtick fence (for
   example, ` ```ts `) followed by Space or Enter for a CodeMirror block.
+- **New Folder** in the sidebar toolbar creates a top-level folder. To nest
+  it, choose **New Folder** from a section or folder's menu instead.
 - Use **Add Link** in the note toolbar to enter a web address or search for a
   note by title. Selected text becomes the suggested link name. Type `>>` as
   a shortcut, or place the cursor in a web link and use the same toolbar
