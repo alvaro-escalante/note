@@ -3,9 +3,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createLeader } from './leader.js';
 import { SyncEngine, type SyncState, type SyncStore } from './sync-engine.js';
 import { syncTransport } from './sync-transport.js';
+import { backgroundSync } from './sync-worker.js';
+import type { WorkerBinding } from './sync-worker-contract.js';
 
 export interface SyncRuntime extends SyncStore {
   account: string;
+  workerBinding?: WorkerBinding;
   recoveryPrefix: string;
   observeChanges(listener: () => void): () => void;
   observeLocalWrites(listener: () => void): () => void;
@@ -38,18 +41,20 @@ export function useSync(
 ) {
   const client = useQueryClient();
   const [storageWarning, setStorageWarning] = useState('');
-  const engine = useMemo(
+  const background = useMemo(
     () =>
-      runtime
-        ? new SyncEngine(
-            runtime,
-            syncTransport(runtime.account),
-            createLeader(`notex-sync:${runtime.account}`),
-            uploads,
-          )
+      runtime?.workerBinding && typeof Worker === 'function'
+        ? backgroundSync(runtime.workerBinding, runtime)
         : undefined,
-    [runtime, uploads],
+    [runtime],
   );
+  const engine = useMemo(() => {
+    if (!runtime) return;
+    const lead = createLeader(`notex-sync:${runtime.account}`);
+    return background
+      ? new SyncEngine(background.store, background.transport, lead, uploads)
+      : new SyncEngine(runtime, syncTransport(runtime.account), lead, uploads);
+  }, [runtime, uploads, background]);
   const state = useSyncExternalStore(
     engine?.subscribe ?? noopSubscribe,
     engine?.getSnapshot ?? idleSnapshot,
@@ -126,6 +131,7 @@ export function useSync(
     document.addEventListener('visibilitychange', visible);
     return () => {
       stop();
+      background?.stop();
       unobserve();
       unobserveWrites();
       channel?.close();
@@ -136,6 +142,6 @@ export function useSync(
       document.removeEventListener('visibilitychange', visible);
       engine.preparePush = undefined;
     };
-  }, [client, engine, runtime, flushDrafts]);
+  }, [client, engine, runtime, flushDrafts, background]);
   return { engine, state, storageWarning };
 }

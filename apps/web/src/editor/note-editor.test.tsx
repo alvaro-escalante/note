@@ -10,6 +10,7 @@ import {
 } from '@testing-library/react';
 import type { Editor } from '@tiptap/core';
 import { NodeSelection } from '@tiptap/pm/state';
+import { Profiler, type ProfilerOnRenderCallback } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import styles from '../styles.css?raw';
 import { RepositoryProvider } from '../data/context.js';
@@ -47,9 +48,10 @@ function mount(
   repo: ApiRepository,
   drafts: Drafts,
   openNote = vi.fn<(id: string) => void>(),
+  onRender?: ProfilerOnRenderCallback,
 ) {
   const client = new QueryClient();
-  const tree = (next: Note) => (
+  const editorTree = (next: Note) => (
     <QueryClientProvider client={client}>
       <RepositoryProvider repository={repo}>
         <NoteEditor
@@ -62,6 +64,14 @@ function mount(
       </RepositoryProvider>
     </QueryClientProvider>
   );
+  const tree = (next: Note) =>
+    onRender ? (
+      <Profiler id="note-editor" onRender={onRender}>
+        {editorTree(next)}
+      </Profiler>
+    ) : (
+      editorTree(next)
+    );
   const view = render(tree(note), {
     wrapper: ({ children }) => (
       <section className="editor-pane">
@@ -83,6 +93,28 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+it('does not commit editor React renders for ordinary inline typing', () => {
+  const repo = new ApiRepository();
+  const drafts = new Drafts(repo, vi.fn());
+  const commits = vi.fn<ProfilerOnRenderCallback>();
+  const { editor } = mount(original, repo, drafts, vi.fn(), commits);
+  act(() => {
+    editor.commands.setTextSelection(12);
+  });
+  expect(commits).toHaveBeenCalled();
+  commits.mockClear();
+
+  for (const character of 'ordinary typing') {
+    act(() => {
+      const { state, view } = editor;
+      view.dispatch(state.tr.insertText(character));
+    });
+  }
+
+  expect(editor.state.doc.textContent).toContain('ordinary typing');
+  expect(commits).not.toHaveBeenCalled();
 });
 
 function mountLinks() {

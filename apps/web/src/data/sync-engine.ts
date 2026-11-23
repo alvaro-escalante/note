@@ -9,16 +9,31 @@ import { saveTiming } from './save-config.js';
 
 export type PullPage = output<typeof syncPullResponse>;
 export type PushResult = output<typeof syncPushResponse>;
-export interface SyncStore {
+export type PullProgress = Pick<
+  PullPage,
+  'nextCursor' | 'hasMore' | 'remaining'
+> & {
+  changes: { length: number };
+};
+export type PushProgress = {
+  results: Pick<PushResult['results'][number], 'opId' | 'status' | 'message'>[];
+};
+export interface SyncStore<
+  Pull extends PullProgress = PullPage,
+  Push extends PushProgress = PushResult,
+> {
   getCursor(): Promise<string>;
   lastPulledAt(): Promise<number | undefined>;
   takeBatch(limit: number): Promise<SyncOperation[]>;
-  applyPush(result: PushResult): Promise<void>;
-  applyPull(result: PullPage): Promise<void>;
+  applyPush(result: Push): Promise<void>;
+  applyPull(result: Pull): Promise<void>;
 }
-export interface SyncTransport {
-  pull(since: string, signal: AbortSignal): Promise<PullPage>;
-  push(operations: SyncOperation[], signal: AbortSignal): Promise<PushResult>;
+export interface SyncTransport<
+  Pull extends PullProgress = PullPage,
+  Push extends PushProgress = PushResult,
+> {
+  pull(since: string, signal: AbortSignal): Promise<Pull>;
+  push(operations: SyncOperation[], signal: AbortSignal): Promise<Push>;
 }
 export type SyncState = {
   status: 'synced' | 'syncing' | 'offline' | 'error' | 'auth';
@@ -34,7 +49,10 @@ export type Lead = (
   signal: AbortSignal,
 ) => Promise<boolean>;
 
-export class SyncEngine {
+export class SyncEngine<
+  Pull extends PullProgress = PullPage,
+  Push extends PushProgress = PushResult,
+> {
   private state: SyncState = { status: 'syncing', initial: true, rows: 0 };
   private listeners = new Set<() => void>();
   private timer?: ReturnType<typeof setTimeout>;
@@ -50,8 +68,8 @@ export class SyncEngine {
   preparePush?: () => Promise<void>;
 
   constructor(
-    private store: SyncStore,
-    private transport: SyncTransport,
+    private store: SyncStore<Pull, Push>,
+    private transport: SyncTransport<Pull, Push>,
     private lead: Lead,
     private uploads?: (signal: AbortSignal) => Promise<void>,
     private online = () => navigator.onLine,
@@ -181,7 +199,7 @@ export class SyncEngine {
           this.publish({
             pushingNoteId: operation.kind === 'note' ? operation.id : undefined,
           });
-          let result: PushResult;
+          let result: Push;
           try {
             result = await this.transport.push(operations, signal);
           } finally {

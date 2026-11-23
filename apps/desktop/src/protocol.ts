@@ -25,6 +25,7 @@ const types: Record<string, string> = {
 const shellCsp = [
   "default-src 'none'",
   "script-src 'self'",
+  "worker-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data:",
   "font-src 'self'",

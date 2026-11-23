@@ -708,9 +708,10 @@ export class LocalRepository implements NotesRepository {
   // a previous login must never be applied to the newly selected account.
   async bindSync() {
     const {
-      session: { revision },
+      session: { revision, profile },
     } = await this.scope();
     return {
+      workerBinding: { revision, database: this.name, account: profile.id },
       takeBatch: (limit: number) => this.takeBatch(limit, revision),
       applyPush: (response: SyncPushResponse) =>
         this.applyPush(response, revision),
