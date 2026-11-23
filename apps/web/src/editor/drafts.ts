@@ -1,16 +1,17 @@
-import type { NoteBody } from '@notex/shared';
+import { noteBody, type NoteBody } from '@notex/shared';
 import type { Note, NotesRepository } from '../data/repository.js';
+import { saveTiming } from '../data/save-config.js';
+import { id as noteId, instant } from '@notex/shared';
 
-type Edit = { body: NoteBody; editedAt: string };
+type Edit = { body: NoteBody | (() => unknown); editedAt: string };
 export type Draft = {
   pending?: Edit;
   conflict?: boolean;
   conflictBody?: NoteBody;
-  status: 'saved' | 'saving' | 'error';
+  status: 'saved' | 'pending' | 'error';
   error?: string;
 };
 const idle: Draft = { status: 'saved' };
-const saveDelayMs = 1500;
 
 function stable(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`;
@@ -28,13 +29,66 @@ export class Drafts {
   private drafts = new Map<string, Draft>();
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
   private active = new Map<string, Promise<void>>();
+  private ownSaves = new Map<
+    string,
+    Pick<Note, 'body' | 'bodyHash' | 'editedAt'>
+  >();
   private listeners = new Set<() => void>();
 
   constructor(
     private repository: NotesRepository,
     private saved: (note: Note) => void,
-  ) {}
+    private edited?: (at: number) => void,
+    private recoveryPrefix?: string,
+  ) {
+    if (!recoveryPrefix) return;
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (!key.startsWith(recoveryPrefix)) continue;
+        const id = noteId.safeParse(key.slice(recoveryPrefix.length));
+        const entry = localStorage.getItem(key);
+        if (!id.success || !entry) continue;
+        const editedAt = instant.parse(entry.slice(0, 24));
+        const body = noteBody.parse(JSON.parse(entry.slice(24)));
+        this.drafts.set(id.data, {
+          status: 'pending',
+          pending: { body, editedAt },
+        });
+      }
+    } catch (error) {
+      console.error('Could not recover a closing-tab draft', error);
+    }
+  }
+  checkpoint() {
+    if (!this.recoveryPrefix) return !this.hasPending();
+    try {
+      for (const [id, { pending }] of this.drafts) {
+        if (!pending) continue;
+        const key = this.recoveryPrefix + id;
+        const previous = localStorage.getItem(key);
+        if (previous && previous.slice(0, 24) >= pending.editedAt) continue;
+        const body =
+          typeof pending.body === 'function' ? pending.body() : pending.body;
+        localStorage.setItem(key, pending.editedAt + JSON.stringify(body));
+      }
+      return true;
+    } catch (error) {
+      console.error('Could not checkpoint closing-tab drafts', error);
+      return false;
+    }
+  }
   get = (id: string) => this.drafts.get(id) ?? idle;
+  isOwnBody(note: Note) {
+    const saved = this.ownSaves.get(note.id);
+    return (
+      saved?.body === note.body ||
+      !!(
+        note.bodyHash &&
+        saved?.bodyHash === note.bodyHash &&
+        saved.editedAt === note.editedAt
+      )
+    );
+  }
   hasPending = () => [...this.drafts.values()].some((draft) => draft.pending);
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -51,74 +105,99 @@ export class Drafts {
     this.timers.set(
       id,
       setTimeout(() => {
-        void this.flush(id);
+        void this.flush(id, false);
       }, delay),
     );
   }
-  edit(id: string, body: NoteBody) {
+  edit(id: string, body: Edit['body']) {
     const previous = this.get(id);
     const time = Math.max(
       Date.now(),
       previous.pending ? Date.parse(previous.pending.editedAt) + 1 : 0,
     );
-    this.set(id, {
+    const next: Draft = {
       ...previous,
       pending: { body, editedAt: new Date(time).toISOString() },
-      status: 'saving',
+      status: 'pending',
       conflict: false,
       conflictBody: undefined,
-    });
-    this.schedule(id, saveDelayMs);
+    };
+    if (previous.status === 'pending') this.drafts.set(id, next);
+    else this.set(id, next);
+    this.schedule(id, saveTiming.draftIdleMs);
+    this.edited?.(time);
   }
   retry = () => {
     for (const [id, draft] of this.drafts)
       if (draft.pending) this.schedule(id, 0);
   };
-  async flushAll(): Promise<void> {
+  flushAll = async (): Promise<void> => {
     await Promise.all([...this.drafts.keys()].map((id) => this.flush(id)));
-  }
-  async flush(id: string): Promise<void> {
+  };
+  async flush(id: string, immediate = true): Promise<void> {
     clearTimeout(this.timers.get(id));
     this.timers.delete(id);
     const existing = this.active.get(id);
     if (existing) {
       await existing;
-      if (!this.timers.has(id) && this.get(id).status !== 'error')
-        await this.flush(id);
+      if (
+        (immediate || !this.timers.has(id)) &&
+        this.get(id).status !== 'error'
+      )
+        await this.flush(id, immediate);
       return;
     }
     const { pending } = this.get(id);
     if (!pending) return;
-    this.set(id, { ...this.get(id), status: 'saving', error: undefined });
+    if (this.get(id).status === 'error')
+      this.set(id, { ...this.get(id), status: 'pending', error: undefined });
     const task = Promise.resolve()
-      .then(() => this.repository.updateNote(id, pending))
-      .then(
-        (note) => {
-          const current = this.get(id);
-          this.saved(note);
-          if (current.pending === pending) {
-            const conflict = !sameBody(pending.body, note.body);
-            if (conflict)
-              this.set(id, {
-                status: 'saved',
-                conflict,
-                conflictBody: note.body,
-              });
-            else {
-              this.drafts.delete(id);
-              for (const listener of this.listeners) listener();
-            }
+      .then(async () => {
+        const body =
+          typeof pending.body === 'function'
+            ? noteBody.parse(pending.body())
+            : pending.body;
+        const update = { body, editedAt: pending.editedAt };
+        const note = await this.repository.updateNote(id, update, {
+          immediate,
+        });
+        if (this.recoveryPrefix) {
+          try {
+            const key = this.recoveryPrefix + id;
+            if (
+              (localStorage.getItem(key)?.slice(0, 24) ?? '~') <=
+              pending.editedAt
+            )
+              localStorage.removeItem(key);
+          } catch (error) {
+            console.error('Could not remove the recovered draft', error);
           }
-        },
-        (error: unknown) => {
-          this.set(id, {
-            ...this.get(id),
-            status: 'error',
-            error: error instanceof Error ? error.message : 'Save failed',
-          });
-          this.schedule(id, 5000);
-        },
-      )
+        }
+        const current = this.get(id);
+        const conflict = !sameBody(body, note.body);
+        if (!conflict) this.ownSaves.set(id, note);
+        this.saved(note);
+        if (current.pending === pending) {
+          if (conflict)
+            this.set(id, {
+              status: 'saved',
+              conflict,
+              conflictBody: note.body,
+            });
+          else {
+            this.drafts.delete(id);
+            for (const listener of this.listeners) listener();
+          }
+        }
+      })
+      .catch((error: unknown) => {
+        this.set(id, {
+          ...this.get(id),
+          status: 'error',
+          error: error instanceof Error ? error.message : 'Save failed',
+        });
+        this.schedule(id, saveTiming.draftRetryMs);
+      })
       .finally(() => {
         this.active.delete(id);
       });

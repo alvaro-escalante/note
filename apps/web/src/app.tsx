@@ -1,14 +1,7 @@
 import { id as uuid } from '@notex/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Ellipsis,
-  PanelLeft,
-  Pin,
-  Rows3,
-  Search,
-  SquarePen,
-} from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Ellipsis, PanelLeft, Rows3, Search, SquarePen } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Navigate,
   Route,
@@ -31,7 +24,8 @@ import { emptyBody, NoteEditor } from './editor/note-editor.js';
 import { usePanes } from './panes.js';
 import { ResizableNoteList } from './resizable-note-list.js';
 import { Sidebar, type Scope } from './sidebar.js';
-import { Snippet } from './snippet.js';
+import { NoteRows } from './note-rows.js';
+import { EditorSkeleton, NoteListSkeleton } from './note-skeleton.js';
 import { useSync, type SyncRuntime } from './data/use-sync.js';
 import { AttachmentService, AttachmentsView } from './attachments/index.js';
 import type { LocalRepository } from './data/localRepository.js';
@@ -194,6 +188,7 @@ function LocalWorkspace({
           const runtime: SyncRuntime = {
             ...bound,
             account,
+            recoveryPrefix: `notex:recover:${db.name}:`,
             observeLocalWrites: (listener) =>
               local.observeLocalWrites(listener),
             pendingCount: async () =>
@@ -263,7 +258,6 @@ function Workspace({
   const repo = useRepository();
   const client = useQueryClient();
   const panes = usePanes();
-  const { engine, state: sync, storageWarning } = useSync(runtime, uploads);
   const [scope, setScope] = useState<Scope>({ kind: 'all' });
   const [sort, setSort] = useState<NoteSort>('edited');
   const [search, setSearch] = useState('');
@@ -273,42 +267,91 @@ function Workspace({
   const [focusNote, setFocusNote] = useState<string>();
   const searchInput = useRef<HTMLInputElement>(null);
   const editorPane = useRef<HTMLElement>(null);
+  const scrollPositions = useRef(new Map<string, number>());
   const updateLists = useCallback(() => {
-    for (const key of ['notes', 'search', 'link-picker'])
+    for (const key of ['notes', 'search', 'link-picker', 'backlinks'])
       void client.invalidateQueries({ queryKey: [key] });
   }, [client]);
   const [drafts] = useState(
     () =>
-      new Drafts(repo, (note) => {
-        const queryKey = ['note', note.id];
-        // A liveQuery-triggered read may have captured the pre-save body.
-        void client.cancelQueries({ queryKey, exact: true });
-        client.setQueryData<Note>(queryKey, (cached) =>
-          !cached || BigInt(note.serverSeq) >= BigInt(cached.serverSeq)
-            ? note
-            : cached,
-        );
-        if (runtime) void client.invalidateQueries({ queryKey, exact: true });
-        updateLists();
-      }),
+      new Drafts(
+        repo,
+        (note) => {
+          const queryKey = ['note', note.id];
+          // A liveQuery-triggered read may have captured the pre-save body.
+          void client.cancelQueries({ queryKey, exact: true });
+          client.setQueryData<Note>(queryKey, (cached) =>
+            !cached || BigInt(note.serverSeq) >= BigInt(cached.serverSeq)
+              ? note
+              : cached,
+          );
+          if (runtime) {
+            client.setQueryData(['note-pending', note.id], true);
+            void client.invalidateQueries({ queryKey, exact: true });
+          }
+          updateLists();
+        },
+        (at) =>
+          window.dispatchEvent(new CustomEvent('notex-edit', { detail: at })),
+        runtime?.recoveryPrefix,
+      ),
   );
+  const {
+    engine,
+    state: sync,
+    storageWarning,
+  } = useSync(runtime, uploads, drafts.flushAll);
+  const flush = useCallback(async () => {
+    await drafts.flushAll();
+    await engine?.flush();
+  }, [drafts, engine]);
   useEffect(() => {
     if (noteId) usePanes.getState().show('editor');
   }, [noteId]);
   useEffect(() => {
     const leave = (event: BeforeUnloadEvent) => {
       if (drafts.hasPending()) {
-        event.preventDefault();
-        event.returnValue = true;
+        const protectedDrafts = drafts.checkpoint();
+        void flush();
+        if (!protectedDrafts) {
+          event.preventDefault();
+          event.returnValue = true;
+        }
       }
     };
+    const flushNow = () => void flush();
+    const exiting = () => {
+      drafts.checkpoint();
+      flushNow();
+    };
+    const hidden = () => {
+      if (document.visibilityState === 'hidden') exiting();
+    };
     window.addEventListener('beforeunload', leave);
-    window.addEventListener('online', drafts.retry);
+    window.addEventListener('online', flushNow);
+    window.addEventListener('blur', flushNow);
+    window.addEventListener('pagehide', exiting);
+    document.addEventListener('visibilitychange', hidden);
+    const removeQuit = desktop?.onBeforeQuit?.(() => {
+      drafts.checkpoint();
+      return flush();
+    });
+    drafts.retry();
     return () => {
       window.removeEventListener('beforeunload', leave);
-      window.removeEventListener('online', drafts.retry);
+      window.removeEventListener('online', flushNow);
+      window.removeEventListener('blur', flushNow);
+      window.removeEventListener('pagehide', exiting);
+      document.removeEventListener('visibilitychange', hidden);
+      removeQuit?.();
     };
-  }, [drafts]);
+  }, [drafts, flush]);
+  useEffect(() => {
+    if (noteId)
+      return () => {
+        void flush();
+      };
+  }, [flush, noteId]);
   const q = search.trim();
   const sections = useQuery({ queryKey: ['sections'], queryFn: repo.sections });
   const folders = useQuery({ queryKey: ['folders'], queryFn: repo.folders });
@@ -340,6 +383,16 @@ function Workspace({
     queryKey: ['note', noteId],
     enabled: !!noteId,
     queryFn: () => repo.note(noteId!),
+  });
+  const backlinks = useQuery({
+    queryKey: ['backlinks', noteId],
+    enabled: !!noteId && !!selected.data && !selected.data.deletedAt,
+    queryFn: () => repo.backlinks(noteId!),
+  });
+  const pendingNote = useQuery({
+    queryKey: ['note-pending', noteId],
+    enabled: !!noteId && !!runtime,
+    queryFn: () => runtime!.pendingNote(noteId!),
   });
   const openNote = useCallback(
     (id: string) => {
@@ -546,11 +599,15 @@ function Workspace({
       )}
     </>
   );
-  const rows = q
-    ? (hits.data ?? [])
-    : [...(notes.data ?? [])].sort(
-        (a, b) => Number(b.pinned) - Number(a.pinned) || sorts[sort](a, b),
-      );
+  const rows = useMemo(
+    () =>
+      q
+        ? (hits.data ?? [])
+        : [...(notes.data ?? [])].sort(
+            (a, b) => Number(b.pinned) - Number(a.pinned) || sorts[sort](a, b),
+          ),
+    [q, hits.data, notes.data, sort],
+  );
   const listError = q ? hits.error : notes.error;
   const taxonomyError =
     sections.error ??
@@ -576,13 +633,26 @@ function Workspace({
                   ? tags.data?.find(({ id }) => id === scope.id)?.name
                   : smart.data?.find(({ id }) => id === scope.id)?.name;
   // Search results retain their existing ranking and pagination.
-  const pinnedCount = q ? 0 : rows.filter((note) => note.pinned).length;
-  const listGroups = pinnedCount
-    ? [
-        { label: 'Pinned', notes: rows.slice(0, pinnedCount) },
-        { label: 'Notes', notes: rows.slice(pinnedCount) },
-      ]
-    : [{ label: undefined, notes: rows }];
+  const listGroups = useMemo(() => {
+    const pinnedCount = q ? 0 : rows.filter((note) => note.pinned).length;
+    return pinnedCount
+      ? [
+          { label: 'Pinned', notes: rows.slice(0, pinnedCount) },
+          { label: 'Notes', notes: rows.slice(pinnedCount) },
+        ]
+      : [{ label: undefined, notes: rows }];
+  }, [q, rows]);
+  const menuNote = menu ? rows.find((note) => note.id === menu) : undefined;
+  const saveStatus =
+    sync.status === 'offline'
+      ? 'offline'
+      : sync.status === 'error' || sync.status === 'auth'
+        ? 'error'
+        : noteId && sync.pushingNoteId === noteId
+          ? 'saving'
+          : pendingNote.data
+            ? 'local'
+            : 'saved';
 
   return (
     <div className="workspace" data-mobile={panes.mobile}>
@@ -652,7 +722,7 @@ function Workspace({
             )}
             {engine && (
               <button
-                onClick={() => engine.retry()}
+                onClick={() => void flush()}
                 disabled={sync.status === 'syncing' || sync.status === 'auth'}
               >
                 Sync now
@@ -729,10 +799,25 @@ function Workspace({
         </label>
       </header>
       {desktop && <DesktopUpdateBanner drafts={drafts} />}
+      {engine && sync.initial && sync.status === 'syncing' && (
+        <div className="initial-sync" role="status">
+          <label>
+            Downloading notes{' '}
+            <progress
+              max={sync.total || 1}
+              value={
+                sync.total === undefined
+                  ? undefined
+                  : Math.min(sync.rows, sync.total || 1)
+              }
+            />
+          </label>
+        </div>
+      )}
       {engine && sync.status === 'error' && (
         <div className="notice" role="alert">
           Sync error{sync.message && `: ${sync.message}`}{' '}
-          <button onClick={() => engine.retry()}>Retry sync</button>
+          <button onClick={() => void flush()}>Retry sync</button>
         </div>
       )}
       {storageWarning && (
@@ -814,71 +899,29 @@ function Workspace({
           {listError ? (
             <p role="alert">{errorText(listError)}</p>
           ) : (q ? hits.isPending : notes.isPending) ? (
-            <p>Loading notes...</p>
+            <NoteListSkeleton />
           ) : (
             rows.length === 0 && (
               <p>{q ? 'No matching notes.' : 'No notes here.'}</p>
             )
           )}
-          {listGroups
-            .filter((group) => group.notes.length)
-            .map((group) => (
-              <div className="note-section" key={group.label ?? 'all'}>
-                {group.label && <h2>{group.label}</h2>}
-                <ul className="note-rows" aria-label={group.label}>
-                  {group.notes.map((note) => (
-                    <li
-                      key={note.id}
-                      aria-current={note.id === noteId}
-                      onContextMenu={(event) => {
-                        event.preventDefault();
-                        setMenu(note.id);
-                      }}
-                    >
-                      <button
-                        type="button"
-                        className="note-row"
-                        onClick={(event) => {
-                          event.currentTarget.focus({ preventScroll: true });
-                          openNote(note.id);
-                        }}
-                      >
-                        <strong>
-                          {note.pinned && <Pin aria-label="Pinned" />}
-                          {title(note)}
-                        </strong>
-                        <span className="note-preview">
-                          <time dateTime={note.editedAt}>
-                            {new Date(note.editedAt).toLocaleDateString()}
-                          </time>
-                          <span>
-                            {'snippet' in note &&
-                            typeof note.snippet === 'string' ? (
-                              <Snippet text={note.snippet} />
-                            ) : (
-                              note.preview || 'No additional text'
-                            )}
-                          </span>
-                        </span>
-                      </button>
-                      <button
-                        className="note-row-actions"
-                        aria-label={`Actions for ${title(note)}`}
-                        aria-expanded={menu === note.id}
-                        onClick={() =>
-                          setMenu(menu === note.id ? undefined : note.id)
-                        }
-                      >
-                        <Ellipsis aria-hidden="true" />
-                      </button>
-                      {menu === note.id && (
-                        <div className="row-actions">{noteActions(note)}</div>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+          {listGroups.map((group) => (
+            <NoteRows
+              key={group.label ?? 'all'}
+              label={group.label}
+              rows={group.notes}
+              virtual={rows.length > 300}
+              selected={noteId}
+              menu={menu}
+              openNote={openNote}
+              setMenu={setMenu}
+              actions={
+                menuNote && group.notes.includes(menuNote)
+                  ? noteActions(menuNote)
+                  : undefined
+              }
+            />
+          ))}
           {q && (searchPage > 0 || rows.length === 50) && (
             <div className="inline-form">
               <button
@@ -901,6 +944,7 @@ function Workspace({
             <AttachmentsView
               service={attachments}
               openNote={openNote}
+              loading={attachmentNotes.isPending}
               allowedNoteIds={
                 new Set(attachmentNotes.data?.map(({ id }) => id))
               }
@@ -910,9 +954,11 @@ function Workspace({
           ) : selected.isError && !activeNote ? (
             <p role="alert">{errorText(selected.error)}</p>
           ) : !activeNote ? (
-            <p className="empty-editor">
-              {noteId ? 'Loading note...' : 'Select or create a note.'}
-            </p>
+            noteId ? (
+              <EditorSkeleton />
+            ) : (
+              <p className="empty-editor">Select or create a note.</p>
+            )
           ) : (
             <article key={activeNote.id}>
               <NoteEditor
@@ -922,6 +968,10 @@ function Workspace({
                 openNote={openNote}
                 attachments={attachments}
                 focusOnOpen={focusNote === activeNote.id}
+                saveStatus={saveStatus}
+                backlinks={backlinks.data}
+                retry={() => void flush()}
+                scrollPositions={scrollPositions.current}
               />
             </article>
           )}

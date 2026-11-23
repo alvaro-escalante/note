@@ -39,7 +39,7 @@ function AttachmentNodeView({ node, extension, editor }: NodeViewProps) {
     mime: String(node.attrs.mime ?? ''),
     size: Number(node.attrs.size),
   };
-  const entries = useAttachmentEntries(service, noteId);
+  const entries = useAttachmentEntries(service, noteId) ?? [];
   const entry = entries.find((candidate) => candidate.item.id === item.id);
   return (
     <NodeViewWrapper

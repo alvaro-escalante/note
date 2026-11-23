@@ -434,6 +434,28 @@ label {
   --editor-inset: clamp(0.875rem, 2.5vw, 1.25rem);
   flex: 1;
   background: var(--paper);
+  overflow: hidden;
+}
+.editor-pane > article,
+.document-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.document-frame > :not(.editor-scroll) {
+  flex: none;
+}
+.editor-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: var(--space-4);
+}
+.editor-pane > [aria-label='Attachments'] {
+  height: 100%;
+  overflow: auto;
+  padding: var(--editor-inset);
 }
 @media (width > 760px) {
   .panes:has(> .note-list[data-hidden='false']) > .sidebar {
@@ -682,9 +704,44 @@ label {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--space-2);
-  margin-inline: var(--editor-inset);
-  padding-block: var(--space-2) var(--space-4);
+  align-items: center;
+  padding: var(--space-1) var(--editor-inset);
   border-block-start: 1px solid var(--line);
+}
+.editor-footer time {
+  margin-inline-start: auto;
+}
+.editor-footer button {
+  font-size: inherit;
+  padding: 0 var(--space-1);
+}
+.editor-footer-status,
+.editor-footer-status [role='status'] {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.editor-footer svg {
+  inline-size: 1em;
+  block-size: 1em;
+}
+.backlinks-popover {
+  position: fixed;
+  inset: auto auto var(--backlinks-bottom)
+    min(var(--backlinks-left), calc(100vw - 15rem));
+  margin: 0;
+  width: min(15rem, 100vw);
+  max-height: 40vh;
+  overflow: auto;
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+}
+.backlinks-popover ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 .editor-content {
   padding-block: var(--space-4);
@@ -1095,6 +1152,91 @@ label {
 }
 .empty-editor {
   padding: 0.65rem 1rem;
+}
+.note-rows[data-virtual='true'] > li:not(.note-row-spacer),
+.note-rows .skeleton-row {
+  height: var(--note-row-height, 64px);
+  box-sizing: border-box;
+}
+.note-rows[data-virtual='true'] > .note-row-spacer {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.note-rows[data-virtual='true'] > li {
+  position: relative;
+}
+.note-rows[data-virtual='true'] .row-actions {
+  position: absolute;
+  top: 100%;
+  inset-inline: 0;
+  z-index: 2;
+  padding: var(--space-2);
+  background: var(--list);
+  border: 1px solid var(--line);
+}
+.note-rows .skeleton-row {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  padding-inline: var(--space-2);
+}
+.skeleton-row i,
+.editor-skeleton i {
+  display: block;
+  width: 60%;
+  height: 0.5rem;
+  border-radius: 0.25rem;
+  background: linear-gradient(
+    90deg,
+    var(--line) 35%,
+    var(--paper),
+    var(--line) 65%
+  );
+  background-size: 220% 100%;
+  animation: skeleton-shimmer 1.8s linear infinite;
+}
+.skeleton-row i:first-child,
+.editor-skeleton .editor-content i:first-child {
+  height: 0.85rem;
+  width: 40%;
+}
+.editor-skeleton .editor-toolbar i {
+  width: 3.5rem;
+  height: 1.8rem;
+}
+.editor-skeleton .editor-content {
+  flex: 1;
+}
+.editor-skeleton .editor-content i {
+  margin-bottom: 0.85rem;
+}
+.editor-skeleton .editor-footer i {
+  width: 5rem;
+  height: 1rem;
+}
+.initial-sync {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-small);
+}
+.initial-sync progress,
+.attachment-loading progress {
+  margin-inline-start: var(--space-2);
+}
+@keyframes skeleton-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-row i,
+  .editor-skeleton i {
+    animation: none;
+  }
 }
 
 @media (max-width: 760px) {

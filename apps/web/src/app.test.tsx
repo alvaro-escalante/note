@@ -1,3 +1,4 @@
+import { noteBody } from '@notex/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -153,7 +154,8 @@ describe('workspace', () => {
       `/app/note/${note.id}`,
     );
 
-    const article = within(await screen.findByRole('article'));
+    await screen.findByRole('button', { name: 'Text formatting' });
+    const article = within(screen.getByRole('article'));
     expect(
       article.getByRole('button', { name: 'Text formatting' }),
     ).toBeTruthy();
@@ -161,7 +163,7 @@ describe('workspace', () => {
       screen.getAllByRole('button', { name: 'Text formatting' }),
     ).toHaveLength(1);
     expect(article.queryByText(/Backlinks|No incoming links/)).toBeNull();
-    expect(backlinks).not.toHaveBeenCalled();
+    expect(backlinks).toHaveBeenCalledWith(note.id);
 
     const list = within(screen.getByRole('region', { name: 'Notes' }));
     fireEvent.click(
@@ -177,6 +179,86 @@ describe('workspace', () => {
     expect(
       list.getByRole('combobox', { name: 'Move note to folder' }),
     ).toBeTruthy();
+  });
+
+  it('shows list and editor skeletons until their queries resolve', async () => {
+    const pending = () => new Promise<never>(() => {});
+    mount(fake({ notes: pending, note: pending }), `/app/note/${section.id}`);
+    expect(
+      (await screen.findByLabelText('Loading notes')).getAttribute('aria-busy'),
+    ).toBe('true');
+    expect(
+      screen.getByLabelText('Loading note').getAttribute('aria-busy'),
+    ).toBe('true');
+  });
+
+  it('flushes pending edits on window blur and note switch before the draft timer', async () => {
+    const note: Note = {
+      ...section,
+      title: 'First',
+      preview: '',
+      bodyText: '',
+      body: { type: 'doc', content: [{ type: 'paragraph' }] },
+      bodyHash: '',
+      folderId: null,
+      pinned: false,
+      tagIds: [],
+      createdAt: section.updatedAt,
+      editedAt: section.updatedAt,
+    };
+    const other = { ...note, id: user.id, title: 'Second' };
+    const updateNote = vi.fn<NotesRepository['updateNote']>(
+      async (_, edit) => ({
+        ...note,
+        body: noteBody.parse(edit.body),
+        editedAt: edit.editedAt!,
+      }),
+    );
+    mount(
+      fake({
+        note: async (id) => (id === note.id ? note : other),
+        notes: async () => [note, other],
+        updateNote,
+        backlinks: async () => [other],
+      }),
+      `/app/note/${note.id}`,
+    );
+    const element = await screen.findByRole('textbox', { name: 'Note body' });
+    const editor = (
+      element as HTMLElement & { editor: import('@tiptap/core').Editor }
+    ).editor;
+    const backlinks = await screen.findByRole('button', {
+      name: 'Backlinks 1',
+    });
+    expect(
+      document
+        .getElementById(backlinks.getAttribute('popovertarget')!)
+        ?.getAttribute('popover'),
+    ).toBe('auto');
+    const second = await within(
+      screen.getByRole('region', { name: 'Notes' }),
+    ).findByRole('button', { name: /^Second/ });
+    vi.useFakeTimers();
+    try {
+      act(() => {
+        editor.commands.insertContent('one');
+      });
+      expect(updateNote).not.toHaveBeenCalled();
+      await act(async () => {
+        fireEvent(window, new Event('blur'));
+      });
+      expect(updateNote).toHaveBeenCalledTimes(1);
+      act(() => {
+        editor.commands.insertContent('two');
+      });
+      await act(async () => {
+        fireEvent.click(second);
+      });
+      expect(updateNote).toHaveBeenCalledTimes(2);
+      expect(updateNote.mock.calls[1]?.[1].body).toEqual(editor.getJSON());
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('resizes the note list within the available space and remembers its width', async () => {

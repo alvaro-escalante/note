@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import {
   formatBytes,
   type AttachmentEntry,
@@ -30,7 +30,7 @@ export function useAttachmentEntries(
   }, [service, noteId, onError]);
   return snapshot?.service === service && snapshot.noteId === noteId
     ? snapshot.entries
-    : [];
+    : undefined;
 }
 
 function AttachmentImage({
@@ -150,19 +150,37 @@ export function AttachmentsView({
   openNote,
   onError,
   allowedNoteIds,
+  loading,
 }: {
   service: AttachmentService;
   noteId?: string;
   openNote?(id: string): void;
   onError?(error: unknown): void;
   allowedNoteIds?: ReadonlySet<string>;
+  loading?: boolean;
 }) {
-  const entries = useAttachmentEntries(service, noteId, onError).filter(
+  const [failure, setFailure] = useState<string>();
+  const handleError = useCallback(
+    (error: unknown) => {
+      setFailure(
+        error instanceof Error ? error.message : 'Could not load attachments.',
+      );
+      onError?.(error);
+    },
+    [onError],
+  );
+  const entries = useAttachmentEntries(service, noteId, handleError)?.filter(
     ({ item }) => allowedNoteIds?.has(item.noteId) ?? true,
   );
   return (
     <section aria-label="Attachments">
-      {!entries.length ? (
+      {failure ? (
+        <p role="alert">{failure}</p>
+      ) : loading || !entries ? (
+        <p role="status" className="attachment-loading">
+          Loading attachments <progress aria-label="Loading attachments" />
+        </p>
+      ) : !entries.length ? (
         <p>No attachments yet.</p>
       ) : (
         <ul className="attachment-list">

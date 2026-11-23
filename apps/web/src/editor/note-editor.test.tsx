@@ -164,7 +164,8 @@ it('creates and follows a web link while preserving selected text and formatting
   const link = within(element).getByRole('link', { name: 'A long' });
   expect(link.getAttribute('href')).toBe('https://example.com/notes');
   expect(element.querySelector('strong a, a strong')).not.toBeNull();
-  expect(drafts.get(id).pending?.body).toEqual(editor.getJSON());
+  const read = drafts.get(id).pending?.body;
+  expect(typeof read === 'function' && read()).toEqual(editor.getJSON());
   fireEvent.click(link, { ctrlKey: true });
   expect(external).toHaveBeenCalledWith(
     'https://example.com/notes',
@@ -292,7 +293,49 @@ it('pastes Markdown as editable note content and keeps it in the draft', () => {
     content: [{ type: 'text', text: 'const x = 1;' }],
   });
   expect(element.textContent).toContain('<strong>literal</strong>');
-  expect(drafts.get(id).pending?.body).toEqual(editor.getJSON());
+  const read = drafts.get(id).pending?.body;
+  expect(typeof read === 'function' && read()).toEqual(editor.getJSON());
+});
+
+it('cleans rich clipboard HTML without losing note structure or semantic marks', () => {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
+  );
+  const { element, editor } = mountLinks();
+  const html =
+    '<h2 class="apple">Topic</h2><p><font color="red"><span style="font-weight: 700;font-style: italic">Marked</span></font><span></span> <a href="https://example.com/">Link</a></p>' +
+    '<ul><li>List</li></ul><ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>Done</p></li></ul>' +
+    '<table><tbody><tr><td>Cell</td></tr></tbody></table><pre><code>code</code></pre>';
+  fireEvent.paste(element, {
+    clipboardData: {
+      files: [],
+      getData: (type: string) => (type === 'text/html' ? html : ''),
+    },
+  });
+  expect(element.querySelector('h2')?.textContent).toBe('Topic');
+  expect(element.querySelector('strong em, em strong')?.textContent).toBe(
+    'Marked',
+  );
+  expect(element.querySelector('a')?.getAttribute('href')).toBe(
+    'https://example.com/',
+  );
+  expect(element.querySelector('[data-checked=true]')?.textContent).toContain(
+    'Done',
+  );
+  expect(element.querySelector('td')?.textContent).toBe('Cell');
+  expect(
+    editor
+      .getJSON()
+      .content?.some((node: { type: string }) => node.type === 'codeBlock'),
+  ).toBe(true);
+  expect(
+    element.querySelector('.apple, font, span[style*="font-weight"]'),
+  ).toBeNull();
 });
 
 it('toggles a read-only viewer without changing the note and follows links with a click', () => {
@@ -350,7 +393,7 @@ it('shows the edited date and time after the note body', () => {
   const timestamp = screen.getByRole('time');
   expect(timestamp.getAttribute('datetime')).toBe(original.editedAt);
   expect(timestamp.closest('footer')).toBe(
-    element.closest('.editor-content')?.nextElementSibling,
+    element.closest('.editor-scroll')?.nextElementSibling,
   );
 });
 

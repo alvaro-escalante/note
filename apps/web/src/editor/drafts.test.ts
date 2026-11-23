@@ -40,7 +40,7 @@ it('retries the same body and edit timestamp after connectivity fails', async ()
     .mockResolvedValue(note('draft'));
   const drafts = new Drafts(repo, vi.fn());
   drafts.edit(id, body('draft'));
-  await vi.advanceTimersByTimeAsync(1499);
+  await vi.advanceTimersByTimeAsync(999);
   expect(update).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1);
   expect(drafts.get(id)).toMatchObject({
@@ -92,4 +92,29 @@ it('reports when the server keeps its newer body', async () => {
     conflict: true,
     conflictBody: body('server winner'),
   });
+});
+
+it('recovers a closing-tab checkpoint and clears it after the local commit', async () => {
+  const prefix = 'notex:recover:test:';
+  const repo = new ApiRepository();
+  const update = vi
+    .spyOn(repo, 'updateNote')
+    .mockResolvedValue(note('recovered'));
+  const drafts = new Drafts(repo, vi.fn(), undefined, prefix);
+  const serialize = vi.fn(() => body('recovered'));
+  drafts.edit(id, serialize);
+  expect(serialize).not.toHaveBeenCalled();
+  expect(drafts.checkpoint()).toBe(true);
+  const reopened = new Drafts(repo, vi.fn(), undefined, prefix);
+  expect(reopened.get(id).pending).toEqual({
+    body: body('recovered'),
+    editedAt: time,
+  });
+  await reopened.flushAll();
+  expect(update).toHaveBeenCalledWith(
+    id,
+    { body: body('recovered'), editedAt: time },
+    { immediate: true },
+  );
+  expect(localStorage.getItem(prefix + id)).toBeNull();
 });

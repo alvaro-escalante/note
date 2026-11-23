@@ -16,25 +16,29 @@ import {
   TableProperties,
   Trash2,
 } from 'lucide-react';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { ToolbarPopover } from '../toolbar.js';
 import { hashBody } from '../data/localContent.js';
-import type { Note } from '../data/repository.js';
+import type { Note, NoteSummary } from '../data/repository.js';
 import { Drafts, sameBody } from './drafts.js';
 import { extensions, isSectionHeading } from './extensions.js';
 import { LinkDialog, noteLabel, type LinkTarget } from './link-dialog.js';
 import { pasteMarkdown } from './markdown-paste.js';
+import { cleanClipboard } from './sanitize-paste.js';
+import { saveTiming } from '../data/save-config.js';
+import { NoteFooter, type SaveStatus } from './note-footer.js';
 import {
   AttachmentPicker,
   attachmentExtension,
   type AttachmentService,
 } from '../attachments/index.js';
 
-const typingIdleMs = 2000;
-const noteDate = new Intl.DateTimeFormat(undefined, {
-  dateStyle: 'long',
-  timeStyle: 'short',
-});
 const textStyles = [
   ['Title', 1],
   ['Heading', 2],
@@ -73,6 +77,10 @@ export function NoteEditor({
   openNote,
   attachments,
   focusOnOpen,
+  saveStatus = 'saved',
+  backlinks,
+  retry,
+  scrollPositions,
 }: {
   note: Note;
   drafts: Drafts;
@@ -80,6 +88,10 @@ export function NoteEditor({
   openNote: (id: string) => void;
   attachments?: AttachmentService;
   focusOnOpen?: boolean;
+  saveStatus?: SaveStatus;
+  backlinks?: NoteSummary[];
+  retry?: () => void;
+  scrollPositions?: Map<string, number>;
 }) {
   const draft = useSyncExternalStore(drafts.subscribe, () =>
     drafts.get(note.id),
@@ -89,16 +101,32 @@ export function NoteEditor({
   const navigate = useRef(openNote);
   navigate.current = openNote;
   const [linkSelection, setLinkSelection] = useState<LinkSelection>();
+  const linkOpen = useRef(false);
+  linkOpen.current = !!linkSelection;
   const [attachmentError, setAttachmentError] = useState('');
   const [viewing, setViewing] = useState(false);
   const editable = !note.deletedAt && !viewing;
+  const restoreScroll = useCallback(
+    (element: HTMLDivElement | null) => {
+      if (element) element.scrollTop = scrollPositions?.get(note.id) ?? 0;
+    },
+    [note.id, scrollPositions],
+  );
   // The workspace keys this editor subtree by note id, not by revision.
-  const [initialBody] = useState(() => draft.pending?.body ?? note.body);
+  const [initialBody] = useState(() => {
+    const pending = draft.pending?.body;
+    return typeof pending === 'function'
+      ? noteBody.parse(pending())
+      : (pending ?? note.body);
+  });
   const lastIncoming = useRef(note.body);
   const lastConflict = useRef<NoteBody | undefined>(undefined);
   const lastEdit = useRef(-Infinity);
   const editor = useEditor({
+    shouldRerenderOnTransaction: false,
+    enablePasteRules: false,
     extensions: [
+      cleanClipboard,
       ...extensions(() => sorted.current),
       attachmentExtension(
         attachments
@@ -156,14 +184,15 @@ export function NoteEditor({
     },
     onUpdate: ({ editor }) => {
       lastEdit.current = Date.now();
-      const body = noteBody.parse(editor.getJSON());
-      // Only queue the draft here; persistence runs outside the transaction.
-      drafts.edit(note.id, body);
+      const doc = editor.state.doc;
+      drafts.edit(note.id, () => doc.toJSON());
       const { $from, empty } = editor.state.selection;
       if (
         empty &&
         !$from.parent.type.spec.code &&
-        $from.parent.textBetween(0, $from.parentOffset).endsWith('>>')
+        $from.parentOffset >= 2 &&
+        $from.parent.textBetween($from.parentOffset - 2, $from.parentOffset) ===
+          '>>'
       ) {
         setLinkSelection({
           from: $from.pos - 2,
@@ -173,7 +202,7 @@ export function NoteEditor({
           href: '',
           shortcut: true,
         });
-      } else setLinkSelection(undefined);
+      } else if (linkOpen.current) setLinkSelection(undefined);
     },
   });
   useEffect(() => {
@@ -191,9 +220,13 @@ export function NoteEditor({
     if (
       !editor ||
       draft.pending ||
-      (!confirmedConflict && sameBody(lastIncoming.current, note.body))
+      (!confirmedConflict && lastIncoming.current === note.body)
     )
       return;
+    if (!confirmedConflict && drafts.isOwnBody(note)) {
+      lastIncoming.current = note.body;
+      return;
+    }
     const next = note.body;
     const doc = editor.schema.nodeFromJSON(next);
     const accept = () => {
@@ -211,7 +244,8 @@ export function NoteEditor({
         accept();
         return;
       }
-      const delay = lastEdit.current + typingIdleMs - Date.now();
+      const delay =
+        lastEdit.current + saveTiming.remoteApplyIdleMs - Date.now();
       if (editor.view.composing || (editor.isFocused && delay > 0)) {
         timer = setTimeout(() => void apply(), Math.max(delay, 50));
         return;
@@ -626,12 +660,6 @@ export function NoteEditor({
           {attachmentError}
         </p>
       )}
-      {draft.status === 'error' && (
-        <div className="notice" role="alert">
-          Unsaved text is still in this tab. {draft.error}{' '}
-          <button onClick={() => void drafts.flush(note.id)}>Retry now</button>
-        </div>
-      )}
       {draft.conflict && (
         <div className="notice" role="status">
           A newer edit won. Your submitted text is in revision history.
@@ -668,21 +696,23 @@ export function NoteEditor({
           }
         />
       )}
-      <EditorContent editor={editor} className="editor-content" />
-      <footer className="editor-footer">
-        <span role="status">
-          {note.deletedAt
-            ? 'Recently deleted'
-            : draft.status === 'saving'
-              ? 'Saving...'
-              : draft.status === 'error'
-                ? 'Not saved'
-                : 'Saved'}
-        </span>
-        <time dateTime={note.editedAt}>
-          {noteDate.format(new Date(note.editedAt))}
-        </time>
-      </footer>
+      <div
+        className="editor-scroll"
+        ref={restoreScroll}
+        onScroll={(event) =>
+          scrollPositions?.set(note.id, event.currentTarget.scrollTop)
+        }
+      >
+        <EditorContent editor={editor} className="editor-content" />
+      </div>
+      <NoteFooter
+        note={note}
+        draft={draft}
+        status={saveStatus}
+        backlinks={backlinks}
+        openNote={openNote}
+        retry={retry ?? (() => void drafts.flush(note.id))}
+      />
     </div>
   );
 }
