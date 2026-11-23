@@ -173,7 +173,6 @@ label {
   height: 100dvh;
 }
 .list-tools,
-.row-actions,
 .inline-form {
   display: flex;
   flex-wrap: wrap;
@@ -677,10 +676,51 @@ label {
   font-size: var(--text-small);
   color: var(--muted);
 }
-.row-actions {
-  grid-column: 1 / -1;
+.note-context-menu {
+  position: fixed;
+  z-index: 100;
+  display: grid;
+  inline-size: min(18rem, calc(100vw - 16px));
+  max-block-size: calc(100dvh - 16px);
+  overflow: auto;
+  box-sizing: border-box;
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  box-shadow: var(--shadow-panel);
 }
-.row-actions select,
+.note-context-menu hr {
+  inline-size: 100%;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.note-context-menu .note-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: start;
+  border: 0;
+  background: transparent;
+}
+.note-context-menu button.note-menu-item:hover:enabled {
+  background: var(--selected);
+}
+.note-menu-item svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex: none;
+}
+.note-menu-item select {
+  flex: 1;
+  min-inline-size: 0;
+}
+.note-lock-label {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.note-context-menu select,
 .note-tags button,
 .tag-picker input {
   max-inline-size: 100%;
@@ -1161,15 +1201,6 @@ label {
 }
 .note-rows[data-virtual='true'] > li {
   position: relative;
-}
-.note-rows[data-virtual='true'] .row-actions {
-  position: absolute;
-  top: 100%;
-  inset-inline: 0;
-  z-index: 2;
-  padding: var(--space-2);
-  background: var(--list);
-  border: 1px solid var(--line);
 }
 .note-rows .skeleton-row {
   display: flex;

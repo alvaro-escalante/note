@@ -69,6 +69,10 @@ folders, the note list, and the editor take turns filling the window.
   example, ` ```ts `) followed by Space or Enter for a CodeMirror block.
 - **New Folder** in the sidebar toolbar creates a top-level folder. To nest
   it, choose **New Folder** from a section or folder's menu instead.
+- Right-click a note in the list or use the **Note actions** button in the
+  editor toolbar. **Lock Note** makes the editor read-only on this device
+  until you choose **Unlock Note**. It does not hide or encrypt the note, and
+  the lock does not sync to other devices.
 - Use **Add Link** in the note toolbar to enter a web address or search for a
   note by title. Selected text becomes the suggested link name. Type `>>` as
   a shortcut, or place the cursor in a web link and use the same toolbar

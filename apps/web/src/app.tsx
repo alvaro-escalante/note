@@ -1,6 +1,18 @@
 import { id as uuid } from '@notex/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ellipsis, PanelLeft, Rows3, Search, SquarePen } from 'lucide-react';
+import {
+  Copy,
+  Ellipsis,
+  FolderInput,
+  Lock,
+  LockOpen,
+  PanelLeft,
+  Pin,
+  Rows3,
+  Search,
+  SquarePen,
+  Trash2,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Navigate,
@@ -24,6 +36,7 @@ import { usePanes } from './panes.js';
 import { ResizableNoteList } from './resizable-note-list.js';
 import { Sidebar, type Scope } from './sidebar.js';
 import { NoteRows } from './note-rows.js';
+import { NoteMenu, type NoteMenuTarget } from './note-menu.js';
 import { EditorSkeleton, NoteListSkeleton } from './note-skeleton.js';
 import { useSync, type SyncRuntime } from './data/use-sync.js';
 import { AttachmentService, AttachmentsView } from './attachments/index.js';
@@ -37,6 +50,15 @@ const errorText = (error: unknown) =>
 const unauthorized = (error: unknown) =>
   error instanceof ApiError && error.status === 401;
 const notePath = (id: string) => `/app/note/${id}`;
+
+function readNoteLocks(key: string): Set<string> {
+  const raw = localStorage.getItem(key);
+  if (!raw) return new Set();
+  const ids: unknown = JSON.parse(raw);
+  if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string'))
+    throw new Error('Invalid note lock preferences.');
+  return new Set(ids);
+}
 
 export function App({ local }: { local?: LocalRepository } = {}) {
   const repo = useRepository();
@@ -78,7 +100,7 @@ export function App({ local }: { local?: LocalRepository } = {}) {
               account={session.data.id}
             />
           ) : (
-            <Workspace />
+            <Workspace key={session.data.id} account={session.data.id} />
           )
         }
       />
@@ -232,14 +254,16 @@ function LocalWorkspace({
         {failure ? <p role="alert">{failure}</p> : 'Opening local notes...'}
       </main>
     );
-  return <Workspace {...binding} />;
+  return <Workspace {...binding} account={account} />;
 }
 
 function Workspace({
+  account,
   runtime,
   uploads,
   attachments,
 }: {
+  account: string;
   runtime?: SyncRuntime;
   uploads?: (signal: AbortSignal) => Promise<void>;
   attachments?: AttachmentService;
@@ -253,8 +277,30 @@ function Workspace({
   const [scope, setScope] = useState<Scope>({ kind: 'all' });
   const [search, setSearch] = useState('');
   const [searchPage, setSearchPage] = useState(0);
-  const [menu, setMenu] = useState<string>();
+  const [menu, setMenu] = useState<NoteMenuTarget>();
+  const closeMenu = useCallback(() => setMenu(undefined), []);
+  const lockKey = `notex-note-edit-locks:${account}`;
+  const [lockedNotes, setLockedNotes] = useState<ReadonlySet<string>>(() => {
+    try {
+      return readNoteLocks(lockKey);
+    } catch (error) {
+      console.error('Could not load note lock preferences', error);
+      return new Set();
+    }
+  });
   const [actionError, setActionError] = useState('');
+  useEffect(() => {
+    const update = (event: StorageEvent) => {
+      if (event.key !== lockKey && event.key !== null) return;
+      try {
+        setLockedNotes(readNoteLocks(lockKey));
+      } catch (error) {
+        setActionError(errorText(error));
+      }
+    };
+    window.addEventListener('storage', update);
+    return () => window.removeEventListener('storage', update);
+  }, [lockKey]);
   const [focusNote, setFocusNote] = useState<string>();
   const searchInput = useRef<HTMLInputElement>(null);
   const editorPane = useRef<HTMLElement>(null);
@@ -387,6 +433,7 @@ function Workspace({
   });
   const openNote = useCallback(
     (id: string) => {
+      setMenu(undefined);
       navigate(notePath(id));
       usePanes.getState().show('editor');
     },
@@ -546,27 +593,57 @@ function Workspace({
       void client.invalidateQueries({ queryKey: ['note', note.id] });
       updateLists();
     });
+  const toggleNoteLock = (id: string) => {
+    setActionError('');
+    try {
+      const next = readNoteLocks(lockKey);
+      if (!next.delete(id)) next.add(id);
+      localStorage.setItem(lockKey, JSON.stringify([...next]));
+      setLockedNotes(next);
+      closeMenu();
+      if (next.has(id)) void drafts.flush(id);
+    } catch (error) {
+      setActionError(`Could not change the note lock: ${errorText(error)}`);
+    }
+  };
   const noteActions = (note: NoteSummary) => (
     <>
       <NoteActions
         note={note}
         folders={folders.data ?? []}
         disabled={actions.isPending}
-        pin={() =>
+        locked={lockedNotes.has(note.id)}
+        toggleLock={() => toggleNoteLock(note.id)}
+        newNote={() => {
+          closeMenu();
+          newNote();
+        }}
+        copyLink={() => {
+          closeMenu();
+          run(async () => {
+            await navigator.clipboard.writeText(
+              new URL(notePath(note.id), window.location.href).href,
+            );
+          });
+        }}
+        pin={() => {
+          closeMenu();
           mutateNote(note, () =>
             repo.updateNote(note.id, { pinned: !note.pinned }),
-          )
-        }
-        move={(folderId) =>
-          mutateNote(note, () => repo.updateNote(note.id, { folderId }))
-        }
-        remove={() =>
+          );
+        }}
+        move={(folderId) => {
+          closeMenu();
+          mutateNote(note, () => repo.updateNote(note.id, { folderId }));
+        }}
+        remove={() => {
+          closeMenu();
           mutateNote(note, () =>
             note.deletedAt
               ? repo.restoreNote(note.id)
               : repo.deleteNote(note.id),
-          )
-        }
+          );
+        }}
       />
       {!note.deletedAt && (
         <NoteTags
@@ -635,7 +712,11 @@ function Workspace({
         ]
       : [{ label: undefined, notes: rows }];
   }, [q, rows]);
-  const menuNote = menu ? rows.find((note) => note.id === menu) : undefined;
+  const menuNote = menu
+    ? selected.data?.id === menu.id
+      ? selected.data
+      : rows.find((note) => note.id === menu.id)
+    : undefined;
   const saveStatus =
     sync.status === 'offline'
       ? 'offline'
@@ -893,14 +974,10 @@ function Workspace({
               rows={group.notes}
               virtual={rows.length > 300}
               selected={noteId}
-              menu={menu}
+              menu={menu?.source === 'list' ? menu.id : undefined}
               openNote={openNote}
               setMenu={setMenu}
-              actions={
-                menuNote && group.notes.includes(menuNote)
-                  ? noteActions(menuNote)
-                  : undefined
-              }
+              lockedNotes={lockedNotes}
             />
           ))}
           {q && (searchPage > 0 || rows.length === 50) && (
@@ -953,10 +1030,31 @@ function Workspace({
                 backlinks={backlinks.data}
                 retry={() => void flush()}
                 scrollPositions={scrollPositions.current}
+                locked={lockedNotes.has(activeNote.id)}
+                menuOpen={
+                  menu?.id === activeNote.id && menu.source === 'editor'
+                }
+                onNoteActions={(anchor) =>
+                  setMenu(
+                    menu?.anchor === anchor
+                      ? undefined
+                      : { id: activeNote.id, anchor, source: 'editor' },
+                  )
+                }
               />
             </article>
           )}
         </main>
+        {menu && menuNote && (
+          <NoteMenu
+            key={menu.id}
+            target={menu}
+            label={`Actions for ${menuNote.title || 'Untitled note'}`}
+            close={closeMenu}
+          >
+            {noteActions(menuNote)}
+          </NoteMenu>
+        )}
       </div>
     </div>
   );
@@ -984,6 +1082,10 @@ function NoteActions({
   note,
   folders,
   disabled,
+  locked,
+  toggleLock,
+  newNote,
+  copyLink,
   pin,
   move,
   remove,
@@ -991,32 +1093,57 @@ function NoteActions({
   note: NoteSummary;
   folders: Folder[];
   disabled: boolean;
+  locked: boolean;
+  toggleLock: () => void;
+  newNote: () => void;
+  copyLink: () => void;
   pin: () => void;
   move: (id: string | null) => void;
   remove: () => void;
 }) {
   if (note.deletedAt)
     return (
-      <button disabled={disabled} onClick={remove}>
+      <button className="note-menu-item" disabled={disabled} onClick={remove}>
         Restore
       </button>
     );
   return (
     <>
-      <button disabled={disabled} onClick={pin}>
-        {note.pinned ? 'Unpin' : 'Pin'}
+      <button className="note-menu-item" disabled={disabled} onClick={pin}>
+        <Pin aria-hidden="true" /> {note.pinned ? 'Unpin Note' : 'Pin Note'}
       </button>
-      <select
-        aria-label="Move note to folder"
+      <button
+        className="note-menu-item"
         disabled={disabled}
-        value={note.folderId ?? ''}
-        onChange={(event) => move(event.target.value || null)}
+        onClick={toggleLock}
+        title="Prevents editing on this device; does not hide or encrypt the note"
       >
-        <option value="">No folder</option>
-        {folderOptions(folders)}
-      </select>
-      <button disabled={disabled} onClick={remove}>
-        Delete
+        {locked ? <LockOpen aria-hidden="true" /> : <Lock aria-hidden="true" />}
+        {locked ? 'Unlock Note' : 'Lock Note'}
+      </button>
+      <hr />
+      <button className="note-menu-item" disabled={disabled} onClick={newNote}>
+        <SquarePen aria-hidden="true" /> New Note
+      </button>
+      <button className="note-menu-item" disabled={disabled} onClick={copyLink}>
+        <Copy aria-hidden="true" /> Copy Note Link
+      </button>
+      <hr />
+      <label className="note-menu-item">
+        <FolderInput aria-hidden="true" />
+        <span>Move to</span>
+        <select
+          aria-label="Move note to folder"
+          disabled={disabled}
+          value={note.folderId ?? ''}
+          onChange={(event) => move(event.target.value || null)}
+        >
+          <option value="">No folder</option>
+          {folderOptions(folders)}
+        </select>
+      </label>
+      <button className="note-menu-item" disabled={disabled} onClick={remove}>
+        <Trash2 aria-hidden="true" /> Delete
       </button>
     </>
   );

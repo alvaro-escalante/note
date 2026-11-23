@@ -171,7 +171,7 @@ describe('workspace', () => {
     expect(readPanes().collapsed).toEqual([section.id]);
   });
 
-  it('keeps formatting in the open note and management actions in the note list', async () => {
+  it('opens the note menu from the list and persists an edit lock across reloads', async () => {
     const text = 'Meeting notes';
     const note: Note = {
       ...section,
@@ -190,10 +190,13 @@ describe('workspace', () => {
       editedAt: section.updatedAt,
     };
     const backlinks = vi.fn(async () => []);
-    mount(
-      fake({ note: async () => note, notes: async () => [note], backlinks }),
-      `/app/note/${note.id}`,
-    );
+    const repo = fake({
+      note: async () => note,
+      notes: async () => [note],
+      backlinks,
+    });
+    const path = `/app/note/${note.id}`;
+    const app = mount(repo, path);
 
     await screen.findByRole('button', { name: 'Text formatting' });
     const article = within(screen.getByRole('article'));
@@ -207,19 +210,46 @@ describe('workspace', () => {
     expect(backlinks).toHaveBeenCalledWith(note.id);
 
     const list = within(screen.getByRole('region', { name: 'Notes' }));
-    fireEvent.click(
-      await list.findByRole('button', { name: `Actions for ${text}` }),
+    const row = await list.findByRole('button', {
+      name: new RegExp(`^${text}`),
+    });
+    fireEvent.contextMenu(row, { clientX: 100, clientY: 120 });
+    const menu = within(
+      screen.getByRole('dialog', { name: `Actions for ${text}` }),
     );
-    for (const name of ['Pin', 'Delete', 'Add tag']) {
+    for (const name of ['Pin Note', 'Delete', 'Add tag']) {
       expect(article.queryByRole('button', { name })).toBeNull();
-      expect(list.getByRole('button', { name })).toBeTruthy();
+      expect(menu.getByRole('button', { name })).toBeTruthy();
     }
     expect(
       article.queryByRole('combobox', { name: 'Move note to folder' }),
     ).toBeNull();
     expect(
-      list.getByRole('combobox', { name: 'Move note to folder' }),
+      menu.getByRole('combobox', { name: 'Move note to folder' }),
     ).toBeTruthy();
+    fireEvent.click(menu.getByRole('button', { name: 'Lock Note' }));
+    expect(
+      article
+        .getByRole('textbox', { name: 'Note body' })
+        .getAttribute('contenteditable'),
+    ).toBe('false');
+    expect(
+      article.queryByRole('button', { name: 'Text formatting' }),
+    ).toBeNull();
+    app.unmount();
+    mount(repo, path);
+    const editor = await screen.findByRole('textbox', { name: 'Note body' });
+    expect(editor.getAttribute('contenteditable')).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: 'Note actions' }));
+    const unlock = screen.getByRole('button', { name: 'Unlock Note' });
+    fireEvent.keyDown(unlock, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Note actions' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Note actions' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock Note' }));
+    expect(editor.getAttribute('contenteditable')).toBe('true');
   });
 
   it('shows list and editor skeletons until their queries resolve', async () => {

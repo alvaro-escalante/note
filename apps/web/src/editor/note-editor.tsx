@@ -4,6 +4,7 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { NodeSelection, TextSelection, type Selection } from '@tiptap/pm/state';
 import {
+  Ellipsis,
   Check,
   Code,
   Eye,
@@ -81,6 +82,9 @@ export function NoteEditor({
   backlinks,
   retry,
   scrollPositions,
+  locked = false,
+  menuOpen = false,
+  onNoteActions,
 }: {
   note: Note;
   drafts: Drafts;
@@ -92,6 +96,9 @@ export function NoteEditor({
   backlinks?: NoteSummary[];
   retry?: () => void;
   scrollPositions?: Map<string, number>;
+  locked?: boolean;
+  menuOpen?: boolean;
+  onNoteActions?: (anchor: HTMLButtonElement) => void;
 }) {
   const draft = useSyncExternalStore(drafts.subscribe, () =>
     drafts.get(note.id),
@@ -105,7 +112,7 @@ export function NoteEditor({
   linkOpen.current = !!linkSelection;
   const [attachmentError, setAttachmentError] = useState('');
   const [viewing, setViewing] = useState(false);
-  const editable = !note.deletedAt && !viewing;
+  const editable = !note.deletedAt && !viewing && !locked;
   const restoreScroll = useCallback(
     (element: HTMLDivElement | null) => {
       if (element) element.scrollTop = scrollPositions?.get(note.id) ?? 0;
@@ -206,7 +213,9 @@ export function NoteEditor({
     },
   });
   useEffect(() => {
-    editor?.setEditable(editable, false);
+    if (!editor) return;
+    editor.setEditable(editable, false);
+    editor.view.dom.setAttribute('aria-readonly', String(!editable));
   }, [editor, editable]);
   useEffect(() => {
     if (focusOnOpen) editor?.commands.focus('start');
@@ -641,15 +650,30 @@ export function NoteEditor({
           </div>
         </>
       )}
-      <button
-        type="button"
-        className="toolbar-icon note-view-toggle"
-        aria-label={viewing ? 'Edit note' : 'View note'}
-        title={viewing ? 'Edit note' : 'View note'}
-        onClick={() => setViewing(!viewing)}
-      >
-        {viewing ? <Pencil aria-hidden="true" /> : <Eye aria-hidden="true" />}
-      </button>
+      {!locked && (
+        <button
+          type="button"
+          className="toolbar-icon note-view-toggle"
+          aria-label={viewing ? 'Edit note' : 'View note'}
+          title={viewing ? 'Edit note' : 'View note'}
+          onClick={() => setViewing(!viewing)}
+        >
+          {viewing ? <Pencil aria-hidden="true" /> : <Eye aria-hidden="true" />}
+        </button>
+      )}
+      {locked && <span className="note-lock-label">Locked on this device</span>}
+      {onNoteActions && (
+        <button
+          type="button"
+          className="toolbar-icon editor-note-actions"
+          aria-label="Note actions"
+          aria-haspopup="dialog"
+          aria-expanded={menuOpen}
+          onClick={(event) => onNoteActions(event.currentTarget)}
+        >
+          <Ellipsis aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
   return (

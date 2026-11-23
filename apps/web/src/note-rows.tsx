@@ -1,7 +1,8 @@
-import { Ellipsis, Pin } from 'lucide-react';
-import { memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Ellipsis, Lock, Pin } from 'lucide-react';
+import { memo, useLayoutEffect, useRef, useState } from 'react';
 import type { NoteSummary, SearchHit } from './data/repository.js';
 import { Snippet } from './snippet.js';
+import type { NoteMenuTarget } from './note-menu.js';
 
 type Row = NoteSummary | SearchHit;
 const rowHeight = 64;
@@ -13,14 +14,14 @@ const NoteRow = memo(function NoteRow({
   menuOpen,
   openNote,
   setMenu,
-  actions,
+  locked,
 }: {
   note: Row;
   selected: boolean;
   menuOpen: boolean;
   openNote: (id: string) => void;
-  setMenu: (id: string | undefined) => void;
-  actions?: ReactNode;
+  setMenu: (target?: NoteMenuTarget) => void;
+  locked: boolean;
 }) {
   const title = note.title || 'Untitled note';
   return (
@@ -28,7 +29,20 @@ const NoteRow = memo(function NoteRow({
       aria-current={selected}
       onContextMenu={(event) => {
         event.preventDefault();
-        setMenu(note.id);
+        const anchor =
+          event.currentTarget.querySelector<HTMLButtonElement>(
+            '.note-row-actions',
+          );
+        if (anchor)
+          setMenu({
+            id: note.id,
+            anchor,
+            source: 'list',
+            point:
+              event.clientX || event.clientY
+                ? { x: event.clientX, y: event.clientY }
+                : undefined,
+          });
       }}
     >
       <button
@@ -41,6 +55,7 @@ const NoteRow = memo(function NoteRow({
       >
         <strong>
           {note.pinned && <Pin aria-label="Pinned" />}
+          {locked && <Lock role="img" aria-label="Locked on this device" />}
           {title}
         </strong>
         <span className="note-preview">
@@ -59,12 +74,18 @@ const NoteRow = memo(function NoteRow({
       <button
         className="note-row-actions"
         aria-label={`Actions for ${title}`}
+        aria-haspopup="dialog"
         aria-expanded={menuOpen}
-        onClick={() => setMenu(menuOpen ? undefined : note.id)}
+        onClick={(event) =>
+          setMenu(
+            menuOpen
+              ? undefined
+              : { id: note.id, anchor: event.currentTarget, source: 'list' },
+          )
+        }
       >
         <Ellipsis aria-hidden="true" />
       </button>
-      {menuOpen && <div className="row-actions">{actions}</div>}
     </li>
   );
 });
@@ -77,7 +98,7 @@ export const NoteRows = memo(function NoteRows({
   menu,
   openNote,
   setMenu,
-  actions,
+  lockedNotes,
 }: {
   rows: Row[];
   label?: string;
@@ -85,8 +106,8 @@ export const NoteRows = memo(function NoteRows({
   selected?: string;
   menu?: string;
   openNote: (id: string) => void;
-  setMenu: (id: string | undefined) => void;
-  actions?: ReactNode;
+  setMenu: (target?: NoteMenuTarget) => void;
+  lockedNotes: ReadonlySet<string>;
 }) {
   const list = useRef<HTMLUListElement>(null);
   const [[first, last], setRange] = useState([0, 30]);
@@ -150,7 +171,7 @@ export const NoteRows = memo(function NoteRows({
             menuOpen={menu === note.id}
             openNote={openNote}
             setMenu={setMenu}
-            actions={menu === note.id ? actions : undefined}
+            locked={lockedNotes.has(note.id)}
           />
         ))}
         {virtual &&
