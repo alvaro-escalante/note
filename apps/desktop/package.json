@@ -9,7 +9,7 @@
   "scripts": {
     "build": "tsc",
     "test": "pnpm build && node --test dist/*.test.js",
-    "dist": "electron-builder --mac dmg",
+    "dist": "electron-builder --config electron-local.cjs --mac dmg",
     "dist:release": "electron-builder --config electron-release.cjs --mac --publish never"
   },
   "devDependencies": {

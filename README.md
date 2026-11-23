@@ -139,14 +139,13 @@ processing, 120 ms for plain paste, and 200 ms for rich paste.
 The Mac app uses an inset title bar with native window controls and a translucent
 sidebar. Browser and installed PWA windows keep opaque panes.
 
-Use Node 22 and the pinned pnpm version from the root `package.json`. The macOS
-app uses the transparent artwork from `apps/web/public/icon-512.png` for its
-bundle and overrides the Dock icon with the same artwork while running.
-If macOS Tahoe adds a frame to the pinned icon while Notex is quit, set
-`apps/web/public/icon-512.png` as a custom Finder icon for the installed app:
-copy the image in Preview, select the small icon in the app's **Get Info**
-window, and paste. Refresh the Dock if it still shows the old icon. You may
-need to reapply the custom icon after reinstalling.
+Use Node 22, the pinned pnpm version from the root `package.json`, and the
+Xcode Command Line Tools. The unsigned DMG embeds the transparent notebook
+as a Finder icon on `notex.app`; Finder preserves it when copying the app out
+of the image. The Developer ID build does not add this metadata because strict
+code-signature verification rejects it. The running app uses the same artwork
+for its Dock icon; the Finder icon does not guarantee how macOS draws a pinned
+tile after the app quits.
 
 | Command                               | Result                                                                                                                                         |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
