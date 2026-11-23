@@ -63,7 +63,20 @@ Small attachments are cached on preview or download in the profile's IndexedDB, 
 
 Full-text search reads IndexedDB and builds a bounded positional token cache in a dedicated worker. The worker returns paginated matches and snippets; it still walks the local search projection on each query. Smart-folder text filters still run on the renderer.
 
-**Still open:** an independent Chrome production web run; measured create/focus, large paste, scroll and cold-start milestones; budget gates. Large paste parsing and ProseMirror serialization still run on the renderer, and list projections still replay compact pending operations.
+### Latest packaged Intel run
+
+At `03da73c`, blocked and nonresponding API smoke runs passed with an assertion that the search worker returned the body-text match. In a separate connected run, React again registered as production; the seeded reload reached first paint at 36 ms and FCP at 64 ms. The production web entry is now 1,554.86 kB (495.70 kB gzip), up from 1,542.57 kB (491.40 kB gzip) at baseline.
+
+| Scenario           | Typing range (ms, 12 inputs) | Open/switch proxy (ms) |
+| ------------------ | ---------------------------: | ---------------------: |
+| Empty              |                    10.2–34.1 |                  118.7 |
+| One page           |                     9.8–35.8 |                  116.0 |
+| Large              |                     4.1–31.6 |                  126.2 |
+| Code and checklist |                     2.6–33.0 |                  142.5 |
+
+No long-task entries were delivered in the typing windows. Creation took 54.0 ms from click to an animation frame with the new editor focused, above the 50 ms target in this run. A 416,024-byte synthetic rich HTML paste took 271.7 ms inside the paste dispatch and 272.5 ms to the first frame callback with the inserted content. Jumping to the bottom of the virtual list took 14.7 ms to the first frame callback with updated rows; 20 rows were mounted. There are no comparable baseline measurements for these three actions. These are single-run frame and DOM observations, not physical paint measurements or latency gates.
+
+**Still open:** an independent Chrome production web run, a cold-start timeline, paint-based latency gates in all network modes, and initial bundle reduction. Large paste parsing and ProseMirror serialization still run on the renderer, and list projections still replay compact pending operations.
 
 ## Apple Silicon build
 

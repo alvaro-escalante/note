@@ -368,6 +368,50 @@ try {
       }
       result[name] = { openMs, ...(await evaluate('({samples, tasks})')) };
     }
+    result.create = await evaluate(`new Promise((resolve, reject) => {
+      const previous = location.pathname;
+      const previousEditor = document.querySelector('.tiptap');
+      const start = performance.now();
+      document.querySelector('[aria-label="New note"]').click();
+      const check = () => {
+        const editor = document.querySelector('.tiptap');
+        if (location.pathname !== previous && editor !== previousEditor &&
+            editor?.contains(document.activeElement))
+          return resolve({ focusedMs: performance.now() - start });
+        if (performance.now() - start > 5000) return reject(new Error('New note never focused'));
+        requestAnimationFrame(check);
+      };
+      requestAnimationFrame(check);
+    })`);
+    result.paste = await evaluate(`new Promise((resolve, reject) => {
+      const editor = document.querySelector('.tiptap');
+      const html = '<p style="color:red"><span class="import"><strong>rich paste paragraph for profiling</strong></span></p>'.repeat(4000) + '<p>Paste profile end</p>';
+      const data = new DataTransfer();
+      data.setData('text/html', html);
+      const start = performance.now();
+      editor.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+      const dispatchMs = performance.now() - start;
+      const check = () => {
+        if (editor.textContent.includes('Paste profile end'))
+          return resolve({ bytes: html.length, dispatchMs, frameMs: performance.now() - start });
+        if (performance.now() - start > 5000) return reject(new Error('Large paste did not apply'));
+        requestAnimationFrame(check);
+      };
+      requestAnimationFrame(check);
+    })`);
+    result.scroll = await evaluate(`new Promise((resolve, reject) => {
+      const list = document.querySelector('.note-list');
+      const previous = list.querySelector('.note-row')?.textContent;
+      const start = performance.now();
+      list.scrollTop = list.scrollHeight;
+      const check = () => {
+        if (list.scrollTop > 0 && list.querySelector('.note-row')?.textContent !== previous)
+          return resolve({ frameMs: performance.now() - start, rowsMounted: list.querySelectorAll('.note-row').length });
+        if (performance.now() - start > 5000) return reject(new Error('Virtual list did not scroll'));
+        requestAnimationFrame(check);
+      };
+      requestAnimationFrame(check);
+    })`);
     const { profile: cpu } = await command('Profiler.stop');
     const hot = cpu.nodes
       .filter((node) => node.hitCount)
