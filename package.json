@@ -18,6 +18,7 @@
     "dev:desktop": "pnpm --filter @notex/shared --filter @notex/desktop build && pnpm --filter @notex/web exec node scripts/desktop-dev.mjs",
     "build:desktop": "pnpm --filter @notex/web... build && pnpm --filter @notex/desktop build",
     "dist:desktop": "pnpm build:desktop && pnpm --filter @notex/desktop dist",
+    "dist:desktop:arm64": "pnpm build:desktop && pnpm --filter @notex/desktop exec electron-builder --config electron-local.cjs --mac dmg --arm64 --publish never",
     "dist:desktop:release": "pnpm build:desktop && pnpm --filter @notex/desktop dist:release",
     "desktop:bump": "node scripts/desktop-bump.mjs",
     "desktop:release": "node scripts/desktop-release.mjs",

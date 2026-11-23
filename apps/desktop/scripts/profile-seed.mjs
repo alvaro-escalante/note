@@ -9,12 +9,15 @@ export async function seedProfile(database) {
   const paragraph = (value) => ({ type: 'paragraph', content: [text(value)] });
   const prose =
     'Morning light crossed the kitchen while we reviewed the trail map and packed a notebook for the walk.';
-  const tx = db.transaction('entities', 'readwrite');
+  const split = db.objectStoreNames.contains('noteSummaries');
+  const tx = db.transaction(
+    split ? ['noteSummaries', 'noteBodies', 'noteSearch'] : ['entities'],
+    'readwrite',
+  );
   const done = new Promise((resolve, reject) => {
     tx.oncomplete = resolve;
     tx.onabort = () => reject(tx.error);
   });
-  const table = tx.objectStore('entities');
   const ids = [];
   for (let i = 0; i < 1000; i++) {
     const id = globalThis.crypto.randomUUID();
@@ -68,7 +71,7 @@ export async function seedProfile(database) {
     const bodyText = content
       .flatMap(({ content }) => content?.map(({ text }) => text ?? '') ?? [])
       .join('\n');
-    table.add({
+    const entity = {
       key: `note:${id}`,
       change: {
         kind: 'note',
@@ -90,7 +93,13 @@ export async function seedProfile(database) {
           tagIds: [],
         },
       },
-    });
+    };
+    if (split) {
+      const { body, bodyText, ...summary } = entity.change.row;
+      tx.objectStore('noteSummaries').add(summary);
+      tx.objectStore('noteBodies').add({ id, body });
+      tx.objectStore('noteSearch').add({ id, bodyText, links: [] });
+    } else tx.objectStore('entities').add(entity);
   }
   await done;
   db.close();

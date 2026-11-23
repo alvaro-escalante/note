@@ -12,6 +12,9 @@ import { seedProfile } from './profile-seed.mjs';
 
 const dev = process.argv[2] === '--dev';
 const profiling = process.argv.includes('--profile');
+const unavailable = process.argv.find((arg) =>
+  ['--blocked', '--hanging'].includes(arg),
+);
 const binary = dev
   ? 'pnpm'
   : (process.argv[2] ??
@@ -24,11 +27,17 @@ const fixtureToken = 'A'.repeat(43);
 let pushed = false;
 let revoked = false;
 let offline = false;
+const connections = new Set();
 const server = createServer(async (req, res) => {
   const json = (body, status = 200) =>
     res
       .writeHead(status, { 'Content-Type': 'application/json' })
       .end(JSON.stringify(body));
+  if (offline && unavailable === '--hanging') {
+    req.resume();
+    return;
+  }
+  if (offline && unavailable === '--blocked') return req.socket.destroy();
   if (offline) return res.writeHead(503).end();
   if (req.url === '/auth/token' && req.method === 'POST') {
     req.resume();
@@ -101,21 +110,27 @@ const server = createServer(async (req, res) => {
   }
   res.writeHead(404).end();
 });
+server.on('connection', (connection) => {
+  connections.add(connection);
+  connection.once('close', () => connections.delete(connection));
+});
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const api = `http://127.0.0.1:${server.address().port}`;
-const child = spawn(
-  binary,
-  [
-    ...(dev ? ['dev:desktop'] : []),
-    `--user-data-dir=${profile}`,
-    '--remote-debugging-address=127.0.0.1',
-    '--remote-debugging-port=0',
-    '--headless',
-  ],
-  { stdio: ['ignore', 'ignore', 'inherit'] },
-);
-const exited = once(child, 'exit');
+const launch = () =>
+  spawn(
+    binary,
+    [
+      ...(dev ? ['dev:desktop'] : []),
+      `--user-data-dir=${profile}`,
+      '--remote-debugging-address=127.0.0.1',
+      '--remote-debugging-port=0',
+      '--headless',
+    ],
+    { stdio: ['ignore', 'ignore', 'inherit'] },
+  );
+let child = launch();
+let exited = once(child, 'exit');
 let socket;
 let browserEndpoint;
 async function until(description, probe) {
@@ -128,7 +143,7 @@ async function until(description, probe) {
   }
   throw new Error(`Timed out waiting for ${description}.`);
 }
-try {
+async function attach() {
   const port = await until('DevTools port', async () => {
     const file = await readFile(
       join(profile, 'DevToolsActivePort'),
@@ -149,6 +164,29 @@ try {
   });
   socket = new globalThis.WebSocket(page.webSocketDebuggerUrl);
   await Promise.race([once(socket, 'open'), exited]);
+}
+async function restart() {
+  socket.close();
+  const browser = new globalThis.WebSocket(browserEndpoint);
+  await once(browser, 'open');
+  browser.send(JSON.stringify({ id: 1, method: 'Browser.close' }));
+  try {
+    await Promise.race([
+      exited,
+      delay(5000).then(() => {
+        if (child.exitCode === null) throw new Error('App did not quit.');
+      }),
+    ]);
+  } finally {
+    browser.close();
+  }
+  await rm(join(profile, 'DevToolsActivePort'), { force: true });
+  child = launch();
+  exited = once(child, 'exit');
+  await attach();
+}
+try {
+  await attach();
   let serial = 0;
   const command = async (method, params = {}) => {
     const id = ++serial;
@@ -238,7 +276,9 @@ try {
     email.form.requestSubmit();
   })()`);
   await until('signed-in workspace', () =>
-    evaluate('!!document.querySelector(".workspace")'),
+    evaluate(
+      '!!document.querySelector(\'.workspace [aria-label="New note"]\')',
+    ),
   );
   if (profiling) {
     const database = `notex-desktop:${api}:account:${account}`;
@@ -305,10 +345,62 @@ try {
       .sort((a, b) => b.hitCount - a.hitCount)
       .slice(0, 15);
     console.log(JSON.stringify({ ...result, hot }, null, 2));
-  } else {
-    await evaluate(
-      `Array.from(document.querySelectorAll('button')).find(b => b.textContent === 'New note').click()`,
+  } else if (unavailable) {
+    offline = true;
+    const unique = 'Local persistence sentinel';
+    const clickNew = `document.querySelector('[aria-label="New note"]').click()`;
+    await evaluate(clickNew);
+    await until('offline editor focus', () =>
+      evaluate('document.activeElement?.classList.contains("tiptap")'),
     );
+    await command('Input.insertText', { text: unique });
+    await until('typed note', () =>
+      evaluate(
+        `document.querySelector('.tiptap')?.textContent.includes(${JSON.stringify(unique)})`,
+      ),
+    );
+    await evaluate(`(() => {
+      const data = new DataTransfer();
+      data.setData('text/html', '<p><font color="red">pasted sentinel</font></p>');
+      document.querySelector('.tiptap').dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    })()`);
+    await until('pasted text', () =>
+      evaluate(
+        `document.querySelector('.tiptap')?.textContent.includes('pasted sentinel')`,
+      ),
+    );
+    const path = await evaluate('location.pathname');
+    await evaluate(clickNew);
+    await until('second note opens locally', () =>
+      evaluate(
+        `location.pathname !== ${JSON.stringify(path)} && !!document.querySelector('.tiptap')`,
+      ),
+    );
+    await evaluate('setTimeout(() => location.reload(), 50)');
+    await delay(400);
+    await until('offline list after reload', () =>
+      evaluate(
+        `document.querySelector('.note-list')?.textContent.includes(${JSON.stringify(unique)})`,
+      ),
+    );
+    await restart();
+    await until('offline note after restart', () =>
+      evaluate(`(() => {
+      const row = [...document.querySelectorAll('.note-row')].find(row => row.textContent.includes(${JSON.stringify(unique)}));
+      row?.click();
+      return !!row;
+    })()`),
+    );
+    await until('persisted editor body', () =>
+      evaluate(
+        `document.querySelector('.tiptap')?.textContent.includes('pasted sentinel')`,
+      ),
+    );
+    console.log(
+      `Packaged desktop ${unavailable}: create, focus, type, paste, switch, reload, restart and reopen passed.`,
+    );
+  } else {
+    await evaluate(`document.querySelector('[aria-label="New note"]').click()`);
     await until(
       'editor focus and note sync',
       async () =>
@@ -365,6 +457,7 @@ try {
   }
   if (child.exitCode === null) child.kill('SIGTERM');
   if (child.exitCode === null) await exited;
+  for (const connection of connections) connection.destroy();
   server.close();
   await rm(profile, { recursive: true, force: true });
 }
