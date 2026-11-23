@@ -8,8 +8,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
 import { setTimeout as delay } from 'node:timers/promises';
+import { seedProfile } from './profile-seed.mjs';
 
 const dev = process.argv[2] === '--dev';
+const profiling = process.argv.includes('--profile');
 const binary = dev
   ? 'pnpm'
   : (process.argv[2] ??
@@ -148,7 +150,7 @@ try {
   socket = new globalThis.WebSocket(page.webSocketDebuggerUrl);
   await Promise.race([once(socket, 'open'), exited]);
   let serial = 0;
-  const evaluate = async (expression) => {
+  const command = async (method, params = {}) => {
     const id = ++serial;
     const reply = new Promise((resolve) => {
       function receive(event) {
@@ -162,12 +164,8 @@ try {
     socket.send(
       JSON.stringify({
         id,
-        method: 'Runtime.evaluate',
-        params: {
-          expression,
-          returnByValue: true,
-          awaitPromise: true,
-        },
+        method,
+        params,
       }),
     );
     const { result, error } = await Promise.race([
@@ -182,8 +180,16 @@ try {
           result.exceptionDetails.exception?.description ??
           result.exceptionDetails.text,
       );
-    return result.result.value;
+    return result;
   };
+  const evaluate = async (expression) =>
+    (
+      await command('Runtime.evaluate', {
+        expression,
+        returnByValue: true,
+        awaitPromise: true,
+      })
+    ).result.value;
   await until('offline sign-in screen', () =>
     evaluate('!!document.querySelector("input[name=email]")'),
   );
@@ -234,19 +240,85 @@ try {
   await until('signed-in workspace', () =>
     evaluate('!!document.querySelector(".workspace")'),
   );
-  await evaluate(
-    `Array.from(document.querySelectorAll('button')).find(b => b.textContent === 'New note').click()`,
-  );
-  await until(
-    'editor focus and note sync',
-    async () =>
-      pushed &&
-      (await evaluate(
-        '!!document.activeElement?.classList.contains("tiptap")',
-      )),
-  );
-  assert.deepEqual(
-    await evaluate(`(async () => {
+  if (profiling) {
+    const database = `notex-desktop:${api}:account:${account}`;
+    await until('local notes database', () =>
+      evaluate(
+        `indexedDB.databases().then(dbs => dbs.some(db => db.name === ${JSON.stringify(database)}))`,
+      ),
+    );
+    const ids = await evaluate(`(${seedProfile})(${JSON.stringify(database)})`);
+    assert.equal(ids.length, 1000);
+    await evaluate('setTimeout(() => location.reload(), 50)');
+    await delay(400);
+    await until('seeded list', () =>
+      evaluate('!!document.querySelector(".note-row")'),
+    );
+    const result = await evaluate(`(() => {
+      const paints = Object.fromEntries(performance.getEntriesByType('paint').map(p => [p.name, p.startTime]));
+      const renderers = [...(window.__REACT_DEVTOOLS_GLOBAL_HOOK__?.renderers ?? [])].map(([, r]) => ({ version: r.version, bundleType: r.bundleType }));
+      window.samples = [];
+      window.tasks = [];
+      new PerformanceObserver(list => tasks.push(...list.getEntries().map(e => e.duration))).observe({type:'longtask'});
+      return { paints, renderers };
+    })()`);
+    await command('Profiler.enable');
+    await command('Profiler.start');
+    for (const [index, name] of [
+      'empty',
+      'page',
+      'large',
+      'codeTasks',
+    ].entries()) {
+      await evaluate(`(() => {
+        window.openStarted = performance.now();
+        const title = ${JSON.stringify(['Untitled note', 'Profile page', 'Profile 20k', 'Profile code and tasks'][index])};
+        [...document.querySelectorAll('.note-row')].find(row => row.querySelector('strong').textContent === title).click();
+      })()`);
+      await until(name, () =>
+        evaluate(
+          `location.pathname.endsWith(${JSON.stringify(ids[index])}) && !!document.querySelector(".tiptap")`,
+        ),
+      );
+      const openMs = await evaluate(
+        'new Promise(r => requestAnimationFrame(() => r(performance.now() - openStarted)))',
+      );
+      await evaluate(`(() => {
+        const editor = document.querySelector('.tiptap');
+        editor.focus();
+        getSelection().collapse(editor.firstElementChild, 0);
+        samples.length = tasks.length = 0;
+        editor.addEventListener('beforeinput', () => {
+          const start = performance.now();
+          requestAnimationFrame(() => requestAnimationFrame(() => samples.push(performance.now() - start)));
+        });
+      })()`);
+      for (let i = 0; i < 12; i++) {
+        await command('Input.insertText', { text: 'x' });
+        await delay(45);
+      }
+      result[name] = { openMs, ...(await evaluate('({samples, tasks})')) };
+    }
+    const { profile: cpu } = await command('Profiler.stop');
+    const hot = cpu.nodes
+      .filter((node) => node.hitCount)
+      .sort((a, b) => b.hitCount - a.hitCount)
+      .slice(0, 15);
+    console.log(JSON.stringify({ ...result, hot }, null, 2));
+  } else {
+    await evaluate(
+      `Array.from(document.querySelectorAll('button')).find(b => b.textContent === 'New note').click()`,
+    );
+    await until(
+      'editor focus and note sync',
+      async () =>
+        pushed &&
+        (await evaluate(
+          '!!document.activeElement?.classList.contains("tiptap")',
+        )),
+    );
+    assert.deepEqual(
+      await evaluate(`(async () => {
     const create = await fetch('/uploads', {
       method: 'POST', headers: { 'Tus-Resumable': '1.0.0', 'Upload-Length': '2' },
     });
@@ -256,27 +328,28 @@ try {
     const file = await fetch('/attachments/${attachment}');
     return [create.status, upload.status, upload.headers.get('Upload-Offset'), await file.text()];
   })()`),
-    [201, 204, '2', 'smoke attachment'],
-  );
-  offline = true;
-  await evaluate('setTimeout(() => location.reload(), 50)');
-  await delay(400);
-  await until('local note on offline reload', () =>
-    evaluate(
-      '!!document.querySelector(".tiptap") && document.body.innerText.includes("Untitled note")',
-    ),
-  );
-  offline = false;
-  await evaluate('document.querySelector(".sign-out").click()');
-  await until(
-    'revocation and sign-out',
-    async () =>
-      revoked &&
-      (await evaluate('!!document.querySelector("input[name=email]")')),
-  );
-  console.log(
-    'Desktop shell, storage, sign-in, note sync, tus, attachment fetch, offline reload and logout passed.',
-  );
+      [201, 204, '2', 'smoke attachment'],
+    );
+    offline = true;
+    await evaluate('setTimeout(() => location.reload(), 50)');
+    await delay(400);
+    await until('local note on offline reload', () =>
+      evaluate(
+        '!!document.querySelector(".tiptap") && document.body.innerText.includes("Untitled note")',
+      ),
+    );
+    offline = false;
+    await evaluate('document.querySelector(".sign-out").click()');
+    await until(
+      'revocation and sign-out',
+      async () =>
+        revoked &&
+        (await evaluate('!!document.querySelector("input[name=email]")')),
+    );
+    console.log(
+      'Desktop shell, storage, sign-in, note sync, tus, attachment fetch, offline reload and logout passed.',
+    );
+  }
 } finally {
   socket?.close();
   if (dev && browserEndpoint && child.exitCode === null) {
