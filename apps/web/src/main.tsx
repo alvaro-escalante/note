@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
-import { App } from './app.js';
+import { App, WorkspaceSkeleton } from './app.js';
 import { RepositoryProvider } from './data/context.js';
 import { LocalRepository } from './data/localRepository.js';
 import { configureContentWorker } from './data/localContent.js';
@@ -26,6 +26,18 @@ const client = new QueryClient({
   },
 });
 const root = createRoot(document.getElementById('root')!);
+root.render(<WorkspaceSkeleton />);
+if (!desktop && import.meta.env.PROD && 'serviceWorker' in navigator) {
+  const register = () => {
+    void navigator.serviceWorker
+      .register('/sw.js')
+      .catch((error: unknown) =>
+        console.warn('Could not enable the offline web shell.', error),
+      );
+  };
+  if (document.readyState === 'complete') register();
+  else window.addEventListener('load', register, { once: true });
+}
 async function mount() {
   const repository =
     desktop && desktopAuth

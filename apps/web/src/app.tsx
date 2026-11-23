@@ -13,7 +13,15 @@ import {
   SquarePen,
   Trash2,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   Navigate,
   Route,
@@ -39,7 +47,7 @@ import { NoteRows } from './note-rows.js';
 import { NoteMenu, type NoteMenuTarget } from './note-menu.js';
 import { EditorSkeleton, NoteListSkeleton } from './note-skeleton.js';
 import { useSync, type SyncRuntime } from './data/use-sync.js';
-import { AttachmentService, AttachmentsView } from './attachments/index.js';
+import { AttachmentService } from './attachments/service.js';
 import type { LocalRepository } from './data/localRepository.js';
 import { desktop, DesktopPreferences } from './desktop.js';
 import { DesktopUpdateBanner } from './desktop-update.js';
@@ -50,6 +58,24 @@ const errorText = (error: unknown) =>
 const unauthorized = (error: unknown) =>
   error instanceof ApiError && error.status === 401;
 const notePath = (id: string) => `/app/note/${id}`;
+const AttachmentsView = lazy(() =>
+  import('./attachments/view.js').then(({ AttachmentsView }) => ({
+    default: AttachmentsView,
+  })),
+);
+
+export function WorkspaceSkeleton() {
+  return (
+    <div className="workspace" aria-busy="true" aria-label="Loading notes">
+      <aside className="pane note-list">
+        <NoteListSkeleton />
+      </aside>
+      <main className="pane editor-pane">
+        <EditorSkeleton />
+      </main>
+    </div>
+  );
+}
 
 function readNoteLocks(key: string): Set<string> {
   const raw = localStorage.getItem(key);
@@ -87,7 +113,7 @@ export function App({ local }: { local?: LocalRepository } = {}) {
         <button onClick={() => void session.refetch()}>Retry</button>
       </main>
     );
-  if (!session.data) return <main className="login">Loading Notes...</main>;
+  if (!session.data) return <WorkspaceSkeleton />;
   return (
     <Routes>
       <Route
@@ -999,14 +1025,16 @@ function Workspace({
         </ResizableNoteList>
         <main ref={editorPane} className="pane editor-pane" aria-label="Editor">
           {kind === 'attachments' && attachments ? (
-            <AttachmentsView
-              service={attachments}
-              openNote={openNote}
-              loading={attachmentNotes.isPending}
-              allowedNoteIds={
-                new Set(attachmentNotes.data?.map(({ id }) => id))
-              }
-            />
+            <Suspense fallback={<EditorSkeleton />}>
+              <AttachmentsView
+                service={attachments}
+                openNote={openNote}
+                loading={attachmentNotes.isPending}
+                allowedNoteIds={
+                  new Set(attachmentNotes.data?.map(({ id }) => id))
+                }
+              />
+            </Suspense>
           ) : rawId && !noteId ? (
             <p role="alert">Invalid note link.</p>
           ) : selected.isError && !activeNote ? (

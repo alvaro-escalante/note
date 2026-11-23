@@ -7,6 +7,7 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  nativeTheme,
   protocol,
   safeStorage,
   screen,
@@ -56,16 +57,20 @@ const windowPath = join(data, 'window.json');
 
 async function start() {
   const preferences = { current: loadPreferences(preferencesPath) };
-  const tokenStore = () =>
-    new TokenStore(
+  let credential: { origin: string; store: TokenStore } | undefined;
+  const tokenStore = () => {
+    const origin = preferences.current.apiOrigin;
+    if (credential?.origin === origin) return credential.store;
+    const store = new TokenStore(
       join(
         data,
-        `credential-${createHash('sha256')
-          .update(preferences.current.apiOrigin)
-          .digest('hex')}.bin`,
+        `credential-${createHash('sha256').update(origin).digest('hex')}.bin`,
       ),
       safeStorage,
     );
+    credential = { origin, store };
+    return store;
+  };
   const auth = new DesktopAuth(() => preferences.current.apiOrigin, tokenStore);
   const webRoot = app.isPackaged
     ? join(process.resourcesPath, 'web')
@@ -73,8 +78,6 @@ async function start() {
   const iconPath = app.isPackaged
     ? join(webRoot, 'icon-512.png')
     : fileURLToPath(new URL('../../web/public/icon-512.png', import.meta.url));
-  // Use the transparent artwork directly instead of macOS's framed bundle icon.
-  app.dock?.setIcon(iconPath);
   const ses = session.defaultSession;
   ses.setPermissionCheckHandler(() => false);
   ses.setPermissionRequestHandler((_contents, _permission, callback) =>
@@ -205,6 +208,7 @@ async function start() {
       minWidth: 480,
       minHeight: 360,
       show: false,
+      backgroundColor: nativeTheme.shouldUseDarkColors ? '#202124' : '#f5f2ea',
       title: 'notex',
       ...(process.platform === 'darwin'
         ? {
@@ -261,6 +265,15 @@ async function start() {
     current.once('ready-to-show', () => {
       if (saved.maximized) current.maximize();
       current.show();
+      if (!extrasStarted) {
+        extrasStarted = true;
+        setTimeout(() => {
+          if (quitting) return;
+          app.dock?.setIcon(iconPath);
+          registerShortcut(preferences.current.shortcut);
+          if (preferences.current.runInMenuBar && !tray) createTray();
+        }, 100);
+      }
     });
     const external = (url: string) => {
       const target = URL.parse(url);
@@ -348,8 +361,7 @@ async function start() {
     if (lastShortcut) globalShortcut.unregister(lastShortcut);
     lastShortcut = next;
   };
-  registerShortcut(preferences.current.shortcut);
-  if (preferences.current.runInMenuBar) createTray();
+  let extrasStarted = false;
   if (shortcutWarning)
     void dialog.showMessageBox({ type: 'warning', message: shortcutWarning });
 

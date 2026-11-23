@@ -170,7 +170,8 @@ test('token store writes only safeStorage ciphertext and fails closed if unavail
   assert.equal((await stat(path)).mode & 0o777, 0o600);
   assert.deepEqual(store.load(), credential);
   unlocked = false;
-  assert.throws(() => store.load(), /Keychain/);
+  assert.deepEqual(store.load(), credential);
+  assert.throws(() => new TokenStore(path, encryption).load(), /Keychain/);
   assert.throws(() => store.save(credential), /Keychain/);
   store.clear();
   assert.equal(store.load(), undefined);

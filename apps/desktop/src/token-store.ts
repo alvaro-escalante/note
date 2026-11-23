@@ -42,6 +42,7 @@ export const isProfile = (value: unknown): value is Profile =>
   typeof value.email === 'string';
 
 export class TokenStore {
+  private cached: Credential | null | undefined;
   constructor(
     private readonly path: string,
     private readonly encryption: Encryption,
@@ -53,11 +54,15 @@ export class TokenStore {
   }
 
   load(): Credential | undefined {
+    if (this.cached !== undefined) return this.cached ?? undefined;
     let bytes: Buffer;
     try {
       bytes = readFileSync(this.path);
     } catch (error) {
-      if (isMissing(error)) return undefined;
+      if (isMissing(error)) {
+        this.cached = null;
+        return undefined;
+      }
       throw error;
     }
     this.requireEncryption();
@@ -69,7 +74,7 @@ export class TokenStore {
         isToken(value.token) &&
         isProfile(value.profile)
       )
-        return value;
+        return (this.cached = value);
     } catch {
       throw new Error(
         'Could not decrypt the desktop credential. Check the macOS Keychain.',
@@ -84,9 +89,11 @@ export class TokenStore {
       this.path,
       this.encryption.encryptString(JSON.stringify(value)),
     );
+    this.cached = value;
   }
 
   clear() {
     rmSync(this.path, { force: true });
+    this.cached = null;
   }
 }

@@ -21,7 +21,14 @@ const collectShellScripts: Plugin = {
       chunk.imports.forEach(visit);
     };
     for (const chunk of Object.values(bundle)) {
-      if (chunk.type === 'chunk' && chunk.isEntry) visit(chunk.fileName);
+      if (
+        chunk.type === 'chunk' &&
+        (chunk.isEntry ||
+          /(?:\/attachments\/view\.tsx|\/data\/content\.worker\.ts)$/.test(
+            chunk.facadeModuleId ?? '',
+          ))
+      )
+        visit(chunk.fileName);
     }
   },
 };
@@ -34,6 +41,7 @@ export default defineConfig(({ mode }) => ({
     mode !== 'desktop' &&
       VitePWA({
         registerType: 'prompt',
+        injectRegister: false,
         manifest: {
           name: 'Notes',
           short_name: 'Notes',
@@ -58,7 +66,10 @@ export default defineConfig(({ mode }) => ({
           manifestTransforms: [
             (entries) => ({
               manifest: entries.filter(
-                ({ url }) => !url.endsWith('.js') || shellScripts.has(url),
+                ({ url }) =>
+                  !url.endsWith('.js') ||
+                  shellScripts.has(url) ||
+                  /^assets\/content\.worker-/.test(url),
               ),
               warnings: [],
             }),
