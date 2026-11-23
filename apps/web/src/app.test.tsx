@@ -115,6 +115,7 @@ describe('workspace', () => {
       password: 'testing only',
     });
     expect(notes).toHaveBeenCalledWith({ sort: 'edited' });
+    expect(screen.queryByRole('combobox', { name: 'Sort' })).toBeNull();
   });
 
   it('toggles panes independently and reloads device-local preferences', async () => {

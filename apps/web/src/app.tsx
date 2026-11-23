@@ -15,7 +15,6 @@ import {
   type Folder,
   type Note,
   type NoteFilters,
-  type NoteSort,
   type NoteSummary,
   type Tag,
 } from './data/repository.js';
@@ -38,7 +37,6 @@ const errorText = (error: unknown) =>
 const unauthorized = (error: unknown) =>
   error instanceof ApiError && error.status === 401;
 const notePath = (id: string) => `/app/note/${id}`;
-const title = (note: NoteSummary) => note.title || 'Untitled note';
 
 export function App({ local }: { local?: LocalRepository } = {}) {
   const repo = useRepository();
@@ -158,12 +156,6 @@ function filters(scope: Scope): NoteFilters {
   }
 }
 
-const sorts: Record<NoteSort, (a: NoteSummary, b: NoteSummary) => number> = {
-  edited: (a, b) => Date.parse(b.editedAt) - Date.parse(a.editedAt),
-  created: (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
-  title: (a, b) => title(a).localeCompare(title(b)),
-};
-
 function LocalWorkspace({
   local,
   account,
@@ -259,7 +251,6 @@ function Workspace({
   const client = useQueryClient();
   const panes = usePanes();
   const [scope, setScope] = useState<Scope>({ kind: 'all' });
-  const [sort, setSort] = useState<NoteSort>('edited');
   const [search, setSearch] = useState('');
   const [searchPage, setSearchPage] = useState(0);
   const [menu, setMenu] = useState<string>();
@@ -362,12 +353,12 @@ function Workspace({
   });
   const settings = useQuery({ queryKey: ['settings'], queryFn: repo.settings });
   const notes = useQuery({
-    queryKey: ['notes', scope, sort],
+    queryKey: ['notes', scope],
     enabled: !q,
     queryFn: () =>
       scope.kind === 'smart'
         ? repo.smartNotes(scope.id)
-        : repo.notes({ ...filters(scope), sort }),
+        : repo.notes({ ...filters(scope), sort: 'edited' }),
   });
   const attachmentNotes = useQuery({
     queryKey: ['notes', 'attachment-view'],
@@ -604,9 +595,11 @@ function Workspace({
       q
         ? (hits.data ?? [])
         : [...(notes.data ?? [])].sort(
-            (a, b) => Number(b.pinned) - Number(a.pinned) || sorts[sort](a, b),
+            (a, b) =>
+              Number(b.pinned) - Number(a.pinned) ||
+              Date.parse(b.editedAt) - Date.parse(a.editedAt),
           ),
-    [q, hits.data, notes.data, sort],
+    [q, hits.data, notes.data],
   );
   const listError = q ? hits.error : notes.error;
   const taxonomyError =
@@ -883,18 +876,6 @@ function Workspace({
                 </p>
               )}
             </div>
-            <label>
-              Sort{' '}
-              <select
-                value={sort}
-                disabled={!!q}
-                onChange={(event) => setSort(event.target.value as NoteSort)}
-              >
-                <option value="edited">Edited</option>
-                <option value="created">Created</option>
-                <option value="title">Title</option>
-              </select>
-            </label>
           </header>
           {listError ? (
             <p role="alert">{errorText(listError)}</p>

@@ -482,13 +482,9 @@ label {
   font-weight: 720;
   line-height: 1.25;
 }
-.list-heading p,
-.list-tools label {
+.list-heading p {
   color: var(--muted);
   font-size: var(--text-small);
-}
-.list-tools select {
-  padding-inline: var(--space-1);
 }
 .sidebar-row {
   display: flex;
