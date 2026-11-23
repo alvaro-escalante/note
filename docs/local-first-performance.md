@@ -53,7 +53,9 @@ A follow-up Intel run after the worker and lazy mounts recorded React DOM 19.2.9
 
 No long-task entries were delivered in the follow-up typing windows. The code/checklist spike was not reproduced in this run. These short runs and timing proxies do not establish the budgets.
 
-**Still open:** an independent Chrome production web run; measured create/focus, large paste, scroll and cold-start milestones; budget gates. Large paste parsing and ProseMirror serialization still run on the renderer. Local summaries, bodies and searchable text are separate, but local search still scans text and the projection still replays the durable outbox. Note creation still waits for the local transaction; saved attachments outside the image cache still depend on the server.
+The v3 migration adds a compact projection of pending operations without changing their original, retryable payloads. List reads no longer clone queued bodies, individual note reads and writes only load the target note's full payloads, and pending-note checks use an index.
+
+**Still open:** an independent Chrome production web run; measured create/focus, large paste, scroll and cold-start milestones; budget gates. Large paste parsing and ProseMirror serialization still run on the renderer. Local search still scans text, and list projections still replay compact pending operations. Note creation still waits for the local transaction; saved attachments outside the image cache still depend on the server.
 
 ## Apple Silicon build
 

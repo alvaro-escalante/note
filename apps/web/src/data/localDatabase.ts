@@ -32,9 +32,35 @@ export type OutboxEntry = {
   content?: ReturnType<typeof deriveContent>;
 };
 
+export function summarizeOutbox(
+  entry: OutboxEntry,
+  order: number,
+): OutboxEntry & { order: number } {
+  const { operation } = entry;
+  if (
+    operation.kind !== 'note' ||
+    (operation.action !== 'create' && operation.action !== 'update') ||
+    !operation.input.body
+  )
+    return { ...entry, order };
+  const content = entry.content ?? deriveContent(operation.input.body);
+  const body = { type: 'doc' as const };
+  const lightweight: SyncOperation =
+    operation.action === 'create'
+      ? { ...operation, input: { ...operation.input, body } }
+      : { ...operation, input: { ...operation.input, body } };
+  return {
+    ...entry,
+    order,
+    operation: lightweight,
+    content: { ...content, bodyText: '' },
+  };
+}
+
 export class LocalDatabase extends Dexie {
   entities!: Table<LocalEntity, string>;
   outbox!: Table<OutboxEntry, number>;
+  outboxSummaries!: Table<OutboxEntry & { order: number }, number>;
   meta!: Table<{ key: string; value: string }, string>;
   attachments!: Table<AttachmentRow, string>;
   pendingAttachments!: Table<PendingAttachment, string>;
@@ -71,6 +97,25 @@ export class LocalDatabase extends Dexie {
           await tx.table('noteSearch').bulkPut(rows.map((row) => row.search));
         }
         await notes.delete();
+      });
+    this.version(3)
+      .stores({ outboxSummaries: 'order,[operation.kind+operation.id]' })
+      .upgrade(async (tx) => {
+        const outbox = tx.table<OutboxEntry, number>('outbox');
+        const summaries = tx.table('outboxSummaries');
+        let order = 0;
+        for (;;) {
+          const entries = await outbox
+            .where('order')
+            .above(order)
+            .limit(20)
+            .toArray();
+          if (!entries.length) break;
+          await summaries.bulkPut(
+            entries.map((entry) => summarizeOutbox(entry, entry.order!)),
+          );
+          order = entries.at(-1)!.order!;
+        }
       });
   }
 }

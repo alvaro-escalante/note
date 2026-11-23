@@ -10,6 +10,7 @@ import {
   LocalDatabase,
   LocalSessionDatabase,
   splitNote,
+  summarizeOutbox,
   type LocalSession,
   type OutboxEntry,
 } from './localDatabase.js';
@@ -201,8 +202,10 @@ export class LocalRepository implements NotesRepository {
   ) {
     const [entities, pending, summaries, body, search] = await Promise.all([
       db.entities.toArray(),
-      db.outbox.orderBy('order').toArray(),
-      db.noteSummaries.toArray(),
+      this.projectedOutbox(db, bodyId, withSearch),
+      bodyId
+        ? db.noteSummaries.get(bodyId).then((row) => (row ? [row] : []))
+        : db.noteSummaries.toArray(),
       bodyId ? db.noteBodies.get(bodyId) : undefined,
       withSearch
         ? db.noteSearch.toArray()
@@ -232,6 +235,26 @@ export class LocalRepository implements NotesRepository {
     );
   }
 
+  private async projectedOutbox(
+    db: LocalDatabase,
+    bodyId?: string,
+    withSearch = false,
+  ) {
+    if (withSearch) return db.outbox.orderBy('order').toArray();
+    const pending = await db.outboxSummaries.orderBy('order').toArray();
+    if (!bodyId) return pending;
+    const relevant = pending.filter(
+      ({ operation }) => operation.kind !== 'note' || operation.id === bodyId,
+    );
+    const orders = relevant.flatMap(({ order, operation }) =>
+      operation.kind === 'note' ? [order] : [],
+    );
+    const full = new Map(
+      (await db.outbox.bulkGet(orders)).map((entry) => [entry?.order, entry]),
+    );
+    return relevant.map((entry) => full.get(entry.order) ?? entry);
+  }
+
   private async read<T>(
     read: (view: LocalProjection) => T,
     bodyId?: string,
@@ -244,6 +267,7 @@ export class LocalRepository implements NotesRepository {
       [
         db.entities,
         db.outbox,
+        db.outboxSummaries,
         db.noteSummaries,
         ...(bodyId ? [db.noteBodies] : []),
         ...(withSearch || bodyId ? [db.noteSearch] : []),
@@ -283,6 +307,7 @@ export class LocalRepository implements NotesRepository {
       [
         db.entities,
         db.outbox,
+        db.outboxSummaries,
         db.meta,
         db.noteSummaries,
         db.noteBodies,
@@ -291,7 +316,7 @@ export class LocalRepository implements NotesRepository {
       async () => {
         const view = await this.projection(
           scope,
-          kind === 'note' && action !== 'create' ? target : undefined,
+          kind === 'note' ? target : undefined,
         );
         if (
           action === 'create' &&
@@ -315,7 +340,8 @@ export class LocalRepository implements NotesRepository {
         };
         view.apply(next);
         const entry = combine(await db.outbox.orderBy('order').last(), next);
-        await db.outbox.put(entry);
+        const order = await db.outbox.put(entry);
+        await db.outboxSummaries.put(summarizeOutbox(entry, order));
         await db.meta.put({ key: 'localWrite', value: crypto.randomUUID() });
         return read(view, target);
       },
@@ -496,7 +522,7 @@ export class LocalRepository implements NotesRepository {
     if (database && database !== db) return false;
     return db.transaction(
       'r',
-      [db.entities, db.outbox, db.noteSummaries],
+      [db.entities, db.outbox, db.outboxSummaries, db.noteSummaries],
       async () => {
         const key = shared.id.parse(id);
         const base = await db.noteSummaries.get(key);
@@ -572,6 +598,7 @@ export class LocalRepository implements NotesRepository {
         db.entities,
         db.meta,
         db.outbox,
+        db.outboxSummaries,
         db.attachments,
         db.attachmentImages,
         db.pendingAttachments,
@@ -624,6 +651,7 @@ export class LocalRepository implements NotesRepository {
           await this.storeChange(db, result.current, session.profile.id);
         }
         await db.outbox.delete(entry.order!);
+        await db.outboxSummaries.delete(entry.order!);
         changed = true;
       }
       if (changed)
@@ -723,11 +751,9 @@ export class LocalRepository implements NotesRepository {
       pendingNote: async (id: string) => {
         const { db } = await this.scope(revision);
         return (
-          (await db.outbox
-            .filter(
-              ({ operation }) =>
-                operation.kind === 'note' && operation.id === id,
-            )
+          (await db.outboxSummaries
+            .where('[operation.kind+operation.id]')
+            .equals(['note', id])
             .limit(1)
             .count()) > 0
         );

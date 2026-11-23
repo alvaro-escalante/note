@@ -102,6 +102,58 @@ describe('LocalRepository', () => {
     expect(await repo.getCursor()).toBe('8');
     expect(await (await repo.database()).entities.count()).toBe(0);
   });
+  it('migrates a sealed v2 outbox without loading its full body for the list', async () => {
+    const { repo, name } = open();
+    await repo.login(credentials);
+    const previous = new Dexie(`${name}:account:${a.id}`);
+    previous.version(2).stores({
+      entities: 'key',
+      outbox: '++order,&opId',
+      meta: 'key',
+      attachments: 'id,noteId',
+      pendingAttachments: 'id,noteId,state',
+      attachmentImages: 'id,noteId,accessedAt',
+      noteSummaries: 'id',
+      noteBodies: 'id',
+      noteSearch: 'id',
+    });
+    const id = crypto.randomUUID();
+    const opId = crypto.randomUUID();
+    const body = text('Draft title\nOffline migration sentinel');
+    const operation = {
+      kind: 'note',
+      action: 'create',
+      id,
+      opId,
+      input: { body, editedAt: at },
+    };
+    try {
+      await previous.table('outbox').add({
+        operation,
+        opId,
+        sealed: true,
+        at,
+        bodyHash: 'draft-hash',
+      });
+    } finally {
+      previous.close();
+    }
+    const db = await repo.database();
+    expect(await repo.notes()).toMatchObject([{ id, title: 'Draft title' }]);
+    expect(await db.outboxSummaries.toArray()).toMatchObject([
+      {
+        operation: { input: { body: { type: 'doc' } } },
+        content: { bodyText: '' },
+      },
+    ]);
+    expect(await repo.note(id)).toMatchObject({ body });
+    expect(await repo.search('sentinel')).toMatchObject([{ id }]);
+    expect(await repo.takeBatch(1)).toEqual([operation]);
+    const sync = await repo.bindSync();
+    expect(await sync.pendingNote(id)).toBe(true);
+    await sync.applyPush({ results: [{ opId, status: 'applied' }] });
+    expect(await sync.pendingNote(id)).toBe(false);
+  });
   it('reopens the correct account offline, observes logout and rejects stale sync handles', async () => {
     const { repo, name } = open();
     const second = open(name);
