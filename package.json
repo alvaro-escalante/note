@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "pnpm --filter @notex/api dev",
     "build": "pnpm -r build",
-    "test": "node --test scripts/desktop.test.mjs && pnpm --filter @notex/shared build && pnpm -r --if-present test",
+    "test": "node --test scripts/desktop.test.mjs scripts/ui-boundary.test.mjs && pnpm --filter @notex/shared build && pnpm -r --if-present test",
     "lint": "eslint .",
     "format": "prettier --write .",
     "db:up": "docker compose up -d",

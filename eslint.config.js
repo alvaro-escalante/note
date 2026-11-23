@@ -13,8 +13,12 @@ export default tseslint.config(
   js.configs.recommended,
   tseslint.configs.recommended,
   {
-    files: ['apps/web/src/**/*.tsx', 'apps/web/src/editor/**/*.ts'],
-    ignores: ['**/*.test.*'],
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    ignores: [
+      '**/*.test.*',
+      'apps/web/src/data/**/*.ts',
+      'apps/web/src/attachments/{service,transport}.ts',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -41,6 +45,14 @@ export default tseslint.config(
       'no-restricted-globals': [
         'error',
         { name: 'fetch', message: 'UI must not make network requests.' },
+      ],
+      'no-restricted-properties': [
+        'error',
+        ...['globalThis', 'window', 'self'].map((object) => ({
+          object,
+          property: 'fetch',
+          message: 'UI must not make network requests.',
+        })),
       ],
     },
   },
