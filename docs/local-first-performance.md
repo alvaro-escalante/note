@@ -55,7 +55,9 @@ No long-task entries were delivered in the follow-up typing windows. The code/ch
 
 The v3 migration adds a compact projection of pending operations without changing their original, retryable payloads. List reads no longer clone queued bodies, individual note reads and writes only load the target note's full payloads, and pending-note checks use an index.
 
-**Still open:** an independent Chrome production web run; measured create/focus, large paste, scroll and cold-start milestones; budget gates. Large paste parsing and ProseMirror serialization still run on the renderer. Local search still scans text, and list projections still replay compact pending operations. Note creation still waits for the local transaction; saved attachments outside the image cache still depend on the server.
+New local notes appear in the list and open in the editor before the IndexedDB commit. A regression test delays creation and verifies that edits made and flushed during that interval are persisted after creation without replacing the editor DOM.
+
+**Still open:** an independent Chrome production web run; measured create/focus, large paste, scroll and cold-start milestones; budget gates. Large paste parsing and ProseMirror serialization still run on the renderer. Local search still scans text, and list projections still replay compact pending operations. Saved attachments outside the image cache still depend on the server.
 
 ## Apple Silicon build
 

@@ -1,10 +1,13 @@
 import { noteBody } from '@notex/shared';
+import 'fake-indexeddb/auto';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import type { Editor } from '@tiptap/core';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app.js';
 import { RepositoryProvider } from './data/context.js';
+import { LocalRepository } from './data/localRepository.js';
 import {
   ApiError,
   ApiRepository,
@@ -70,7 +73,11 @@ function fake(overrides: Partial<NotesRepository> = {}): NotesRepository {
   };
 }
 
-function mount(repository: NotesRepository, path = '/app') {
+function mount(
+  repository: NotesRepository,
+  path = '/app',
+  local?: LocalRepository,
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -78,7 +85,7 @@ function mount(repository: NotesRepository, path = '/app') {
     <QueryClientProvider client={client}>
       <RepositoryProvider repository={repository}>
         <MemoryRouter initialEntries={[path]}>
-          <App />
+          <App local={local} />
         </MemoryRouter>
       </RepositoryProvider>
     </QueryClientProvider>,
@@ -91,6 +98,53 @@ beforeEach(() => {
 });
 
 describe('workspace', () => {
+  it('opens a new local note before its write completes', async () => {
+    const repository = new LocalRepository(
+      fake({ login: async () => user }),
+      crypto.randomUUID(),
+    );
+    await repository.login({ email: user.email, password: 'test-password' });
+    const create = repository.createNote;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const started = vi
+      .spyOn(repository, 'createNote')
+      .mockImplementation(async (input) => {
+        await gate;
+        return create(input);
+      });
+    const view = mount(repository, '/app', repository);
+    try {
+      fireEvent.click(await screen.findByRole('button', { name: 'New note' }));
+      const editor = await screen.findByRole('textbox', { name: 'Note body' });
+      expect(editor.isConnected).toBe(true);
+      expect(started).toHaveBeenCalledOnce();
+      expect(await repository.notes()).toHaveLength(0);
+      expect((await screen.findByText('Untitled note')).isConnected).toBe(true);
+      const tiptap = (editor as HTMLElement & { editor: Editor }).editor;
+      act(() => {
+        tiptap.commands.insertContent('Edited before creation');
+        window.dispatchEvent(new Event('blur'));
+      });
+      expect(await repository.notes()).toHaveLength(0);
+      await act(async () => {
+        release();
+        await started.mock.results[0]?.value;
+      });
+      await vi.waitFor(async () =>
+        expect(await repository.notes()).toMatchObject([
+          { title: 'Edited before creation' },
+        ]),
+      );
+      expect(screen.getByRole('textbox', { name: 'Note body' })).toBe(editor);
+    } finally {
+      release();
+      view.unmount();
+      repository.close();
+    }
+  });
   it('creates folders at the sidebar root from the toolbar', async () => {
     const folders: Folder[] = [];
     const createFolder = vi.fn<NotesRepository['createFolder']>(

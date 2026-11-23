@@ -29,6 +29,7 @@ export class Drafts {
   private drafts = new Map<string, Draft>();
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
   private active = new Map<string, Promise<void>>();
+  private creations = new Map<string, Promise<Note>>();
   private ownSaves = new Map<
     string,
     Pick<Note, 'body' | 'bodyHash' | 'editedAt'>
@@ -132,8 +133,22 @@ export class Drafts {
       if (draft.pending) this.schedule(id, 0);
   };
   flushAll = async (): Promise<void> => {
-    await Promise.all([...this.drafts.keys()].map((id) => this.flush(id)));
+    await Promise.allSettled([
+      ...this.creations.values(),
+      ...[...this.drafts.keys()].map((id) => this.flush(id)),
+    ]);
   };
+  trackCreation(id: string, creation: Promise<Note>) {
+    this.creations.set(id, creation);
+    void creation.then(
+      () => {
+        if (this.creations.get(id) === creation) this.creations.delete(id);
+        if (this.get(id).status === 'error') this.schedule(id, 0);
+      },
+      // Keep a failed creation as a gate until explicitly retried.
+      () => {},
+    );
+  }
   async flush(id: string, immediate = true): Promise<void> {
     clearTimeout(this.timers.get(id));
     this.timers.delete(id);
@@ -153,6 +168,7 @@ export class Drafts {
       this.set(id, { ...this.get(id), status: 'pending', error: undefined });
     const task = Promise.resolve()
       .then(async () => {
+        await this.creations.get(id);
         const body =
           typeof pending.body === 'function'
             ? noteBody.parse(pending.body())
@@ -196,7 +212,7 @@ export class Drafts {
           status: 'error',
           error: error instanceof Error ? error.message : 'Save failed',
         });
-        this.schedule(id, saveTiming.draftRetryMs);
+        if (!this.creations.has(id)) this.schedule(id, saveTiming.draftRetryMs);
       })
       .finally(() => {
         this.active.delete(id);

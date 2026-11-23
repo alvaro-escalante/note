@@ -58,6 +58,7 @@ const errorText = (error: unknown) =>
 const unauthorized = (error: unknown) =>
   error instanceof ApiError && error.status === 401;
 const notePath = (id: string) => `/app/note/${id}`;
+type NewNote = Parameters<ReturnType<typeof useRepository>['createNote']>[0];
 const AttachmentsView = lazy(() =>
   import('./attachments/view.js').then(({ AttachmentsView }) => ({
     default: AttachmentsView,
@@ -328,6 +329,12 @@ function Workspace({
     return () => window.removeEventListener('storage', update);
   }, [lockKey]);
   const [focusNote, setFocusNote] = useState<string>();
+  const [provisional, setProvisional] = useState<{
+    input: NewNote;
+    note: Note;
+    scope: Scope;
+    failed?: boolean;
+  }>();
   const searchInput = useRef<HTMLInputElement>(null);
   const editorPane = useRef<HTMLElement>(null);
   const scrollPositions = useRef(new Map<string, number>());
@@ -444,7 +451,7 @@ function Workspace({
   });
   const selected = useQuery({
     queryKey: ['note', noteId],
-    enabled: !!noteId,
+    enabled: !!noteId && noteId !== provisional?.note.id,
     queryFn: () => repo.note(noteId!),
   });
   const backlinks = useQuery({
@@ -504,8 +511,24 @@ function Workspace({
       selected.error,
     ].some(unauthorized);
   const create = useMutation({
-    mutationFn: repo.createNote,
-    onSuccess: (note) => {
+    mutationFn: ({ input }: { input: NewNote; optimisticScope?: Scope }) =>
+      repo.createNote(input),
+    onSuccess: (note, { optimisticScope }) => {
+      if (optimisticScope) {
+        client.setQueryData(['note', note.id], note);
+        client.setQueryData<NoteSummary[]>(
+          ['notes', optimisticScope],
+          (rows) =>
+            rows?.some((row) => row.id === note.id)
+              ? rows
+              : [note, ...(rows ?? [])],
+        );
+        setProvisional((current) =>
+          current?.note.id === note.id ? undefined : current,
+        );
+        updateLists();
+        return;
+      }
       if (desktop) setFocusNote(note.id);
       client.setQueryData(['note', note.id], note);
       if (
@@ -521,15 +544,22 @@ function Workspace({
       updateLists();
       openNote(note.id);
     },
-    onError: (error) => {
+    onError: (error, { input: { id } }) => {
+      setProvisional((current) =>
+        current?.note.id === id ? { ...current, failed: true } : current,
+      );
       setActionError(errorText(error));
       if (unauthorized(error)) setExpired(true);
     },
   });
+  const persistNewNote = (input: NewNote, optimisticScope: Scope) => {
+    const pending = create.mutateAsync({ input, optimisticScope });
+    drafts.trackCreation(input.id, pending);
+  };
   const newNote = () => {
-    if (create.isPending || (!runtime && needsLogin)) return;
+    if (create.isPending || provisional || (!runtime && needsLogin)) return;
     setActionError('');
-    create.mutate({
+    const input = {
       id: crypto.randomUUID(),
       body: emptyBody,
       editedAt: new Date().toISOString(),
@@ -540,7 +570,39 @@ function Workspace({
             ? folders.data?.find((folder) => folder.sectionId === scope.id)?.id
             : null,
       pinned: scope.kind === 'pinned',
-    });
+    };
+    if (!runtime) {
+      create.mutate({ input });
+      return;
+    }
+    const nextScope =
+      q ||
+      !['all', 'folder', 'unsectioned', 'section', 'pinned'].includes(
+        scope.kind,
+      ) ||
+      (scope.kind === 'section' && !input.folderId)
+        ? { kind: 'all' as const }
+        : scope;
+    const note: Note = {
+      ...input,
+      folderId: input.folderId ?? null,
+      bodyHash: '',
+      title: '',
+      preview: '',
+      bodyText: '',
+      createdAt: input.editedAt,
+      updatedAt: input.editedAt,
+      deletedAt: null,
+      tagIds: [],
+      serverSeq: '0',
+      version: 0,
+    };
+    setSearch('');
+    setScope(nextScope);
+    setFocusNote(note.id);
+    setProvisional({ input, note, scope: nextScope });
+    openNote(note.id);
+    persistNewNote(input, nextScope);
   };
   const newNoteRef = useRef(newNote);
   newNoteRef.current = newNote;
@@ -697,12 +759,18 @@ function Workspace({
     () =>
       q
         ? (hits.data ?? [])
-        : [...(notes.data ?? [])].sort(
+        : [
+            ...(provisional?.scope === scope &&
+            !notes.data?.some((note) => note.id === provisional.note.id)
+              ? [provisional.note]
+              : []),
+            ...(notes.data ?? []),
+          ].sort(
             (a, b) =>
               Number(b.pinned) - Number(a.pinned) ||
               Date.parse(b.editedAt) - Date.parse(a.editedAt),
           ),
-    [q, hits.data, notes.data],
+    [q, hits.data, notes.data, provisional, scope],
   );
   const listError = q ? hits.error : notes.error;
   const taxonomyError =
@@ -711,7 +779,8 @@ function Workspace({
     tags.error ??
     smart.error ??
     settings.error;
-  const activeNote = selected.data;
+  const isProvisional = !!provisional && provisional.note.id === noteId;
+  const activeNote = isProvisional ? provisional.note : selected.data;
   const scopeName =
     scope.kind === 'all'
       ? 'All Notes'
@@ -800,7 +869,9 @@ function Workspace({
             aria-label="New note"
             title="New note"
             onClick={newNote}
-            disabled={create.isPending || (!runtime && needsLogin)}
+            disabled={
+              create.isPending || !!provisional || (!runtime && needsLogin)
+            }
           >
             <SquarePen aria-hidden="true" />
           </button>
@@ -948,6 +1019,18 @@ function Workspace({
           <button onClick={() => setActionError('')}>Dismiss</button>
         </div>
       )}
+      {provisional?.failed && (
+        <div className="notice" role="status">
+          Could not create the new note on this device. Keep this window open to
+          retry.
+          <button
+            disabled={create.isPending}
+            onClick={() => persistNewNote(provisional.input, provisional.scope)}
+          >
+            Retry note creation
+          </button>
+        </div>
+      )}
       {taxonomyError && (
         <div role="alert" className="notice">
           {errorText(taxonomyError)}
@@ -1062,12 +1145,15 @@ function Workspace({
                 menuOpen={
                   menu?.id === activeNote.id && menu.source === 'editor'
                 }
-                onNoteActions={(anchor) =>
-                  setMenu(
-                    menu?.anchor === anchor
-                      ? undefined
-                      : { id: activeNote.id, anchor, source: 'editor' },
-                  )
+                onNoteActions={
+                  isProvisional
+                    ? undefined
+                    : (anchor) =>
+                        setMenu(
+                          menu?.anchor === anchor
+                            ? undefined
+                            : { id: activeNote.id, anchor, source: 'editor' },
+                        )
                 }
               />
             </article>
