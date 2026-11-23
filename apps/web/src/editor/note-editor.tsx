@@ -2,7 +2,7 @@ import { noteBody, type NoteBody } from '@notex/shared';
 import { getMarkRange } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
-import { NodeSelection, TextSelection, type Selection } from '@tiptap/pm/state';
+import { NodeSelection, TextSelection, Selection } from '@tiptap/pm/state';
 import {
   Ellipsis,
   Check,
@@ -20,6 +20,7 @@ import {
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -218,8 +219,13 @@ export function NoteEditor({
     editor.setEditable(editable, false);
     editor.view.dom.setAttribute('aria-readonly', String(!editable));
   }, [editor, editable]);
-  useEffect(() => {
-    if (focusOnOpen) editor?.commands.focus('start');
+  useLayoutEffect(() => {
+    if (!focusOnOpen || !editor) return;
+    const { view } = editor;
+    const selection = Selection.atStart(view.state.doc);
+    if (!view.state.selection.eq(selection))
+      view.dispatch(view.state.tr.setSelection(selection));
+    view.focus();
   }, [editor, focusOnOpen]);
   useEffect(() => {
     if (!editor) return;

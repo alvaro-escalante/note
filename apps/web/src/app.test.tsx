@@ -120,6 +120,7 @@ describe('workspace', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'New note' }));
       const editor = await screen.findByRole('textbox', { name: 'Note body' });
       expect(editor.isConnected).toBe(true);
+      expect(document.activeElement).toBe(editor);
       expect(started).toHaveBeenCalledOnce();
       expect(await repository.notes()).toHaveLength(0);
       expect((await screen.findByText('Untitled note')).isConnected).toBe(true);
