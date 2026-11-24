@@ -111,7 +111,7 @@ export function ProgressRing({
     return (
       <button
         type="button"
-        className="upload-ring-retry"
+        className="upload-ring-retry-button"
         aria-label={`Retry upload: ${label}`}
         onClick={(event) => {
           event.stopPropagation();

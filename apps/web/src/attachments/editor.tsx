@@ -29,7 +29,12 @@ type Range = { from: number; to: number };
 type Bookmark = { token: symbol; range?: Range };
 const bookmarks = new PluginKey<Map<symbol, Range>>('attachmentInsertion');
 
-function AttachmentNodeView({ node, extension, editor }: NodeViewProps) {
+function AttachmentNodeView({
+  node,
+  extension,
+  editor,
+  deleteNode,
+}: NodeViewProps) {
   const { service, noteId, onError } =
     extension.options as EditorAttachmentsOptions;
   const item: AttachmentItem = {
@@ -53,6 +58,8 @@ function AttachmentNodeView({ node, extension, editor }: NodeViewProps) {
         entry={entry ?? { item, available: false }}
         controls={editor.isEditable}
         onError={onError}
+        onRemove={editor.isEditable ? deleteNode : undefined}
+        noteTitle={() => editor.state.doc.firstChild?.textContent || 'Untitled'}
       />
     </NodeViewWrapper>
   );
