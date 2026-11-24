@@ -1177,6 +1177,20 @@ function Workspace({
               </Suspense>
             </article>
           )}
+          <DropOverlay
+            title={activeNote ? activeNote.title || 'Untitled note' : undefined}
+            onFiles={(files) => {
+              const message = oversizedFilesMessage(files);
+              const allowed = message ? files.filter((file) => file.size <= MAX_UPLOAD_BYTES) : files;
+              if (message) setActionError(message);
+              if (!allowed.length) return;
+              if (activeNote) dispatchAttachFiles(allowed);
+              else {
+                queueFilesForNextNote(allowed);
+                newNote();
+              }
+            }}
+          />
         </main>
         {menu && menuNote && (
           <NoteMenu
@@ -1188,20 +1202,6 @@ function Workspace({
             {noteActions(menuNote)}
           </NoteMenu>
         )}
-        <DropOverlay
-          title={activeNote ? activeNote.title || 'Untitled note' : undefined}
-          onFiles={(files) => {
-            const message = oversizedFilesMessage(files);
-            const allowed = message ? files.filter((file) => file.size <= MAX_UPLOAD_BYTES) : files;
-            if (message) setActionError(message);
-            if (!allowed.length) return;
-            if (activeNote) dispatchAttachFiles(allowed);
-            else {
-              queueFilesForNextNote(allowed);
-              newNote();
-            }
-          }}
-        />
       </div>
     </div>
   );

@@ -46,39 +46,46 @@ export function DropOverlay({
     };
     const enter = (event: DragEvent) => {
       if (!hasFiles(event)) return;
+      event.stopPropagation();
       depth.current += 1;
       setCount(event.dataTransfer?.items.length ?? 1);
     };
     const leave = (event: DragEvent) => {
       if (!hasFiles(event)) return;
+      event.stopPropagation();
       depth.current = Math.max(0, depth.current - 1);
       if (depth.current === 0) setCount(undefined);
     };
+    // Capture phase on window: the editor underneath never sees file drags,
+    // so ProseMirror shows no drop cursor and never handles the drop itself.
     const over = (event: DragEvent) => {
-      if (hasFiles(event)) event.preventDefault();
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
     };
     const drop = (event: DragEvent) => {
       if (!hasFiles(event)) return;
-      hide();
-      if (event.defaultPrevented) return;
       event.preventDefault();
+      event.stopPropagation();
+      hide();
       const files = Array.from(event.dataTransfer?.files ?? []);
       if (files.length) onFilesRef.current(files);
     };
     const key = (event: KeyboardEvent) => {
       if (event.key === 'Escape') hide();
     };
-    window.addEventListener('dragenter', enter);
-    window.addEventListener('dragleave', leave);
-    window.addEventListener('dragover', over);
-    window.addEventListener('drop', drop);
+    window.addEventListener('dragenter', enter, true);
+    window.addEventListener('dragleave', leave, true);
+    window.addEventListener('dragover', over, true);
+    window.addEventListener('drop', drop, true);
     window.addEventListener('dragend', hide);
     window.addEventListener('keydown', key);
     return () => {
-      window.removeEventListener('dragenter', enter);
-      window.removeEventListener('dragleave', leave);
-      window.removeEventListener('dragover', over);
-      window.removeEventListener('drop', drop);
+      window.removeEventListener('dragenter', enter, true);
+      window.removeEventListener('dragleave', leave, true);
+      window.removeEventListener('dragover', over, true);
+      window.removeEventListener('drop', drop, true);
       window.removeEventListener('dragend', hide);
       window.removeEventListener('keydown', key);
     };

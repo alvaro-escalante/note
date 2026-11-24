@@ -435,6 +435,7 @@ label {
 }
 .editor-pane {
   --editor-inset: clamp(0.875rem, 2.5vw, 1.25rem);
+  position: relative;
   flex: 1;
   background: var(--paper);
   overflow: hidden;
@@ -1414,9 +1415,9 @@ label {
 }
 
 .drop-overlay {
-  position: fixed;
+  position: absolute;
   inset: 0;
-  z-index: 1000;
+  z-index: 50;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1425,8 +1426,11 @@ label {
   padding: 24px;
   text-align: center;
   background: rgba(18, 18, 18, 0.74);
-  pointer-events: none;
   animation: drop-overlay-in 120ms ease-out;
+}
+
+.drop-overlay > * {
+  pointer-events: none;
 }
 
 .drop-overlay svg {
