@@ -8,6 +8,7 @@ import {
 } from 'react';
 import {
   CloudDownload,
+  Download,
   File as FileIcon,
   FileArchive,
   FileCode,
@@ -17,6 +18,7 @@ import {
   Music,
   Pause,
   Play,
+  Trash2,
   X,
 } from 'lucide-react';
 import { desktop } from '../desktop.js';
@@ -35,7 +37,6 @@ import {
   useUploadProgress,
 } from './progress.js';
 import {
-  formatBytes,
   type AttachmentEntry,
   type AttachmentService,
 } from './service.js';
@@ -254,26 +255,45 @@ export function AttachmentCard({
           {href && <AttachmentImage service={service} item={item} />}
           {!href && pending?.blob && <PendingPreview blob={pending.blob} />}
           {showRing && <span className="attachment-image-ring">{ring}</span>}
+          {(href || (controls && onRemove)) && (
+            <span className="attachment-image-actions">
+              {href && (
+                <button
+                  type="button"
+                  className="attachment-image-action"
+                  aria-label={`Download ${name}`}
+                  title="Download"
+                  disabled={downloadState === "pending"}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    startDownload();
+                  }}
+                >
+                  {downloadState === "pending" ? (
+                    <Loader2 size={16} className="file-card-spinner" aria-hidden="true" />
+                  ) : (
+                    <Download size={16} aria-hidden="true" />
+                  )}
+                </button>
+              )}
+              {controls && onRemove && (
+                <button
+                  type="button"
+                  className="attachment-image-action"
+                  aria-label={`Remove ${name} from note`}
+                  title="Remove from note"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onRemove();
+                  }}
+                >
+                  <Trash2 size={16} aria-hidden="true" />
+                </button>
+              )}
+            </span>
+          )}
         </span>
-        {href ? (
-          <a
-            href={href}
-            download={name}
-            onClick={(event) => {
-              event.stopPropagation();
-              if (item.size > MAX_CACHED_ATTACHMENT_BYTES) return;
-              event.preventDefault();
-              downloadSmall();
-            }}
-          >
-            {name}
-          </a>
-        ) : (
-          <span>{name}</span>
-        )}
-        {sizeKnown && <small> · {formatBytes(item.size)}</small>}
         {status}
-        {removeBadge}
       </span>
     );
   }

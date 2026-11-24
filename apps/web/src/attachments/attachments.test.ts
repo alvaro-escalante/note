@@ -314,10 +314,8 @@ describe('attachment controls', () => {
       }),
     );
     expect(
-      (await screen.findByRole('link', { name: 'large.png' })).getAttribute(
-        'href',
-      ),
-    ).toBe(`/attachments/${id}`);
+      await screen.findByRole('button', { name: 'Download large.png' }),
+    ).toBeTruthy();
     expect(screen.queryByAltText('')).toBeNull();
     expect(preview).not.toHaveBeenCalled();
   });

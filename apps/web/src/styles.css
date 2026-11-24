@@ -1591,6 +1591,45 @@ button.upload-ring-retry-button {
   align-items: center;
   justify-content: center;
 }
+.attachment-image-actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.attachment-image-frame:hover .attachment-image-actions,
+.attachment-image-frame:focus-within .attachment-image-actions {
+  opacity: 1;
+}
+.attachment-image-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(18, 18, 18, 0.6);
+  color: #fff;
+  cursor: pointer;
+}
+.attachment-image-action:hover {
+  background: rgba(18, 18, 18, 0.8);
+}
+.attachment-image-action:focus-visible {
+  outline: 2px solid #ef9f27;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .attachment-image-actions {
+    transition: none;
+  }
+}
 
 /* Finished file card */
 .file-card {
