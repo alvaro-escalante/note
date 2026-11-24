@@ -46,5 +46,7 @@ const bridge: DesktopBridge = {
     return () => ipcRenderer.removeListener('notex:update', handler);
   },
   restartForUpdate: () => ipcRenderer.invoke('notex:restart-for-update'),
+  saveDownload: (input) => ipcRenderer.invoke('notex:save-download', input),
+  showInFolder: (path) => ipcRenderer.invoke('notex:show-in-folder', path),
 };
 contextBridge.exposeInMainWorld('notexDesktop', bridge);

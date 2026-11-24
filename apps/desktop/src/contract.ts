@@ -38,6 +38,8 @@ export interface DesktopBridge {
   updateStatus(): Promise<DesktopUpdate>;
   onUpdate(listener: (update: DesktopUpdate) => void): () => void;
   restartForUpdate(): Promise<void>;
+  saveDownload?(input: { name: string; bytes: ArrayBuffer }): Promise<string>;
+  showInFolder?(path: string): Promise<void>;
 }
 
 declare global {

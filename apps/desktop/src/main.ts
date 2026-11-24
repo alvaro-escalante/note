@@ -19,7 +19,8 @@ import updater from 'electron-updater';
 import type { IpcMainEvent, IpcMainInvokeEvent, Rectangle } from 'electron';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { writeFile } from 'node:fs/promises';
+import { basename, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import branding from './branding.json' with { type: 'json' };
 import { backupProfile } from './profile-backup.js';
@@ -482,6 +483,35 @@ async function start() {
   handle('profile', auth.profile);
   handle('update-status', updates.status);
   handle('restart-for-update', updates.restart);
+  const saved = new Set<string>();
+  handle('save-download', async (input) => {
+    const { name, bytes } = (input ?? {}) as { name?: unknown; bytes?: unknown };
+    if (typeof name !== 'string' || !(bytes instanceof ArrayBuffer))
+      throw new Error('Invalid download.');
+    const safe =
+      basename(name).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim() ||
+      'download';
+    const folder = app.getPath('downloads');
+    const ext = extname(safe);
+    const stem = safe.slice(0, safe.length - ext.length);
+    for (let index = 0; index < 1000; index += 1) {
+      const path = join(folder, index ? `${stem} (${index})${ext}` : safe);
+      try {
+        await writeFile(path, Buffer.from(bytes), { flag: 'wx' });
+        saved.add(path);
+        return path;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      }
+    }
+    throw new Error('Could not save download.');
+  });
+  handle('show-in-folder', (input) => {
+    if (typeof input !== 'string' || !saved.has(input) ||
+      dirname(input) !== app.getPath('downloads'))
+      throw new Error('Unknown download.');
+    shell.showItemInFolder(input);
+  });
   handle('login', (input) => auth.login(input));
   handle('logout', async () => {
     await auth.logout();
