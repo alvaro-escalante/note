@@ -11,6 +11,7 @@ import {
   type AttachmentItem,
   type PendingAttachment,
 } from './storage.js';
+import { uploadProgress, type UploadProgressStore } from './progress.js';
 import {
   attachmentHref,
   AttachmentHttpError,
@@ -29,6 +30,7 @@ interface AttachmentOptions {
   onError?(error: unknown): void;
   upload?: typeof startUpload;
   terminate?: typeof terminateUpload;
+  progress?: UploadProgressStore;
 }
 
 export interface AttachmentEntry {
@@ -43,23 +45,11 @@ export class AttachmentService {
   private active?: { id: string; abort: () => void };
   private maxUploadBytes?: number;
   private configRequested = false;
-  private listeners = new Set<() => void>();
-  private current?: { id: string; sent: number };
+  readonly progress: UploadProgressStore;
 
   constructor(private readonly options: AttachmentOptions) {
     this.db = options.db;
-  }
-
-  subscribe = (listener: () => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
-
-  progress = () => this.current;
-
-  private report(current?: { id: string; sent: number }) {
-    this.current = current;
-    for (const listener of this.listeners) listener();
+    this.progress = options.progress ?? uploadProgress;
   }
 
   // The caller must hold the sync leadership lease until this promise settles.
@@ -149,6 +139,7 @@ export class AttachmentService {
       row.state === 'queued' ? { state: 'paused' } : undefined,
     );
     if (this.active?.id === id) this.active.abort();
+    this.progress.clear(id);
   }
 
   async resume(id: string) {
@@ -172,6 +163,7 @@ export class AttachmentService {
         : undefined,
     );
     if (this.active?.id === id) this.active.abort();
+    this.progress.clear(id);
     this.options.onQueueChanged?.();
   }
 
@@ -230,12 +222,17 @@ export class AttachmentService {
         await this.terminate(row.id);
         continue;
       }
-      if (
-        row.state !== 'queued' ||
-        !row.blob ||
-        !(await this.options.noteOnServer(row.noteId))
-      )
+      if (row.state !== 'queued' || !row.blob) continue;
+      if (!(await this.options.noteOnServer(row.noteId))) {
+        this.progress.set(row.id, {
+          status: 'wait',
+          name: row.originalName,
+          sent: row.acceptedBytes,
+          size: row.size,
+          startedAt: row.createdAt,
+        });
         continue;
+      }
       if (signal.aborted) break;
       const fresh = await this.db.pendingAttachments.get(row.id);
       if (!signal.aborted && fresh?.state === 'queued' && fresh.blob) {
@@ -300,12 +297,23 @@ export class AttachmentService {
       if (this.maxUploadBytes !== undefined && row.size > this.maxUploadBytes) {
         throw new AttachmentHttpError(413);
       }
-      this.report({ id: row.id, sent: accepted });
+      const report = (status: 'uploading' | 'retry', sent?: number) =>
+        this.progress.set(row.id, {
+          status,
+          name: row.originalName,
+          sent,
+          size: row.size,
+          startedAt: row.createdAt,
+        });
+      report('uploading', accepted);
       attempt = (this.options.upload ?? startUpload)(
         { ...row, blob },
         {
           progress: (sent) => {
-            if (!cancelled) this.report({ id: row.id, sent });
+            if (!cancelled) report('uploading', sent);
+          },
+          retrying: () => {
+            if (!cancelled) report('retry');
           },
           accepted: (bytes) => {
             if (
@@ -334,6 +342,8 @@ export class AttachmentService {
           ? { state: 'uploaded', blob: undefined, acceptedBytes: row.size }
           : undefined,
       );
+      if (!cancelled)
+        this.progress.set(row.id, { status: 'done', sent: row.size });
       this.options.onUploaded();
     } catch (error) {
       const status = httpStatus(error);
@@ -348,13 +358,14 @@ export class AttachmentService {
             ? { state: 'failed', error: message }
             : undefined,
         );
+        this.progress.set(row.id, { status: 'err' });
       }
     } finally {
       watcher.unsubscribe();
       await stopping;
       await progressWrites;
       this.active = undefined;
-      this.report();
+      if (cancelled) this.progress.clear(row.id);
     }
   }
 

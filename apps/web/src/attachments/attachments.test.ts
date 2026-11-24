@@ -140,7 +140,8 @@ describe('persistent attachment queue', () => {
     await vi.waitFor(async () =>
       expect((await db.pendingAttachments.get(id))?.acceptedBytes).toBe(4),
     );
-    expect(service.progress()).toEqual({ id, sent: 7 });
+    service.progress.flush();
+    expect(service.progress.get(id)).toMatchObject({ sent: 7 });
     await service.pause(id);
     await first;
     expect(stop).toHaveBeenCalledOnce();

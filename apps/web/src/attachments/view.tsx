@@ -1,10 +1,5 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useUploadProgress } from './progress.js';
 import {
   formatBytes,
   type AttachmentEntry,
@@ -87,8 +82,8 @@ export function AttachmentCard({
   onError?(error: unknown): void;
 }) {
   const { item, pending, available } = entry;
-  const live = useSyncExternalStore(service.subscribe, service.progress);
-  const uploading = live?.id === item.id && pending?.state === 'queued';
+  const live = useUploadProgress(item.id, service.progress);
+  const uploading = live !== undefined && pending?.state === 'queued';
   const href = available ? attachmentHref(item.id) : undefined;
   const [downloadState, setDownloadState] = useState<string>();
   const download = useRef<AbortController>(null);
@@ -176,7 +171,7 @@ export function AttachmentCard({
         <progress
           aria-label={`Upload progress: ${item.originalName}`}
           max={Math.max(item.size, 1)}
-          value={uploading ? live.sent : pending.acceptedBytes}
+          value={live ? live.sent : pending.acceptedBytes}
         />
       )}
       {pending?.error && <span role="alert">{pending.error}</span>}
