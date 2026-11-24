@@ -50,6 +50,12 @@ import { NoteMenu, type NoteMenuTarget } from './note-menu.js';
 import { EditorSkeleton, NoteListSkeleton } from './note-skeleton.js';
 import { useSync, type SyncRuntime } from './data/use-sync.js';
 import { AttachmentService } from './attachments/service.js';
+import {
+  DropOverlay,
+  dispatchAttachFiles,
+  queueFilesForNextNote,
+} from './attachments/drop-overlay.js';
+import { MAX_UPLOAD_BYTES, oversizedFilesMessage } from './attachments/storage.js';
 import type { LocalRepository } from './data/localRepository.js';
 import { desktop, DesktopPreferences } from './desktop.js';
 import { DesktopUpdateBanner } from './desktop-update.js';
@@ -1182,6 +1188,20 @@ function Workspace({
             {noteActions(menuNote)}
           </NoteMenu>
         )}
+        <DropOverlay
+          title={activeNote ? activeNote.title || 'Untitled note' : undefined}
+          onFiles={(files) => {
+            const message = oversizedFilesMessage(files);
+            const allowed = message ? files.filter((file) => file.size <= MAX_UPLOAD_BYTES) : files;
+            if (message) setActionError(message);
+            if (!allowed.length) return;
+            if (activeNote) dispatchAttachFiles(allowed);
+            else {
+              queueFilesForNextNote(allowed);
+              newNote();
+            }
+          }}
+        />
       </div>
     </div>
   );

@@ -34,6 +34,7 @@ import { LinkDialog, noteLabel, type LinkTarget } from './link-dialog.js';
 import { pasteMarkdown } from './markdown-paste.js';
 import { cleanClipboard } from './sanitize-paste.js';
 import { saveTiming } from '../data/save-config.js';
+import { ATTACH_FILES_EVENT, takePendingFiles } from '../attachments/drop-overlay.js';
 import { DraftNoteFooter, type SaveStatus } from './note-footer.js';
 import {
   AttachmentPicker,
@@ -216,6 +217,17 @@ export function NoteEditor({
       } else if (linkOpen.current) setLinkSelection(undefined);
     },
   });
+  useEffect(() => {
+    if (!editor) return;
+    const attach = (files: readonly File[]) => {
+      if (files.length) editor.commands.addAttachments(files);
+    };
+    attach(takePendingFiles());
+    const listener = (event: Event) =>
+      attach((event as CustomEvent<File[]>).detail ?? []);
+    window.addEventListener(ATTACH_FILES_EVENT, listener);
+    return () => window.removeEventListener(ATTACH_FILES_EVENT, listener);
+  }, [editor]);
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
     editor.setEditable(editable, false);

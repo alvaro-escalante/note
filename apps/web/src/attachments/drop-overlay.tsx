@@ -1,0 +1,118 @@
+import { useEffect, useRef, useState } from 'react';
+
+export const ATTACH_FILES_EVENT = 'notex:attach-files';
+const pending: File[] = [];
+
+export function queueFilesForNextNote(files: File[]): void {
+  pending.push(...files);
+}
+
+export function takePendingFiles(): File[] {
+  return pending.splice(0, pending.length);
+}
+
+export function dispatchAttachFiles(files: File[]): void {
+  window.dispatchEvent(new CustomEvent<File[]>(ATTACH_FILES_EVENT, { detail: files }));
+}
+
+export function hasFiles(event: DragEvent): boolean {
+  return Array.from(event.dataTransfer?.types ?? []).includes('Files');
+}
+
+export function overlayHeading(title: string | undefined, count: number): string {
+  const target = title || 'Notex';
+  return count > 1 ? `Upload ${count} files to ${target}` : `Upload to ${target}`;
+}
+
+export const OVERLAY_SUBTEXT =
+  'Drop to attach. Images appear inline, other files as cards. Up to 500 MB per file.';
+
+export function DropOverlay({
+  title,
+  onFiles,
+}: {
+  title?: string;
+  onFiles: (files: File[]) => void;
+}) {
+  const [count, setCount] = useState<number | undefined>(undefined);
+  const depth = useRef(0);
+  const onFilesRef = useRef(onFiles);
+  onFilesRef.current = onFiles;
+
+  useEffect(() => {
+    const hide = () => {
+      depth.current = 0;
+      setCount(undefined);
+    };
+    const enter = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      depth.current += 1;
+      setCount(event.dataTransfer?.items.length ?? 1);
+    };
+    const leave = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      depth.current = Math.max(0, depth.current - 1);
+      if (depth.current === 0) setCount(undefined);
+    };
+    const over = (event: DragEvent) => {
+      if (hasFiles(event)) event.preventDefault();
+    };
+    const drop = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      hide();
+      if (event.defaultPrevented) return;
+      event.preventDefault();
+      const files = Array.from(event.dataTransfer?.files ?? []);
+      if (files.length) onFilesRef.current(files);
+    };
+    const key = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') hide();
+    };
+    window.addEventListener('dragenter', enter);
+    window.addEventListener('dragleave', leave);
+    window.addEventListener('dragover', over);
+    window.addEventListener('drop', drop);
+    window.addEventListener('dragend', hide);
+    window.addEventListener('keydown', key);
+    return () => {
+      window.removeEventListener('dragenter', enter);
+      window.removeEventListener('dragleave', leave);
+      window.removeEventListener('dragover', over);
+      window.removeEventListener('drop', drop);
+      window.removeEventListener('dragend', hide);
+      window.removeEventListener('keydown', key);
+    };
+  }, []);
+
+  const heading = count === undefined ? '' : overlayHeading(title, count);
+  return (
+    <>
+      <div className="sr-only" aria-live="polite">
+        {heading}
+      </div>
+      {count !== undefined && (
+        <div className="drop-overlay" data-testid="drop-overlay">
+          <svg width="170" height="116" viewBox="0 0 170 116" aria-hidden="true">
+            <g transform="rotate(-9 52 62)">
+              <rect x="22" y="30" width="62" height="48" rx="6" fill="#AFA9EC" />
+              <path d="M45 44 L45 64 L62 54 Z" fill="#fff" />
+            </g>
+            <g>
+              <rect x="52" y="10" width="66" height="50" rx="6" fill="#85B7EB" />
+              <circle cx="104" cy="26" r="5" fill="#FAC775" />
+              <path d="M52 60 L74 36 L92 52 L104 44 L118 60 Z" fill="#185FA5" />
+            </g>
+            <g transform="rotate(9 118 66)">
+              <rect x="92" y="34" width="52" height="64" rx="6" fill="#FAEEDA" />
+              <rect x="100" y="46" width="32" height="5" rx="2.5" fill="#BA7517" />
+              <rect x="100" y="58" width="26" height="5" rx="2.5" fill="#EF9F27" />
+              <rect x="100" y="70" width="30" height="5" rx="2.5" fill="#EF9F27" />
+            </g>
+          </svg>
+          <h2 className="drop-overlay-heading">{heading}</h2>
+          <p className="drop-overlay-subtext">{OVERLAY_SUBTEXT}</p>
+        </div>
+      )}
+    </>
+  );
+}

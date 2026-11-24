@@ -42,10 +42,12 @@
   --text-body: 0.9375rem;
   --text-title: 1.875rem;
   --ease-ui: 120ms ease-out;
+  --border-strong: #c9c4bd;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
+    --border-strong: #55514c;
     --paper: #202020;
     --sidebar: #2b2b2b;
     --list: #252525;
@@ -1395,4 +1397,66 @@ label {
 }
 .desktop-preferences:not([open]) {
   display: none;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  background: rgba(18, 18, 18, 0.74);
+  pointer-events: none;
+  animation: drop-overlay-in 120ms ease-out;
+}
+
+.drop-overlay svg {
+  margin-bottom: 8px;
+}
+
+.drop-overlay-heading {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+  color: #fff;
+}
+
+.drop-overlay-subtext {
+  margin: 0;
+  max-width: 340px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+@keyframes drop-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drop-overlay {
+    animation: none;
+  }
 }
