@@ -89,6 +89,20 @@ describe('persistent attachment queue', () => {
     expect((await db.pendingAttachments.get(id))?.blob).toBeUndefined();
   });
 
+  it('rejects files over 500 MB before anything is queued', async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    db = open();
+    const big = new File([], 'big.bin');
+    Object.defineProperty(big, 'size', { value: 501 * 1024 * 1024 });
+    const service = setup();
+    await expect(service.enqueue(noteId, [file(), big])).rejects.toThrow(
+      '"big.bin" is over the 500 MB limit and was not uploaded.',
+    );
+    expect(fetch).not.toHaveBeenCalled();
+    expect(await db.pendingAttachments.count()).toBe(0);
+  });
+
   it('persists accepted bytes, stops on pause, retries failures, and clears blobs on cancellation', async () => {
     config();
     db = open();

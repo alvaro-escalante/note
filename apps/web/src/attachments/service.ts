@@ -4,6 +4,7 @@ import {
   cacheAttachment,
   isPreviewable,
   MAX_CACHED_ATTACHMENT_BYTES,
+  oversizedFilesMessage,
   readCachedAttachment,
   reconcileImageCache,
   type AttachmentDatabase,
@@ -106,6 +107,8 @@ export class AttachmentService {
     noteId: string,
     files: readonly File[],
   ): Promise<AttachmentItem[]> {
+    const oversized = oversizedFilesMessage(files);
+    if (oversized) throw new Error(oversized);
     const now = Date.now();
     const pending = files.map((file): PendingAttachment => {
       if (

@@ -37,6 +37,16 @@ export type AttachmentDatabase = Dexie & {
 };
 
 export const MAX_CACHED_ATTACHMENT_BYTES = 2 * 1024 * 1024;
+export const MAX_UPLOAD_BYTES = 500 * 1024 * 1024;
+
+export function oversizedFilesMessage(files: readonly File[]) {
+  const over = files.filter((file) => file.size > MAX_UPLOAD_BYTES);
+  if (over.length === 0) return undefined;
+  if (over.length === 1) {
+    return `"${over[0]!.name || 'Attachment'}" is over the 500 MB limit and was not uploaded.`;
+  }
+  return `${over.length} files are over the 500 MB limit and were not uploaded.`;
+}
 const CACHE_BYTES = 20 * 1024 * 1024;
 const CACHE_COUNT = 32;
 
