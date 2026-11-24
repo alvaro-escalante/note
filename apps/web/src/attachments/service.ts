@@ -18,7 +18,6 @@ import {
   terminateUpload,
   type UploadAttempt,
 } from './transport.js';
-import { clearUploadProgress, setUploadProgress } from './progress-store.js';
 
 interface AttachmentOptions {
   db: AttachmentDatabase;
@@ -170,7 +169,6 @@ export class AttachmentService {
         : undefined,
     );
     if (this.active?.id === id) this.active.abort();
-    clearUploadProgress(id);
     this.options.onQueueChanged?.();
   }
 
@@ -300,28 +298,11 @@ export class AttachmentService {
         throw new AttachmentHttpError(413);
       }
       this.report({ id: row.id, sent: accepted });
-      setUploadProgress({
-        id: row.id,
-        name: row.originalName,
-        state: 'uploading',
-        loaded: accepted,
-        total: row.size,
-        startedAt: Date.now(),
-      });
       attempt = (this.options.upload ?? startUpload)(
         { ...row, blob },
         {
           progress: (sent) => {
-            if (cancelled) return;
-            this.report({ id: row.id, sent });
-            setUploadProgress({
-              id: row.id,
-              name: row.originalName,
-              state: 'uploading',
-              loaded: sent,
-              total: row.size,
-              startedAt: Date.now(),
-            });
+            if (!cancelled) this.report({ id: row.id, sent });
           },
           accepted: (bytes) => {
             if (
@@ -342,17 +323,6 @@ export class AttachmentService {
               )
               .catch((error: unknown) => this.options.onError?.(error));
           },
-          retrying: () => {
-            if (cancelled) return;
-            setUploadProgress({
-              id: row.id,
-              name: row.originalName,
-              state: 'retrying',
-              loaded: accepted,
-              total: row.size,
-              startedAt: Date.now(),
-            });
-          },
         },
       );
       await attempt.result;
@@ -361,15 +331,6 @@ export class AttachmentService {
           ? { state: 'uploaded', blob: undefined, acceptedBytes: row.size }
           : undefined,
       );
-      setUploadProgress({
-        id: row.id,
-        name: row.originalName,
-        state: 'done',
-        loaded: row.size,
-        total: row.size,
-        startedAt: Date.now(),
-      });
-      setTimeout(() => clearUploadProgress(row.id), 1200);
       this.options.onUploaded();
     } catch (error) {
       const status = httpStatus(error);
@@ -384,14 +345,6 @@ export class AttachmentService {
             ? { state: 'failed', error: message }
             : undefined,
         );
-        setUploadProgress({
-          id: row.id,
-          name: row.originalName,
-          state: 'error',
-          loaded: accepted,
-          total: row.size,
-          startedAt: Date.now(),
-        });
       }
     } finally {
       watcher.unsubscribe();

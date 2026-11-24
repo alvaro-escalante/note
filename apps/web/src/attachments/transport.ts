@@ -21,7 +21,6 @@ export function httpStatus(error: unknown): number | undefined {
 export interface UploadCallbacks {
   progress(bytes: number): void;
   accepted(bytes: number): void;
-  retrying?(): void;
 }
 
 export interface UploadAttempt {
@@ -72,13 +71,12 @@ export function startUpload(
       },
       onShouldRetry: (error) => {
         const status = httpStatus(error);
-        const retry =
+        return (
           status === undefined ||
           status === 409 ||
           status === 423 ||
-          status >= 500;
-        if (retry) callbacks.retrying?.();
-        return retry;
+          status >= 500
+        );
       },
       onProgress: (sent) => callbacks.progress(sent),
       onChunkComplete: (_size, accepted) => callbacks.accepted(accepted),

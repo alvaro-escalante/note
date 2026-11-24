@@ -10,11 +10,6 @@ import { AttachmentCard, useAttachmentEntries } from './view.js';
 import type { AttachmentService } from './service.js';
 import type { AttachmentItem } from './storage.js';
 import { attachmentHref } from './href.js';
-import {
-  ATTACHMENT_DROP_EVENT,
-  takePendingAttachmentDrop,
-  type AttachmentDropEventDetail,
-} from './pending-drop.js';
 
 interface EditorAttachmentsOptions {
   service: AttachmentService;
@@ -195,27 +190,6 @@ export function attachmentExtension(options?: EditorAttachmentsOptions) {
               );
               return true;
             },
-          },
-          view() {
-            const consume = () => {
-              if (!options) return;
-              const files = takePendingAttachmentDrop(options.noteId);
-              if (files?.length) insertFiles(editor, options, files);
-            };
-            // Handle files already pending when this editor mounts (the
-            // "create note, then attach" flow from the drop overlay).
-            consume();
-            const handler = (event: Event) => {
-              const detail = (event as CustomEvent<AttachmentDropEventDetail>)
-                .detail;
-              if (options && detail?.noteId === options.noteId) consume();
-            };
-            window.addEventListener(ATTACHMENT_DROP_EVENT, handler);
-            return {
-              destroy() {
-                window.removeEventListener(ATTACHMENT_DROP_EVENT, handler);
-              },
-            };
           },
         }),
       ];
