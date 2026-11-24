@@ -839,6 +839,27 @@ label {
   background: var(--paper);
   color: var(--ink);
 }
+.editor-footer .upload-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--muted, inherit);
+}
+.editor-footer .upload-indicator svg {
+  inline-size: 14px;
+  block-size: 14px;
+}
+.upload-indicator-popover li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-block: 2px;
+}
+.upload-indicator-popover li span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .backlinks-popover ul {
   list-style: none;
   margin: 0;

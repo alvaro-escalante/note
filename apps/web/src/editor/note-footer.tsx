@@ -5,6 +5,7 @@ import {
   useSyncExternalStore,
   type ComponentProps,
 } from 'react';
+import { UploadIndicator } from '../attachments/upload-indicator.js';
 import type { Note, NoteSummary } from '../data/repository.js';
 import type { Draft, Drafts } from './drafts.js';
 
@@ -131,6 +132,7 @@ export function NoteFooter({
           </div>
         </>
       )}
+      <UploadIndicator />
       <time dateTime={note.editedAt}>
         Edited {date.format(edited)} at {time.format(edited)}
       </time>
