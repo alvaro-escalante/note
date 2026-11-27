@@ -2,26 +2,23 @@
 // Hunspell (WebAssembly) with the bundled dictionaries, off the main thread.
 // Dictionaries load on first use, so they never compete with first paint.
 import { createHunspellFromStrings } from 'hunspell-wasm';
-import enAff from './dictionaries/en/en.aff?url&no-inline';
-import enDic from './dictionaries/en/en.dic?url&no-inline';
-import esAff from './dictionaries/es/es.aff?url&no-inline';
-import esDic from './dictionaries/es/es.dic?url&no-inline';
 import { type Language, SpellEngine } from './engine.js';
 import type { SpellRequest, SpellResponse } from './protocol.js';
 
-const files: Record<Language, [string, string]> = {
-  en: [enAff, enDic],
-  es: [esAff, esDic],
+// Separate chunks, fetched by the module loader only when a language is used.
+const files: Record<Language, () => Promise<[string, string]>> = {
+  en: async () => [
+    (await import('./dictionaries/en/en.aff?raw')).default,
+    (await import('./dictionaries/en/en.dic?raw')).default,
+  ],
+  es: async () => [
+    (await import('./dictionaries/es/es.aff?raw')).default,
+    (await import('./dictionaries/es/es.dic?raw')).default,
+  ],
 };
-const text = async (url: string) => {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Could not load ${url}`);
-  return response.text();
-};
-const engine = new SpellEngine(async (language) => {
-  const [aff, dic] = await Promise.all(files[language].map(text));
-  return createHunspellFromStrings(aff!, dic!);
-});
+const engine = new SpellEngine(async (language) =>
+  createHunspellFromStrings(...(await files[language]())),
+);
 
 self.onmessage = async ({ data }: MessageEvent<SpellRequest>) => {
   let reply: SpellResponse;
