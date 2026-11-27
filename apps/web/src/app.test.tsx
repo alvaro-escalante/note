@@ -226,6 +226,66 @@ describe('workspace', () => {
     expect(readPanes().collapsed).toEqual([section.id]);
   });
 
+  it.each([
+    ['the first pinned note', true],
+    ['the most recent note', false],
+  ])('opens %s on startup', async (_label, withPin) => {
+    const make = (
+      id: string,
+      text: string,
+      editedAt: string,
+      pinned: boolean,
+    ) =>
+      ({
+        ...section,
+        id,
+        title: text,
+        preview: '',
+        bodyText: text,
+        body: {
+          type: 'doc',
+          content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+        },
+        bodyHash: '',
+        folderId: null,
+        pinned,
+        tagIds: [],
+        createdAt: editedAt,
+        editedAt,
+      }) satisfies Note;
+    const older = make(
+      '18cb9ca6-9791-4934-9555-36b169e8cad8',
+      'Older pinned',
+      '2026-01-01T00:00:00.000Z',
+      withPin,
+    );
+    const newer = make(
+      '28cb9ca6-9791-4934-9555-36b169e8cad8',
+      'Newer note',
+      '2026-01-05T00:00:00.000Z',
+      false,
+    );
+    const note = vi.fn(async (id: string) => (id === older.id ? older : newer));
+    mount(
+      fake({
+        notes: async () => [newer, older],
+        note,
+        backlinks: async () => [],
+      }),
+    );
+    const expected = withPin ? older : newer;
+    await screen.findByRole(
+      'button',
+      { name: 'Text formatting' },
+      { timeout: 5000 },
+    );
+    expect(
+      within(screen.getByRole('article')).getByText(expected.title),
+    ).toBeTruthy();
+    expect(note).toHaveBeenCalledWith(expected.id);
+    expect(note).toHaveBeenCalledTimes(1);
+  });
+
   it('opens the note menu from the list and persists an edit lock across reloads', async () => {
     const text = 'Meeting notes';
     const note: Note = {

@@ -789,6 +789,21 @@ function Workspace({
           ),
     [q, hits.data, notes.data, provisional, scope],
   );
+  // On startup, open the first pinned note, or else the first note, unless
+  // the URL already names a view. Phone layouts keep starting on the list.
+  const pickedStartNote = useRef(false);
+  useEffect(() => {
+    if (pickedStartNote.current) return;
+    if (kind || rawId || q) {
+      pickedStartNote.current = true;
+      return;
+    }
+    if (!notes.data) return;
+    pickedStartNote.current = true;
+    const first = rows[0];
+    if (first && !window.matchMedia?.('(max-width: 760px)').matches)
+      navigate(notePath(first.id), { replace: true });
+  }, [kind, rawId, q, notes.data, rows, navigate]);
   const listError = q ? hits.error : notes.error;
   const taxonomyError =
     sections.error ??
