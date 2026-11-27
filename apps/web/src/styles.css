@@ -344,6 +344,11 @@ label {
   padding-inline: var(--space-1);
   font-size: 0.75rem;
 }
+.format-marks button[aria-pressed='true'],
+.format-lists button[aria-pressed='true'] {
+  border-radius: var(--radius-sm);
+  background: var(--format-hover);
+}
 .format-marks button:nth-child(1) {
   font-weight: 750;
 }
