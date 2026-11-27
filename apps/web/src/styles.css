@@ -925,10 +925,21 @@ label {
 .heading-toggle:hover:enabled {
   background: var(--hover);
 }
+/* Shown on hover; always shown while the section is collapsed. */
+@media (hover: hover) {
+  .heading-toggle[aria-expanded='true'] {
+    opacity: 0;
+    transition: opacity var(--ease-ui);
+  }
+  .tiptap > :is(h2, h3):hover .heading-toggle,
+  .heading-toggle:focus-visible {
+    opacity: 1;
+  }
+}
 .heading-toggle svg {
   display: block;
-  width: 0.75rem;
-  height: 0.75rem;
+  width: 1rem;
+  height: 1rem;
   fill: none;
   stroke: currentColor;
   stroke-width: 2.75;
