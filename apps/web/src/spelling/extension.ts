@@ -11,7 +11,11 @@ import { candidates, OBJECT } from './words.js';
 
 type Range = { from: number; to: number };
 type SpellState = {
+  /** Every flagged word. */
   decorations: DecorationSet;
+  /** The flags drawn: only those near the viewport, once it is known. */
+  shown: DecorationSet;
+  window: Range | null;
   /** Ranges not checked since they last changed. */
   dirty: Range[];
   /** The word left unchecked because the caret was in it. */
@@ -23,7 +27,9 @@ type Meta =
       checked: Range[];
       decorations: Decoration[];
       caret?: Range | null;
+      window?: Range;
     }
+  | { type: 'window'; window: Range }
   | { type: 'clear' }
   | { type: 'recheck' };
 type Flag = { spelling: true; word: string };
@@ -106,6 +112,27 @@ function subtract(ranges: Range[], removed: Range[]) {
   return rest;
 }
 
+// Each underline is a DOM element the browser restyles on every keystroke,
+// so only those within a few screens of the viewport are drawn.
+function around(visible: Range, size: number): Range {
+  const margin = 2 * (visible.to - visible.from) + 500;
+  return {
+    from: Math.max(0, visible.from - margin),
+    to: Math.min(size, visible.to + margin),
+  };
+}
+const within = (inner: Range, outer: Range | null) =>
+  !!outer && inner.from >= outer.from && inner.to <= outer.to;
+function shownFlags(
+  doc: PMNode,
+  decorations: DecorationSet,
+  window: Range | null,
+) {
+  return window
+    ? DecorationSet.create(doc, decorations.find(window.from, window.to))
+    : decorations;
+}
+
 const caretIn = (state: EditorState, range: Range) =>
   state.selection.empty &&
   state.selection.head >= range.from &&
@@ -141,32 +168,54 @@ function spellingPlugin(checker: SpellChecker) {
     state: {
       init: (_, state) => ({
         decorations: DecorationSet.empty,
+        shown: DecorationSet.empty,
+        window: null,
         dirty: [{ from: 0, to: state.doc.content.size }],
         caret: null,
       }),
       apply(tr, prev, _old, state) {
         const meta = tr.getMeta(spellingKey) as Meta | undefined;
         if (meta?.type === 'clear')
-          return { decorations: DecorationSet.empty, dirty: [], caret: null };
-        if (meta?.type === 'recheck')
           return {
-            // Words now accepted lose their underline at once.
-            decorations: prev.decorations.remove(
-              prev.decorations.find(
-                undefined,
-                undefined,
-                (spec) => checker.known((spec as Flag).word) === true,
-              ),
+            decorations: DecorationSet.empty,
+            shown: DecorationSet.empty,
+            window: prev.window,
+            dirty: [],
+            caret: null,
+          };
+        if (meta?.type === 'window')
+          return {
+            ...prev,
+            window: meta.window,
+            shown: shownFlags(state.doc, prev.decorations, meta.window),
+          };
+        if (meta?.type === 'recheck') {
+          // Words now accepted lose their underline at once.
+          const decorations = prev.decorations.remove(
+            prev.decorations.find(
+              undefined,
+              undefined,
+              (spec) => checker.known((spec as Flag).word) === true,
             ),
+          );
+          return {
+            decorations,
+            shown: shownFlags(state.doc, decorations, prev.window),
+            window: prev.window,
             dirty: [{ from: 0, to: state.doc.content.size }],
             caret: null,
           };
+        }
         if (meta?.type === 'results') {
           let decorations = prev.decorations;
           for (const { from, to } of meta.checked)
             decorations = decorations.remove(decorations.find(from, to));
+          decorations = decorations.add(state.doc, meta.decorations);
+          const window = meta.window ?? prev.window;
           return {
-            decorations: decorations.add(state.doc, meta.decorations),
+            decorations,
+            shown: shownFlags(state.doc, decorations, window),
+            window,
             dirty: subtract(prev.dirty, meta.checked),
             caret: meta.caret === undefined ? prev.caret : meta.caret,
           };
@@ -179,23 +228,38 @@ function spellingPlugin(checker: SpellChecker) {
             changed.push({ from: rest.map(from, -1), to: rest.map(to, 1) }),
           );
         });
-        let decorations = prev.decorations.map(tr.mapping, tr.doc);
         // An edited word loses its underline until it is checked again.
-        for (const { from, to } of changed)
-          decorations = decorations.remove(decorations.find(from, to));
+        const update = (set: DecorationSet) => {
+          let next = set.map(tr.mapping, tr.doc);
+          for (const { from, to } of changed)
+            next = next.remove(next.find(from, to));
+          return next;
+        };
+        const decorations = update(prev.decorations);
+        const shown =
+          prev.shown === prev.decorations ? decorations : update(prev.shown);
         const map = ({ from, to }: Range) => ({
           from: tr.mapping.map(from, -1),
           to: tr.mapping.map(to, 1),
         });
+        // The caret word goes when its text is replaced (say, by new content).
+        const caretFrom =
+          prev.caret && tr.mapping.mapResult(prev.caret.from, -1);
+        const caretTo = prev.caret && tr.mapping.mapResult(prev.caret.to, 1);
         return {
           decorations,
+          shown,
+          window: prev.window && map(prev.window),
           dirty: merge([...prev.dirty.map(map), ...changed]),
-          caret: prev.caret && map(prev.caret),
+          caret:
+            caretFrom && caretTo && !(caretFrom.deleted && caretTo.deleted)
+              ? { from: caretFrom.pos, to: caretTo.pos }
+              : null,
         };
       },
     },
     props: {
-      decorations: (state) => spellingKey.getState(state)?.decorations,
+      decorations: (state) => spellingKey.getState(state)?.shown,
       // The browser's own checker would flag words a second time.
       attributes: { spellcheck: 'false' },
     },
@@ -222,6 +286,27 @@ function spellingPlugin(checker: SpellChecker) {
         if (wasActive) schedule(0);
       };
       const unsubscribe = checker.subscribe(refresh);
+      // Draw the underlines near wherever the note is scrolled to.
+      let scrollTimer: ReturnType<typeof setTimeout> | undefined;
+      const onScroll = () => {
+        if (scrollTimer) return;
+        scrollTimer = setTimeout(() => {
+          scrollTimer = undefined;
+          if (view.isDestroyed || !active(view.state)) return;
+          const visible = visibleRange(view);
+          const { window } = spellingKey.getState(view.state)!;
+          if (visible && !within(visible, window))
+            send({
+              type: 'window',
+              window: around(visible, view.state.doc.content.size),
+            });
+        }, 100);
+      };
+      document.addEventListener('scroll', onScroll, {
+        capture: true,
+        passive: true,
+      });
+      addEventListener('resize', onScroll, { passive: true });
 
       async function check() {
         const id = ++run;
@@ -249,6 +334,7 @@ function spellingPlugin(checker: SpellChecker) {
             ...new Map(blocks.map((block) => [block.pos, block])).values(),
           ];
           const visible = visibleRange(view);
+          const window = visible && around(visible, state.doc.content.size);
           if (visible) {
             const inView = ({ node, pos }: (typeof unique)[number]) =>
               pos + node.nodeSize >= visible.from && pos <= visible.to;
@@ -317,6 +403,7 @@ function spellingPlugin(checker: SpellChecker) {
             checked: done ? merge([...ranges, ...spans]) : spans,
             decorations,
             caret: nextCaret,
+            window,
           });
           if (decorations.length > 10) {
             const perFlag = (performance.now() - sent) / decorations.length;
@@ -354,6 +441,9 @@ function spellingPlugin(checker: SpellChecker) {
         },
         destroy() {
           clearTimeout(timer);
+          clearTimeout(scrollTimer);
+          document.removeEventListener('scroll', onScroll, { capture: true });
+          removeEventListener('resize', onScroll);
           run++;
           unsubscribe();
         },

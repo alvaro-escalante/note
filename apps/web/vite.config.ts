@@ -89,6 +89,8 @@ export default defineConfig(({ mode }) => ({
   ],
   // The spelling worker loads its dictionaries as separate chunks.
   worker: { format: 'es' },
+  // Pre-bundling would break hunspell-wasm's URL to its .wasm file.
+  optimizeDeps: { exclude: ['hunspell-wasm'] },
   server:
     mode === 'desktop'
       ? { hmr: false }
