@@ -78,8 +78,8 @@ describe('DropOverlay', () => {
     expect(screen.getByRole('heading').textContent).toBe('Upload 3 files to Plan');
   });
 
-  it('falls back to Notex without an open note', () => {
-    expect(overlayHeading(undefined, 1)).toBe('Upload to Notex');
-    expect(overlayHeading('', 2)).toBe('Upload 2 files to Notex');
+  it('falls back to the app name without an open note', () => {
+    expect(overlayHeading(undefined, 1)).toBe('Upload to Note');
+    expect(overlayHeading('', 2)).toBe('Upload 2 files to Note');
   });
 });

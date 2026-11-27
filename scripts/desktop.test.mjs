@@ -26,7 +26,7 @@ test(
     );
     t.after(() => rm(root, { recursive: true }));
     const destination = join(root, 'Applications');
-    const incoming = join(root, 'incoming', 'Notex.app');
+    const incoming = join(root, 'incoming', 'Note.app');
     const original = join(destination, 'notex.app');
     const plist =
       '<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>net.alvaro-naves.notex</string></dict></plist>';
@@ -47,8 +47,8 @@ test(
     assert.deepEqual(await readdir(destination), ['notex.app']);
     assert.ok((await readdir(original)).includes('old-marker'));
     await copyApp(incoming, destination, replacing, () => {});
-    assert.deepEqual(await readdir(destination), ['Notex.app']);
-    assert.deepEqual((await readdir(join(destination, 'Notex.app'))).sort(), [
+    assert.deepEqual(await readdir(destination), ['Note.app']);
+    assert.deepEqual((await readdir(join(destination, 'Note.app'))).sort(), [
       'Contents',
       'new-marker',
     ]);
@@ -96,8 +96,8 @@ test('release opts in to pushing and rejects ambiguous options', () => {
 test('release builds and expects both Mac architectures', () => {
   assert.deepEqual(releasePackages('1.2.3'), {
     dmgs: [
-      'apps/desktop/dist/release/Notex-1.2.3-x64.dmg',
-      'apps/desktop/dist/release/Notex-1.2.3-arm64.dmg',
+      'apps/desktop/dist/release/Note-1.2.3-x64.dmg',
+      'apps/desktop/dist/release/Note-1.2.3-arm64.dmg',
     ],
     buildArgs: ['dist:desktop', '--x64', '--arm64', '--publish', 'never'],
   });

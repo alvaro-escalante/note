@@ -1,4 +1,4 @@
-// Renders the Notex app icon at 1024x1024 from the notebook artwork.
+// Renders the Note app icon at 1024x1024 from the notebook artwork.
 //
 //   swift render.swift <notebook.png> <out.png> mac|bleed
 //

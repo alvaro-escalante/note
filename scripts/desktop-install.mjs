@@ -25,7 +25,12 @@ const installed = join(applications, bundleName);
 const bundleId = 'net.alvaro-naves.notex';
 export const candidates = async (directory) =>
   (await readdir(directory))
-    .filter((name) => name.toLowerCase() === bundleName.toLowerCase())
+    .filter((name) =>
+      // Also replace the app from before its rename to Note.
+      [bundleName, 'Notex.app'].some(
+        (known) => name.toLowerCase() === known.toLowerCase(),
+      ),
+    )
     .sort();
 
 async function exists(path) {

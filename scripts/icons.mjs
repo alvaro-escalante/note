@@ -1,4 +1,4 @@
-// Regenerates every Notex icon from apps/desktop/icon/notebook.png:
+// Regenerates every Note icon from apps/desktop/icon/notebook.png:
 //   apps/desktop/icon/icon-1024.png   macOS grid source (824 rounded square)
 //   apps/desktop/icon/icon.icns       mac.icon for electron-builder, 16-512 @1x/@2x
 //   apps/web/public/*.png             favicon, PWA and apple-touch icons

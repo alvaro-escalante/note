@@ -379,7 +379,7 @@ try {
     await attach();
     await until('upgrade sign-in screen', () =>
       evaluate(
-        'document.title === "Notex" && !!document.querySelector("input[name=email]")',
+        'document.title === "Note" && !!document.querySelector("input[name=email]")',
       ),
     );
     assert.deepEqual(await snapshot(), before);

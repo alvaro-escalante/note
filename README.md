@@ -1,4 +1,4 @@
-# Notex
+# Note
 
 A single-user notes app with a React PWA, a TipTap editor, and CodeMirror syntax
 highlighting. PostgreSQL backs the Fastify API. Both the web app and the macOS
@@ -142,7 +142,7 @@ sidebar. Browser and installed PWA windows keep opaque panes.
 Use Node 22, the pinned pnpm version from the root `package.json`, and the
 Xcode Command Line Tools. Local builds are ad-hoc signed, not notarized.
 The app icon is a standard macOS rounded square, and the app does not replace
-it at runtime, so the Dock shows the same icon whether Notex is running or not.
+it at runtime, so the Dock shows the same icon whether Note is running or not.
 To change it, edit `apps/desktop/icon/notebook.png` or
 `apps/desktop/icon/render.swift`, then run `node scripts/icons.mjs`. That
 regenerates `icon-1024.png`, the `icon.icns` used for `mac.icon`, and the
@@ -153,24 +153,24 @@ If macOS still shows the old icon after you install a new build, clear its
 icon cache and restart the Dock and Finder:
 
 ```sh
-touch /Applications/Notex.app
-/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/Notex.app
+touch /Applications/Note.app
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/Note.app
 sudo rm -rf /Library/Caches/com.apple.iconservices.store
 sudo find /private/var/folders/ -name com.apple.iconservices -exec rm -rf {} +
 killall Dock Finder
 ```
 
-Unpin and re-pin Notex in the Dock if its tile still shows the old icon. A
+Unpin and re-pin Note in the Dock if its tile still shows the old icon. A
 restart clears anything that remains.
 
 | Command                               | Result                                                                                                                                         |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev:desktop`                    | Builds the Electron code, then launches Vite on loopback and opens Notex. Reload the window after web edits; restart for main/preload changes. |
+| `pnpm dev:desktop`                    | Builds the Electron code, then launches Vite on loopback and opens Note. Reload the window after web edits; restart for main/preload changes. |
 | `pnpm build:desktop`                  | Builds the desktop code and bundled web UI.                                                                                                    |
-| `pnpm dist:desktop`                   | Builds the unnotarized Intel DMG on macOS at `apps/desktop/dist/release/Notex-<version>-x64.dmg`.                                              |
+| `pnpm dist:desktop`                   | Builds the unnotarized Intel DMG on macOS at `apps/desktop/dist/release/Note-<version>-x64.dmg`.                                              |
 | `node apps/desktop/scripts/smoke.mjs` | Exercises the packaged app headlessly with a temporary profile and loopback API fixture. Pass `--dev` to exercise `pnpm dev:desktop` instead.  |
 
-1. Mount the DMG and drag **Notex** into `/Applications`. To upgrade a
+1. Mount the DMG and drag **Note** into `/Applications`. To upgrade a
    lowercase installation, use `pnpm desktop:install` with the new DMG in
    `apps/desktop/dist/release`, or quit and move the old app bundle out of
    `/Applications` before copying the new one.
@@ -178,10 +178,10 @@ restart clears anything that remains.
    attribute if Gatekeeper blocks it:
 
    ```sh
-   xattr -dr com.apple.quarantine /Applications/Notex.app
+   xattr -dr com.apple.quarantine /Applications/Note.app
    ```
 
-3. Open Notex and sign in while online. The default server is
+3. Open Note and sign in while online. The default server is
    `https://notes.alvaro-naves.net`. Choose **Preferences…** on the sign-in
    screen to point it at another server. Use HTTPS except for local development
    (`http://127.0.0.1:3000` is allowed). Sign out before changing servers.
@@ -199,7 +199,7 @@ publish to the signed auto-update feed.
 | `pnpm desktop:release -- --bump patch --dry-run` | Runs read-only preflight and prints the plan; it does not run lint, tests, build, or packaging. Add `--push` to preview publication too.                                                                                               |
 | `pnpm desktop:release -- --bump patch`           | Runs lint, tests, and build; then bumps, commits, builds Intel and Apple Silicon DMGs with a `.sha256` for each, and tags the release locally. Omit `--bump` if the version was already bumped and committed.                          |
 | `pnpm desktop:release:patch`                     | After pushing your changes to `main`, run this to bump the patch version, build both DMGs, push the release commit and tag, and publish the DMGs and checksums to GitHub. Equivalent to `pnpm desktop:release -- --bump patch --push`. |
-| `pnpm desktop:install`                           | Installs the newest Notex DMG for the current architecture from `apps/desktop/dist/release`, asking before replacing the app in `/Applications`.                                                                                       |
+| `pnpm desktop:install`                           | Installs the newest Note DMG for the current architecture from `apps/desktop/dist/release`, asking before replacing the app in `/Applications`.                                                                                       |
 
 If you already prepared a local release, use the exact push and `gh release
 create` commands printed by the helper rather than rerunning it against the
@@ -211,17 +211,17 @@ Build a new DMG for changes to `apps/web`, `apps/desktop`, or
 deployment does not require a new DMG.
 
 To update manually, download the new DMG and its `.sha256` from a trusted
-release and run `shasum -a 256 -c Notex-<version>-x64.dmg.sha256` in the
+release and run `shasum -a 256 -c Note-<version>-x64.dmg.sha256` in the
 download directory (replace `<version>` and use `arm64` on Apple Silicon).
 Follow the installation steps above.
 
-**Rename and rollback:** Notex keeps its existing profile at
+**Rename and rollback:** Note keeps its existing profile at
 `~/Library/Application Support/notex`. If prompted, sign in with the same
 account and server to resume sync. Before opening browser storage after a
-name or version change, Notex saves `IndexedDB` and `Local Storage` to
+name or version change, Note saves `IndexedDB` and `Local Storage` to
 `~/Library/Application Support/notex-backups/backup-*`. It keeps the latest
 two copies and skips backup if those folders exceed 1 GB. Credentials and
-caches are not copied. To roll back the rename, quit Notex and reinstall
+caches are not copied. To roll back the rename, quit Note and reinstall
 the previous DMG (source: local tag `pre-notex-rename`). Do not delete the
 profile. Restore storage from a backup only while both versions are closed,
 and preserve a copy of the current profile first: restoring an earlier
@@ -231,7 +231,7 @@ snapshot can discard edits made since the backup.
 
 Signed release builds check for updates shortly after launch and hourly while
 open. When a new build is downloaded, **Restart to update** saves pending note
-edits to this Mac before installing and reopening Notex. Existing local
+edits to this Mac before installing and reopening Note. Existing local
 builds need a one-time manual installation of a signed release with updates enabled.
 
 **Production:** Coolify's Docker build deploys the website and API only. Once
@@ -296,12 +296,12 @@ remain for the next sign-in.
 
 Use **Cmd+Option+N** for a quick note from another app. Preferences can
 change or disable the shortcut, enable launch at login in the installed app,
-and keep Notex running in the menu bar when its window is closed. The tray
+and keep Note running in the menu bar when its window is closed. The tray
 menu shows sync status, and a **!** Dock badge signals sync or authentication
 errors.
 
-**Manual updates:** check **Notex → About Notex** for the installed version.
-Quit Notex, mount the newer DMG, replace `/Applications/Notex.app`, and
+**Manual updates:** check **Note → About Note** for the installed version.
+Quit Note, mount the newer DMG, replace `/Applications/Note.app`, and
 repeat the quarantine step if needed. Do not delete the app's Application
 Support data or its Keychain entry. There is no auto-updater.
 

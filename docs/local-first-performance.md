@@ -5,7 +5,7 @@
 Intel Core i9-9880H, macOS 26.7.1, installed x64 Electron app, isolated headless profile. Reproduce with Node 22:
 
 ```sh
-node apps/desktop/scripts/smoke.mjs /Applications/Notex.app/Contents/MacOS/Notex --profile
+node apps/desktop/scripts/smoke.mjs /Applications/Note.app/Contents/MacOS/Note --profile
 ```
 
 The fixture seeds 1,000 IndexedDB notes, including 20 rich large notes, using the editor's stored JSON representation. The harness sends real text input through Chrome DevTools Protocol and collects CPU samples and long-task observations. The typing timings span two animation frames and include refresh scheduling; they are not a direct physical paint measurement. Open timings include polling (up to roughly 100 ms) and, for the initial open, pending list loading.

@@ -1,3 +1,4 @@
+import branding from '../../../desktop/src/branding.json' with { type: 'json' };
 import { useEffect, useRef, useState } from 'react';
 
 export const ATTACH_FILES_EVENT = 'notex:attach-files';
@@ -20,7 +21,7 @@ export function hasFiles(event: DragEvent): boolean {
 }
 
 export function overlayHeading(title: string | undefined, count: number): string {
-  const target = title || 'Notex';
+  const target = title || branding.APP_NAME;
   return count > 1 ? `Upload ${count} files to ${target}` : `Upload to ${target}`;
 }
 
