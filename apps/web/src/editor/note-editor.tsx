@@ -8,12 +8,10 @@ import {
   Check,
   Code,
   Eye,
-  Link2,
-  ListTodo,
   Minus,
   Pencil,
   SquareCode,
-  Table2,
+  Table,
   TableProperties,
   Trash2,
 } from 'lucide-react';
@@ -26,6 +24,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { ToolbarPopover } from '../toolbar.js';
+import { AddLinkIcon, ChecklistIcon } from './toolbar-icons.js';
 import { hashBody } from '../data/localContent.js';
 import type { Note, NoteSummary } from '../data/repository.js';
 import { Drafts, sameBody } from './drafts.js';
@@ -511,7 +510,11 @@ export function NoteEditor({
           <div className="toolbar-group" role="group" aria-label="Formatting">
             <ToolbarPopover
               label="Text formatting"
-              icon={<span aria-hidden="true">Aa</span>}
+              icon={
+                <span className="toolbar-aa" aria-hidden="true">
+                  Aɑ
+                </span>
+              }
               persistent
               onDismiss={() => editor.view.focus()}
             >
@@ -589,7 +592,7 @@ export function NoteEditor({
             {command(
               'Checklist',
               () => editor.chain().focus().toggleTaskList().run(),
-              <ListTodo aria-hidden="true" />,
+              <ChecklistIcon />,
             )}
             {command(
               'Table',
@@ -599,7 +602,7 @@ export function NoteEditor({
                   .focus()
                   .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
                   .run(),
-              <Table2 aria-hidden="true" />,
+              <Table aria-hidden="true" />,
             )}
             <ToolbarPopover
               label="Table operations"
@@ -633,7 +636,7 @@ export function NoteEditor({
             role="group"
             aria-label="Links and attachments"
           >
-            {command('Add Link', openLink, <Link2 aria-hidden="true" />)}
+            {command('Add Link', openLink, <AddLinkIcon />)}
             {attachments && <AttachmentPicker editor={editor} />}
           </div>
           <div

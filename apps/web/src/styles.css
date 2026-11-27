@@ -222,6 +222,30 @@ label {
   gap: var(--space-2);
   padding: var(--space-2) var(--editor-inset);
 }
+/* Editor controls follow Apple Notes: outlined capsules, larger glyphs. */
+.editor-toolbar .toolbar-group {
+  gap: var(--space-1);
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  box-shadow: none;
+}
+.editor-toolbar .toolbar-icon {
+  inline-size: 2.5rem;
+  block-size: 2.25rem;
+  color: var(--ink);
+  font-weight: 400;
+}
+.editor-toolbar .toolbar-icon svg {
+  inline-size: 1.375rem;
+  block-size: 1.375rem;
+  stroke-width: 1.75;
+}
+.toolbar-aa {
+  font-size: 1.3rem;
+  letter-spacing: 0.01em;
+  line-height: 1;
+}
 .note-view-toggle {
   margin-inline-start: auto;
 }
