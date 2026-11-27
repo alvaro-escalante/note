@@ -11,6 +11,7 @@ import {
 import type { Editor } from '@tiptap/core';
 import { NodeSelection } from '@tiptap/pm/state';
 import { Profiler, type ProfilerOnRenderCallback } from 'react';
+import { bodyJSON } from '../spelling/extension.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import styles from '../styles.css?raw';
 import { RepositoryProvider } from '../data/context.js';
@@ -197,7 +198,9 @@ it('creates and follows a web link while preserving selected text and formatting
   expect(link.getAttribute('href')).toBe('https://example.com/notes');
   expect(element.querySelector('strong a, a strong')).not.toBeNull();
   const read = drafts.get(id).pending?.body;
-  expect(typeof read === 'function' && read()).toEqual(editor.getJSON());
+  expect(typeof read === 'function' && read()).toEqual(
+    bodyJSON(editor.state.doc),
+  );
   fireEvent.click(link, { ctrlKey: true });
   expect(external).toHaveBeenCalledWith(
     'https://example.com/notes',
@@ -326,7 +329,9 @@ it('pastes Markdown as editable note content and keeps it in the draft', () => {
   });
   expect(element.textContent).toContain('<strong>literal</strong>');
   const read = drafts.get(id).pending?.body;
-  expect(typeof read === 'function' && read()).toEqual(editor.getJSON());
+  expect(typeof read === 'function' && read()).toEqual(
+    bodyJSON(editor.state.doc),
+  );
 });
 
 it('cleans rich clipboard HTML without losing note structure or semantic marks', () => {
@@ -499,7 +504,8 @@ it('renders Monostyled paragraphs in SF Mono without spellcheck', () => {
     );
     const code = element.querySelector('p code')!;
 
-    expect(element.getAttribute('spellcheck')).not.toBe('false');
+    // The app's own checker replaces the browser's in the whole editor.
+    expect(element.getAttribute('spellcheck')).toBe('false');
     expect(body.getAttribute('spellcheck')).toBeNull();
     expect(mono.getAttribute('spellcheck')).toBe('false');
     expect(code.getAttribute('spellcheck')).toBe('false');

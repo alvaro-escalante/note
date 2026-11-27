@@ -205,5 +205,5 @@ describe('spelling performance', () => {
     const started = performance.now();
     for (let i = 0; i < 20; i++) editor.commands.insertContent('a');
     expect((performance.now() - started) / 20).toBeLessThan(16);
-  }, 20_000);
+  });
 });

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { Editor } from '@tiptap/core';
 import { MemoryRouter } from 'react-router-dom';
+import { bodyJSON } from './spelling/extension.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app.js';
 import { RepositoryProvider } from './data/context.js';
@@ -441,7 +442,9 @@ describe('workspace', () => {
         fireEvent.click(second);
       });
       expect(updateNote).toHaveBeenCalledTimes(2);
-      expect(updateNote.mock.calls[1]?.[1].body).toEqual(editor.getJSON());
+      expect(updateNote.mock.calls[1]?.[1].body).toEqual(
+        bodyJSON(editor.state.doc),
+      );
     } finally {
       vi.useRealTimers();
     }

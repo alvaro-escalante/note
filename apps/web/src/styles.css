@@ -1961,3 +1961,91 @@ button.upload-ring-retry-button {
     transition: none;
   }
 }
+
+/* Spelling */
+.tiptap .spelling-error {
+  text-decoration: underline wavy #e5484d;
+  text-decoration-thickness: 1.5px;
+  text-decoration-skip-ink: none;
+  text-underline-offset: 0.2em;
+}
+.spelling-note-off {
+  margin: 0 0 var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.spelling-note-off button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.note-context-menu .spelling-pending {
+  margin: 0;
+  color: var(--muted);
+}
+.spelling-submenu {
+  display: grid;
+  padding-inline-start: var(--space-3);
+}
+.spelling-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(0 0 0 / 0.2);
+}
+.spelling-settings {
+  display: grid;
+  gap: var(--space-2);
+  inline-size: min(24rem, 100%);
+  max-block-size: calc(100dvh - 32px);
+  overflow: auto;
+  box-sizing: border-box;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  box-shadow: var(--shadow-panel);
+}
+.spelling-settings header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.spelling-settings h2,
+.spelling-settings h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.spelling-settings fieldset {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.spelling-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.spelling-words {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.spelling-words li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--line);
+}

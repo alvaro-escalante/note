@@ -39,6 +39,18 @@ import {
 } from '../attachments/drop-overlay.js';
 import { DraftNoteFooter, type SaveStatus } from './note-footer.js';
 import {
+  defaultSpelling,
+  spellChecker,
+  type SpellingSettings,
+} from '../spelling/checker.js';
+import { EditorMenu, type EditorMenuTarget } from '../spelling/editor-menu.js';
+import {
+  bodyJSON,
+  misspellingAt,
+  noteChecksSpelling,
+  Spelling,
+} from '../spelling/extension.js';
+import {
   AttachmentPicker,
   attachmentExtension,
   type AttachmentService,
@@ -81,6 +93,8 @@ export function NoteEditor({
   locked = false,
   menuOpen = false,
   onNoteActions,
+  spelling = defaultSpelling,
+  onSpellingChange,
 }: {
   note: Note;
   drafts: Drafts;
@@ -95,6 +109,8 @@ export function NoteEditor({
   locked?: boolean;
   menuOpen?: boolean;
   onNoteActions?: (anchor: HTMLButtonElement) => void;
+  spelling?: SpellingSettings;
+  onSpellingChange?: (next: SpellingSettings) => void;
 }) {
   const hasConflict = useSyncExternalStore(
     drafts.subscribe,
@@ -109,6 +125,8 @@ export function NoteEditor({
   linkOpen.current = !!linkSelection;
   const [attachmentError, setAttachmentError] = useState('');
   const [viewing, setViewing] = useState(false);
+  const [editorMenu, setEditorMenu] = useState<EditorMenuTarget>();
+  const closeEditorMenu = useCallback(() => setEditorMenu(undefined), []);
   const editable = !note.deletedAt && !viewing && !locked;
   const restoreScroll = useCallback(
     (element: HTMLDivElement | null) => {
@@ -134,6 +152,7 @@ export function NoteEditor({
     extensions: [
       cleanClipboard,
       ...extensions(() => sorted.current),
+      Spelling.configure({ checker: spellChecker() }),
       attachmentExtension(
         attachments
           ? {
@@ -160,6 +179,20 @@ export function NoteEditor({
       },
       handlePaste: pasteMarkdown,
       handleDOMEvents: {
+        contextmenu: (view, event) => {
+          // Shift keeps the browser's own menu.
+          if (event.shiftKey) return false;
+          event.preventDefault();
+          const at = view.posAtCoords({
+            left: event.clientX,
+            top: event.clientY,
+          });
+          setEditorMenu({
+            point: { x: event.clientX, y: event.clientY },
+            flag: at ? misspellingAt(view.state, at.pos) : undefined,
+          });
+          return true;
+        },
         click: (_view, event) => {
           const link =
             event.target instanceof Element
@@ -191,7 +224,7 @@ export function NoteEditor({
     onUpdate: ({ editor }) => {
       lastEdit.current = Date.now();
       const doc = editor.state.doc;
-      drafts.edit(note.id, () => doc.toJSON());
+      drafts.edit(note.id, () => bodyJSON(doc));
       const { $from, empty } = editor.state.selection;
       if (
         empty &&
@@ -275,7 +308,7 @@ export function NoteEditor({
       if (note.bodyHash && globalThis.crypto?.subtle) {
         try {
           isEcho =
-            (await hashBody(noteBody.parse(current.toJSON()))) ===
+            (await hashBody(noteBody.parse(bodyJSON(current)))) ===
             note.bodyHash;
         } catch (error) {
           console.warn('Could not hash the editor document', error);
@@ -295,18 +328,36 @@ export function NoteEditor({
       accept();
       if (isEcho) return;
       const { state, view } = editor;
-      const start = current.content.findDiffStart(doc.content) ?? 0;
+      // Note-level settings (such as spell checking) live on the doc node.
+      const incoming = doc;
+      const withAttrs = (tr: typeof state.tr) => {
+        for (const [name, value] of Object.entries(incoming.attrs))
+          if (tr.doc.attrs[name] !== value) tr.setDocAttribute(name, value);
+        return tr;
+      };
+      const diffStart = current.content.findDiffStart(doc.content);
+      if (diffStart === null) {
+        view.dispatch(
+          withAttrs(state.tr)
+            .setMeta('preventUpdate', true)
+            .setMeta('addToHistory', false),
+        );
+        return;
+      }
+      const start = diffStart;
       const end = current.content.findDiffEnd(doc.content);
       const overlap = Math.max(0, start - Math.min(end?.a ?? 0, end?.b ?? 0));
-      const patch = state.tr.replace(
-        start,
-        (end?.a ?? current.content.size) + overlap,
-        doc.slice(start, (end?.b ?? doc.content.size) + overlap),
+      const patch = withAttrs(
+        state.tr.replace(
+          start,
+          (end?.a ?? current.content.size) + overlap,
+          doc.slice(start, (end?.b ?? doc.content.size) + overlap),
+        ),
       );
       // Some structural changes cannot be represented by the minimal slice.
       const tr = patch.doc.eq(doc)
         ? patch
-        : state.tr.replaceWith(0, current.content.size, doc.content);
+        : withAttrs(state.tr.replaceWith(0, current.content.size, doc.content));
       if (tr !== patch && state.selection instanceof TextSelection) {
         const { anchor, head } = state.selection;
         const max = tr.doc.content.size;
@@ -363,6 +414,10 @@ export function NoteEditor({
           editor.can().deleteTable(),
       };
     },
+  });
+  const noteChecked = useEditorState({
+    editor,
+    selector: ({ editor }) => !editor || noteChecksSpelling(editor.state.doc),
   });
   if (!editor) return null;
   // Keep keyboard focus in the format popover while choosing items there.
@@ -744,8 +799,37 @@ export function NoteEditor({
           scrollPositions?.set(note.id, event.currentTarget.scrollTop)
         }
       >
+        {spelling.enabled && !noteChecked && (
+          <p className="spelling-note-off" role="status">
+            Spell check is off for this note.{' '}
+            {editable && (
+              <button
+                type="button"
+                onClick={() =>
+                  editor.view.dispatch(
+                    editor.state.tr.setDocAttribute('spellcheck', true),
+                  )
+                }
+              >
+                Check This Note
+              </button>
+            )}
+          </p>
+        )}
         <EditorContent editor={editor} className="editor-content" />
       </div>
+      {editorMenu && (
+        <EditorMenu
+          editor={editor}
+          target={editorMenu}
+          spelling={spelling}
+          onSpellingChange={(next) => {
+            spellChecker().configure(next);
+            onSpellingChange?.(next);
+          }}
+          close={closeEditorMenu}
+        />
+      )}
       <DraftNoteFooter
         note={note}
         drafts={drafts}

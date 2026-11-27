@@ -55,11 +55,20 @@ import {
   dispatchAttachFiles,
   queueFilesForNextNote,
 } from './attachments/drop-overlay.js';
-import { MAX_UPLOAD_BYTES, oversizedFilesMessage } from './attachments/storage.js';
+import {
+  MAX_UPLOAD_BYTES,
+  oversizedFilesMessage,
+} from './attachments/storage.js';
 import type { LocalRepository } from './data/localRepository.js';
 import { desktop, DesktopPreferences } from './desktop.js';
 import { DesktopUpdateBanner } from './desktop-update.js';
 import { ToolbarPopover } from './toolbar.js';
+import {
+  readSpelling,
+  spellChecker,
+  type SpellingSettings,
+} from './spelling/checker.js';
+import { SpellingSettingsDialog } from './spelling/spelling-settings.js';
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : 'Something went wrong.';
@@ -448,6 +457,12 @@ function Workspace({
     queryFn: repo.smartFolders,
   });
   const settings = useQuery({ queryKey: ['settings'], queryFn: repo.settings });
+  const spelling = readSpelling(settings.data?.data);
+  const spellingKey = JSON.stringify(spelling);
+  useEffect(() => {
+    spellChecker().configure(JSON.parse(spellingKey) as SpellingSettings);
+  }, [spellingKey]);
+  const [spellingOpen, setSpellingOpen] = useState(false);
   const notes = useQuery({
     queryKey: ['notes', scope],
     enabled: !q,
@@ -512,6 +527,17 @@ function Workspace({
   const run = (operation: () => Promise<unknown>) => {
     setActionError('');
     actions.mutate(operation);
+  };
+  // Spelling preferences sync through user settings to every device.
+  const saveSpelling = (next: SpellingSettings) => {
+    spellChecker().configure(next);
+    run(async () => {
+      const latest = await repo.settings();
+      client.setQueryData(
+        ['settings'],
+        await repo.updateSettings({ ...latest.data, spelling: next }),
+      );
+    });
   };
   const [expired, setExpired] = useState(false);
   const needsLogin =
@@ -951,6 +977,7 @@ function Workspace({
               />{' '}
               Move checked items down
             </label>
+            <button onClick={() => setSpellingOpen(true)}>Spelling…</button>
             {desktop && <DesktopPreferences />}
             <button
               className="sign-out"
@@ -1002,6 +1029,13 @@ function Workspace({
         </label>
       </header>
       {desktop && <DesktopUpdateBanner drafts={drafts} />}
+      {spellingOpen && (
+        <SpellingSettingsDialog
+          spelling={spelling}
+          onChange={saveSpelling}
+          close={() => setSpellingOpen(false)}
+        />
+      )}
       {engine && sync.initial && sync.status === 'syncing' && (
         <div className="initial-sync" role="status">
           <label>
@@ -1167,6 +1201,8 @@ function Workspace({
                   note={activeNote}
                   drafts={drafts}
                   sortTasks={settings.data?.data.moveCheckedItems === true}
+                  spelling={spelling}
+                  onSpellingChange={saveSpelling}
                   openNote={openNote}
                   attachments={attachments}
                   focusOnOpen={focusNote === activeNote.id}
@@ -1196,7 +1232,9 @@ function Workspace({
             title={activeNote ? activeNote.title || 'Untitled note' : undefined}
             onFiles={(files) => {
               const message = oversizedFilesMessage(files);
-              const allowed = message ? files.filter((file) => file.size <= MAX_UPLOAD_BYTES) : files;
+              const allowed = message
+                ? files.filter((file) => file.size <= MAX_UPLOAD_BYTES)
+                : files;
               if (message) setActionError(message);
               if (!allowed.length) return;
               if (activeNote) dispatchAttachFiles(allowed);
