@@ -1,50 +1,43 @@
-// Regenerates every Note icon from apps/desktop/icon/notebook.png:
-//   apps/desktop/icon/icon-1024.png   macOS grid source (824 rounded square)
-//   apps/desktop/icon/icon.icns       mac.icon for electron-builder, 16-512 @1x/@2x
-//   apps/web/public/*.png             favicon, PWA and apple-touch icons
-// macOS only: uses swift, sips and iconutil.
+// Regenerates every Note icon from apps/desktop/icon/notebook.png, as is
+// (transparent, no background):
+//   apps/desktop/icon/icon.icns   mac.icon for electron-builder, 16-512 @1x/@2x
+//   apps/web/public/*.png         favicon, PWA and apple-touch icons
+// macOS only: uses sips and iconutil.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const root = join(import.meta.dirname, '..');
 const iconDir = join(root, 'apps/desktop/icon');
 const publicDir = join(root, 'apps/web/public');
-const run = (cmd, ...args) => execFileSync(cmd, args, { stdio: 'inherit' });
-const render = (mode, out) =>
-  run(
-    'swift',
-    join(iconDir, 'render.swift'),
-    join(iconDir, 'notebook.png'),
-    out,
-    mode,
-  );
-const resize = (from, px, out) =>
-  execFileSync('sips', ['-z', `${px}`, `${px}`, from, '--out', out], {
+const source = join(iconDir, 'notebook.png');
+const resize = (px, out) =>
+  execFileSync('sips', ['-z', `${px}`, `${px}`, source, '--out', out], {
     stdio: 'ignore',
   });
 
-const source = join(iconDir, 'icon-1024.png');
-const tmp = mkdtempSync(join(tmpdir(), 'notex-icons-'));
+const tmp = mkdtempSync(join(tmpdir(), 'note-icons-'));
 try {
-  const bleed = join(tmp, 'bleed-1024.png');
-  render('mac', source);
-  render('bleed', bleed);
-
   const iconset = join(tmp, 'icon.iconset');
-  run('mkdir', iconset);
+  mkdirSync(iconset);
   for (const px of [16, 32, 128, 256, 512]) {
-    resize(source, px, join(iconset, `icon_${px}x${px}.png`));
-    resize(source, px * 2, join(iconset, `icon_${px}x${px}@2x.png`));
+    resize(px, join(iconset, `icon_${px}x${px}.png`));
+    resize(px * 2, join(iconset, `icon_${px}x${px}@2x.png`));
   }
-  run('iconutil', '-c', 'icns', iconset, '-o', join(iconDir, 'icon.icns'));
+  execFileSync('iconutil', [
+    '-c',
+    'icns',
+    iconset,
+    '-o',
+    join(iconDir, 'icon.icns'),
+  ]);
 
-  resize(source, 32, join(publicDir, 'favicon.png'));
-  resize(source, 192, join(publicDir, 'icon-192.png'));
-  resize(source, 512, join(publicDir, 'icon-512.png'));
-  resize(bleed, 512, join(publicDir, 'icon-maskable.png'));
-  resize(bleed, 180, join(publicDir, 'apple-touch-icon.png'));
+  resize(32, join(publicDir, 'favicon.png'));
+  resize(192, join(publicDir, 'icon-192.png'));
+  resize(512, join(publicDir, 'icon-512.png'));
+  resize(512, join(publicDir, 'icon-maskable.png'));
+  resize(180, join(publicDir, 'apple-touch-icon.png'));
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

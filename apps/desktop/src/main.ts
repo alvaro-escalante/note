@@ -302,9 +302,7 @@ async function start() {
         extrasStarted = true;
         setTimeout(() => {
           if (quitting) return;
-          // The packaged app shows its bundle icon, the same in the Dock
-          // whether running or closed. Only an unpackaged run needs this.
-          if (!app.isPackaged) app.dock?.setIcon(iconPath);
+          app.dock?.setIcon(iconPath);
           registerShortcut(preferences.current.shortcut);
           if (preferences.current.runInMenuBar && !tray) createTray();
         }, 100);

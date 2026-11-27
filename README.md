@@ -141,13 +141,10 @@ sidebar. Browser and installed PWA windows keep opaque panes.
 
 Use Node 22, the pinned pnpm version from the root `package.json`, and the
 Xcode Command Line Tools. Local builds are ad-hoc signed, not notarized.
-The app icon is a standard macOS rounded square, and the app does not replace
-it at runtime, so the Dock shows the same icon whether Note is running or not.
-To change it, edit `apps/desktop/icon/notebook.png` or
-`apps/desktop/icon/render.swift`, then run `node scripts/icons.mjs`. That
-regenerates `icon-1024.png`, the `icon.icns` used for `mac.icon`, and the
-favicon and PWA icons in `apps/web/public`. An Icon Composer `.icon` file would
-need Xcode 26's `actool`, which the Command Line Tools don't include.
+The app icon is the transparent notebook in `apps/desktop/icon/notebook.png`,
+with no background. To change it, replace that file and run
+`node scripts/icons.mjs`, which regenerates `icon.icns` (used for `mac.icon`)
+and the favicon and PWA icons in `apps/web/public`.
 
 If macOS still shows the old icon after you install a new build, clear its
 icon cache and restart the Dock and Finder:
