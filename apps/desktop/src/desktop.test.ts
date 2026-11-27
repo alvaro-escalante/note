@@ -66,7 +66,7 @@ test('shell routes fall back, assets keep their types and unsafe paths are denie
   assert.equal(await shell.text(), '<main>offline</main>');
   assert.match(
     shell.headers.get('content-security-policy')!,
-    /script-src 'self';/,
+    /script-src 'self' 'wasm-unsafe-eval';/,
   );
   assert.equal(
     (await get('/client.js')).headers.get('content-type'),
@@ -253,6 +253,7 @@ test('preload exposes named operations only and never passes the IPC event to th
     'onBeforeQuit',
     'onCommand',
     'onUpdate',
+    'paste',
     'profile',
     'restartForUpdate',
     'saveDownload',

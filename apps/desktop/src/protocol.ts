@@ -16,6 +16,7 @@ const types: Record<string, string> = {
   '.js': 'text/javascript',
   '.css': 'text/css',
   '.json': 'application/json',
+  '.wasm': 'application/wasm',
   '.webmanifest': 'application/manifest+json',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
@@ -26,7 +27,8 @@ const types: Record<string, string> = {
 };
 const shellCsp = [
   "default-src 'none'",
-  "script-src 'self'",
+  // Spell checking runs Hunspell compiled to WebAssembly.
+  "script-src 'self' 'wasm-unsafe-eval'",
   "worker-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data:",

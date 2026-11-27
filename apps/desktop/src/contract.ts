@@ -40,6 +40,8 @@ export interface DesktopBridge {
   restartForUpdate(): Promise<void>;
   saveDownload?(input: { name: string; bytes: ArrayBuffer }): Promise<string>;
   showInFolder?(path: string): Promise<void>;
+  /** Pastes the clipboard into the focused editor, as Edit > Paste does. */
+  paste?(): Promise<void>;
 }
 
 declare global {

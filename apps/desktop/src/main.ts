@@ -515,6 +515,7 @@ async function start() {
   handle('profile', auth.profile);
   handle('update-status', updates.status);
   handle('restart-for-update', updates.restart);
+  handle('paste', () => window?.webContents.paste());
   const saved = new Set<string>();
   handle('save-download', async (input) => {
     const { name, bytes } = (input ?? {}) as {
