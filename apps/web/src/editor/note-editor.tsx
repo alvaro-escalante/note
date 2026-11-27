@@ -344,8 +344,21 @@ export function NoteEditor({
               monostyled: label === 'Monostyled',
             }),
       )?.[0];
+      const bullet = editor.isActive('bulletList');
+      const dashed =
+        bullet && editor.getAttributes('bulletList').dashed === true;
       return {
         style,
+        active: {
+          bold: editor.isActive('bold'),
+          italic: editor.isActive('italic'),
+          underline: editor.isActive('underline'),
+          strike: editor.isActive('strike'),
+          bulletList: bullet && !dashed,
+          dashedList: dashed,
+          orderedList: editor.isActive('orderedList'),
+          blockquote: editor.isActive('blockquote'),
+        },
         canRemoveTable:
           isTableNodeSelection(editor.state.selection) ||
           editor.can().deleteTable(),
@@ -353,10 +366,13 @@ export function NoteEditor({
     },
   });
   if (!editor) return null;
+  // Keep keyboard focus in the format popover while choosing items there.
+  const focusChain = () =>
+    document.activeElement?.closest('.toolbar-popover')
+      ? editor.chain()
+      : editor.chain().focus();
   const setParagraphStyle = (monostyled: boolean) =>
-    editor
-      .chain()
-      .focus()
+    focusChain()
       .setParagraph()
       .updateAttributes('paragraph', { monostyled })
       .run();
@@ -468,6 +484,22 @@ export function NoteEditor({
       {icon ?? label}
     </button>
   );
+  const formatItem = (
+    label: string,
+    pressed: boolean | undefined,
+    run: () => boolean,
+  ) => (
+    <button
+      type="button"
+      key={label}
+      aria-label={label}
+      aria-pressed={!!pressed}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={run}
+    >
+      {label}
+    </button>
+  );
   const toolbar = !note.deletedAt && (
     <div
       className="editor-toolbar"
@@ -480,7 +512,8 @@ export function NoteEditor({
             <ToolbarPopover
               label="Text formatting"
               icon={<span aria-hidden="true">Aa</span>}
-              closeOnAction
+              persistent
+              onDismiss={() => editor.view.focus()}
             >
               <div
                 className="format-styles"
@@ -494,8 +527,7 @@ export function NoteEditor({
                     aria-pressed={formatting?.style === label}
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => {
-                      if (level)
-                        editor.chain().focus().setHeading({ level }).run();
+                      if (level) focusChain().setHeading({ level }).run();
                       else setParagraphStyle(label === 'Monostyled');
                     }}
                   >
@@ -511,17 +543,17 @@ export function NoteEditor({
                 role="group"
                 aria-label="Text marks"
               >
-                {command('Bold', () =>
-                  editor.chain().focus().toggleBold().run(),
+                {formatItem('Bold', formatting?.active.bold, () =>
+                  focusChain().toggleBold().run(),
                 )}
-                {command('Italic', () =>
-                  editor.chain().focus().toggleItalic().run(),
+                {formatItem('Italic', formatting?.active.italic, () =>
+                  focusChain().toggleItalic().run(),
                 )}
-                {command('Underline', () =>
-                  editor.chain().focus().toggleUnderline().run(),
+                {formatItem('Underline', formatting?.active.underline, () =>
+                  focusChain().toggleUnderline().run(),
                 )}
-                {command('Strikethrough', () =>
-                  editor.chain().focus().toggleStrike().run(),
+                {formatItem('Strikethrough', formatting?.active.strike, () =>
+                  focusChain().toggleStrike().run(),
                 )}
               </div>
               <div
@@ -529,27 +561,28 @@ export function NoteEditor({
                 role="group"
                 aria-label="Lists and quote"
               >
-                {command('Bulleted list', () =>
-                  editor
-                    .chain()
-                    .focus()
-                    .toggleBulletList()
-                    .updateAttributes('bulletList', { dashed: false })
-                    .run(),
+                {formatItem(
+                  'Bulleted list',
+                  formatting?.active.bulletList,
+                  () =>
+                    focusChain()
+                      .toggleBulletList()
+                      .updateAttributes('bulletList', { dashed: false })
+                      .run(),
                 )}
-                {command('Dashed list', () =>
-                  editor
-                    .chain()
-                    .focus()
+                {formatItem('Dashed list', formatting?.active.dashedList, () =>
+                  focusChain()
                     .toggleBulletList()
                     .updateAttributes('bulletList', { dashed: true })
                     .run(),
                 )}
-                {command('Numbered list', () =>
-                  editor.chain().focus().toggleOrderedList().run(),
+                {formatItem(
+                  'Numbered list',
+                  formatting?.active.orderedList,
+                  () => focusChain().toggleOrderedList().run(),
                 )}
-                {command('Block quote', () =>
-                  editor.chain().focus().toggleBlockquote().run(),
+                {formatItem('Block quote', formatting?.active.blockquote, () =>
+                  focusChain().toggleBlockquote().run(),
                 )}
               </div>
             </ToolbarPopover>

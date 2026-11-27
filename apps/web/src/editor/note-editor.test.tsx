@@ -511,6 +511,126 @@ it('renders Monostyled paragraphs in Menlo without spellcheck', () => {
   }
 });
 
+function shimPopover() {
+  const proto = HTMLElement.prototype;
+  if (typeof proto.showPopover === 'function') return () => {};
+  const open = new WeakSet<HTMLElement>();
+  const set = (element: HTMLElement, next: boolean) => {
+    if (open.has(element) === next) return;
+    if (next) open.add(element);
+    else open.delete(element);
+    element.dispatchEvent(
+      Object.assign(new Event('toggle'), {
+        newState: next ? 'open' : 'closed',
+      }),
+    );
+  };
+  Object.assign(proto, {
+    showPopover(this: HTMLElement) {
+      set(this, true);
+    },
+    hidePopover(this: HTMLElement) {
+      set(this, false);
+    },
+  });
+  const invoke = (event: MouseEvent) => {
+    const id = (event.target as Element)
+      .closest?.('[popovertarget]')
+      ?.getAttribute('popovertarget');
+    const target = id && document.getElementById(id);
+    if (target) set(target, !open.has(target));
+  };
+  document.addEventListener('click', invoke);
+  return {
+    isOpen: (element: HTMLElement) => open.has(element),
+    restore: () => {
+      document.removeEventListener('click', invoke);
+      delete (proto as Partial<HTMLElement>).showPopover;
+      delete (proto as Partial<HTMLElement>).hidePopover;
+    },
+  };
+}
+
+it('keeps the format popover open while choosing items, then closes on leave, outside click and Escape', () => {
+  vi.useFakeTimers();
+  // jsdom has no layout; focusing the editor scrolls the selection into view.
+  const rects = {
+    getClientRects: () => [],
+    getBoundingClientRect: () => new DOMRect(),
+  };
+  Object.assign(Range.prototype, rects);
+  if (!Element.prototype.getClientRects)
+    Object.assign(Element.prototype, rects);
+  const popover = shimPopover();
+  if (typeof popover === 'function') throw new Error('Expected a shim');
+  const repo = new ApiRepository();
+  try {
+    const { editor, element } = mount(
+      original,
+      repo,
+      new Drafts(repo, vi.fn()),
+    );
+    const trigger = screen.getByRole('button', { name: 'Text formatting' });
+    const panel = document.getElementById(
+      trigger.getAttribute('popovertarget')!,
+    )!;
+    const item = (name: string) =>
+      within(panel).getByRole('button', { name, hidden: true });
+    const choose = (name: string) => {
+      const target = item(name);
+      expect(fireEvent.mouseDown(target)).toBe(false);
+      fireEvent.click(target);
+    };
+    const openPopover = () => {
+      fireEvent.click(trigger);
+      expect(popover.isOpen(panel)).toBe(true);
+    };
+    act(() => {
+      element.focus();
+      editor.commands.setTextSelection({ from: 3, to: 9 });
+    });
+    openPopover();
+
+    choose('Bold');
+    choose('Italic');
+    choose('Heading');
+    expect(popover.isOpen(panel)).toBe(true);
+    expect(item('Bold').getAttribute('aria-pressed')).toBe('true');
+    expect(item('Italic').getAttribute('aria-pressed')).toBe('true');
+    expect(item('Heading').getAttribute('aria-pressed')).toBe('true');
+    expect(editor.isActive('heading', { level: 2 })).toBe(true);
+    expect(editor.state.selection).toMatchObject({ from: 3, to: 9 });
+    expect(document.activeElement).toBe(element);
+
+    fireEvent.pointerLeave(panel);
+    act(() => vi.advanceTimersByTime(200));
+    fireEvent.pointerEnter(trigger);
+    act(() => vi.advanceTimersByTime(200));
+    expect(popover.isOpen(panel)).toBe(true);
+    fireEvent.pointerLeave(trigger);
+    act(() => vi.advanceTimersByTime(250));
+    expect(popover.isOpen(panel)).toBe(false);
+
+    openPopover();
+    fireEvent.pointerDown(element);
+    expect(popover.isOpen(panel)).toBe(false);
+
+    openPopover();
+    act(() => item('Bold').focus());
+    fireEvent.keyDown(item('Bold'), { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(item('Italic'));
+    fireEvent.click(item('Italic'));
+    expect(item('Italic').getAttribute('aria-pressed')).toBe('false');
+    expect(document.activeElement).toBe(item('Italic'));
+    fireEvent.keyDown(item('Italic'), { key: 'Escape' });
+    expect(popover.isOpen(panel)).toBe(false);
+    expect(document.activeElement).toBe(element);
+    expect(editor.state.selection).toMatchObject({ from: 3, to: 9 });
+  } finally {
+    popover.restore();
+  }
+});
+
 it('shows the edited date and time after the note body', () => {
   const repo = new ApiRepository();
   const { element } = mount(original, repo, new Drafts(repo, vi.fn()));
