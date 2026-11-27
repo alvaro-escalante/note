@@ -73,6 +73,16 @@ folders, the note list, and the editor take turns filling the window.
   editor toolbar. **Lock Note** makes the editor read-only on this device
   until you choose **Unlock Note**. It does not hide or encrypt the note, and
   the lock does not sync to other devices.
+- Spelling is checked in English and Spanish at once, on this device, with
+  the bundled Hunspell dictionaries. Misspelt words get a red wavy underline
+  a moment after you leave them; names, mixed case, code, Monostyled text,
+  URLs, emails, all-caps and short words are never flagged. Right-click a
+  flagged word for suggestions, **Add to Dictionary** or **Ignore** (this
+  session only). Any right-click in a note has a **Spelling** submenu to turn
+  spell check off or on for the app or for that note; Shift-right-click shows
+  the browser's own menu. **More workspace options → Spelling…** sets the
+  languages and lists your dictionary words. These choices sync to your other
+  devices.
 - Use **Add Link** in the note toolbar to enter a web address or search for a
   note by title. Selected text becomes the suggested link name. Type `>>` as
   a shortcut, or place the cursor in a web link and use the same toolbar
