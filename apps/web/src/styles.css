@@ -930,7 +930,17 @@ label {
   margin-top: 0.55rem;
 }
 .tiptap .heading-hidden {
-  display: none;
+  /* An empty invisible box rather than display: none: Firefox's spellchecker
+     joins words across undisplayed elements, so the heading's last word was
+     checked together with the first hidden word. */
+  display: block;
+  block-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: clip;
+  visibility: hidden;
+  content-visibility: hidden;
 }
 .tiptap > :is(h2, h3) {
   position: relative;
