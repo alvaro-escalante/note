@@ -49,7 +49,7 @@ async function newestDmg(dir) {
     if (
       !entry.isFile() ||
       !entry.name.startsWith(`${APP_NAME}-`) ||
-      !entry.name.endsWith(`-${process.arch}.dmg`)
+      !entry.name.endsWith('-universal.dmg')
     )
       continue;
     const path = join(dir, entry.name);
@@ -63,7 +63,7 @@ async function newestDmg(dir) {
   }
   if (!latest)
     throw new Error(
-      `No ${APP_NAME} ${process.arch} DMG in ${releaseDir}. Build it first.`,
+      `No ${APP_NAME} universal DMG in ${releaseDir}. Build it first.`,
     );
   return latest.path;
 }

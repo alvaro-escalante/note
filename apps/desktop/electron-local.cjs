@@ -8,7 +8,9 @@ const { APP_NAME } = require('./src/branding.json');
 module.exports = {
   ...build,
   productName: APP_NAME,
-  mac: { ...build.mac, identity: '-' },
+  // Ad-hoc signed universal app: runs on Intel and Apple Silicon without a
+  // developer account. Hardened runtime needs a real identity, so it is off.
+  mac: { ...build.mac, identity: '-', hardenedRuntime: false },
   // macOS 26 draws a plain .icns on a grey plate. A custom Finder icon is
   // shown as is, so give the app the transparent notebook itself. It runs
   // after signing (codesign rejects Finder metadata) and before the DMG.

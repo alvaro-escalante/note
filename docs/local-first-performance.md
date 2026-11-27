@@ -88,6 +88,6 @@ Keep Tiptap initialization deferred until React commits the lazy editor. Creatin
 
 ## Apple Silicon build
 
-Run `pnpm dist:desktop:arm64` on macOS for a local ARM64 DMG in `apps/desktop/dist/release/`. This command signs the app ad hoc but does not notarize or publish it.
+Run `pnpm dist:desktop` on macOS for a local universal (x86_64 + arm64) DMG in `apps/desktop/dist/release/`. This command signs the app ad hoc but does not notarize or publish it. (The ARM64-only `dist:desktop:arm64` command below has been replaced by it.)
 
 The local `notex-0.4.4-arm64.dmg` built from `131163a` passed disk-image checksum verification, and its app executable was identified as ARM64. SHA-256: `42297301fa0e577ae93bb53929091f37b608face1a2f066c285c322508e684e5`. It was not run on Apple Silicon hardware.

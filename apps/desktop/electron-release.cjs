@@ -68,8 +68,8 @@ module.exports = {
     hardenedRuntime: true,
     notarize: true,
     target: [
-      { target: 'dmg', arch: ['x64'] },
-      { target: 'zip', arch: ['x64'] },
+      { target: 'dmg', arch: ['universal'] },
+      { target: 'zip', arch: ['universal'] },
     ],
   },
 };

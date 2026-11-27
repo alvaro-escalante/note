@@ -174,12 +174,12 @@ killall Dock Finder
 Unpin and re-pin Note in the Dock if its tile still shows the old icon. A
 restart clears anything that remains.
 
-| Command                               | Result                                                                                                                                         |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev:desktop`                    | Builds the Electron code, then launches Vite on loopback and opens Note. Reload the window after web edits; restart for main/preload changes. |
-| `pnpm build:desktop`                  | Builds the desktop code and bundled web UI.                                                                                                    |
-| `pnpm dist:desktop`                   | Builds the unnotarized Intel DMG on macOS at `apps/desktop/dist/release/Note-<version>-x64.dmg`.                                              |
-| `node apps/desktop/scripts/smoke.mjs` | Exercises the packaged app headlessly with a temporary profile and loopback API fixture. Pass `--dev` to exercise `pnpm dev:desktop` instead.  |
+| Command                               | Result                                                                                                                                                                                       |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev:desktop`                    | Builds the Electron code, then launches Vite on loopback and opens Note. Reload the window after web edits; restart for main/preload changes.                                                |
+| `pnpm build:desktop`                  | Builds the desktop code and bundled web UI.                                                                                                                                                  |
+| `pnpm dist:desktop`                   | Builds one ad-hoc signed universal DMG (Intel and Apple Silicon) at `apps/desktop/dist/release/Note-<version>-universal.dmg` with its `.sha256`, then deletes older builds from that folder. |
+| `node apps/desktop/scripts/smoke.mjs` | Exercises the packaged app headlessly with a temporary profile and loopback API fixture. Pass `--dev` to exercise `pnpm dev:desktop` instead.                                                |
 
 1. Mount the DMG and drag **Note** into `/Applications`. To upgrade a
    lowercase installation, use `pnpm desktop:install` with the new DMG in
@@ -204,13 +204,24 @@ releases from a clean `main` with the test database running (`pnpm db:up`).
 These commands do not use Apple credentials, notarize the DMG, or
 publish to the signed auto-update feed.
 
-| Command                                          | Result                                                                                                                                                                                                                                 |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm desktop:bump`                              | Bumps the desktop package by one patch. Use `pnpm desktop:bump -- minor`, `major`, or `x.y.z` to select another version. Commit the bump before running the release helper.                                                            |
-| `pnpm desktop:release -- --bump patch --dry-run` | Runs read-only preflight and prints the plan; it does not run lint, tests, build, or packaging. Add `--push` to preview publication too.                                                                                               |
-| `pnpm desktop:release -- --bump patch`           | Runs lint, tests, and build; then bumps, commits, builds Intel and Apple Silicon DMGs with a `.sha256` for each, and tags the release locally. Omit `--bump` if the version was already bumped and committed.                          |
-| `pnpm desktop:release:patch`                     | After pushing your changes to `main`, run this to bump the patch version, build both DMGs, push the release commit and tag, and publish the DMGs and checksums to GitHub. Equivalent to `pnpm desktop:release -- --bump patch --push`. |
-| `pnpm desktop:install`                           | Installs the newest Note DMG for the current architecture from `apps/desktop/dist/release`, asking before replacing the app in `/Applications`.                                                                                       |
+| Command                                          | Result                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm desktop:bump`                              | Bumps the desktop package by one patch. Use `pnpm desktop:bump -- minor`, `major`, or `x.y.z` to select another version. Commit the bump before running the release helper.                                                                                                                                                       |
+| `pnpm desktop:release -- --bump patch --dry-run` | Runs read-only preflight and prints the plan; it does not run lint, tests, build, or packaging. Add `--push` to preview publication too.                                                                                                                                                                                          |
+| `pnpm desktop:release -- --bump patch`           | Runs lint, tests, and build; then bumps, commits, builds the universal DMG with its `.sha256`, and tags the release locally. Omit `--bump` if the version was already bumped and committed.                                                                                                                                       |
+| `pnpm desktop:release:patch`                     | After pushing your changes to `main`, run this to bump the patch version, build the universal DMG, push the release commit and tag, and publish the DMG and its checksum to GitHub. Equivalent to `pnpm desktop:release -- --bump patch --push`; `desktop:release:minor` and `desktop:release:major` do the same for those bumps. |
+| `pnpm desktop:install`                           | Installs the universal DMG from `apps/desktop/dist/release`, asking before replacing the app in `/Applications`.                                                                                                                                                                                                                  |
+| `pnpm desktop:update`                            | Runs `pnpm dist:desktop`, then `pnpm desktop:install`.                                                                                                                                                                                                                                                                            |
+
+Every build that succeeds keeps only itself in `apps/desktop/dist/release`:
+older DMGs, their `.sha256` and `.blockmap` files, and old `mac*` folders are
+deleted. A failed build deletes nothing. Older versions stay on GitHub
+Releases.
+
+The app is ad-hoc signed (no developer account, hardened runtime off), so it
+launches on Apple Silicon. `codesign --verify --deep` passes;
+`--strict` reports the Finder metadata of the custom app icon, which keeps
+macOS from drawing the icon on a grey plate.
 
 If you already prepared a local release, use the exact push and `gh release
 create` commands printed by the helper rather than rerunning it against the
@@ -222,8 +233,9 @@ Build a new DMG for changes to `apps/web`, `apps/desktop`, or
 deployment does not require a new DMG.
 
 To update manually, download the new DMG and its `.sha256` from a trusted
-release and run `shasum -a 256 -c Note-<version>-x64.dmg.sha256` in the
-download directory (replace `<version>` and use `arm64` on Apple Silicon).
+release and run `shasum -a 256 -c Note-<version>-universal.dmg.sha256` in the
+download directory (replace `<version>`). The same DMG runs on Intel and Apple
+Silicon.
 Follow the installation steps above.
 
 **Rename and rollback:** Note keeps its existing profile at

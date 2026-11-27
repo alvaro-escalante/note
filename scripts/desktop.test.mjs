@@ -5,6 +5,7 @@ import {
   readdir,
   readFile,
   rm,
+  symlink,
   writeFile,
 } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -13,6 +14,7 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { test } from 'node:test';
 import { nextVersion, versionParts } from './desktop-common.mjs';
+import { pruneOldBuilds } from './desktop-dist.mjs';
 import { candidates, copyApp } from './desktop-install.mjs';
 import {
   preflight,
@@ -101,14 +103,50 @@ test('release opts in to pushing and rejects ambiguous options', () => {
   assert.throws(() => releaseOptions(['--push', '--push']), /repeated/);
 });
 
-test('release builds and expects both Mac architectures', () => {
+test('release builds one universal DMG through dist:desktop', () => {
   assert.deepEqual(releasePackages('1.2.3'), {
-    dmgs: [
-      'apps/desktop/dist/release/Note-1.2.3-x64.dmg',
-      'apps/desktop/dist/release/Note-1.2.3-arm64.dmg',
-    ],
-    buildArgs: ['dist:desktop', '--x64', '--arm64', '--publish', 'never'],
+    dmgs: ['apps/desktop/dist/release/Note-1.2.3-universal.dmg'],
+    buildArgs: ['dist:desktop', '--publish', 'never'],
   });
+});
+
+test('keeps only the newest build in the release folder', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'note-prune-test-'));
+  t.after(() => rm(dir, { recursive: true }));
+  const outside = await mkdtemp(join(tmpdir(), 'note-prune-outside-'));
+  t.after(() => rm(outside, { recursive: true }));
+  const files = [
+    'Note-1.0.0-x64.dmg',
+    'Note-1.0.0-x64.dmg.sha256',
+    'Note-1.0.0-x64.dmg.blockmap',
+    'Note-1.0.0-arm64.dmg',
+    'Note-1.1.0-universal.dmg',
+    'Note-1.1.0-universal.dmg.sha256',
+    'Note-1.1.0-universal.dmg.blockmap',
+    'builder-debug.yml',
+  ];
+  for (const name of files) await writeFile(join(dir, name), '');
+  for (const name of ['mac', 'mac-arm64', 'mac-universal'])
+    await mkdir(join(dir, name, 'Note.app'), { recursive: true });
+  await writeFile(join(outside, 'keep'), '');
+  await symlink(outside, join(dir, 'mac-linked'));
+  assert.deepEqual(await pruneOldBuilds(dir, 'Note-1.1.0-universal.dmg'), [
+    'Note-1.0.0-arm64.dmg',
+    'Note-1.0.0-x64.dmg',
+    'Note-1.0.0-x64.dmg.blockmap',
+    'Note-1.0.0-x64.dmg.sha256',
+    'mac',
+    'mac-arm64',
+  ]);
+  assert.deepEqual((await readdir(dir)).sort(), [
+    'Note-1.1.0-universal.dmg',
+    'Note-1.1.0-universal.dmg.blockmap',
+    'Note-1.1.0-universal.dmg.sha256',
+    'builder-debug.yml',
+    'mac-linked',
+    'mac-universal',
+  ]);
+  assert.deepEqual(await readdir(outside), ['keep']);
 });
 
 const tag = 'v1.2.3';

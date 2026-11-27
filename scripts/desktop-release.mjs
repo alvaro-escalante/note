@@ -1,6 +1,5 @@
 import console from 'node:console';
-import { createHash } from 'node:crypto';
-import { createReadStream, lstatSync, writeFileSync } from 'node:fs';
+import { lstatSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
@@ -8,13 +7,13 @@ import {
   bumpVersion,
   command,
   desktopMain,
-  dmgName,
   manifest,
   nextVersion,
   readVersion,
   releaseDir,
   root,
 } from './desktop-common.mjs';
+import { sha256, universalDmg } from './desktop-dist.mjs';
 
 export function releaseOptions(args) {
   const options = { bump: undefined, push: false, dryRun: false };
@@ -143,16 +142,12 @@ function pushCommand(tag) {
 
 const checks = ['lint', 'test', 'build'];
 
+// One universal DMG runs on Intel and Apple Silicon. dist:desktop writes its
+// .sha256 and removes older builds once the new one succeeds.
 export function releasePackages(version) {
-  const arches = ['x64', 'arm64'];
   return {
-    dmgs: arches.map((arch) => join(releaseDir, dmgName(version, arch))),
-    buildArgs: [
-      'dist:desktop',
-      ...arches.map((arch) => `--${arch}`),
-      '--publish',
-      'never',
-    ],
+    dmgs: [join(releaseDir, universalDmg(version))],
+    buildArgs: ['dist:desktop', '--publish', 'never'],
   };
 }
 
@@ -186,7 +181,7 @@ async function release(args) {
       `  git add -- ${manifest}\n` +
         `  git commit --allow-empty -m "${message}"\n` +
         `  pnpm ${buildArgs.join(' ')}\n` +
-        `  Verify both DMGs, write their .sha256 files, and print path, size, and SHA-256\n` +
+        `  Verify the universal DMG (x86_64 + arm64, ad-hoc signed) and its .sha256, keep only this build in ${releaseDir}, and print path, size, and SHA-256\n` +
         `  git tag -a ${tag} <release-commit> -m "${message}"\n` +
         `  Verify that the tag, committed version, and DMG filename match`,
     );
@@ -228,13 +223,11 @@ async function release(args) {
     return { path, size: info.size };
   });
   for (const { path, size } of images) {
-    const hash = createHash('sha256');
-    for await (const chunk of createReadStream(path)) hash.update(chunk);
-    const sha256 = hash.digest('hex');
-    writeFileSync(`${path}.sha256`, `${sha256}  ${basename(path)}\n`, {
-      flag: 'wx',
-    });
-    console.log(`DMG: ${path}\nSize: ${size} bytes\nSHA-256: ${sha256}`);
+    const checksum = await sha256(path);
+    const recorded = readFileSync(`${path}.sha256`, 'utf8');
+    if (recorded !== `${checksum}  ${basename(path)}\n`)
+      throw new Error(`The checksum file does not match ${path}.`);
+    console.log(`DMG: ${path}\nSize: ${size} bytes\nSHA-256: ${checksum}`);
   }
 
   const committedVersion = readVersion(
