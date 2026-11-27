@@ -1040,7 +1040,8 @@ label {
   font-family: var(--font-mono);
 }
 .tiptap p[data-mono] {
-  font-family: Menlo, 'SF Mono', ui-monospace, Monaco, Consolas, monospace;
+  font-family:
+    'SF Mono', SFMono-Regular, ui-monospace, Menlo, Monaco, Consolas, monospace;
   font-size: var(--text-small);
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-sm);

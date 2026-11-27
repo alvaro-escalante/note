@@ -443,7 +443,7 @@ it('does not constrain the width of the note, editor or toolbars', () => {
   }
 });
 
-it('renders Monostyled paragraphs in Menlo without spellcheck', () => {
+it('renders Monostyled paragraphs in SF Mono without spellcheck', () => {
   vi.stubGlobal(
     'matchMedia',
     vi.fn(() => ({
@@ -495,7 +495,7 @@ it('renders Monostyled paragraphs in Menlo without spellcheck', () => {
     const [, body, mono] = Array.from(element.querySelectorAll('p'));
     if (!body || !mono) throw new Error('Expected body paragraphs');
     expect(getComputedStyle(mono).fontFamily).toMatch(
-      /^Menlo, ["']SF Mono["'], ui-monospace, Monaco, Consolas, monospace$/,
+      /^["']SF Mono["'], SFMono-Regular, ui-monospace, Menlo, Monaco, Consolas, monospace$/,
     );
     const code = element.querySelector('p code')!;
 
