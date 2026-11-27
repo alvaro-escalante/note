@@ -23,6 +23,7 @@
     "@tiptap/react": "3.32.2",
     "@tiptap/starter-kit": "3.32.2",
     "dexie": "4.4.7",
+    "hunspell-wasm": "0.3.0",
     "lucide-react": "1.76.0",
     "marked": "18.2.1",
     "react": "19.2.9",
