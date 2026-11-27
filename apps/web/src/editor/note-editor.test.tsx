@@ -638,7 +638,7 @@ it('shows a collapse toggle on every heading without opting in or saving', async
   expect(chevrons()).toEqual(['Level 2', 'Level 3', 'Legacy opt-in', 'More']);
   await act(() => drafts.flush(note.id));
   expect(update).toHaveBeenCalledTimes(1);
-  const saved = update.mock.calls[0]?.[1].body?.content;
+  const saved = noteBody.parse(update.mock.calls[0]?.[1].body).content;
   expect(saved?.[4]?.attrs?.collapsible).toBe(true);
   expect(saved?.[5]?.attrs).toEqual({ level: 2, collapsible: false });
 });
