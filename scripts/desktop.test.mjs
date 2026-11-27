@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
@@ -184,4 +192,24 @@ test('push preflight refuses a different push repository or an existing draft', 
     /Release .* already exists/,
   );
   draft.done();
+});
+
+// The app icon is the transparent notebook with no background, open and closed.
+test('keeps the transparent notebook as the app icon, open and closed', async () => {
+  const root = join(import.meta.dirname, '..');
+  const read = (path) => readFile(join(root, path));
+  const notebook = await read('apps/desktop/icon/notebook.png');
+  // Open: the running app sets this file as its Dock icon.
+  assert.ok(notebook.equals(await read('apps/web/public/icon-512.png')));
+  const main = (await read('apps/desktop/src/main.ts')).toString();
+  assert.match(main, /join\(webRoot, 'icon-512\.png'\)/);
+  assert.match(main, /^\s*app\.dock\?\.setIcon\(iconPath\);$/m);
+  // Closed: the DMG build sets the same file as the custom Finder icon.
+  const local = createRequire(import.meta.url)(
+    '../apps/desktop/electron-local.cjs',
+  );
+  assert.equal(typeof local.afterSign, 'function');
+  const hook = local.afterSign.toString();
+  assert.match(hook, /set-finder-icon\.swift/);
+  assert.match(hook, /'icon', 'notebook\.png'/);
 });
