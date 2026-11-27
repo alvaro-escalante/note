@@ -144,7 +144,11 @@ Xcode Command Line Tools. Local builds are ad-hoc signed, not notarized.
 The app icon is the transparent notebook in `apps/desktop/icon/notebook.png`,
 with no background. To change it, replace that file and run
 `node scripts/icons.mjs`, which regenerates `icon.icns` (used for `mac.icon`)
-and the favicon and PWA icons in `apps/web/public`.
+and the favicon and PWA icons in `apps/web/public`. macOS 26 would draw the
+`.icns` on a grey plate when the app is closed, so the local DMG build also
+sets the notebook as the app's custom Finder icon; Finder and the Dock show
+that as is, and the running app sets the same picture as its Dock icon. Signed
+release builds can't carry the custom icon.
 
 If macOS still shows the old icon after you install a new build, clear its
 icon cache and restart the Dock and Finder:
