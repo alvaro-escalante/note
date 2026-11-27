@@ -67,14 +67,16 @@ export default defineConfig(({ mode }) => ({
           ],
         },
         workbox: {
-          globPatterns: ['index.html', 'assets/*.{js,css}', '*.png'],
+          globPatterns: ['index.html', 'assets/*.{js,css,wasm}', '*.png'],
           manifestTransforms: [
             (entries) => ({
               manifest: entries.filter(
                 ({ url }) =>
                   !url.endsWith('.js') ||
                   shellScripts.has(url) ||
-                  /^assets\/(?:content|search|sync)\.worker-/.test(url),
+                  /^assets\/(?:content|search|sync|spell)\.worker-/.test(url) ||
+                  // Spell checking offline: Hunspell and its dictionaries.
+                  /^assets\/(?:hunspell|en|es)-[\w-]+\.js$/.test(url),
               ),
               warnings: [],
             }),
@@ -85,6 +87,8 @@ export default defineConfig(({ mode }) => ({
         },
       }),
   ],
+  // The spelling worker loads its dictionaries as separate chunks.
+  worker: { format: 'es' },
   server:
     mode === 'desktop'
       ? { hmr: false }
