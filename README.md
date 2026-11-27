@@ -141,9 +141,27 @@ sidebar. Browser and installed PWA windows keep opaque panes.
 
 Use Node 22, the pinned pnpm version from the root `package.json`, and the
 Xcode Command Line Tools. Local builds are ad-hoc signed, not notarized.
-The running app uses the notebook artwork
-for its Dock icon; the Finder icon does not guarantee how macOS draws a pinned
-tile after the app quits.
+The app icon is a standard macOS rounded square, and the app does not replace
+it at runtime, so the Dock shows the same icon whether Notex is running or not.
+To change it, edit `apps/desktop/icon/notebook.png` or
+`apps/desktop/icon/render.swift`, then run `node scripts/icons.mjs`. That
+regenerates `icon-1024.png`, the `icon.icns` used for `mac.icon`, and the
+favicon and PWA icons in `apps/web/public`. An Icon Composer `.icon` file would
+need Xcode 26's `actool`, which the Command Line Tools don't include.
+
+If macOS still shows the old icon after you install a new build, clear its
+icon cache and restart the Dock and Finder:
+
+```sh
+touch /Applications/Notex.app
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/Notex.app
+sudo rm -rf /Library/Caches/com.apple.iconservices.store
+sudo find /private/var/folders/ -name com.apple.iconservices -exec rm -rf {} +
+killall Dock Finder
+```
+
+Unpin and re-pin Notex in the Dock if its tile still shows the old icon. A
+restart clears anything that remains.
 
 | Command                               | Result                                                                                                                                         |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |

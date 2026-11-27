@@ -36,7 +36,7 @@
       }
     ],
     "mac": {
-      "icon": "../web/public/icon-512.png",
+      "icon": "icon/icon.icns",
       "category": "public.app-category.productivity",
       "identity": null,
       "notarize": false,
