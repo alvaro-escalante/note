@@ -89,5 +89,10 @@ export default defineConfig(({ mode }) => ({
     mode === 'desktop'
       ? { hmr: false }
       : { proxy: { [api]: 'http://127.0.0.1:3000' } },
-  test: { environment: 'jsdom', setupFiles: ['./test/setup.ts'] },
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./test/setup.ts'],
+    // Lets tests read the real stylesheet through `?raw`.
+    css: { include: [/styles\.css/] },
+  },
 }));

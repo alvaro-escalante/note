@@ -100,7 +100,7 @@ const Monostyled = Extension.create({
             default: false,
             parseHTML: (element) => element.hasAttribute('data-mono'),
             renderHTML: ({ monostyled }) =>
-              monostyled ? { 'data-mono': '' } : {},
+              monostyled ? { 'data-mono': '', spellcheck: 'false' } : {},
           },
         },
       },
@@ -443,6 +443,7 @@ export function extensions(sortTasks: () => boolean) {
       codeBlock: false,
       bulletList: false,
       heading: { levels: [1, 2, 3] },
+      code: { HTMLAttributes: { spellcheck: 'false' } },
       link: { openOnClick: false },
     }),
     CodeBlock,

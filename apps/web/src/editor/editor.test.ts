@@ -93,7 +93,7 @@ it('keeps Enter and blank lines in one Monostyled paragraph', () => {
   expect(view.state.doc.childCount).toBe(1);
   expect(view.state.doc.firstChild?.attrs.monostyled).toBe(true);
   expect(editor.getHTML()).toBe(
-    '<p data-mono="">Title<br>First line<br><br>Last line</p>',
+    '<p data-mono="" spellcheck="false">Title<br>First line<br><br>Last line</p>',
   );
 
   const mod = /Mac/.test(navigator.platform)
@@ -446,6 +446,28 @@ describe('Enter on a collapsed heading', () => {
       'paragraph',
     ]);
     expect(editor.state.selection.$from.index(0)).toBe(2);
+  });
+});
+
+describe('Monostyled and code spellcheck', () => {
+  it('disables spellcheck only in Monostyled paragraphs, inline code and code blocks', () => {
+    const editor = mount(
+      '<p>Normal text</p><p data-mono>Mono text</p><p>Has <code>inline</code> code</p><pre><code>let x = 1;</code></pre>',
+    );
+    const dom = editor.view.dom;
+    expect(dom.getAttribute('spellcheck')).not.toBe('false');
+    const [normal, mono] = Array.from(dom.querySelectorAll('p'));
+    expect(normal?.getAttribute('spellcheck')).toBeNull();
+    expect(mono?.getAttribute('spellcheck')).toBe('false');
+    expect(dom.querySelector('code')?.getAttribute('spellcheck')).toBe('false');
+    expect(dom.querySelector('.code-block')?.getAttribute('spellcheck')).toBe(
+      'false',
+    );
+    expect(editor.getJSON().content?.[1]).toEqual({
+      type: 'paragraph',
+      attrs: { monostyled: true },
+      content: [{ type: 'text', text: 'Mono text' }],
+    });
   });
 });
 

@@ -443,6 +443,74 @@ it('does not constrain the width of the note, editor or toolbars', () => {
   }
 });
 
+it('renders Monostyled paragraphs in Menlo without spellcheck', () => {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
+  );
+  const stylesheet = document.createElement('style');
+  // jsdom cannot parse the whole stylesheet, so apply just the Monostyled rule.
+  const rule = /\.tiptap p\[data-mono\] \{[^}]*\}/.exec(styles)?.[0];
+  if (!rule) throw new Error('Expected a Monostyled rule');
+  stylesheet.textContent = rule;
+  document.head.append(stylesheet);
+  const repo = new ApiRepository();
+  try {
+    const { element } = mount(
+      {
+        ...original,
+        body: {
+          type: 'doc',
+          content: [
+            { type: 'paragraph', content: [{ type: 'text', text: 'Title' }] },
+            { type: 'paragraph', content: [{ type: 'text', text: 'Body' }] },
+            {
+              type: 'paragraph',
+              attrs: { monostyled: true },
+              content: [{ type: 'text', text: 'const mono = true;' }],
+            },
+            {
+              type: 'paragraph',
+              content: [
+                { type: 'text', text: 'Run ' },
+                { type: 'text', marks: [{ type: 'code' }], text: 'pnpm test' },
+                { type: 'text', text: ' now' },
+              ],
+            },
+            {
+              type: 'codeBlock',
+              attrs: { language: null },
+              content: [{ type: 'text', text: 'let x = 1;' }],
+            },
+          ],
+        },
+      },
+      repo,
+      new Drafts(repo, vi.fn()),
+    );
+    const [, body, mono] = Array.from(element.querySelectorAll('p'));
+    if (!body || !mono) throw new Error('Expected body paragraphs');
+    expect(getComputedStyle(mono).fontFamily).toMatch(
+      /^Menlo, ["']SF Mono["'], ui-monospace, Monaco, Consolas, monospace$/,
+    );
+    const code = element.querySelector('p code')!;
+
+    expect(element.getAttribute('spellcheck')).not.toBe('false');
+    expect(body.getAttribute('spellcheck')).toBeNull();
+    expect(mono.getAttribute('spellcheck')).toBe('false');
+    expect(code.getAttribute('spellcheck')).toBe('false');
+    expect(
+      element.querySelector('.code-block')?.getAttribute('spellcheck'),
+    ).toBe('false');
+  } finally {
+    stylesheet.remove();
+  }
+});
+
 it('shows the edited date and time after the note body', () => {
   const repo = new ApiRepository();
   const { element } = mount(original, repo, new Drafts(repo, vi.fn()));

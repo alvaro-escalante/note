@@ -132,6 +132,7 @@ export const CodeBlock = Node.create<
       let headerEditable = view.editable;
       const dom = document.createElement('div');
       dom.className = 'code-block';
+      dom.setAttribute('spellcheck', 'false');
       dom.contentEditable = 'false';
       const header = createCodeHeader({
         changeLanguage: (language) => {
