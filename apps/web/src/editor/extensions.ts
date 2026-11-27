@@ -124,15 +124,17 @@ const Monostyled = Extension.create({
   },
 });
 
-export function isSectionHeading(node: PMNode | null): boolean {
+function isSectionHeading(node: PMNode | null): boolean {
   return (
     node?.type.name === 'heading' &&
     (node.attrs.level === 2 || node.attrs.level === 3)
   );
 }
 
-function isCollapsibleHeading(node: PMNode | null): boolean {
-  return isSectionHeading(node) && node?.attrs.collapsible === true;
+// Every heading and subheading folds, except the note's first line (the
+// title). The stored `collapsible` attribute is kept for compatibility only.
+function isCollapsibleHeading(node: PMNode | null, pos: number): boolean {
+  return pos > 0 && isSectionHeading(node);
 }
 
 const CollapsibleHeadings = Extension.create({
@@ -167,7 +169,7 @@ const CollapsibleHeadings = Extension.create({
               const mapped = tr.mapping.mapResult(pos, 1);
               if (
                 !mapped.deleted &&
-                isCollapsibleHeading(tr.doc.nodeAt(mapped.pos))
+                isCollapsibleHeading(tr.doc.nodeAt(mapped.pos), mapped.pos)
               )
                 collapsed.add(mapped.pos);
             }
@@ -194,7 +196,7 @@ const CollapsibleHeadings = Extension.create({
           );
           return;
         }
-        if (!isCollapsibleHeading(node)) return;
+        if (!isCollapsibleHeading(node, pos)) return;
         if (collapsed.has(pos)) hiddenLevel = level;
         decorations.push(
           Decoration.widget(

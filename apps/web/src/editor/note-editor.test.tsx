@@ -590,7 +590,7 @@ it('checks the text style under the cursor or across the selection', () => {
   expect(title.querySelector('svg')).toBeNull();
 });
 
-it('saves the collapse option independently for a single heading', async () => {
+it('shows a collapse toggle on every heading without opting in or saving', async () => {
   const repo = new ApiRepository();
   const note: Note = {
     ...original,
@@ -605,66 +605,42 @@ it('saves the collapse option independently for a single heading', async () => {
         { type: 'paragraph', content: [{ type: 'text', text: 'Body' }] },
         {
           type: 'heading',
-          attrs: { level: 3 },
-          content: [{ type: 'text', text: 'Another subheading' }],
+          attrs: { level: 3, collapsible: true },
+          content: [{ type: 'text', text: 'Legacy opt-in' }],
         },
+        { type: 'paragraph', content: [{ type: 'text', text: 'More' }] },
       ],
     },
   };
-  const onSaved = vi.fn<(note: Note) => void>();
-  const update = vi
-    .spyOn(repo, 'updateNote')
-    .mockImplementation(async (_, input) => ({
-      ...note,
-      body: noteBody.parse(input.body),
-      version: 2,
-    }));
-  const drafts = new Drafts(repo, onSaved);
+  const update = vi.spyOn(repo, 'updateNote');
+  const drafts = new Drafts(repo, vi.fn());
   const { editor, element } = mount(note, repo, drafts);
-  const chevrons = (root: HTMLElement) =>
+  const chevrons = () =>
     Array.from(
-      root.querySelectorAll('.heading-toggle'),
+      element.querySelectorAll('.heading-toggle'),
       (button) => button.parentElement?.textContent,
     );
-  expect(chevrons(element)).toEqual([]);
+  expect(chevrons()).toEqual(['Level 2', 'Level 3', 'Legacy opt-in']);
   expect(screen.queryByLabelText('Collapsible')).toBeNull();
-  const subheadingStart =
-    editor.state.doc.child(0).nodeSize + editor.state.doc.child(1).nodeSize + 1;
+
   act(() =>
-    editor.commands.setTextSelection({ from: 2, to: subheadingStart + 1 }),
+    element.querySelector<HTMLButtonElement>('h3 .heading-toggle')!.click(),
   );
-  expect(screen.queryByLabelText('Collapsible')).toBeNull();
-  act(() => editor.commands.setTextSelection(subheadingStart));
-  const option = screen.getByLabelText<HTMLInputElement>('Collapsible');
-  expect(option.checked).toBe(false);
-  fireEvent.click(option);
-  expect(option.checked).toBe(true);
-  expect(chevrons(element)).toEqual(['Level 3']);
-
-  const subheading =
-    element.querySelector<HTMLButtonElement>('h3 .heading-toggle')!;
-  act(() => subheading.click());
   expect(element.querySelector('.heading-hidden')?.textContent).toBe('Body');
+  expect(
+    element.querySelector('h3 .heading-toggle')?.getAttribute('aria-expanded'),
+  ).toBe('false');
 
-  fireEvent.click(option);
-  expect(option.checked).toBe(false);
-  expect(chevrons(element)).toEqual([]);
-  expect(element.querySelector('.heading-hidden')).toBeNull();
-  fireEvent.click(option);
+  act(() =>
+    editor.commands.setTextSelection(editor.state.doc.content.size - 1),
+  );
+  act(() => editor.commands.setHeading({ level: 2 }));
+  expect(chevrons()).toEqual(['Level 2', 'Level 3', 'Legacy opt-in', 'More']);
   await act(() => drafts.flush(note.id));
   expect(update).toHaveBeenCalledTimes(1);
-  const saved = onSaved.mock.calls[0]?.[0];
-  if (!saved) throw new Error('Expected the edited note to be saved');
-  expect(saved.body.content?.[2]?.attrs?.collapsible).toBe(true);
-
-  cleanup();
-  const reopenedDrafts = new Drafts(repo, vi.fn());
-  const reopened = mount(saved, repo, reopenedDrafts);
-  expect(chevrons(reopened.element)).toEqual(['Level 3']);
-  act(() => reopened.editor.commands.setTextSelection(subheadingStart));
-  fireEvent.click(screen.getByLabelText('Collapsible'));
-  expect(chevrons(reopened.element)).toEqual([]);
-  await act(() => reopenedDrafts.flush(note.id));
+  const saved = update.mock.calls[0]?.[1].body?.content;
+  expect(saved?.[4]?.attrs?.collapsible).toBe(true);
+  expect(saved?.[5]?.attrs).toEqual({ level: 2, collapsible: false });
 });
 
 it('keeps unsuperseded local text and selection while waiting for save echoes', async () => {

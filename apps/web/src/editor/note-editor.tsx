@@ -29,12 +29,15 @@ import { ToolbarPopover } from '../toolbar.js';
 import { hashBody } from '../data/localContent.js';
 import type { Note, NoteSummary } from '../data/repository.js';
 import { Drafts, sameBody } from './drafts.js';
-import { extensions, isSectionHeading } from './extensions.js';
+import { extensions } from './extensions.js';
 import { LinkDialog, noteLabel, type LinkTarget } from './link-dialog.js';
 import { pasteMarkdown } from './markdown-paste.js';
 import { cleanClipboard } from './sanitize-paste.js';
 import { saveTiming } from '../data/save-config.js';
-import { ATTACH_FILES_EVENT, takePendingFiles } from '../attachments/drop-overlay.js';
+import {
+  ATTACH_FILES_EVENT,
+  takePendingFiles,
+} from '../attachments/drop-overlay.js';
 import { DraftNoteFooter, type SaveStatus } from './note-footer.js';
 import {
   AttachmentPicker,
@@ -49,14 +52,6 @@ const textStyles = [
   ['Body', null],
   ['Monostyled', null],
 ] as const;
-
-function selectedSectionHeading({ $from, $to }: Selection) {
-  return $from.depth === 1 &&
-    $from.sameParent($to) &&
-    isSectionHeading($from.parent)
-    ? $from
-    : undefined;
-}
 
 function isTableNodeSelection(selection: Selection) {
   return (
@@ -342,7 +337,6 @@ export function NoteEditor({
     editor,
     selector: ({ editor }) => {
       if (!editor) return null;
-      const heading = selectedSectionHeading(editor.state.selection);
       const style = textStyles.find(([label, level]) =>
         level
           ? editor.isActive('heading', { level })
@@ -355,9 +349,6 @@ export function NoteEditor({
         canRemoveTable:
           isTableNodeSelection(editor.state.selection) ||
           editor.can().deleteTable(),
-        collapsible: heading
-          ? heading.parent.attrs.collapsible === true
-          : undefined,
       };
     },
   });
@@ -515,28 +506,6 @@ export function NoteEditor({
                   </button>
                 ))}
               </div>
-              {formatting?.collapsible !== undefined && (
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={formatting.collapsible}
-                    onChange={(event) => {
-                      const heading = selectedSectionHeading(
-                        editor.state.selection,
-                      );
-                      if (heading)
-                        editor.view.dispatch(
-                          editor.state.tr.setNodeAttribute(
-                            heading.before(),
-                            'collapsible',
-                            event.target.checked,
-                          ),
-                        );
-                    }}
-                  />
-                  Collapsible
-                </label>
-              )}
               <div
                 className="format-marks"
                 role="group"

@@ -110,10 +110,12 @@ it('keeps Enter and blank lines in one Monostyled paragraph', () => {
 
 it('toggles heading content without hiding the next title', () => {
   const { view } = mount(
-    '<h2 data-collapsible-heading>Heading</h2><p>Section text</p><h1>Next title</h1><h3>Plain heading</h3><p>Next section</p>',
+    '<p>Note title</p><h2 data-collapsible-heading>Heading</h2><p>Section text</p><h1>Next title</h1><h2>Other heading</h2><p>Next section</p>',
   );
   view.dispatch(view.state.tr);
-  const expanded = getByRole(view.dom, 'button', { name: 'Collapse heading' });
+  const expanded =
+    view.dom.querySelector<HTMLButtonElement>('h2 .heading-toggle')!;
+  expect(expanded.getAttribute('aria-label')).toBe('Collapse heading');
   expect(expanded.getAttribute('aria-expanded')).toBe('true');
   expect(expanded.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   expanded.click();
@@ -126,6 +128,113 @@ it('toggles heading content without hiding the next title', () => {
   expect(view.dom.querySelectorAll('.heading-hidden')).toHaveLength(1);
   collapsed.click();
   expect(view.dom.querySelector('.heading-hidden')).toBeNull();
+});
+
+function headingElement(editor: Editor, text: string) {
+  const heading = Array.from(
+    editor.view.dom.querySelectorAll<HTMLElement>('h1, h2, h3'),
+  ).find((element) => element.textContent === text);
+  if (!heading) throw new Error(`Expected a heading "${text}"`);
+  return heading;
+}
+
+function toggleOf(editor: Editor, text: string) {
+  return headingElement(editor, text).querySelector<HTMLButtonElement>(
+    '.heading-toggle',
+  );
+}
+
+function collapse(editor: Editor, text: string) {
+  const toggle = toggleOf(editor, text);
+  if (!toggle) throw new Error(`Expected a toggle on "${text}"`);
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  toggle.click();
+  expect(toggleOf(editor, text)?.getAttribute('aria-expanded')).toBe('false');
+}
+
+function topLevel(editor: Editor) {
+  return Array.from(editor.view.dom.children)
+    .filter((element) => !element.matches('.ProseMirror-trailingBreak'))
+    .map((element) => ({
+      tag: element.tagName.toLowerCase(),
+      text: element.textContent,
+      hidden: element.classList.contains('heading-hidden'),
+    }));
+}
+
+describe('collapsible headings', () => {
+  it('adds a toggle to every heading and subheading except the title', () => {
+    const editor = mount(
+      '<h2>Title line</h2><p>Body</p><h1>Big title</h1><h2>Heading</h2><h3>Subheading</h3><p>Text</p>',
+    );
+    expect(toggleOf(editor, 'Title line')).toBeNull();
+    expect(toggleOf(editor, 'Big title')).toBeNull();
+    expect(toggleOf(editor, 'Heading')).not.toBeNull();
+    expect(toggleOf(editor, 'Subheading')).not.toBeNull();
+    expect(
+      editor.view.dom.querySelectorAll(
+        '.heading-toggle[aria-expanded="false"]',
+      ),
+    ).toHaveLength(0);
+  });
+
+  it('adds a toggle to headings created by Markdown, commands and paste', () => {
+    const editor = mount('<p>Title</p><p></p>');
+    editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+    type(editor, '## Typed');
+    expect(toggleOf(editor, 'Typed')).not.toBeNull();
+    key(editor.view.dom, 'Enter');
+    type(editor, 'Command');
+    editor.commands.setHeading({ level: 3 });
+    expect(toggleOf(editor, 'Command')).not.toBeNull();
+    editor.commands.insertContentAt(
+      editor.state.doc.content.size,
+      '<h2>Pasted</h2><p>After</p>',
+    );
+    expect(toggleOf(editor, 'Pasted')).not.toBeNull();
+  });
+
+  it('keeps the toggles and hidden blocks when typing in an unrelated paragraph', () => {
+    const editor = mount(
+      '<p>Title</p><p>Intro</p><h2>Heading</h2><p>Hidden</p><h2>Next</h2>',
+    );
+    collapse(editor, 'Heading');
+    const toggles = Array.from(
+      editor.view.dom.querySelectorAll('.heading-toggle'),
+    );
+    editor.commands.setTextSelection(10);
+    type(editor, 'more words');
+    expect(
+      Array.from(editor.view.dom.querySelectorAll('.heading-toggle')),
+    ).toEqual(toggles);
+    expect(topLevel(editor).filter((block) => block.hidden)).toEqual([
+      { tag: 'p', text: 'Hidden', hidden: true },
+    ]);
+  });
+
+  it('collapses nested subheadings independently', () => {
+    const editor = mount(
+      '<p>Title</p><h2>Outer</h2><p>A</p><h3>Inner</h3><p>B</p><h2>Next</h2><p>C</p>',
+    );
+    collapse(editor, 'Inner');
+    expect(topLevel(editor).filter((block) => block.hidden)).toEqual([
+      { tag: 'p', text: 'B', hidden: true },
+    ]);
+    collapse(editor, 'Outer');
+    expect(topLevel(editor).map((block) => block.hidden)).toEqual([
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
+    toggleOf(editor, 'Outer')!.click();
+    expect(topLevel(editor).filter((block) => block.hidden)).toEqual([
+      { tag: 'p', text: 'B', hidden: true },
+    ]);
+  });
 });
 
 describe('editor Markdown input', () => {
