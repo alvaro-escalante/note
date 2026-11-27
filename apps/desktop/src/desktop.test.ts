@@ -22,6 +22,38 @@ const token = 'A'.repeat(43);
 const origin = 'https://notes.example.test';
 const credential = { id, token, profile: { id, email: 'person@example.test' } };
 
+test('serves only the configured system fonts', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'notex-fonts-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const font = join(dir, 'SF-Mono-Regular.otf');
+  await writeFile(font, 'OTTO');
+  const handle = appProtocol({
+    webRoot: dir,
+    api: () => ({ origin }),
+    systemFonts: { '/system-fonts/sf-mono-regular.otf': font },
+  });
+  const get = (path: string) => handle(new Request(`app://notex${path}`));
+  const served = await get('/system-fonts/sf-mono-regular.otf');
+  assert.equal(served.status, 200);
+  assert.equal(served.headers.get('content-type'), 'font/otf');
+  assert.equal(await served.text(), 'OTTO');
+  for (const path of [
+    '/system-fonts/missing.otf',
+    '/system-fonts/constructor',
+    '/system-fonts/SF-Mono-Regular.otf',
+  ])
+    assert.equal((await get(path)).status, 404, path);
+  const missing = appProtocol({
+    webRoot: dir,
+    api: () => ({ origin }),
+    systemFonts: { '/system-fonts/x.otf': join(dir, 'gone.otf') },
+  });
+  assert.equal(
+    (await missing(new Request('app://notex/system-fonts/x.otf'))).status,
+    404,
+  );
+});
+
 test('shell routes fall back, assets keep their types and unsafe paths are denied', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'notex-protocol-'));
   t.after(() => rm(dir, { recursive: true, force: true }));

@@ -495,7 +495,7 @@ it('renders Monostyled paragraphs in SF Mono without spellcheck', () => {
     const [, body, mono] = Array.from(element.querySelectorAll('p'));
     if (!body || !mono) throw new Error('Expected body paragraphs');
     expect(getComputedStyle(mono).fontFamily).toMatch(
-      /^["']SF Mono["'], SFMono-Regular, ui-monospace, Menlo, Monaco, Consolas, monospace$/,
+      /^["']SF Mono["'], ["']Notex SF Mono["'], SFMono-Regular, ui-monospace, Menlo, Monaco, Consolas, monospace$/,
     );
     const code = element.querySelector('p code')!;
 

@@ -21,6 +21,8 @@ const types: Record<string, string> = {
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
+  '.otf': 'font/otf',
+  '.ttf': 'font/ttf',
 };
 const shellCsp = [
   "default-src 'none'",
@@ -91,6 +93,8 @@ const errorResponse = (status: number, message: string) =>
 export function appProtocol(options: {
   webRoot: string;
   devOrigin?: string;
+  /** Fonts read from this Mac, keyed by their `/system-fonts/…` path. */
+  systemFonts?: Readonly<Record<string, string>>;
   api(): { origin: string; token?: string };
   fetch?: typeof fetch;
 }) {
@@ -200,6 +204,22 @@ export function appProtocol(options: {
       'Content-Security-Policy': shellCsp,
       'X-Content-Type-Options': 'nosniff',
     });
+    if (path.startsWith('/system-fonts/')) {
+      const font = Object.hasOwn(options.systemFonts ?? {}, path)
+        ? options.systemFonts?.[path]
+        : undefined;
+      if (!font) return errorResponse(404, 'Not found');
+      try {
+        const body = await readFile(font);
+        headers.set('Content-Type', types[extname(font)] ?? 'font/otf');
+        headers.set('Cache-Control', 'max-age=86400');
+        return new Response(method === 'HEAD' ? null : new Uint8Array(body), {
+          headers,
+        });
+      } catch {
+        return errorResponse(404, 'Not found');
+      }
+    }
     if (options.devOrigin) {
       try {
         const upstream = await request(

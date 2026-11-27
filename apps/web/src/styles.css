@@ -1041,7 +1041,8 @@ label {
 }
 .tiptap p[data-mono] {
   font-family:
-    'SF Mono', SFMono-Regular, ui-monospace, Menlo, Monaco, Consolas, monospace;
+    'SF Mono', 'Notex SF Mono', SFMono-Regular, ui-monospace, Menlo, Monaco,
+    Consolas, monospace;
   font-size: var(--text-small);
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-sm);

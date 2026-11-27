@@ -48,6 +48,33 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 const devOrigin = !app.isPackaged ? process.env.NOTEX_VITE_ORIGIN : undefined;
+
+// Monostyled text uses Apple's SF Mono, like Notes. Chromium cannot reach the
+// hidden system copy by name, so serve this Mac's own font files (never
+// bundled with the app) and declare them for the renderer.
+const terminalFonts =
+  '/System/Applications/Utilities/Terminal.app/Contents/Resources/Fonts';
+const sfMonoFaces = [
+  { weight: 400, style: 'normal', file: 'SF-Mono-Regular.otf' },
+  { weight: 400, style: 'italic', file: 'SF-Mono-RegularItalic.otf' },
+  { weight: 700, style: 'normal', file: 'SF-Mono-Bold.otf' },
+  { weight: 700, style: 'italic', file: 'SF-Mono-BoldItalic.otf' },
+].filter(
+  ({ file }) =>
+    process.platform === 'darwin' && existsSync(join(terminalFonts, file)),
+);
+const systemFonts = Object.fromEntries(
+  sfMonoFaces.map(({ file }) => [
+    `/system-fonts/${file.toLowerCase()}`,
+    join(terminalFonts, file),
+  ]),
+);
+const systemFontCss = sfMonoFaces
+  .map(
+    ({ weight, style, file }) =>
+      `@font-face{font-family:'Notex SF Mono';src:url('/system-fonts/${file.toLowerCase()}') format('opentype');font-weight:${weight};font-style:${style};font-display:swap}`,
+  )
+  .join('');
 const { APP_NAME } = branding;
 const data = app.commandLine.hasSwitch('user-data-dir')
   ? app.getPath('userData')
@@ -94,6 +121,7 @@ async function start() {
     appProtocol({
       webRoot,
       devOrigin,
+      systemFonts,
       api: () => ({
         origin: preferences.current.apiOrigin,
         token: tokenStore().load()?.token,
@@ -303,6 +331,10 @@ async function start() {
       event.preventDefault();
       external(url);
     });
+    if (systemFontCss)
+      current.webContents.on('dom-ready', () => {
+        void current.webContents.insertCSS(systemFontCss).catch(() => {});
+      });
     current.webContents.on('will-redirect', (event) => event.preventDefault());
     current.webContents.on('will-frame-navigate', (event) => {
       if (!event.isMainFrame) event.preventDefault();
@@ -485,7 +517,10 @@ async function start() {
   handle('restart-for-update', updates.restart);
   const saved = new Set<string>();
   handle('save-download', async (input) => {
-    const { name, bytes } = (input ?? {}) as { name?: unknown; bytes?: unknown };
+    const { name, bytes } = (input ?? {}) as {
+      name?: unknown;
+      bytes?: unknown;
+    };
     if (typeof name !== 'string' || !(bytes instanceof ArrayBuffer))
       throw new Error('Invalid download.');
     const safe =
@@ -508,8 +543,11 @@ async function start() {
     throw new Error('Could not save download.');
   });
   handle('show-in-folder', (input) => {
-    if (typeof input !== 'string' || !saved.has(input) ||
-      dirname(input) !== app.getPath('downloads'))
+    if (
+      typeof input !== 'string' ||
+      !saved.has(input) ||
+      dirname(input) !== app.getPath('downloads')
+    )
       throw new Error('Unknown download.');
     shell.showItemInFolder(input);
   });
