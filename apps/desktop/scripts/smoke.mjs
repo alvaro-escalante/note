@@ -622,6 +622,28 @@ try {
         `document.querySelector('.tiptap')?.textContent.includes('pasted sentinel')`,
       ),
     );
+    // Spell checking runs offline: Hunspell in a worker, English and Spanish.
+    await command('Input.insertText', {
+      text: ' hola wrold quiero escrbir ok',
+    });
+    await until('spelling underlines', () =>
+      evaluate(
+        `(() => { const flags = [...document.querySelectorAll('.tiptap .spelling-error')].map(e => e.textContent); return flags.includes('wrold') && flags.includes('escrbir') && !flags.includes('hola') && !flags.includes('quiero'); })()`,
+      ),
+    );
+    await evaluate(`(() => {
+      const flag = [...document.querySelectorAll('.tiptap .spelling-error')].find(e => e.textContent === 'escrbir');
+      const box = flag.getBoundingClientRect();
+      flag.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: box.left + 2, clientY: box.top + box.height / 2 }));
+    })()`);
+    await until('spelling menu', () =>
+      evaluate(
+        `(() => { const text = document.querySelector('.note-context-menu')?.innerText ?? ''; return text.includes('escribir') && text.includes('Add to Dictionary') && text.includes('Spelling'); })()`,
+      ),
+    );
+    await evaluate(
+      `document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`,
+    );
     const path = await evaluate('location.pathname');
     await evaluate(clickNew);
     await until('second note opens locally', () =>
@@ -719,7 +741,7 @@ try {
     );
     await until('deleted note in trash', () => findNote());
     console.log(
-      `Packaged desktop ${unavailable}: create, focus, type, paste, switch, reload, restart, reopen, search, pin, move, tag and delete passed.`,
+      `Packaged desktop ${unavailable}: create, focus, type, paste, spell check, switch, reload, restart, reopen, search, pin, move, tag and delete passed.`,
     );
   } else {
     await evaluate(`document.querySelector('[aria-label="New note"]').click()`);
