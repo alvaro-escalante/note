@@ -237,6 +237,218 @@ describe('collapsible headings', () => {
   });
 });
 
+describe('Enter on a collapsed heading', () => {
+  function headingPos(editor: Editor, text: string) {
+    let found = -1;
+    editor.state.doc.forEach((node, pos) => {
+      if (
+        found < 0 &&
+        node.type.name === 'heading' &&
+        node.textContent === text
+      )
+        found = pos;
+    });
+    if (found < 0) throw new Error(`Expected a heading "${text}"`);
+    return found;
+  }
+
+  const section =
+    '<p>Title</p><h2>Heading</h2><p>Body</p><ul><li><p>Item</p></li></ul>' +
+    '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Task</p></li></ul>' +
+    '<table><tr><td><p>Cell</p></td></tr></table>' +
+    '<pre><code>let x = 1;</code></pre>';
+
+  function enterAtEnd(editor: Editor, text: string) {
+    const pos = headingPos(editor, text);
+    editor.commands.setTextSelection(
+      pos + 1 + editor.state.doc.nodeAt(pos)!.content.size,
+    );
+    expect(key(editor.view.dom, 'Enter')).toBe(true);
+  }
+
+  it('inserts the new line after the hidden blocks and keeps the section collapsed', () => {
+    const editor = mount(`${section}<h2>Next</h2><p>Tail</p>`);
+    collapse(editor, 'Heading');
+    enterAtEnd(editor, 'Heading');
+
+    const content = editor.getJSON().content!;
+    expect(content.map((node) => node.type)).toEqual([
+      'paragraph',
+      'heading',
+      'paragraph',
+      'bulletList',
+      'taskList',
+      'table',
+      'codeBlock',
+      'paragraph',
+      'heading',
+      'paragraph',
+    ]);
+    expect(content[7]).toEqual({ type: 'paragraph', attrs: expect.anything() });
+    const { $from } = editor.state.selection;
+    expect($from.parent.type.name).toBe('paragraph');
+    expect($from.index(0)).toBe(7);
+    expect(toggleOf(editor, 'Heading')?.getAttribute('aria-expanded')).toBe(
+      'false',
+    );
+    expect(topLevel(editor).map((block) => block.hidden)).toEqual([
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+    ]);
+
+    type(editor, 'Visible');
+    expect(topLevel(editor)[7]).toEqual({
+      tag: 'p',
+      text: 'Visible',
+      hidden: false,
+    });
+  });
+
+  it('reverts the inserted line with a single undo', () => {
+    const editor = mount(`${section}<h2>Next</h2>`);
+    collapse(editor, 'Heading');
+    const before = editor.getJSON();
+    enterAtEnd(editor, 'Heading');
+    expect(editor.state.doc.childCount).toBe(before.content!.length + 1);
+    expect(editor.commands.undo()).toBe(true);
+    expect(editor.getJSON()).toEqual(before);
+    expect(toggleOf(editor, 'Heading')?.getAttribute('aria-expanded')).toBe(
+      'false',
+    );
+    expect(
+      topLevel(editor)
+        .slice(2)
+        .every((block) => block.hidden),
+    ).toBe(false);
+    expect(
+      topLevel(editor)
+        .slice(2, 7)
+        .every((block) => block.hidden),
+    ).toBe(true);
+  });
+
+  it('inserts at the end of the note for the last section', () => {
+    const editor = mount(`${section}<p>Last</p>`);
+    collapse(editor, 'Heading');
+    enterAtEnd(editor, 'Heading');
+    const content = editor.getJSON().content!;
+    expect(content).toHaveLength(9);
+    expect(content[8]?.type).toBe('paragraph');
+    expect(content[8]?.content).toBeUndefined();
+    expect(editor.state.selection.$from.index(0)).toBe(8);
+    expect(topLevel(editor).at(-1)).toEqual({
+      tag: 'p',
+      text: '',
+      hidden: false,
+    });
+    expect(
+      topLevel(editor)
+        .slice(2, 8)
+        .every((block) => block.hidden),
+    ).toBe(true);
+  });
+
+  it('works on an empty collapsed heading', () => {
+    const editor = mount(
+      '<p>Title</p><h3></h3><p>Body</p><h3>Next</h3><p>Tail</p>',
+    );
+    const heading = editor.view.dom.querySelector('h3')!;
+    heading.querySelector<HTMLButtonElement>('.heading-toggle')!.click();
+    editor.commands.setTextSelection(headingPos(editor, '') + 1);
+    expect(key(editor.view.dom, 'Enter')).toBe(true);
+    expect(editor.getJSON().content!.map((node) => node.type)).toEqual([
+      'paragraph',
+      'heading',
+      'paragraph',
+      'paragraph',
+      'heading',
+      'paragraph',
+    ]);
+    expect(editor.state.selection.$from.index(0)).toBe(3);
+    expect(topLevel(editor).map((block) => block.hidden)).toEqual([
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it('expands the section and splits normally from the middle of the heading', () => {
+    const editor = mount('<p>Title</p><h2>Heading</h2><p>Body</p>');
+    collapse(editor, 'Heading');
+    editor.commands.setTextSelection(headingPos(editor, 'Heading') + 4);
+    expect(key(editor.view.dom, 'Enter')).toBe(true);
+    expect(
+      Array.from({ length: editor.state.doc.childCount }, (_, index) => {
+        const node = editor.state.doc.child(index);
+        return [node.type.name, node.textContent];
+      }),
+    ).toEqual([
+      ['paragraph', 'Title'],
+      ['heading', 'Hea'],
+      ['heading', 'ding'],
+      ['paragraph', 'Body'],
+    ]);
+    expect(editor.view.dom.querySelector('.heading-hidden')).toBeNull();
+    expect(
+      editor.view.dom.querySelector('.heading-toggle[aria-expanded="false"]'),
+    ).toBeNull();
+  });
+
+  it('skips nested collapsed subheadings inside the section', () => {
+    const editor = mount(
+      '<p>Title</p><h2>Outer</h2><p>A</p><h3>Inner</h3><p>B</p><h2>Next</h2><p>Tail</p>',
+    );
+    collapse(editor, 'Inner');
+    collapse(editor, 'Outer');
+    enterAtEnd(editor, 'Outer');
+    expect(topLevel(editor)).toEqual([
+      { tag: 'p', text: 'Title', hidden: false },
+      { tag: 'h2', text: 'Outer', hidden: false },
+      { tag: 'p', text: 'A', hidden: true },
+      { tag: 'h3', text: 'Inner', hidden: true },
+      { tag: 'p', text: 'B', hidden: true },
+      { tag: 'p', text: '', hidden: false },
+      { tag: 'h2', text: 'Next', hidden: false },
+      { tag: 'p', text: 'Tail', hidden: false },
+    ]);
+    expect(editor.state.selection.$from.index(0)).toBe(5);
+    toggleOf(editor, 'Outer')!.click();
+    expect(topLevel(editor).map((block) => block.hidden)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it('leaves Enter at the end of an expanded heading unchanged', () => {
+    const editor = mount('<p>Title</p><h2>Heading</h2><p>Body</p>');
+    enterAtEnd(editor, 'Heading');
+    expect(editor.getJSON().content!.map((node) => node.type)).toEqual([
+      'paragraph',
+      'heading',
+      'paragraph',
+      'paragraph',
+    ]);
+    expect(editor.state.selection.$from.index(0)).toBe(2);
+  });
+});
+
 describe('editor Markdown input', () => {
   it('creates an inline code mark without transforming its contents', () => {
     const editor = mount();

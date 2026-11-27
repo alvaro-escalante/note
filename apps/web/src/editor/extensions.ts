@@ -2,7 +2,12 @@ import { Extension, Node, wrappingInputRule } from '@tiptap/core';
 import { BulletList, TaskItem, TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { Plugin, type Transaction } from '@tiptap/pm/state';
+import {
+  Plugin,
+  PluginKey,
+  TextSelection,
+  type Transaction,
+} from '@tiptap/pm/state';
 import { AddMarkStep, RemoveMarkStep, ReplaceStep } from '@tiptap/pm/transform';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
@@ -137,8 +142,36 @@ function isCollapsibleHeading(node: PMNode | null, pos: number): boolean {
   return pos > 0 && isSectionHeading(node);
 }
 
-const CollapsibleHeadings = Extension.create({
+// Where a heading's section ends: before the next heading of the same or a
+// higher level, or at the end of the note.
+function sectionEnd(doc: PMNode, pos: number): number {
+  const heading = doc.nodeAt(pos);
+  if (!heading) return pos;
+  const level = Number(heading.attrs.level);
+  let end = pos + heading.nodeSize;
+  for (
+    let index = doc.resolve(pos).index(0) + 1;
+    index < doc.childCount;
+    index++
+  ) {
+    const node = doc.child(index);
+    if (node.type.name === 'heading' && Number(node.attrs.level) <= level)
+      break;
+    end += node.nodeSize;
+  }
+  return end;
+}
+
+const collapseKey = new PluginKey<DecorationSet>('collapsibleHeadings');
+
+const CollapsibleHeadings = Extension.create<
+  Record<string, never>,
+  { collapsed: Map<number, number> }
+>({
   name: 'collapsibleHeadings',
+  // Runs before the default Enter handling.
+  priority: 105,
+  addStorage: () => ({ collapsed: new Map() }),
   addGlobalAttributes() {
     return [
       {
@@ -155,25 +188,63 @@ const CollapsibleHeadings = Extension.create({
       },
     ];
   },
+  addKeyboardShortcuts() {
+    return {
+      Enter: ({ editor }) => {
+        const { collapsed } = this.storage;
+        const { state, view } = editor;
+        const { $from, $to, empty } = state.selection;
+        if ($from.depth !== 1 || !$from.sameParent($to)) return false;
+        const pos = $from.before(1);
+        const end = collapsed.get(pos);
+        if (end === undefined) return false;
+        const heading = $from.parent;
+        if (!empty || $from.parentOffset < heading.content.size) {
+          // Split the heading normally with its section expanded.
+          collapsed.delete(pos);
+          view.dispatch(state.tr.setMeta(collapseKey, true));
+          return false;
+        }
+        const paragraph = state.schema.nodes.paragraph?.create();
+        if (!paragraph) return false;
+        // The new line goes after the hidden blocks, so it stays visible.
+        const at = Math.max(
+          pos + heading.nodeSize,
+          Math.min(end, sectionEnd(state.doc, pos)),
+        );
+        const tr = state.tr.insert(at, paragraph);
+        view.dispatch(
+          tr
+            .setSelection(TextSelection.create(tr.doc, at + 1))
+            .scrollIntoView(),
+        );
+        return true;
+      },
+    };
+  },
   addProseMirrorPlugins() {
-    const collapsed = new Set<number>();
+    // Collapsed heading positions mapped to the end of their hidden blocks.
+    // Blocks inserted at that end (such as the line Enter adds) stay visible.
+    const { collapsed } = this.storage;
     const plugin: Plugin<DecorationSet> = new Plugin({
+      key: collapseKey,
       state: {
         init: (_config, state) => decorate(state.doc),
         apply(tr, previous) {
-          if (!tr.docChanged && !tr.getMeta(plugin)) return previous;
+          if (!tr.docChanged && !tr.getMeta(collapseKey)) return previous;
           if (tr.docChanged) {
-            const collapsedPositions = [...collapsed];
+            const entries = [...collapsed];
             collapsed.clear();
-            for (const pos of collapsedPositions) {
+            for (const [pos, end] of entries) {
               const mapped = tr.mapping.mapResult(pos, 1);
               if (
                 !mapped.deleted &&
                 isCollapsibleHeading(tr.doc.nodeAt(mapped.pos), mapped.pos)
               )
-                collapsed.add(mapped.pos);
+                collapsed.set(mapped.pos, tr.mapping.map(end, -1));
             }
-            if (!tr.getMeta(plugin) && inlineOnly(tr))
+            // Text edits cannot change which blocks are hidden.
+            if (!tr.getMeta(collapseKey) && inlineOnly(tr))
               return previous.map(tr.mapping, tr.doc);
           }
           return decorate(tr.doc);
@@ -183,12 +254,12 @@ const CollapsibleHeadings = Extension.create({
     });
     function decorate(doc: PMNode) {
       const decorations: Decoration[] = [];
+      let hiddenUntil = -1;
       let hiddenLevel = Infinity;
       doc.forEach((node, pos) => {
         const level =
           node.type.name === 'heading' ? Number(node.attrs.level) : Infinity;
-        if (level <= hiddenLevel && level !== Infinity) hiddenLevel = Infinity;
-        if (hiddenLevel !== Infinity) {
+        if (pos < hiddenUntil && level > hiddenLevel) {
           decorations.push(
             Decoration.node(pos, pos + node.nodeSize, {
               class: 'heading-hidden',
@@ -196,8 +267,14 @@ const CollapsibleHeadings = Extension.create({
           );
           return;
         }
+        hiddenUntil = -1;
+        hiddenLevel = Infinity;
         if (!isCollapsibleHeading(node, pos)) return;
-        if (collapsed.has(pos)) hiddenLevel = level;
+        const end = collapsed.get(pos);
+        if (end !== undefined) {
+          hiddenUntil = end;
+          hiddenLevel = level;
+        }
         decorations.push(
           Decoration.widget(
             pos + 1,
@@ -229,13 +306,16 @@ const CollapsibleHeadings = Extension.create({
               button.addEventListener('click', () => {
                 const at = getPos();
                 if (typeof at !== 'number') return;
-                if (!collapsed.delete(at - 1)) collapsed.add(at - 1);
-                view.dispatch(view.state.tr.setMeta(plugin, true));
+                const heading = at - 1;
+                if (!collapsed.delete(heading))
+                  collapsed.set(heading, sectionEnd(view.state.doc, heading));
+                view.dispatch(view.state.tr.setMeta(collapseKey, true));
               });
               return button;
             },
             {
-              key: `${pos}:${collapsed.has(pos)}`,
+              // Not position-based, so structural edits reuse the button.
+              key: `heading-toggle:${end !== undefined}`,
               side: -1,
               ignoreSelection: true,
             },
