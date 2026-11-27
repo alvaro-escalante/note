@@ -261,8 +261,11 @@ const CollapsibleHeadings = Extension.create<
           node.type.name === 'heading' ? Number(node.attrs.level) : Infinity;
         if (pos < hiddenUntil && level > hiddenLevel) {
           decorations.push(
+            // Hidden text is not spellchecked, so Chromium cannot paint its
+            // stale misspelling marks onto the visible heading line.
             Decoration.node(pos, pos + node.nodeSize, {
               class: 'heading-hidden',
+              spellcheck: 'false',
             }),
           );
           return;
