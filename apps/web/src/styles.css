@@ -13,6 +13,7 @@
   --gold: #a56d00;
   --note-link: var(--accent);
   --note-row-selected: #e8e8e8;
+  --focus-ring: var(--accent);
   --note-row-focused: #99823c;
   --note-row-focused-ink: #fff;
   --task-ring: #757575;
@@ -60,11 +61,12 @@
     --accent: #f4c561;
     --gold: #efb849;
     --note-link: var(--gold);
-    --note-row-selected: #444;
+    --note-row-selected: #202020;
+    --focus-ring: #505050;
     --task-ring: #6b6b6b;
     --task-checked: #36cc73;
     --selected: #4e4029;
-    --selection: #655036;
+    --selection: #9c631c;
     --hover: #373533;
     --format-hover: #3d3d3d;
     --capsule: #323130;
@@ -128,8 +130,8 @@ select:disabled {
   cursor: default;
 }
 :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: 1px solid var(--focus-ring);
+  outline-offset: 1px;
 }
 a {
   color: var(--accent);
@@ -460,7 +462,6 @@ label {
 .sidebar,
 .note-list {
   border-right: 1px solid var(--line);
-  padding: var(--space-2);
 }
 .editor-pane {
   --editor-inset: clamp(0.875rem, 2.5vw, 1.25rem);
@@ -652,21 +653,34 @@ label {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
   position: relative;
-  border-radius: var(--radius-md);
 }
 .note-rows li[aria-current='true'] {
   background: var(--note-row-selected);
 }
-.note-list:focus-within .note-rows li[aria-current='true'] {
-  background: var(--note-row-focused);
-  color: var(--note-row-focused-ink);
+/* Dark mode marks the focused selected row with a border instead of a fill.
+   Drawn inset so the pane edges cannot clip it. */
+@media (prefers-color-scheme: dark) {
+  .note-list:focus-within .note-rows li[aria-current='true'],
+  .note-rows li:has(> .note-row:focus-visible) {
+    box-shadow: inset 0 0 0 1px var(--focus-ring);
+  }
+  .note-rows .note-row:focus-visible {
+    outline: none;
+  }
 }
-.note-list:focus-within
-  .note-rows
-  li[aria-current='true']
-  .note-row
-  :is(.note-preview, time, svg) {
-  color: inherit;
+/* Light mode fills the focused selected row instead. */
+@media not (prefers-color-scheme: dark) {
+  .note-list:focus-within .note-rows li[aria-current='true'] {
+    background: var(--note-row-focused);
+    color: var(--note-row-focused-ink);
+  }
+  .note-list:focus-within
+    .note-rows
+    li[aria-current='true']
+    .note-row
+    :is(.note-preview, time, svg) {
+    color: inherit;
+  }
 }
 .note-rows li[aria-current='false'] + li[aria-current='false']::before {
   content: '';
