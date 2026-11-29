@@ -475,7 +475,7 @@ export function NoteEditor({
     editor,
     selector: ({ editor }) => {
       if (!editor) return null;
-      const style = textStyles.find(([label, level]) =>
+      const style = textStyles.find(([, level]) =>
         level
           ? editor.isActive('heading', { level })
           : editor.isActive('paragraph', { monostyled: false }),

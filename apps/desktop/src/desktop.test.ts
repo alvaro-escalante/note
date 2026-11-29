@@ -254,6 +254,7 @@ test('preload exposes named operations only and never passes the IPC event to th
     'onCommand',
     'onUpdate',
     'paste',
+    'printPdf',
     'profile',
     'restartForUpdate',
     'saveDownload',
