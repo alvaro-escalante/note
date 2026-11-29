@@ -110,6 +110,10 @@ function AttachmentNodeView({
       as="span"
       className="editor-attachment"
       contentEditable={false}
+      // TipTap only lets ProseMirror move a node view when the drag starts on
+      // a [data-drag-handle]; without it the browser drags the bare <img>.
+      draggable={editor.isEditable}
+      data-drag-handle={editor.isEditable ? '' : undefined}
       data-width={width ?? undefined}
       style={{
         display: 'inline-block',

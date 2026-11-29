@@ -1580,6 +1580,14 @@ label {
 .tiptap .editor-attachment:has(.attachment-resize-handle) {
   position: relative;
 }
+/* The whole attachment is the drag source; the bare image must not be. */
+.tiptap .editor-attachment[draggable='true'] {
+  cursor: grab;
+}
+.tiptap .editor-attachment img {
+  -webkit-user-drag: none;
+  user-select: none;
+}
 .tiptap .editor-attachment[data-width] img {
   width: 100%;
   max-height: none;

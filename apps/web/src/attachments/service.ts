@@ -374,6 +374,13 @@ export class AttachmentService {
     signal: AbortSignal,
   ): Promise<Blob | undefined> {
     if (!isPreviewable(item)) return;
+    // An image not uploaded yet (or never, without a server) only exists as
+    // its pending local blob; use it before the cache or the network.
+    const pending = await this.db.pendingAttachments
+      .get(item.id)
+      .catch(() => undefined);
+    signal.throwIfAborted();
+    if (pending?.blob) return pending.blob;
     return this.openSmallAttachment(item, signal, true);
   }
 
