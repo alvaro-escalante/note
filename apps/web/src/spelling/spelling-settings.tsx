@@ -54,68 +54,78 @@ export function SpellingSettingsDialog({
             <X aria-hidden="true" />
           </button>
         </header>
-        <label>
-          <input
-            type="checkbox"
-            checked={spelling.enabled}
-            onChange={(event) =>
-              onChange({ ...spelling, enabled: event.target.checked })
-            }
-          />{' '}
-          Check spelling while typing
-        </label>
-        <fieldset disabled={!spelling.enabled}>
+        <div className="spelling-group">
+          <label className="menu-switch spelling-row">
+            <span>Check spelling while typing</span>
+            <input
+              type="checkbox"
+              checked={spelling.enabled}
+              onChange={(event) =>
+                onChange({ ...spelling, enabled: event.target.checked })
+              }
+            />
+          </label>
+        </div>
+        <fieldset className="spelling-section" disabled={!spelling.enabled}>
           <legend>Languages</legend>
-          {LANGUAGES.map((language) => (
-            <label key={language}>
-              <input
-                type="checkbox"
-                checked={spelling.languages.includes(language)}
-                onChange={(event) =>
-                  onChange({
-                    ...spelling,
-                    languages: LANGUAGES.filter((other) =>
-                      other === language
-                        ? event.target.checked
-                        : spelling.languages.includes(other),
-                    ),
-                  })
-                }
-              />{' '}
-              {names[language]}
-            </label>
-          ))}
-        </fieldset>
-        <p className="spelling-hint">
-          To skip one note, right-click in it and choose Spelling › Don’t Check
-          This Note. Notes you skip say so at the top.
-        </p>
-        <h3>Personal dictionary</h3>
-        {spelling.words.length ? (
-          <ul className="spelling-words">
-            {spelling.words.map((word) => (
-              <li key={word}>
-                <span>{word}</span>
-                <button
-                  type="button"
-                  aria-label={`Remove ${word}`}
-                  onClick={() =>
+          <div className="spelling-group">
+            {LANGUAGES.map((language) => (
+              <label key={language} className="menu-switch spelling-row">
+                <span>{names[language]}</span>
+                <input
+                  type="checkbox"
+                  checked={spelling.languages.includes(language)}
+                  onChange={(event) =>
                     onChange({
                       ...spelling,
-                      words: spelling.words.filter((other) => other !== word),
+                      languages: LANGUAGES.filter((other) =>
+                        other === language
+                          ? event.target.checked
+                          : spelling.languages.includes(other),
+                      ),
                     })
                   }
-                >
-                  Remove
-                </button>
-              </li>
+                />
+              </label>
             ))}
-          </ul>
-        ) : (
+          </div>
           <p className="spelling-hint">
-            Words you add with “Add to Dictionary” appear here.
+            To skip one note, right-click in it and choose Spelling › Don’t
+            Check This Note. Notes you skip say so at the top.
           </p>
-        )}
+        </fieldset>
+        <section
+          className="spelling-section"
+          aria-labelledby="spelling-dictionary-title"
+        >
+          <h3 id="spelling-dictionary-title">Personal dictionary</h3>
+          {spelling.words.length ? (
+            <ul className="spelling-group spelling-words">
+              {spelling.words.map((word) => (
+                <li key={word} className="spelling-row">
+                  <span>{word}</span>
+                  <button
+                    type="button"
+                    className="spelling-remove"
+                    aria-label={`Remove ${word}`}
+                    onClick={() =>
+                      onChange({
+                        ...spelling,
+                        words: spelling.words.filter((other) => other !== word),
+                      })
+                    }
+                  >
+                    <X aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="spelling-group spelling-empty">
+              Words you add with “Add to Dictionary” appear here.
+            </p>
+          )}
+        </section>
       </div>
     </div>,
     document.body,

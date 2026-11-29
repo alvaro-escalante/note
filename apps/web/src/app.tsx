@@ -2,16 +2,22 @@ import { id as uuid, type NoteBody } from '@notex/shared';
 import branding from '../../desktop/src/branding.json' with { type: 'json' };
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Check,
   ChevronDown,
   Copy,
   Ellipsis,
   FolderInput,
   Lock,
+  ListChecks,
   LockOpen,
+  LogOut,
   PanelLeft,
+  Paperclip,
   Pin,
+  RefreshCw,
   Rows3,
   Search,
+  SpellCheck,
   SquarePen,
   Tag as TagIcon,
   Trash2,
@@ -60,6 +66,7 @@ import {
   oversizedFilesMessage,
 } from './attachments/storage.js';
 import type { LocalRepository } from './data/localRepository.js';
+import { AccentSetting } from './accent.js';
 import { desktop, DesktopPreferences } from './desktop.js';
 import { DesktopUpdateBanner } from './desktop-update.js';
 import { ToolbarPopover } from './toolbar.js';
@@ -941,25 +948,33 @@ function Workspace({
           >
             {attachments && (
               <button
+                className="menu-item"
                 onClick={() => {
                   navigate('/app/attachments');
                   panes.show('editor');
                 }}
               >
+                <Paperclip aria-hidden="true" />
                 Attachments
               </button>
             )}
             {engine && (
               <button
+                className="menu-item"
                 onClick={() => void flush()}
                 disabled={sync.status === 'syncing' || sync.status === 'auth'}
               >
+                <RefreshCw aria-hidden="true" />
                 Sync now
               </button>
             )}
-            <label className="task-setting">
+            <hr className="menu-separator" />
+            <label className="menu-item menu-switch">
+              <ListChecks aria-hidden="true" />
+              <span>Move checked items down</span>
               <input
                 type="checkbox"
+                role="switch"
                 checked={settings.data?.data.moveCheckedItems === true}
                 disabled={!settings.data || actions.isPending}
                 onChange={(event) => {
@@ -974,13 +989,17 @@ function Workspace({
                     );
                   });
                 }}
-              />{' '}
-              Move checked items down
+              />
             </label>
-            <button onClick={() => setSpellingOpen(true)}>Spelling…</button>
+            <button className="menu-item" onClick={() => setSpellingOpen(true)}>
+              <SpellCheck aria-hidden="true" />
+              Spelling…
+            </button>
             {desktop && <DesktopPreferences />}
+            <AccentSetting />
+            <hr className="menu-separator" />
             <button
-              className="sign-out"
+              className="menu-item sign-out"
               disabled={actions.isPending}
               onClick={() =>
                 run(async () => {
@@ -1008,6 +1027,7 @@ function Workspace({
                 })
               }
             >
+              <LogOut aria-hidden="true" />
               Sign out
             </button>
           </ToolbarPopover>
@@ -1134,12 +1154,16 @@ function Workspace({
             </div>
           </header>
           {listError ? (
-            <p role="alert">{errorText(listError)}</p>
+            <p className="list-empty" role="alert">
+              {errorText(listError)}
+            </p>
           ) : (q ? hits.isPending : notes.isPending) ? (
             <NoteListSkeleton />
           ) : (
             rows.length === 0 && (
-              <p>{q ? 'No matching notes.' : 'No notes here.'}</p>
+              <p className="list-empty">
+                {q ? 'No matching notes.' : 'No notes here.'}
+              </p>
             )
           )}
           {listGroups.map((group) => (
@@ -1268,14 +1292,82 @@ function findFolder(folders: Folder[], id: string): Folder | undefined {
   }
 }
 
-function folderOptions(folders: Folder[], prefix = ''): React.ReactNode[] {
+function flattenFolders(
+  folders: Folder[],
+  depth = 0,
+): { folder: Folder; depth: number }[] {
   return folders.flatMap((folder) => [
-    <option value={folder.id} key={folder.id}>
-      {prefix}
-      {folder.name}
-    </option>,
-    ...folderOptions(folder.children, `${prefix}  /  `),
+    { folder, depth },
+    ...flattenFolders(folder.children, depth + 1),
   ]);
+}
+
+function MoveToMenu({
+  folders,
+  current,
+  disabled,
+  move,
+}: {
+  folders: Folder[];
+  current: string | null;
+  disabled: boolean;
+  move: (id: string | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const currentName = current
+    ? (findFolder(folders, current)?.name ?? 'No folder')
+    : 'No folder';
+  const options = [
+    { id: null, name: 'No folder', depth: 0 },
+    ...flattenFolders(folders).map(({ folder, depth }) => ({
+      id: folder.id as string | null,
+      name: folder.name,
+      depth,
+    })),
+  ];
+  return (
+    <div className="note-menu-move">
+      <button
+        className="note-menu-item note-menu-tag-toggle"
+        disabled={disabled}
+        aria-expanded={open}
+        aria-label="Move to"
+        onClick={() => setOpen(!open)}
+      >
+        <FolderInput aria-hidden="true" />
+        <span>Move to</span>
+        <span className="note-menu-destination">{currentName}</span>
+        <ChevronDown aria-hidden="true" className="note-menu-chevron" />
+      </button>
+      {open && (
+        <div
+          className="note-menu-folders"
+          role="group"
+          aria-label="Move note to folder"
+        >
+          {options.map((option) => {
+            const selected = option.id === current;
+            return (
+              <button
+                key={option.id ?? ''}
+                className="note-menu-item"
+                disabled={disabled}
+                aria-pressed={selected}
+                style={{ '--depth': option.depth } as React.CSSProperties}
+                onClick={() => {
+                  setOpen(false);
+                  if (!selected) move(option.id);
+                }}
+              >
+                <span className="note-menu-folder-name">{option.name}</span>
+                {selected && <Check aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function NoteActions({
@@ -1329,22 +1421,12 @@ function NoteActions({
         <Copy aria-hidden="true" /> Copy Note Link
       </button>
       <hr />
-      <label className="note-menu-item note-menu-move">
-        <FolderInput aria-hidden="true" />
-        <span>Move to</span>
-        <span className="note-menu-destination">
-          <select
-            aria-label="Move note to folder"
-            disabled={disabled}
-            value={note.folderId ?? ''}
-            onChange={(event) => move(event.target.value || null)}
-          >
-            <option value="">No folder</option>
-            {folderOptions(folders)}
-          </select>
-          <ChevronDown aria-hidden="true" />
-        </span>
-      </label>
+      <MoveToMenu
+        folders={folders}
+        current={note.folderId ?? null}
+        disabled={disabled}
+        move={move}
+      />
       <button className="note-menu-item" disabled={disabled} onClick={remove}>
         <Trash2 aria-hidden="true" /> Delete
       </button>
@@ -1402,6 +1484,7 @@ function NoteTags({
         <div className="tag-picker">
           <input
             aria-label="Find or create tag"
+            placeholder="Find or create tag"
             value={text}
             maxLength={200}
             onChange={(event) => setText(event.target.value)}

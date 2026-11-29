@@ -1,14 +1,19 @@
 import { rename, reorder, smartFilter, type SmartFilter } from '@notex/shared';
 import { useMutation } from '@tanstack/react-query';
 import {
+  ArrowDown,
+  ArrowUp,
   ChevronRight,
   Folder as FolderIcon,
+  FolderInput,
   FolderPlus,
   FolderSearch,
   ListFilter,
   Notebook,
   NotebookPen,
+  Pencil,
   Pin,
+  Plus,
   Tag as TagIcon,
   Trash2,
 } from 'lucide-react';
@@ -51,6 +56,16 @@ type SidebarProps = {
 type Placement = Pick<Folder, 'parentId' | 'sectionId'>;
 type Positioned = Pick<Folder, 'id' | 'position'>;
 type Action = { label: string; run: () => void; disabled?: boolean };
+
+function actionIcon(label: string) {
+  if (label === 'New folder') return FolderPlus;
+  if (label.startsWith('New ')) return Plus;
+  if (label === 'Rename' || label === 'Edit') return Pencil;
+  if (label === 'Move up') return ArrowUp;
+  if (label === 'Move down') return ArrowDown;
+  if (label.startsWith('Move to')) return FolderInput;
+  if (label === 'Delete') return Trash2;
+}
 const scopeIcons = {
   all: Notebook,
   pinned: Pin,
@@ -669,16 +684,20 @@ export function Sidebar({
             role="group"
             aria-label={`Actions for ${name}`}
           >
-            {actions.map(({ label, run, disabled }) => (
-              <button
-                type="button"
-                key={label}
-                onClick={run}
-                disabled={disabled || pending}
-              >
-                {label}
-              </button>
-            ))}
+            {actions.map(({ label, run, disabled }) => {
+              const ActionIcon = actionIcon(label);
+              return (
+                <button
+                  type="button"
+                  key={label}
+                  onClick={run}
+                  disabled={disabled || pending}
+                >
+                  {ActionIcon && <ActionIcon aria-hidden="true" />}
+                  {label}
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
@@ -833,9 +852,11 @@ export function Sidebar({
           ) : (
             <>
               <label>
-                Name{' '}
+                <span className="sr-only">Name</span>
                 <input
                   name="name"
+                  autoComplete="off"
+                  placeholder={`${labels[editor.kind][0]!.toUpperCase()}${labels[editor.kind].slice(1)} name`}
                   required
                   maxLength={200}
                   defaultValue={editor.name}

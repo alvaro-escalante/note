@@ -1,3 +1,4 @@
+import { Settings } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type {
   DesktopSettings,
@@ -68,7 +69,8 @@ export function DesktopPreferences() {
   };
   return (
     <>
-      <button type="button" onClick={open}>
+      <button type="button" className="menu-item" onClick={open}>
+        <Settings aria-hidden="true" />
         Preferences…
       </button>
       <dialog

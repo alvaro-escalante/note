@@ -399,29 +399,54 @@ it('unwraps a large rich paste at the selection as a single undoable edit', () =
   expect(editor.getJSON()).toEqual(original);
 });
 
-it('toggles a read-only viewer without changing the note and follows links with a click', () => {
-  const { element, editor, dialog, open, select, drafts } = mountLinks();
-  const external = vi.spyOn(window, 'open').mockImplementation(() => null);
-  select(1, 7);
-  open();
-  fireEvent.change(dialog().getByRole('textbox', { name: 'Link To' }), {
-    target: { value: 'https://example.com/' },
-  });
-  fireEvent.click(dialog().getByRole('button', { name: 'OK' }));
-  const before = drafts.get(id).pending;
-  fireEvent.click(screen.getByRole('button', { name: 'View note' }));
-  expect(editor.isEditable).toBe(false);
-  expect(element.getAttribute('contenteditable')).toBe('false');
-  expect(screen.queryByRole('button', { name: 'Add Link' })).toBeNull();
-  fireEvent.click(within(element).getByRole('link', { name: 'A long' }));
-  expect(external).toHaveBeenCalledWith(
-    'https://example.com/',
-    '_blank',
-    'noopener,noreferrer',
+it('switches to editable Markdown source and back without changing an untouched note', () => {
+  vi.useFakeTimers();
+  const repo = new ApiRepository();
+  const drafts = new Drafts(repo, vi.fn());
+  const { element, editor } = mount(
+    { ...original, body: { type: 'doc', content: [{ type: 'paragraph' }] } },
+    repo,
+    drafts,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Edit note' }));
-  expect(editor.isEditable).toBe(true);
+  fireEvent.paste(element, {
+    clipboardData: {
+      getData: (type: string) =>
+        type === 'text/plain' ? '# Plan\n\n- one\n- two' : '',
+    },
+  });
+  const pasted = editor.getJSON();
+  const before = drafts.get(id).pending;
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Markdown' }));
+  const source = screen.getByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Markdown source',
+  });
+  expect(source.value).toBe('# Plan\n\n- one\n- two');
+  expect(screen.queryByRole('button', { name: 'Add Link' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Show formatted note' }));
+  expect(editor.getJSON()).toEqual(pasted);
   expect(drafts.get(id).pending).toBe(before);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Markdown' }));
+  const edited = screen.getByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Markdown source',
+  });
+  fireEvent.input(edited, {
+    target: { value: '# Plan\n\n- one\n- two\n- **three**' },
+  });
+  act(() => {
+    vi.runOnlyPendingTimers();
+  });
+  expect(element.querySelectorAll('li')).toHaveLength(3);
+  expect(element.querySelector('li strong')?.textContent).toBe('three');
+  fireEvent.input(edited, { target: { value: '# Plan\n\nDone' } });
+  // Leaving the source view applies an edit still waiting for a pause.
+  fireEvent.click(screen.getByRole('button', { name: 'Show formatted note' }));
+  expect(element.querySelector('li')).toBeNull();
+  expect(element.textContent).toContain('Done');
+  const read = drafts.get(id).pending?.body;
+  expect(typeof read === 'function' && read()).toEqual(
+    bodyJSON(editor.state.doc),
+  );
 });
 
 it('does not constrain the width of the note, editor or toolbars', () => {
@@ -683,7 +708,12 @@ it('runs rule and code commands from their own toolbar buttons', () => {
   expect(editor.state.doc.firstChild?.type.name).toBe('codeBlock');
   fireEvent.click(button('Code block'));
   expect(editor.state.doc.firstChild?.type.name).toBe('paragraph');
-  fireEvent.click(button('Rule'));
+  expect(toolbar.queryByRole('button', { name: 'Rule' })).toBeNull();
+  const styles = within(screen.getByLabelText('Text style'));
+  expect(
+    styles.queryByRole('button', { name: 'Monostyled', hidden: true }),
+  ).toBeNull();
+  fireEvent.click(styles.getByRole('button', { name: 'Rule', hidden: true }));
   expect(element.querySelector('hr')).not.toBeNull();
 });
 
@@ -776,7 +806,7 @@ it('checks the text style under the cursor or across the selection', () => {
   expect(title.querySelector('svg')).not.toBeNull();
 
   act(() => editor.commands.setTextSelection(14));
-  expect(checked()).toEqual([styles.getByText('Monostyled').closest('button')]);
+  expect(checked()).toHaveLength(0);
   expect(screen.getByText('Mono text').matches('p[data-mono]')).toBe(true);
 
   act(() => editor.commands.setTextSelection({ from: 2, to: 16 }));

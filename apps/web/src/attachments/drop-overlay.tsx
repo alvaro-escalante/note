@@ -13,16 +13,23 @@ export function takePendingFiles(): File[] {
 }
 
 export function dispatchAttachFiles(files: File[]): void {
-  window.dispatchEvent(new CustomEvent<File[]>(ATTACH_FILES_EVENT, { detail: files }));
+  window.dispatchEvent(
+    new CustomEvent<File[]>(ATTACH_FILES_EVENT, { detail: files }),
+  );
 }
 
 export function hasFiles(event: DragEvent): boolean {
   return Array.from(event.dataTransfer?.types ?? []).includes('Files');
 }
 
-export function overlayHeading(title: string | undefined, count: number): string {
+export function overlayHeading(
+  title: string | undefined,
+  count: number,
+): string {
   const target = title || branding.APP_NAME;
-  return count > 1 ? `Upload ${count} files to ${target}` : `Upload to ${target}`;
+  return count > 1
+    ? `Upload ${count} files to ${target}`
+    : `Upload to ${target}`;
 }
 
 export const OVERLAY_SUBTEXT =
@@ -100,21 +107,68 @@ export function DropOverlay({
       </div>
       {count !== undefined && (
         <div className="drop-overlay" data-testid="drop-overlay">
-          <svg width="170" height="116" viewBox="0 0 170 116" aria-hidden="true">
+          <svg
+            width="170"
+            height="116"
+            viewBox="0 0 170 116"
+            aria-hidden="true"
+          >
             <g transform="rotate(-9 52 62)">
-              <rect x="22" y="30" width="62" height="48" rx="6" fill="#AFA9EC" />
+              <rect
+                x="22"
+                y="30"
+                width="62"
+                height="48"
+                rx="6"
+                fill="#AFA9EC"
+              />
               <path d="M45 44 L45 64 L62 54 Z" fill="#fff" />
             </g>
             <g>
-              <rect x="52" y="10" width="66" height="50" rx="6" fill="#85B7EB" />
+              <rect
+                x="52"
+                y="10"
+                width="66"
+                height="50"
+                rx="6"
+                fill="#85B7EB"
+              />
               <circle cx="104" cy="26" r="5" fill="#FAC775" />
               <path d="M52 60 L74 36 L92 52 L104 44 L118 60 Z" fill="#185FA5" />
             </g>
             <g transform="rotate(9 118 66)">
-              <rect x="92" y="34" width="52" height="64" rx="6" fill="#FAEEDA" />
-              <rect x="100" y="46" width="32" height="5" rx="2.5" fill="#BA7517" />
-              <rect x="100" y="58" width="26" height="5" rx="2.5" fill="#EF9F27" />
-              <rect x="100" y="70" width="30" height="5" rx="2.5" fill="#EF9F27" />
+              <rect
+                x="92"
+                y="34"
+                width="52"
+                height="64"
+                rx="6"
+                fill="#FAEEDA"
+              />
+              <rect
+                x="100"
+                y="46"
+                width="32"
+                height="5"
+                rx="2.5"
+                fill="#BA7517"
+              />
+              <rect
+                x="100"
+                y="58"
+                width="26"
+                height="5"
+                rx="2.5"
+                fill="#EF9F27"
+              />
+              <rect
+                x="100"
+                y="70"
+                width="30"
+                height="5"
+                rx="2.5"
+                fill="#EF9F27"
+              />
             </g>
           </svg>
           <h2 className="drop-overlay-heading">{heading}</h2>

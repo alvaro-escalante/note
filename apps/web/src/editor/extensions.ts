@@ -12,6 +12,7 @@ import { AddMarkStep, RemoveMarkStep, ReplaceStep } from '@tiptap/pm/transform';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
 import { CodeBlock } from './code-block.js';
+import { selectionToText } from './markdown-serialize.js';
 
 function inlineOnly(tr: Transaction) {
   return tr.steps.every((step, index) => {
@@ -88,9 +89,51 @@ export const NoteLink = Node.create({
   },
 });
 
+declare module '@tiptap/core' {
+  interface Commands<ReturnType> {
+    monostyled: {
+      /** Splits the selected lines of a paragraph into their own paragraph. */
+      isolateLines: () => ReturnType;
+    };
+  }
+}
+
 const Monostyled = Extension.create({
   name: 'monostyled',
   priority: 110,
+  addCommands() {
+    return {
+      // Enter breaks lines inside one paragraph, so a block style must first
+      // split out the lines it applies to, or it would restyle every line.
+      isolateLines:
+        () =>
+        ({ tr, dispatch }) => {
+          const { $from, $to, from, to } = tr.selection;
+          if (!$from.sameParent($to) || $from.parent.type.name !== 'paragraph')
+            return true;
+          const start = $from.start();
+          let before = -1;
+          let after = -1;
+          $from.parent.forEach((child, offset) => {
+            if (child.type.name !== 'hardBreak') return;
+            const pos = start + offset;
+            if (pos < from) before = pos;
+            else if (pos >= to && after < 0) after = pos;
+          });
+          if (before < 0 && after < 0) return true;
+          if (dispatch) {
+            // The later break first, so the earlier position stays valid.
+            if (after >= 0) tr.delete(after, after + 1).split(after);
+            if (before >= 0) tr.delete(before, before + 1).split(before);
+            const shift = before >= 0 ? 1 : 0;
+            tr.setSelection(
+              TextSelection.create(tr.doc, from + shift, to + shift),
+            );
+          }
+          return true;
+        },
+    };
+  },
   addGlobalAttributes() {
     return [
       {
@@ -106,20 +149,54 @@ const Monostyled = Extension.create({
       },
     ];
   },
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        props: {
+          handleDOMEvents: {
+            // Copy with only a cursor in a Monostyled paragraph copies the
+            // whole block, like a code block's copy button.
+            copy: (view, event) => {
+              const { selection } = view.state;
+              const { $from } = selection;
+              if (
+                !selection.empty ||
+                $from.parent.type.name !== 'paragraph' ||
+                $from.parent.attrs.monostyled !== true ||
+                !event.clipboardData
+              )
+                return false;
+              const block = TextSelection.create(
+                view.state.doc,
+                $from.start(),
+                $from.end(),
+              );
+              event.clipboardData.setData('text/plain', selectionToText(block));
+              event.preventDefault();
+              return true;
+            },
+          },
+        },
+      }),
+    ];
+  },
   addKeyboardShortcuts() {
-    const isMonostyledParagraph = () => {
+    // Enter breaks the line inside the current paragraph, keeping its format
+    // (plain or Monostyled). Mod-Enter starts a new plain paragraph. List
+    // items keep Enter for their next item.
+    const inParagraph = () => {
       const { $from, $to } = this.editor.state.selection;
-      return (
-        $from.sameParent($to) &&
-        $from.parent.type.name === 'paragraph' &&
-        $from.parent.attrs.monostyled === true
-      );
+      if (!$from.sameParent($to) || $from.parent.type.name !== 'paragraph')
+        return false;
+      // A lone ``` fence opens a code block on Enter instead.
+      if (/^```[\w+#.-]*$/.test($from.parent.textContent)) return false;
+      const container = $from.depth > 1 ? $from.node(-1).type.name : '';
+      return container !== 'listItem' && container !== 'taskItem';
     };
     return {
-      Enter: () =>
-        isMonostyledParagraph() && this.editor.commands.setHardBreak(),
+      Enter: () => inParagraph() && this.editor.commands.setHardBreak(),
       'Mod-Enter': () =>
-        isMonostyledParagraph() &&
+        inParagraph() &&
         this.editor
           .chain()
           .splitBlock({ keepMarks: false })

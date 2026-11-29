@@ -36,10 +36,7 @@ import {
   useRingVisible,
   useUploadProgress,
 } from './progress.js';
-import {
-  type AttachmentEntry,
-  type AttachmentService,
-} from './service.js';
+import { type AttachmentEntry, type AttachmentService } from './service.js';
 import {
   isPreviewable,
   MAX_CACHED_ATTACHMENT_BYTES,
@@ -263,14 +260,18 @@ export function AttachmentCard({
                   className="attachment-image-action"
                   aria-label={`Download ${name}`}
                   title="Download"
-                  disabled={downloadState === "pending"}
+                  disabled={downloadState === 'pending'}
                   onClick={(event) => {
                     event.stopPropagation();
                     startDownload();
                   }}
                 >
-                  {downloadState === "pending" ? (
-                    <Loader2 size={16} className="file-card-spinner" aria-hidden="true" />
+                  {downloadState === 'pending' ? (
+                    <Loader2
+                      size={16}
+                      className="file-card-spinner"
+                      aria-hidden="true"
+                    />
                   ) : (
                     <Download size={16} aria-hidden="true" />
                   )}
@@ -453,7 +454,11 @@ function PendingPreview({ blob }: { blob: Blob }) {
     return () => URL.revokeObjectURL(next);
   }, [blob]);
   return url ? (
-    <img src={url} alt="" className="attachment-image attachment-image-pending" />
+    <img
+      src={url}
+      alt=""
+      className="attachment-image attachment-image-pending"
+    />
   ) : null;
 }
 

@@ -43,3 +43,56 @@ export function AddLinkIcon() {
     </svg>
   );
 }
+
+// Code block: a soft squircle with fine chevrons, lighter than Lucide's
+// square-code so it sits beside the bare <> glyph without looking boxy.
+export function CodeBlockIcon() {
+  return (
+    <svg {...base}>
+      <rect
+        x="3.25"
+        y="3.25"
+        width="17.5"
+        height="17.5"
+        rx="5.5"
+        strokeWidth="1.5"
+      />
+      <path
+        d="m10 9.5-2.5 2.5 2.5 2.5M14 9.5l2.5 2.5-2.5 2.5"
+        strokeWidth="1.6"
+      />
+    </svg>
+  );
+}
+
+// Markdown download: the M-and-arrow mark inside the same soft squircle.
+export function MarkdownIcon() {
+  return (
+    <svg {...base}>
+      <rect
+        x="2.25"
+        y="5.25"
+        width="19.5"
+        height="13.5"
+        rx="4.5"
+        strokeWidth="1.5"
+      />
+      <path d="M6.25 15V9l2.5 3 2.5-3v6" strokeWidth="1.6" />
+      <path d="M16.25 9v5.75m-2.25-2.25 2.25 2.5 2.25-2.5" strokeWidth="1.6" />
+    </svg>
+  );
+}
+
+// PDF download: a page with a folded corner and a downward arrow.
+export function PdfIcon() {
+  return (
+    <svg {...base}>
+      <path
+        d="M13.75 3.25H8A2.75 2.75 0 0 0 5.25 6v12A2.75 2.75 0 0 0 8 20.75h8A2.75 2.75 0 0 0 18.75 18V8.25Z"
+        strokeWidth="1.5"
+      />
+      <path d="M13.75 3.25v3.5a1.5 1.5 0 0 0 1.5 1.5h3.5" strokeWidth="1.5" />
+      <path d="M12 10.75v5.5m-2.25-2.25L12 16.25 14.25 14" strokeWidth="1.6" />
+    </svg>
+  );
+}

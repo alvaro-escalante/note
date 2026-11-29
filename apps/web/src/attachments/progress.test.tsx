@@ -92,9 +92,9 @@ describe('ProgressRing', () => {
       />,
     );
     expect(screen.getByText('63%')).toBeTruthy();
-    expect(
-      screen.getByRole('progressbar').getAttribute('aria-valuenow'),
-    ).toBe('63');
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe(
+      '63',
+    );
     screen.getByRole('button', { name: 'Cancel upload: a.zip' }).click();
     expect(onCancel).toHaveBeenCalled();
   });
@@ -133,7 +133,10 @@ describe('UploadIndicator', () => {
 describe('render isolation', () => {
   it('progress ticks cause no editor transactions or sibling renders', () => {
     const store = new UploadProgressStore();
-    const editor = new Editor({ extensions: [StarterKit], content: '<p>x</p>' });
+    const editor = new Editor({
+      extensions: [StarterKit],
+      content: '<p>x</p>',
+    });
     const transactions = vi.fn();
     editor.on('transaction', transactions);
     let siblingRenders = 0;

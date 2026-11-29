@@ -82,7 +82,7 @@ function codeView(editor: Editor) {
   return cm;
 }
 
-it('keeps Enter and blank lines in one Monostyled paragraph', () => {
+it('keeps Enter and blank lines in one paragraph, plain or Monostyled', () => {
   const editor = mount('<p data-mono>Title</p>');
   const { view } = editor;
   editor.commands.setTextSelection(6);
@@ -104,8 +104,53 @@ it('keeps Enter and blank lines in one Monostyled paragraph', () => {
   expect(view.state.doc.firstChild?.attrs.monostyled).toBe(true);
   expect(view.state.doc.lastChild?.attrs.monostyled).toBe(false);
 
+  // A plain paragraph also breaks the line in place.
+  view.dispatch(view.state.tr.insertText('Plain'));
   expect(key(view.dom, 'Enter')).toBe(true);
+  expect(view.state.doc.childCount).toBe(2);
+  expect(view.state.doc.lastChild?.childCount).toBe(2);
+  expect(view.state.doc.lastChild?.lastChild?.type.name).toBe('hardBreak');
+  expect(key(view.dom, 'Enter', mod)).toBe(true);
   expect(view.state.doc.childCount).toBe(3);
+});
+
+it('applies a block style only to the selected line of a paragraph', () => {
+  const editor = mount('<p>Above<br>Line code<br>Below</p>');
+  editor.commands.setTextSelection(10);
+  // Separate from the chain, as the toolbar runs it.
+  editor.commands.isolateLines();
+  editor
+    .chain()
+    .setParagraph()
+    .updateAttributes('paragraph', { monostyled: true })
+    .run();
+  expect(editor.getHTML()).toBe(
+    '<p>Above</p><p data-mono="" spellcheck="false">Line code</p><p>Below</p>',
+  );
+  expect(editor.state.selection.from).toBe(11);
+  expect(editor.state.selection.$from.parent.textContent).toBe('Line code');
+});
+
+it('copies the whole Monostyled block from a cursor', () => {
+  const editor = mount('<p>Plain</p><p data-mono>one<br>two</p>');
+  const copy = () => {
+    const data = new Map<string, string>();
+    const event = new Event('copy', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', {
+      value: {
+        setData: (type: string, value: string) => data.set(type, value),
+        getData: (type: string) => data.get(type) ?? '',
+        clearData: () => data.clear(),
+      },
+    });
+    editor.view.dom.dispatchEvent(event);
+    return { text: data.get('text/plain'), handled: event.defaultPrevented };
+  };
+  editor.commands.setTextSelection(10);
+  expect(copy()).toEqual({ text: 'one\ntwo', handled: true });
+  // A plain paragraph with only a cursor is left to the browser.
+  editor.commands.setTextSelection(3);
+  expect(copy().text).toBeUndefined();
 });
 
 it('toggles heading content without hiding the next title', () => {

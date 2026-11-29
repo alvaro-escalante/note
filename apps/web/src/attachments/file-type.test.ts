@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { FILE_KIND_COLOR, fileExtension, fileKind, fileTypeLabel, formatFileSize } from './file-type.js';
+import {
+  FILE_KIND_COLOR,
+  fileExtension,
+  fileKind,
+  fileTypeLabel,
+  formatFileSize,
+} from './file-type.js';
 
 describe('file type mapping', () => {
   it('maps by extension first', () => {

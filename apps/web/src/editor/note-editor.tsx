@@ -2,15 +2,22 @@ import { noteBody, type NoteBody } from '@notex/shared';
 import { getMarkRange } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
-import { NodeSelection, TextSelection, Selection } from '@tiptap/pm/state';
 import {
+  NodeSelection,
+  TextSelection,
+  Selection,
+  type Transaction,
+} from '@tiptap/pm/state';
+import {
+  Bold,
   Ellipsis,
   Check,
+  Italic,
+  Strikethrough,
+  Underline,
   Code,
   Eye,
-  Minus,
   Pencil,
-  SquareCode,
   Table,
   TableProperties,
   Trash2,
@@ -24,13 +31,22 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { ToolbarPopover } from '../toolbar.js';
-import { AddLinkIcon, ChecklistIcon } from './toolbar-icons.js';
+import {
+  AddLinkIcon,
+  ChecklistIcon,
+  CodeBlockIcon,
+  MarkdownIcon,
+  PdfIcon,
+} from './toolbar-icons.js';
+import { downloadMarkdown, downloadPdf } from './export-note.js';
+import { desktop } from '../desktop.js';
 import { hashBody } from '../data/localContent.js';
 import type { Note, NoteSummary } from '../data/repository.js';
 import { Drafts, sameBody } from './drafts.js';
 import { extensions } from './extensions.js';
 import { LinkDialog, noteLabel, type LinkTarget } from './link-dialog.js';
-import { pasteMarkdown } from './markdown-paste.js';
+import { markdownToDoc, pasteMarkdown } from './markdown-paste.js';
+import { docToMarkdown, selectionToText } from './markdown-serialize.js';
 import { cleanClipboard } from './sanitize-paste.js';
 import { saveTiming } from '../data/save-config.js';
 import {
@@ -56,12 +72,14 @@ import {
   type AttachmentService,
 } from '../attachments/index.js';
 
+const SOURCE_EDIT = 'markdownSource';
+const SOURCE_APPLY_MS = 400;
+
 const textStyles = [
   ['Title', 1],
   ['Heading', 2],
   ['Subheading', 3],
   ['Body', null],
-  ['Monostyled', null],
 ] as const;
 
 function isTableNodeSelection(selection: Selection) {
@@ -124,10 +142,32 @@ export function NoteEditor({
   const linkOpen = useRef(false);
   linkOpen.current = !!linkSelection;
   const [attachmentError, setAttachmentError] = useState('');
-  const [viewing, setViewing] = useState(false);
+  const [exported, setExported] = useState<{ path: string }>();
+  useEffect(() => {
+    if (!exported) return;
+    const timer = setTimeout(() => setExported(undefined), 5_000);
+    return () => clearTimeout(timer);
+  }, [exported]);
+  const exportNote = (run: typeof downloadPdf) => {
+    if (!editor) return false;
+    void run(editor, note.title)
+      .then((path) => path && setExported({ path }))
+      .catch((error: unknown) =>
+        setAttachmentError(
+          error instanceof Error ? error.message : 'Could not export note.',
+        ),
+      );
+    return true;
+  };
+  // The Markdown source view: a plain text editor over the same document.
+  const [sourceMode, setSourceMode] = useState(false);
+  const sourceRef = useRef<HTMLTextAreaElement>(null);
+  // The Markdown last generated from, or applied to, the document.
+  const sourceBase = useRef('');
   const [editorMenu, setEditorMenu] = useState<EditorMenuTarget>();
   const closeEditorMenu = useCallback(() => setEditorMenu(undefined), []);
-  const editable = !note.deletedAt && !viewing && !locked;
+  const editable = !note.deletedAt && !locked;
+  const richTools = editable && !sourceMode;
   const restoreScroll = useCallback(
     (element: HTMLDivElement | null) => {
       if (element) element.scrollTop = scrollPositions?.get(note.id) ?? 0;
@@ -178,6 +218,8 @@ export function NoteEditor({
         'aria-readonly': String(!editable),
       },
       handlePaste: pasteMarkdown,
+      clipboardTextSerializer: (_slice, view) =>
+        selectionToText(view.state.selection),
       handleDOMEvents: {
         contextmenu: (view, event) => {
           // Shift keeps the browser's own menu.
@@ -221,10 +263,11 @@ export function NoteEditor({
         },
       },
     },
-    onUpdate: ({ editor }) => {
+    onUpdate: ({ editor, transaction }) => {
       lastEdit.current = Date.now();
       const doc = editor.state.doc;
       drafts.edit(note.id, () => bodyJSON(doc));
+      if (transaction.getMeta(SOURCE_EDIT)) return;
       const { $from, empty } = editor.state.selection;
       if (
         empty &&
@@ -383,6 +426,51 @@ export function NoteEditor({
       editor.off('blur', reconcile);
     };
   }, [editor, drafts, note]);
+  useEffect(() => {
+    if (!editor || !sourceMode) return;
+    const textarea = sourceRef.current;
+    if (!textarea) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const apply = () => {
+      clearTimeout(timer);
+      timer = undefined;
+      const text = textarea.value;
+      if (editor.isDestroyed || text === sourceBase.current) return;
+      sourceBase.current = text;
+      const { state, view } = editor;
+      const doc = markdownToDoc(text, state.schema, textarea.ownerDocument);
+      view.dispatch(
+        state.tr
+          .replaceWith(0, state.doc.content.size, doc.content)
+          .setMeta(SOURCE_EDIT, true),
+      );
+    };
+    // Parsing waits for a pause in typing, off the keystroke path.
+    const input = () => {
+      clearTimeout(timer);
+      timer = setTimeout(apply, SOURCE_APPLY_MS);
+    };
+    // Remote changes refresh the source while it has no local edits.
+    const transaction = ({ transaction }: { transaction: Transaction }) => {
+      if (
+        !transaction.docChanged ||
+        transaction.getMeta(SOURCE_EDIT) ||
+        timer !== undefined ||
+        textarea.value !== sourceBase.current
+      )
+        return;
+      sourceBase.current = docToMarkdown(editor.state.doc);
+      textarea.value = sourceBase.current;
+    };
+    textarea.addEventListener('input', input);
+    editor.on('transaction', transaction);
+    return () => {
+      textarea.removeEventListener('input', input);
+      editor.off('transaction', transaction);
+      // Leaving the view, or the note, keeps what was typed.
+      if (timer !== undefined) apply();
+    };
+  }, [editor, sourceMode]);
   const formatting = useEditorState({
     editor,
     selector: ({ editor }) => {
@@ -390,15 +478,14 @@ export function NoteEditor({
       const style = textStyles.find(([label, level]) =>
         level
           ? editor.isActive('heading', { level })
-          : editor.isActive('paragraph', {
-              monostyled: label === 'Monostyled',
-            }),
+          : editor.isActive('paragraph', { monostyled: false }),
       )?.[0];
       const bullet = editor.isActive('bulletList');
       const dashed =
         bullet && editor.getAttributes('bulletList').dashed === true;
       return {
         style,
+        monostyled: editor.isActive('paragraph', { monostyled: true }),
         active: {
           bold: editor.isActive('bold'),
           italic: editor.isActive('italic'),
@@ -420,13 +507,25 @@ export function NoteEditor({
     selector: ({ editor }) => !editor || noteChecksSpelling(editor.state.doc),
   });
   if (!editor) return null;
+  const toggleSource = () => {
+    if (!sourceMode) sourceBase.current = docToMarkdown(editor.state.doc);
+    else requestAnimationFrame(() => editor.isDestroyed || editor.view.focus());
+    setSourceMode(!sourceMode);
+  };
   // Keep keyboard focus in the format popover while choosing items there.
   const focusChain = () =>
     document.activeElement?.closest('.toolbar-popover')
       ? editor.chain()
       : editor.chain().focus();
+  // Block styles apply to the selected lines, not the whole paragraph. The
+  // split runs as its own step: Tiptap's block commands (clearNodes) read the
+  // pre-chain document, so they break on positions an earlier step moved.
+  const blockChain = () => {
+    editor.commands.isolateLines();
+    return focusChain();
+  };
   const setParagraphStyle = (monostyled: boolean) =>
-    focusChain()
+    blockChain()
       .setParagraph()
       .updateAttributes('paragraph', { monostyled })
       .run();
@@ -542,6 +641,25 @@ export function NoteEditor({
     label: string,
     pressed: boolean | undefined,
     run: () => boolean,
+    icon?: React.ReactNode,
+  ) => (
+    <button
+      type="button"
+      key={label}
+      aria-label={label}
+      title={icon ? label : undefined}
+      aria-pressed={!!pressed}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={run}
+    >
+      {icon ?? label}
+    </button>
+  );
+  const blockItem = (
+    label: string,
+    marker: React.ReactNode,
+    pressed: boolean | undefined,
+    run: () => boolean,
   ) => (
     <button
       type="button"
@@ -551,7 +669,13 @@ export function NoteEditor({
       onMouseDown={(event) => event.preventDefault()}
       onClick={run}
     >
-      {label}
+      {pressed && <Check aria-hidden="true" />}
+      <span>
+        <span className="format-marker" aria-hidden="true">
+          {marker}
+        </span>
+        {label}
+      </span>
     </button>
   );
   const toolbar = !note.deletedAt && (
@@ -560,7 +684,7 @@ export function NoteEditor({
       role="group"
       aria-label="Note editing tools"
     >
-      {editable && (
+      {richTools && (
         <>
           <div className="toolbar-group" role="group" aria-label="Formatting">
             <ToolbarPopover
@@ -574,6 +698,36 @@ export function NoteEditor({
               onDismiss={() => editor.view.focus()}
             >
               <div
+                className="format-marks"
+                role="group"
+                aria-label="Text marks"
+              >
+                {formatItem(
+                  'Bold',
+                  formatting?.active.bold,
+                  () => focusChain().toggleBold().run(),
+                  <Bold aria-hidden="true" />,
+                )}
+                {formatItem(
+                  'Italic',
+                  formatting?.active.italic,
+                  () => focusChain().toggleItalic().run(),
+                  <Italic aria-hidden="true" />,
+                )}
+                {formatItem(
+                  'Underline',
+                  formatting?.active.underline,
+                  () => focusChain().toggleUnderline().run(),
+                  <Underline aria-hidden="true" />,
+                )}
+                {formatItem(
+                  'Strikethrough',
+                  formatting?.active.strike,
+                  () => focusChain().toggleStrike().run(),
+                  <Strikethrough aria-hidden="true" />,
+                )}
+              </div>
+              <div
                 className="format-styles"
                 role="group"
                 aria-label="Text style"
@@ -585,8 +739,8 @@ export function NoteEditor({
                     aria-pressed={formatting?.style === label}
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => {
-                      if (level) focusChain().setHeading({ level }).run();
-                      else setParagraphStyle(label === 'Monostyled');
+                      if (level) blockChain().setHeading({ level }).run();
+                      else setParagraphStyle(false);
                     }}
                   >
                     {formatting?.style === label && (
@@ -595,58 +749,64 @@ export function NoteEditor({
                     <span>{label}</span>
                   </button>
                 ))}
+                <button
+                  type="button"
+                  className="format-rule"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() =>
+                    editor.chain().focus().setHorizontalRule().run()
+                  }
+                >
+                  <span>Rule</span>
+                </button>
               </div>
-              <div
-                className="format-marks"
-                role="group"
-                aria-label="Text marks"
-              >
-                {formatItem('Bold', formatting?.active.bold, () =>
-                  focusChain().toggleBold().run(),
-                )}
-                {formatItem('Italic', formatting?.active.italic, () =>
-                  focusChain().toggleItalic().run(),
-                )}
-                {formatItem('Underline', formatting?.active.underline, () =>
-                  focusChain().toggleUnderline().run(),
-                )}
-                {formatItem('Strikethrough', formatting?.active.strike, () =>
-                  focusChain().toggleStrike().run(),
-                )}
-              </div>
-              <div
-                className="format-lists"
-                role="group"
-                aria-label="Lists and quote"
-              >
-                {formatItem(
-                  'Bulleted list',
+              <div className="format-lists" role="group" aria-label="Lists">
+                {blockItem(
+                  'Bulleted List',
+                  '•',
                   formatting?.active.bulletList,
                   () =>
-                    focusChain()
+                    blockChain()
                       .toggleBulletList()
                       .updateAttributes('bulletList', { dashed: false })
                       .run(),
                 )}
-                {formatItem('Dashed list', formatting?.active.dashedList, () =>
-                  focusChain()
-                    .toggleBulletList()
-                    .updateAttributes('bulletList', { dashed: true })
-                    .run(),
+                {blockItem(
+                  'Dashed List',
+                  '–',
+                  formatting?.active.dashedList,
+                  () =>
+                    blockChain()
+                      .toggleBulletList()
+                      .updateAttributes('bulletList', { dashed: true })
+                      .run(),
                 )}
-                {formatItem(
-                  'Numbered list',
+                {blockItem(
+                  'Numbered List',
+                  '1.',
                   formatting?.active.orderedList,
-                  () => focusChain().toggleOrderedList().run(),
+                  () => blockChain().toggleOrderedList().run(),
                 )}
-                {formatItem('Block quote', formatting?.active.blockquote, () =>
-                  focusChain().toggleBlockquote().run(),
+              </div>
+              <div
+                className="format-lists format-quote"
+                role="group"
+                aria-label="Quote"
+              >
+                {blockItem(
+                  'Block Quote',
+                  <span className="format-quote-bar" />,
+                  formatting?.active.blockquote,
+                  () => blockChain().toggleBlockquote().run(),
                 )}
               </div>
             </ToolbarPopover>
             {command(
               'Checklist',
-              () => editor.chain().focus().toggleTaskList().run(),
+              () => {
+                editor.commands.isolateLines();
+                return editor.chain().focus().toggleTaskList().run();
+              },
               <ChecklistIcon />,
             )}
             {command(
@@ -694,19 +854,10 @@ export function NoteEditor({
             {command('Add Link', openLink, <AddLinkIcon />)}
             {attachments && <AttachmentPicker editor={editor} />}
           </div>
-          <div
-            className="toolbar-group"
-            role="group"
-            aria-label="Rule and code"
-          >
-            {command(
-              'Rule',
-              () => editor.chain().focus().setHorizontalRule().run(),
-              <Minus aria-hidden="true" />,
-            )}
+          <div className="toolbar-group" role="group" aria-label="Code">
             {command(
               'Monostyled paragraph',
-              () => setParagraphStyle(formatting?.style !== 'Monostyled'),
+              () => setParagraphStyle(!formatting?.monostyled),
               <Code aria-hidden="true" />,
             )}
             {command(
@@ -717,7 +868,19 @@ export function NoteEditor({
                   .focus()
                   .toggleNode('codeBlock', 'paragraph')
                   .run(),
-              <SquareCode aria-hidden="true" />,
+              <CodeBlockIcon />,
+            )}
+          </div>
+          <div className="toolbar-group" role="group" aria-label="Download">
+            {command(
+              'Download as PDF',
+              () => exportNote(downloadPdf),
+              <PdfIcon />,
+            )}
+            {command(
+              'Download as Markdown',
+              () => exportNote(downloadMarkdown),
+              <MarkdownIcon />,
             )}
           </div>
         </>
@@ -726,11 +889,16 @@ export function NoteEditor({
         <button
           type="button"
           className="toolbar-icon note-view-toggle"
-          aria-label={viewing ? 'Edit note' : 'View note'}
-          title={viewing ? 'Edit note' : 'View note'}
-          onClick={() => setViewing(!viewing)}
+          aria-label={sourceMode ? 'Show formatted note' : 'Edit Markdown'}
+          title={sourceMode ? 'Show formatted note' : 'Edit Markdown'}
+          aria-pressed={sourceMode}
+          onClick={toggleSource}
         >
-          {viewing ? <Pencil aria-hidden="true" /> : <Eye aria-hidden="true" />}
+          {sourceMode ? (
+            <Eye aria-hidden="true" />
+          ) : (
+            <Pencil aria-hidden="true" />
+          )}
         </button>
       )}
       {locked && <span className="note-lock-label">Locked on this device</span>}
@@ -756,12 +924,25 @@ export function NoteEditor({
           {attachmentError}
         </p>
       )}
+      {exported && (
+        <p className="notice export-notice" role="status">
+          Saved to Downloads
+          {desktop?.showInFolder && (
+            <button
+              type="button"
+              onClick={() => void desktop?.showInFolder?.(exported.path)}
+            >
+              Show in Finder
+            </button>
+          )}
+        </p>
+      )}
       {hasConflict && (
         <div className="notice" role="status">
           A newer edit won. Your submitted text is in revision history.
         </div>
       )}
-      {linkSelection && editable && (
+      {linkSelection && richTools && (
         <LinkDialog
           noteId={note.id}
           initialUrl={linkSelection.href}
@@ -799,7 +980,7 @@ export function NoteEditor({
           scrollPositions?.set(note.id, event.currentTarget.scrollTop)
         }
       >
-        {spelling.enabled && !noteChecked && (
+        {spelling.enabled && !noteChecked && !sourceMode && (
           <p className="spelling-note-off" role="status">
             Spell check is off for this note.{' '}
             {editable && (
@@ -816,7 +997,22 @@ export function NoteEditor({
             )}
           </p>
         )}
-        <EditorContent editor={editor} className="editor-content" />
+        {sourceMode && (
+          <textarea
+            ref={sourceRef}
+            className="markdown-source"
+            aria-label="Markdown source"
+            defaultValue={sourceBase.current}
+            readOnly={!editable}
+            spellCheck={false}
+            autoFocus
+          />
+        )}
+        <EditorContent
+          editor={editor}
+          className="editor-content"
+          hidden={sourceMode}
+        />
       </div>
       {editorMenu && (
         <EditorMenu

@@ -19,7 +19,7 @@ import updater from 'electron-updater';
 import type { IpcMainEvent, IpcMainInvokeEvent, Rectangle } from 'electron';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import branding from './branding.json' with { type: 'json' };
@@ -542,6 +542,38 @@ async function start() {
       }
     }
     throw new Error('Could not save download.');
+  });
+  // Note export: a throwaway, script-less window lays the note out for print.
+  handle('print-pdf', async (input) => {
+    if (typeof input !== 'string' || input.length > 50_000_000)
+      throw new Error('Invalid note export.');
+    const folder = await mkdtemp(join(app.getPath('temp'), 'notex-pdf-'));
+    const file = join(folder, 'note.html');
+    const page = new BrowserWindow({
+      show: false,
+      webPreferences: {
+        javascript: false,
+        partition: 'notex-print',
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+      },
+    });
+    page.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    page.webContents.on('will-navigate', (event) => event.preventDefault());
+    try {
+      await writeFile(file, input, 'utf8');
+      await page.loadFile(file);
+      const pdf = await page.webContents.printToPDF({
+        pageSize: 'A4',
+        printBackground: true,
+        preferCSSPageSize: true,
+      });
+      return pdf.buffer.slice(pdf.byteOffset, pdf.byteOffset + pdf.byteLength);
+    } finally {
+      page.destroy();
+      await rm(folder, { recursive: true, force: true });
+    }
   });
   handle('show-in-folder', (input) => {
     if (

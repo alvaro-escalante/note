@@ -708,17 +708,8 @@ try {
     await until('pinned note', () => findNote());
     await reopenNote();
     await openActions();
-    assert.equal(
-      await evaluate(`(() => {
-      const select = document.querySelector('[aria-label="Move note to folder"]');
-      const target = [...select.options].find(option => option.textContent === ${JSON.stringify(folder)});
-      if (!target) return false;
-      select.value = target.value;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-      return true;
-    })()`),
-      true,
-    );
+    await clickButton('.note-menu-move button', 'Move to');
+    await clickButton('.note-menu-folders button', folder);
     await clickButton('.sidebar-row-folder .sidebar-row-label', folder);
     await until('moved note in folder', () => findNote());
     await reopenNote();

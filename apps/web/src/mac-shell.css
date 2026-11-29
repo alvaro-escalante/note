@@ -30,10 +30,21 @@
       [data-mobile='sidebar']
     )
     .app-bar {
-      background: var(--paper);
-
-    }
+    background: var(--paper);
+  }
   .mac-shell .workspace[data-mobile='sidebar'] .app-bar {
     background: transparent;
+  }
+}
+/* Desktop: the gap around the inset sidebar panel shows the window vibrancy
+   (matching the transparent header above it); the panel itself is a faint
+   tint over the same vibrancy so it reads as a floating card. */
+@media (width > 760px) {
+  .mac-shell .panes {
+    background: transparent;
+  }
+  .mac-shell .pane.sidebar {
+    background: light-dark(#ffffff80, #ffffff0a);
+    box-shadow: none;
   }
 }

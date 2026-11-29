@@ -337,12 +337,22 @@ describe('workspace', () => {
       expect(article.queryByRole('button', { name })).toBeNull();
       expect(menu.getByRole('button', { name })).toBeTruthy();
     }
+    expect(article.queryByRole('button', { name: 'Move to' })).toBeNull();
+    const moveTo = menu.getByRole('button', { name: 'Move to' });
+    expect(moveTo.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(moveTo);
+    const destinations = within(
+      menu.getByRole('group', { name: 'Move note to folder' }),
+    );
     expect(
-      article.queryByRole('combobox', { name: 'Move note to folder' }),
+      destinations
+        .getByRole('button', { name: 'No folder' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    fireEvent.click(moveTo);
+    expect(
+      menu.queryByRole('group', { name: 'Move note to folder' }),
     ).toBeNull();
-    expect(
-      menu.getByRole('combobox', { name: 'Move note to folder' }),
-    ).toBeTruthy();
     fireEvent.click(menu.getByRole('button', { name: 'Lock Note' }));
     expect(
       article
