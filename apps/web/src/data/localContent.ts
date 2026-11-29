@@ -22,6 +22,43 @@ export async function hashBody(body: NoteBody) {
   ).join('');
 }
 
+export type NoteThumbnail = {
+  id: string;
+  mime: string;
+  size: number;
+  name: string;
+};
+const thumbnailMime = /^image\/(?:png|jpeg|gif|webp|avif|bmp|x-icon)$/i;
+// Blocks that count as "by the heading": the title line and the two after it.
+const THUMBNAIL_BLOCKS = 3;
+
+// The note list shows an image placed next to the note's heading, like Notes.
+function leadImage(body: NoteBody): NoteThumbnail | undefined {
+  const find = (node: TipTapNode): NoteThumbnail | undefined => {
+    const attrs = node.attrs ?? {};
+    if (
+      node.type === 'attachment' &&
+      typeof attrs.attachmentId === 'string' &&
+      typeof attrs.mime === 'string' &&
+      thumbnailMime.test(attrs.mime)
+    )
+      return {
+        id: attrs.attachmentId,
+        mime: attrs.mime,
+        size: Number(attrs.size) || 0,
+        name: typeof attrs.originalName === 'string' ? attrs.originalName : '',
+      };
+    for (const child of node.content ?? []) {
+      const found = find(child);
+      if (found) return found;
+    }
+  };
+  for (const block of (body.content ?? []).slice(0, THUMBNAIL_BLOCKS)) {
+    const found = find(block);
+    if (found) return found;
+  }
+}
+
 export function readContent(body: NoteBody) {
   const links = new Set<string>();
   const add = (value: unknown) => {
@@ -73,7 +110,13 @@ export function readContent(body: NoteBody) {
 
 export function deriveContent(body: NoteBody) {
   const { bodyText, title, preview, links } = readContent(body);
-  return { bodyText, title, preview, links: [...links] };
+  return {
+    bodyText,
+    title,
+    preview,
+    thumbnail: leadImage(body),
+    links: [...links],
+  };
 }
 
 export async function deriveAndHash(body: NoteBody) {

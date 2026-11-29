@@ -1,6 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import type { SyncChange, SyncOperation } from '@notex/shared';
-import { deriveContent } from './localContent.js';
+import { deriveContent, type NoteThumbnail } from './localContent.js';
 import type {
   CachedAttachmentImage,
   PendingAttachment,
@@ -9,15 +9,25 @@ import type {
 type EntityChange = Exclude<SyncChange, { kind: 'attachment' }>;
 type AttachmentRow = Extract<SyncChange, { kind: 'attachment' }>['row'];
 type NoteRow = Extract<SyncChange, { kind: 'note' }>['row'];
-export type StoredNoteSummary = Omit<NoteRow, 'body' | 'bodyText'>;
+export type StoredNoteSummary = Omit<NoteRow, 'body' | 'bodyText'> & {
+  thumbnail?: NoteThumbnail;
+};
 type StoredNoteBody = Pick<NoteRow, 'id' | 'body'>;
 type StoredNoteSearch = Pick<NoteRow, 'id' | 'bodyText'> & { links: string[] };
 
-export function splitNote({ body, bodyText, ...summary }: NoteRow) {
+export function splitNote({
+  body,
+  bodyText,
+  ...row
+}: NoteRow & { thumbnail?: NoteThumbnail }) {
+  const { links, thumbnail } = deriveContent(body);
+  const summary: StoredNoteSummary = { ...row };
+  if (thumbnail) summary.thumbnail = thumbnail;
+  else delete summary.thumbnail;
   return {
     summary,
     body: { id: summary.id, body },
-    search: { id: summary.id, bodyText, links: deriveContent(body).links },
+    search: { id: summary.id, bodyText, links },
   };
 }
 
@@ -118,6 +128,19 @@ export class LocalDatabase extends Dexie {
         }
       });
     this.version(4).stores({ noteSearch: 'id,*links' });
+    // Note list thumbnails: derive them once for notes saved before.
+    this.version(5).upgrade(async (tx) => {
+      const bodies = tx.table<StoredNoteBody, string>('noteBodies');
+      const summaries = tx.table<StoredNoteSummary, string>('noteSummaries');
+      for (let offset = 0; ; offset += 50) {
+        const batch = await bodies.offset(offset).limit(50).toArray();
+        if (!batch.length) break;
+        for (const { id, body } of batch) {
+          const { thumbnail } = deriveContent(body);
+          if (thumbnail) await summaries.update(id, { thumbnail });
+        }
+      }
+    });
   }
 }
 

@@ -31,6 +31,8 @@
   --radius-sm: 0.375rem;
   --radius-md: 0.625rem;
   --radius-lg: 0.875rem;
+  /* macOS window corner (~26px) minus the 8px inset: concentric panel. */
+  --radius-panel: 1.125rem;
   --radius-pill: 999px;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -692,7 +694,7 @@ label {
     margin: var(--space-2) 0 var(--space-2) var(--space-2);
     padding-block: var(--space-2);
     border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-panel);
     background: var(--sidebar);
     box-shadow: 0 1px 3px #0000000f;
   }
@@ -1079,6 +1081,27 @@ label {
 .note-row strong {
   font-weight: 700;
 }
+/* Image next to the note's heading, shown at the row's trailing edge. */
+.note-rows .note-row:has(.note-row-thumb) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-2);
+}
+.note-rows .note-row .note-row-thumb {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.note-row-thumb-image {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
 .note-row strong svg {
   display: inline-block;
   vertical-align: -0.125em;
@@ -1350,7 +1373,7 @@ label {
   overflow-wrap: anywhere;
   caret-color: var(--accent);
 }
-.tiptap > :first-child:is(p:not([data-mono]), h1, h2, h3),
+.tiptap > :first-child:is(p:not([data-mono]), h1, h2, h3, h4, h5, h6),
 .tiptap h1 {
   font-size: var(--text-title);
   font-weight: 750;
@@ -1363,6 +1386,19 @@ label {
 .tiptap h3 {
   font-size: 1.15rem;
   font-weight: 650;
+}
+.tiptap h4 {
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+.tiptap h5 {
+  font-size: 1rem;
+  font-weight: 650;
+}
+.tiptap h6 {
+  font-size: 0.95rem;
+  font-weight: 650;
+  color: var(--muted);
 }
 .tiptap > * + * {
   margin-top: 0.55rem;
@@ -1380,7 +1416,7 @@ label {
   visibility: hidden;
   content-visibility: hidden;
 }
-.tiptap > :is(h2, h3) {
+.tiptap > :is(h2, h3, h4, h5, h6) {
   position: relative;
 }
 .heading-toggle {
@@ -1408,7 +1444,7 @@ label {
     opacity: 0;
     transition: opacity var(--ease-ui);
   }
-  .tiptap > :is(h2, h3):hover .heading-toggle,
+  .tiptap > :is(h2, h3, h4, h5, h6):hover .heading-toggle,
   .heading-toggle:focus-visible {
     opacity: 1;
   }
@@ -1538,6 +1574,38 @@ label {
   }
   .tiptap .editor-attachment img {
     max-height: none;
+  }
+}
+/* Resizable images: a corner grip shown on hover while editing. */
+.tiptap .editor-attachment:has(.attachment-resize-handle) {
+  position: relative;
+}
+.tiptap .editor-attachment[data-width] img {
+  width: 100%;
+  max-height: none;
+}
+.attachment-resize-handle {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  inline-size: 14px;
+  block-size: 14px;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: nwse-resize;
+  touch-action: none;
+  opacity: 0;
+  transition: opacity var(--ease-ui);
+}
+.editor-attachment:hover > .attachment-resize-handle,
+.editor-attachment.ProseMirror-selectednode > .attachment-resize-handle,
+.attachment-resize-handle:active {
+  opacity: 1;
+}
+@media (hover: none) {
+  .attachment-resize-handle {
+    opacity: 1;
   }
 }
 .tiptap td,

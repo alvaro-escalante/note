@@ -167,6 +167,38 @@ it('reads its own Markdown back into the same document', () => {
   expect(doc.toJSON()).toEqual(editor.state.doc.toJSON());
 });
 
+it('keeps a resized image width through Markdown', () => {
+  const editor = mount({ type: 'doc', content: [{ type: 'paragraph' }] });
+  const attachment = {
+    type: 'attachment',
+    attrs: {
+      attachmentId: 'a',
+      originalName: 'a.png',
+      mime: 'image/png',
+      size: 1,
+      width: 40,
+    },
+  };
+  editor.commands.setContent({
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [attachment] }],
+  });
+  const markdown = docToMarkdown(editor.state.doc);
+  expect(markdown).toContain('data-width="40"');
+  const doc = markdownToDoc(markdown, editor.schema, document);
+  expect(doc.firstChild?.firstChild?.attrs.width).toBe(40);
+});
+
+it('keeps heading levels 4 to 6 through Markdown', () => {
+  const editor = mount({ type: 'doc', content: [{ type: 'paragraph' }] });
+  const source = '# Title\n\n#### Four\n\n##### Five\n\n###### Six';
+  const doc = markdownToDoc(source, editor.schema, document);
+  const levels = doc.content.content.map((node) => node.attrs.level);
+  expect(levels).toEqual([1, 4, 5, 6]);
+  editor.commands.setContent(doc.toJSON());
+  expect(docToMarkdown(editor.state.doc)).toBe(source);
+});
+
 it('copies list items without blank lines between them', () => {
   const editor = mount(rich);
   const { doc } = editor.state;

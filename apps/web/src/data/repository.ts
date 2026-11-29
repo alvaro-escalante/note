@@ -33,6 +33,15 @@ const summary = sync.extend({
   editedAt: shared.instant,
   tagIds: z.array(shared.id),
   preview: z.string(),
+  // Derived on this device from the body; the server never sends it.
+  thumbnail: z
+    .object({
+      id: z.string(),
+      mime: z.string(),
+      size: z.number(),
+      name: z.string(),
+    })
+    .optional(),
 });
 const note = summary.extend({ body: shared.noteBody, bodyText: z.string() });
 const hit = summary.extend({ snippet: z.string(), rank: z.number() });

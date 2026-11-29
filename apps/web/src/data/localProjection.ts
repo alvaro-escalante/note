@@ -12,11 +12,18 @@ import {
   type Tag,
 } from './repository.js';
 
+// No image, no key: rows stay valid sync rows.
 const noteContent = ({
   bodyText,
   title,
   preview,
-}: ReturnType<typeof deriveContent>) => ({ bodyText, title, preview });
+  thumbnail,
+}: ReturnType<typeof deriveContent>) => ({
+  bodyText,
+  title,
+  preview,
+  ...(thumbnail && { thumbnail }),
+});
 
 type FlatFolder = Omit<Folder, 'children'>;
 type Settings = { userId: string; version: number; data: shared.SettingsData };
@@ -274,8 +281,10 @@ export class LocalProjection {
           const changes: Partial<Note> = { ...touch };
           if (value.folderId !== undefined) changes.folderId = value.folderId;
           if (value.pinned !== undefined) changes.pinned = value.pinned;
+          let dropThumbnail = false;
           if (value.body && bodyHash !== row.bodyHash) {
             const derived = content ?? deriveContent(value.body);
+            dropThumbnail = !derived.thumbnail;
             this.pendingLinks.set(id, derived.links);
             Object.assign(changes, noteContent(derived), {
               body: value.body,
@@ -286,6 +295,7 @@ export class LocalProjection {
             });
           }
           assign(this.notes, id, changes);
+          if (dropThumbnail) delete this.notes.get(id)!.thumbnail;
         }
         if (action === 'tag') {
           const { tagId, attached } = operation.input;

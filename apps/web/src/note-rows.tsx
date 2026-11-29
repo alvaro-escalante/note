@@ -3,6 +3,8 @@ import { memo, useLayoutEffect, useRef, useState } from 'react';
 import type { NoteSummary, SearchHit } from './data/repository.js';
 import { Snippet } from './snippet.js';
 import type { NoteMenuTarget } from './note-menu.js';
+import type { AttachmentService } from './attachments/service.js';
+import { AttachmentImage } from './attachments/view.js';
 
 type Row = NoteSummary | SearchHit;
 const rowHeight = 64;
@@ -15,6 +17,7 @@ const NoteRow = memo(function NoteRow({
   openNote,
   setMenu,
   locked,
+  attachments,
 }: {
   note: Row;
   selected: boolean;
@@ -22,8 +25,10 @@ const NoteRow = memo(function NoteRow({
   openNote: (id: string) => void;
   setMenu: (target?: NoteMenuTarget) => void;
   locked: boolean;
+  attachments?: AttachmentService;
 }) {
   const title = note.title || 'Untitled note';
+  const thumbnail = !locked && attachments ? note.thumbnail : undefined;
   return (
     <li
       aria-current={selected}
@@ -70,6 +75,21 @@ const NoteRow = memo(function NoteRow({
             )}
           </span>
         </span>
+        {thumbnail && (
+          <span className="note-row-thumb" aria-hidden="true">
+            <AttachmentImage
+              service={attachments!}
+              className="note-row-thumb-image"
+              item={{
+                id: thumbnail.id,
+                noteId: note.id,
+                mime: thumbnail.mime,
+                size: thumbnail.size,
+                originalName: thumbnail.name,
+              }}
+            />
+          </span>
+        )}
       </button>
       <button
         className="note-row-actions"
@@ -99,6 +119,7 @@ export const NoteRows = memo(function NoteRows({
   openNote,
   setMenu,
   lockedNotes,
+  attachments,
 }: {
   rows: Row[];
   label?: string;
@@ -108,6 +129,7 @@ export const NoteRows = memo(function NoteRows({
   openNote: (id: string) => void;
   setMenu: (target?: NoteMenuTarget) => void;
   lockedNotes: ReadonlySet<string>;
+  attachments?: AttachmentService;
 }) {
   const list = useRef<HTMLUListElement>(null);
   const [[first, last], setRange] = useState([0, 30]);
@@ -172,6 +194,7 @@ export const NoteRows = memo(function NoteRows({
             openNote={openNote}
             setMenu={setMenu}
             locked={lockedNotes.has(note.id)}
+            attachments={attachments}
           />
         ))}
         {virtual &&

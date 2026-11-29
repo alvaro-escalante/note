@@ -8,7 +8,7 @@ import {
 } from '@tiptap/react';
 import { AttachmentCard, useAttachmentEntries } from './view.js';
 import type { AttachmentService } from './service.js';
-import type { AttachmentItem } from './storage.js';
+import { isPreviewable, type AttachmentItem } from './storage.js';
 import { attachmentHref } from './href.js';
 
 interface EditorAttachmentsOptions {
@@ -29,11 +29,68 @@ type Range = { from: number; to: number };
 type Bookmark = { token: symbol; range?: Range };
 const bookmarks = new PluginKey<Map<symbol, Range>>('attachmentInsertion');
 
+// Resized images keep a width as a percentage of the note column, so they
+// scale with the window. Full width is stored as no width at all.
+const MIN_WIDTH = 10;
+export function imageWidth(value: unknown) {
+  const width = Math.round(Number(value));
+  return width >= MIN_WIDTH && width < 100 ? width : null;
+}
+
+function ResizeHandle({
+  column,
+  onResize,
+}: {
+  column: () => HTMLElement;
+  onResize(width: number | null, frame: HTMLElement | null): void;
+}) {
+  return (
+    <span
+      className="attachment-resize-handle"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize image"
+      title="Drag to resize · double-click for full width"
+      onDoubleClick={(event) =>
+        onResize(null, event.currentTarget.parentElement)
+      }
+      onPointerDown={(event) => {
+        const handle = event.currentTarget;
+        const element = handle.parentElement;
+        if (!element || event.button !== 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        handle.setPointerCapture(event.pointerId);
+        const start = event.clientX;
+        const from = element.getBoundingClientRect().width;
+        const full = column().clientWidth || from;
+        let width: number | null = null;
+        // Live feedback only touches the element style; the note changes once.
+        const move = (next: PointerEvent) => {
+          const percent = ((from + next.clientX - start) / full) * 100;
+          width = imageWidth(Math.max(MIN_WIDTH, percent));
+          element.style.width = `${width ?? 100}%`;
+        };
+        const end = () => {
+          handle.removeEventListener('pointermove', move);
+          handle.removeEventListener('pointerup', end);
+          handle.removeEventListener('pointercancel', end);
+          onResize(width, element);
+        };
+        handle.addEventListener('pointermove', move);
+        handle.addEventListener('pointerup', end);
+        handle.addEventListener('pointercancel', end);
+      }}
+    />
+  );
+}
+
 function AttachmentNodeView({
   node,
   extension,
   editor,
   deleteNode,
+  updateAttributes,
 }: NodeViewProps) {
   const { service, noteId, onError } =
     extension.options as EditorAttachmentsOptions;
@@ -46,12 +103,19 @@ function AttachmentNodeView({
   };
   const entries = useAttachmentEntries(service, noteId) ?? [];
   const entry = entries.find((candidate) => candidate.item.id === item.id);
+  const image = isPreviewable(item);
+  const width = image ? imageWidth(node.attrs.width) : null;
   return (
     <NodeViewWrapper
       as="span"
       className="editor-attachment"
       contentEditable={false}
-      style={{ display: 'inline-block', maxWidth: '100%' }}
+      data-width={width ?? undefined}
+      style={{
+        display: 'inline-block',
+        maxWidth: '100%',
+        width: width ? `${width}%` : undefined,
+      }}
     >
       <AttachmentCard
         service={service}
@@ -61,6 +125,15 @@ function AttachmentNodeView({
         onRemove={editor.isEditable ? deleteNode : undefined}
         noteTitle={() => editor.state.doc.firstChild?.textContent || 'Untitled'}
       />
+      {image && editor.isEditable && (
+        <ResizeHandle
+          column={() => editor.view.dom}
+          onResize={(next, element) => {
+            if (element) element.style.width = next ? `${next}%` : '';
+            updateAttributes({ width: next });
+          }}
+        />
+      )}
     </NodeViewWrapper>
   );
 }
@@ -106,6 +179,13 @@ export function attachmentExtension(options?: EditorAttachmentsOptions) {
           parseHTML: (element) =>
             Number(element.getAttribute('data-size') || 0),
           renderHTML: (attrs) => ({ 'data-size': attrs.size }),
+        },
+        width: {
+          default: null,
+          parseHTML: (element) =>
+            imageWidth(element.getAttribute('data-width')),
+          renderHTML: (attrs) =>
+            attrs.width ? { 'data-width': attrs.width } : {},
         },
       };
     },

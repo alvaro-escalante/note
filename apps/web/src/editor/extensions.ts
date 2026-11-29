@@ -207,10 +207,7 @@ const Monostyled = Extension.create({
 });
 
 function isSectionHeading(node: PMNode | null): boolean {
-  return (
-    node?.type.name === 'heading' &&
-    (node.attrs.level === 2 || node.attrs.level === 3)
-  );
+  return node?.type.name === 'heading' && Number(node.attrs.level) >= 2;
 }
 
 // Every heading and subheading folds, except the note's first line (the
@@ -522,7 +519,7 @@ export function extensions(sortTasks: () => boolean) {
     StarterKit.configure({
       codeBlock: false,
       bulletList: false,
-      heading: { levels: [1, 2, 3] },
+      heading: { levels: [1, 2, 3, 4, 5, 6] },
       code: { HTMLAttributes: { spellcheck: 'false' } },
       link: { openOnClick: false },
     }),

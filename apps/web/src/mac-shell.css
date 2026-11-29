@@ -1,6 +1,4 @@
-.mac-shell body:has(.workspace),
-.mac-shell .pane.sidebar,
-.mac-shell .pane.sidebar > .sidebar {
+.mac-shell body:has(.workspace) {
   background: transparent;
 }
 .mac-shell .app-bar {
@@ -11,40 +9,19 @@
 .mac-shell .app-bar :is(button, input, select, label, [popover], dialog) {
   -webkit-app-region: no-drag;
 }
-.mac-shell .workspace:has(.pane.sidebar[data-hidden='false']) .app-bar {
-  background: linear-gradient(
-    to right,
-    transparent var(--sidebar-width),
-    var(--paper) var(--sidebar-width)
-  );
-}
 .mac-shell body:not(:has(.workspace))::before {
   content: '';
   display: block;
   height: 3.75rem;
   -webkit-app-region: drag;
 }
+/* Mobile: the full-screen sidebar sits on the window vibrancy. On desktop the
+   header and the gap around the inset sidebar card stay solid (same as web);
+   only the rounded sidebar card itself is dark. */
 @media (max-width: 760px) {
-  .mac-shell
-    .workspace:has(.pane.sidebar[data-hidden='false']):not(
-      [data-mobile='sidebar']
-    )
-    .app-bar {
-    background: var(--paper);
-  }
+  .mac-shell .pane.sidebar,
+  .mac-shell .pane.sidebar > .sidebar,
   .mac-shell .workspace[data-mobile='sidebar'] .app-bar {
     background: transparent;
-  }
-}
-/* Desktop: the gap around the inset sidebar panel shows the window vibrancy
-   (matching the transparent header above it); the panel itself is a faint
-   tint over the same vibrancy so it reads as a floating card. */
-@media (width > 760px) {
-  .mac-shell .panes {
-    background: transparent;
-  }
-  .mac-shell .pane.sidebar {
-    background: light-dark(#ffffff80, #ffffff0a);
-    box-shadow: none;
   }
 }

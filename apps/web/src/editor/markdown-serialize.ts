@@ -125,7 +125,7 @@ function inline(node: PMNode, asHTML = false): string {
         ? `<a data-note-id="${attr(child.attrs.noteId)}">${html(label)}</a>`
         : `[${escapeText(label)}](/app/note/${id})`;
     } else if (child.type.name === 'attachment')
-      out += `<span data-attachment-id="${attr(child.attrs.attachmentId)}" data-filename="${attr(child.attrs.originalName)}" data-mime="${attr(child.attrs.mime)}" data-size="${attr(child.attrs.size)}">${html(String(child.attrs.originalName || 'Attachment'))}</span>`;
+      out += `<span data-attachment-id="${attr(child.attrs.attachmentId)}" data-filename="${attr(child.attrs.originalName)}" data-mime="${attr(child.attrs.mime)}" data-size="${attr(child.attrs.size)}"${child.attrs.width ? ` data-width="${attr(child.attrs.width)}"` : ''}>${html(String(child.attrs.originalName || 'Attachment'))}</span>`;
     else
       out += asHTML ? html(child.textContent) : escapeText(child.textContent);
   }

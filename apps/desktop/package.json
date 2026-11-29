@@ -7,7 +7,7 @@
   "author": "Alvaro Naves",
   "main": "dist/main.js",
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node scripts/build-native.mjs",
     "test": "pnpm build && node --test dist/*.test.js",
     "dist": "electron-builder --config electron-local.cjs --mac dmg --universal",
     "dist:release": "electron-builder --config electron-release.cjs --mac --publish never"
@@ -26,8 +26,12 @@
     "files": [
       "dist/*.js",
       "dist/*.cjs",
+      "dist/*.node",
       "dist/branding.json",
       "!dist/*.test.js"
+    ],
+    "asarUnpack": [
+      "dist/*.node"
     ],
     "extraResources": [
       {

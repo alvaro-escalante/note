@@ -66,12 +66,14 @@ export function useAttachmentEntries(
     : undefined;
 }
 
-function AttachmentImage({
+export function AttachmentImage({
   service,
   item,
+  className = 'attachment-image',
 }: {
   service: AttachmentService;
   item: AttachmentItem;
+  className?: string;
 }) {
   const { id, noteId, size, mime, originalName } = item;
   const [image, setImage] = useState<{
@@ -99,7 +101,7 @@ function AttachmentImage({
   }, [service, id, noteId, size, mime, originalName]);
   const src =
     image?.id === id && image.service === service ? image.url : undefined;
-  return src ? <img src={src} alt="" className="attachment-image" /> : null;
+  return src ? <img src={src} alt="" className={className} /> : null;
 }
 
 export function AttachmentCard({

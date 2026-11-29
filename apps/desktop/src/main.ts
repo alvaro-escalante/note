@@ -20,6 +20,7 @@ import type { IpcMainEvent, IpcMainInvokeEvent, Rectangle } from 'electron';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { basename, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import branding from './branding.json' with { type: 'json' };
@@ -47,6 +48,20 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 
+// macOS 26 gives windows with a unified toolbar the large native corner
+// radius; Electron cannot add one, so a tiny addon does. Cosmetic only: any
+// failure keeps the standard corners.
+const useToolbarCorners = (target: BrowserWindow) => {
+  if (process.platform !== 'darwin') return;
+  try {
+    const corners = createRequire(import.meta.url)('./window-corners.node') as {
+      useToolbarCorners(handle: Buffer): boolean;
+    };
+    corners.useToolbarCorners(target.getNativeWindowHandle());
+  } catch {
+    console.warn(`Could not round the ${APP_NAME} window corners.`);
+  }
+};
 const devOrigin = !app.isPackaged ? process.env.NOTEX_VITE_ORIGIN : undefined;
 
 // Monostyled text uses Apple's SF Mono, like Notes. Chromium cannot reach the
@@ -260,6 +275,7 @@ async function start() {
         devTools: !app.isPackaged,
       },
     });
+    useToolbarCorners(current);
     window = current;
     let timer: ReturnType<typeof setTimeout>;
     const save = () => {

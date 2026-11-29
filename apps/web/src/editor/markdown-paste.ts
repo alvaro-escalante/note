@@ -23,10 +23,6 @@ class NoteMarkdownRenderer extends Renderer {
     return escape(token.raw);
   }
 
-  override heading(token: Tokens.Heading) {
-    return super.heading({ ...token, depth: Math.min(token.depth, 3) });
-  }
-
   override code({ lang, text }: Tokens.Code) {
     const language = lang?.trim().split(/\s+/)[0] ?? '';
     return `<pre data-language="${escape(language)}"><code>${escape(text)}</code></pre>`;

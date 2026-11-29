@@ -1177,6 +1177,7 @@ function Workspace({
               openNote={openNote}
               setMenu={setMenu}
               lockedNotes={lockedNotes}
+              attachments={attachments}
             />
           ))}
           {q && (searchPage > 0 || rows.length === 50) && (

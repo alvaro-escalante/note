@@ -29,8 +29,8 @@ body {
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
-h1, h2, h3 { line-height: 1.25; margin: 1.1em 0 0.4em; break-after: avoid; }
-h1 { font-size: 20pt; } h2 { font-size: 15pt; } h3 { font-size: 12.5pt; }
+h1, h2, h3, h4, h5, h6 { line-height: 1.25; margin: 1.1em 0 0.4em; break-after: avoid; }
+h1 { font-size: 20pt; } h2 { font-size: 15pt; } h3 { font-size: 12.5pt; } h4 { font-size: 11.5pt; } h5, h6 { font-size: 11pt; }
 body > :first-child { margin-top: 0; }
 p { margin: 0 0 0.35em; }
 p:empty::before { content: "\\00a0"; }
