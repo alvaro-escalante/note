@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { defaultRowAccent, selectedRowColors } from './row-tint.js';
 
 /**
  * Accent colour preferences. Per device, applied before first render.
@@ -51,6 +52,14 @@ export function applyAccent(
   } else {
     root.style.removeProperty(variable);
     delete root.dataset[flag];
+  }
+  if (scope === 'system') {
+    // Selected note row tint, clamped for contrast (row-tint.ts).
+    const { dark, light } = selectedRowColors(
+      color && hex.test(color) ? color : defaultRowAccent,
+    );
+    root.style.setProperty('--note-row-selected-dark', dark);
+    root.style.setProperty('--note-row-selected-light', light);
   }
 }
 

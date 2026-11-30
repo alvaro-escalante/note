@@ -21,10 +21,14 @@
   --accent: #795300;
   --gold: #a56d00;
   --note-link: var(--accent);
-  --note-row-selected: #e8e8e8;
+  /* Selected note row: tinted by the System accent (row-tint.ts). */
+  --row-accent: #c48a14;
+  --note-row-selected: var(
+    --note-row-selected-light,
+    color-mix(in oklch, var(--row-accent) 14%, white)
+  );
+  --note-row-selected-title: var(--ink);
   --focus-ring: var(--accent);
-  --note-row-focused: #99823c;
-  --note-row-focused-ink: #fff;
   --task-ring: #757575;
   --task-checked: var(--gold);
   --selected: #e8e6e3;
@@ -74,7 +78,11 @@
     --accent: #f4c561;
     --gold: #efb849;
     --note-link: var(--gold);
-    --note-row-selected: #202020;
+    --note-row-selected: var(
+      --note-row-selected-dark,
+      color-mix(in oklch, var(--row-accent) 18%, var(--list))
+    );
+    --note-row-selected-title: #fff;
     --focus-ring: #505050;
     --task-ring: #6b6b6b;
     --task-checked: var(--gold);
@@ -96,6 +104,7 @@
    System accent: the app chrome (focus rings, carets, selected options,
    toggles, buttons) and the text selection highlight. Hovers and sidebar icons always stay neutral grey. */
 :root[data-system-accent] {
+  --row-accent: var(--system-accent-base);
   --gold: var(--system-accent-base);
   --accent: color-mix(in oklab, var(--system-accent-base) 78%, black);
   --selection: color-mix(in oklab, var(--system-accent-base) 32%, white);
@@ -1125,19 +1134,8 @@ label.menu-item:hover {
     outline: none;
   }
 }
-/* Light mode fills the focused selected row instead. */
-@media not (prefers-color-scheme: dark) {
-  .note-list:focus-within .note-rows li[aria-current='true'] {
-    background: var(--note-row-focused);
-    color: var(--note-row-focused-ink);
-  }
-  .note-list:focus-within
-    .note-rows
-    li[aria-current='true']
-    .note-row
-    :is(.note-preview, time, svg) {
-    color: inherit;
-  }
+.note-rows li[aria-current='true'] .note-row strong {
+  color: var(--note-row-selected-title);
 }
 .note-rows li[aria-current='false'] + li[aria-current='false']::before {
   content: '';
