@@ -58,7 +58,7 @@ describe('note list pills', () => {
       more: 2,
     });
     const { container } = mount([note]);
-    const shown = [...container.querySelectorAll('.note-pill')].map(
+    const shown = Array.from(container.querySelectorAll('.note-pill')).map(
       (pill) => pill.textContent,
     );
     expect(shown).toEqual([
@@ -74,7 +74,9 @@ describe('note list pills', () => {
     const note = summary('1', { folderId, tagIds: tagIds.slice(0, 1) });
     const { container } = mount([note], { ...pills, showFolder: false });
     expect(
-      [...container.querySelectorAll('.note-pill')].map((p) => p.textContent),
+      Array.from(container.querySelectorAll('.note-pill')).map(
+        (p) => p.textContent,
+      ),
     ).toEqual(['#tag1']);
   });
 

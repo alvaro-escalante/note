@@ -119,7 +119,12 @@ describe('workspace', () => {
     const view = mount(repository, '/app', repository);
     try {
       fireEvent.click(await screen.findByRole('button', { name: 'New note' }));
-      const editor = await screen.findByRole('textbox', { name: 'Note body' });
+      // The first test loads the lazy editor chunk cold.
+      const editor = await screen.findByRole(
+        'textbox',
+        { name: 'Note body' },
+        { timeout: 5000 },
+      );
       expect(editor.isConnected).toBe(true);
       expect(document.activeElement).toBe(editor);
       expect(started).toHaveBeenCalledOnce();
