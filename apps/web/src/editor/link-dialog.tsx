@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { MenuItem } from '../menu.js';
 import { CircleX } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useRepository } from '../data/context.js';
@@ -126,8 +127,7 @@ export function LinkDialog({
             <div className="add-link-results">
               {results.isError && <p role="status">Could not load notes.</p>}
               {choices?.map((note) => (
-                <button
-                  type="button"
+                <MenuItem
                   key={note.id}
                   onClick={() => {
                     setSelected(note);
@@ -136,7 +136,7 @@ export function LinkDialog({
                   }}
                 >
                   {noteLabel(note)}
-                </button>
+                </MenuItem>
               ))}
             </div>
           )}
