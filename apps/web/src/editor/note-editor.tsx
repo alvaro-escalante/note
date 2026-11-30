@@ -15,7 +15,6 @@ import {
   Strikethrough,
   Underline,
   Code,
-  Eye,
   Pencil,
   Table,
   TableProperties,
@@ -851,21 +850,36 @@ export function NoteEditor({
           </div>
         </>
       )}
-      {!locked && (
-        <button
-          type="button"
-          className="toolbar-icon note-view-toggle"
-          aria-label={sourceMode ? 'Show formatted note' : 'Edit Markdown'}
-          title={sourceMode ? 'Show formatted note' : 'Edit Markdown'}
-          aria-pressed={sourceMode}
-          onClick={toggleSource}
+      {sourceMode ? (
+        // Markdown editing: a small header in the toolbar row, which keeps
+        // its height, so the note text does not move when toggling.
+        <div
+          className="markdown-header"
+          role="group"
+          aria-label="Markdown editor"
         >
-          {sourceMode ? (
-            <Eye aria-hidden="true" />
-          ) : (
+          <span className="markdown-header-title">Markdown editor</span>
+          <button
+            type="button"
+            className="markdown-back"
+            onClick={toggleSource}
+          >
+            Back to note
+          </button>
+        </div>
+      ) : (
+        !locked && (
+          <button
+            type="button"
+            className="toolbar-icon note-view-toggle"
+            aria-label="Edit Markdown"
+            title="Edit Markdown"
+            aria-pressed={false}
+            onClick={toggleSource}
+          >
             <Pencil aria-hidden="true" />
-          )}
-        </button>
+          </button>
+        )
       )}
       {locked && <span className="note-lock-label">Locked on this device</span>}
       {onNoteActions && (

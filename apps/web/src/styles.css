@@ -299,6 +299,34 @@ label {
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--editor-inset);
+  /* One height for every mode (a tool capsule: 1.75rem icons, 0.125rem
+     padding and a 1px border), so toggling Markdown never moves the text. */
+  box-sizing: border-box;
+  min-block-size: calc(1.75rem + 0.25rem + 2px + 2 * var(--space-2));
+}
+/* Markdown editing header (note-editor.tsx). */
+.markdown-header {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.markdown-header-title {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.editor-toolbar .markdown-back {
+  margin-inline-start: auto;
+  block-size: 1.75rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--text-small);
+  font-weight: 500;
 }
 /* Editor controls follow Apple Notes: outlined capsules, larger glyphs. */
 .editor-toolbar .toolbar-group {

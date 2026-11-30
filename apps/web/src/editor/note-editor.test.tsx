@@ -422,7 +422,16 @@ it('switches to editable Markdown source and back without changing an untouched 
   });
   expect(source.value).toBe('# Plan\n\n- one\n- two');
   expect(screen.queryByRole('button', { name: 'Add Link' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Show formatted note' }));
+  // The Markdown header sits in the toolbar row, so the text does not move.
+  const header = screen.getByRole('group', { name: 'Markdown editor' });
+  expect(header.closest('.editor-toolbar')).not.toBeNull();
+  expect(header.querySelector('.markdown-header-title')?.textContent).toBe(
+    'Markdown editor',
+  );
+  expect(styles).toMatch(/\.editor-toolbar \{[^}]*min-block-size: calc\(/);
+  fireEvent.click(screen.getByRole('button', { name: 'Back to note' }));
+  expect(screen.queryByRole('group', { name: 'Markdown editor' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Edit Markdown' })).toBeTruthy();
   expect(editor.getJSON()).toEqual(pasted);
   expect(drafts.get(id).pending).toBe(before);
 
@@ -440,7 +449,7 @@ it('switches to editable Markdown source and back without changing an untouched 
   expect(element.querySelector('li strong')?.textContent).toBe('three');
   fireEvent.input(edited, { target: { value: '# Plan\n\nDone' } });
   // Leaving the source view applies an edit still waiting for a pause.
-  fireEvent.click(screen.getByRole('button', { name: 'Show formatted note' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back to note' }));
   expect(element.querySelector('li')).toBeNull();
   expect(element.textContent).toContain('Done');
   const read = drafts.get(id).pending?.body;
