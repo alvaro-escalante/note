@@ -52,6 +52,8 @@
   --space-3: 0.75rem;
   --space-4: 1rem;
   --space-6: 1.5rem;
+  /* Menu rows: leading inset, with room for a check mark (menu.tsx). */
+  --menu-inset: 1.25rem;
   --font-ui:
     -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
   --font-mono: ui-monospace, monospace;
@@ -438,7 +440,7 @@ label {
   gap: var(--space-3);
   min-block-size: 2rem;
   box-sizing: border-box;
-  padding: var(--space-1) var(--space-4);
+  padding: var(--space-1) var(--space-4) var(--space-1) var(--menu-inset);
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -472,12 +474,22 @@ label.menu-item:hover {
 .menu-item:has(.note-menu-destination) .menu-label {
   flex: none;
 }
+/* The check mark sits in the row's leading padding, so checkable rows keep
+   their labels aligned with every other row. */
+.menu-item:has(> .menu-check) {
+  position: relative;
+}
 .menu-check {
-  display: inline-grid;
+  position: absolute;
+  inset-inline-start: 0.3125rem;
+  inset-block: 0;
+  display: grid;
   place-items: center;
-  flex: none;
-  inline-size: 1rem;
-  margin-inline-start: calc(-1 * var(--space-2));
+}
+.menu-item .menu-check svg {
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  stroke-width: 2;
 }
 .menu-shortcut {
   margin-inline-start: var(--space-3);
@@ -1283,7 +1295,7 @@ label.menu-item:hover {
 }
 .note-menu-folders .menu-item {
   padding-inline-start: calc(
-    var(--space-4) + var(--space-3) + 1rem + var(--depth, 0) * var(--space-3)
+    var(--menu-inset) + var(--space-3) + 1rem + var(--depth, 0) * var(--space-3)
   );
 }
 /* Selection inside a menu is a check mark, never a filled row. */
@@ -1331,7 +1343,7 @@ label.menu-item:hover {
   flex-wrap: wrap;
   gap: 0.3rem;
   padding: var(--space-1) var(--space-2) var(--space-1)
-    calc(var(--space-4) + var(--space-3) + 1rem - var(--space-2));
+    calc(var(--menu-inset) + var(--space-3) + 1rem - var(--space-2));
 }
 /* The tag input spans the menu, aligned with the row icons and chevrons. */
 .tag-picker {
@@ -2046,6 +2058,8 @@ label.menu-item:hover {
 }
 .add-link-results .menu-item {
   min-block-size: 1.875rem;
+  /* Line up with the text inside the inputs. */
+  padding-inline-start: calc(var(--space-4) + var(--space-2) + 1px);
 }
 .add-link-results .menu-label {
   white-space: normal;
@@ -2752,7 +2766,7 @@ button.upload-ring-retry-button {
   display: grid;
 }
 .spelling-submenu .menu-item {
-  padding-inline-start: calc(var(--space-4) + var(--space-3));
+  padding-inline-start: calc(var(--menu-inset) + var(--space-3));
 }
 .spelling-backdrop {
   position: fixed;

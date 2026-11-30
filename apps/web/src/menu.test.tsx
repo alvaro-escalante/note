@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import styles from './styles.css?raw';
 import { MenuItem, MoreButton } from './menu.js';
 import { NoteMenu } from './note-menu.js';
 import { ToolbarPopover } from './toolbar.js';
@@ -64,5 +65,9 @@ describe('shared menu', () => {
       if (file === './menu.tsx') continue;
       expect(text, file).not.toMatch(/note-menu-item|\bEllipsis\b|⋯/);
     }
+  });
+  it('keeps checkable rows aligned with the rest: the check sits in the gutter', () => {
+    const check = styles.slice(styles.indexOf('.menu-check {')).split('}')[0]!;
+    expect(check).toContain('position: absolute');
   });
 });
