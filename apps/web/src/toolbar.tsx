@@ -149,7 +149,7 @@ export function ToolbarPopover({
         ref={panel}
         id={id}
         popover="auto"
-        className="toolbar-popover"
+        className="toolbar-popover menu-panel"
         role="group"
         aria-label={label}
         onKeyDown={persistent ? moveFocus : undefined}

@@ -72,7 +72,7 @@ export function NoteMenu({
   return createPortal(
     <div
       ref={ref}
-      className="note-context-menu"
+      className="menu-panel note-context-menu"
       role="dialog"
       aria-label={label}
     >

@@ -1,7 +1,8 @@
-import { Ellipsis, Lock, Pin } from 'lucide-react';
+import { Lock, Pin } from 'lucide-react';
 import { memo, useLayoutEffect, useRef, useState } from 'react';
 import type { NoteSummary, SearchHit } from './data/repository.js';
 import { Snippet } from './snippet.js';
+import { MoreButton } from './menu.js';
 import type { NoteMenuTarget } from './note-menu.js';
 import type { AttachmentService } from './attachments/service.js';
 import { AttachmentImage } from './attachments/view.js';
@@ -91,7 +92,7 @@ const NoteRow = memo(function NoteRow({
           </span>
         )}
       </button>
-      <button
+      <MoreButton
         className="note-row-actions"
         aria-label={`Actions for ${title}`}
         aria-haspopup="dialog"
@@ -103,9 +104,7 @@ const NoteRow = memo(function NoteRow({
               : { id: note.id, anchor: event.currentTarget, source: 'list' },
           )
         }
-      >
-        <Ellipsis aria-hidden="true" />
-      </button>
+      />
     </li>
   );
 });

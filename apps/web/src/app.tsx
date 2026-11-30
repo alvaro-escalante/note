@@ -5,7 +5,6 @@ import {
   Check,
   ChevronDown,
   Copy,
-  Ellipsis,
   FolderInput,
   Lock,
   LockOpen,
@@ -53,6 +52,7 @@ import { Sidebar, type Scope } from './sidebar.js';
 import { NoteRows } from './note-rows.js';
 import { SettingsDialog } from './settings-dialog.js';
 import { NoteMenu, type NoteMenuTarget } from './note-menu.js';
+import { MenuItem, MenuSeparator, MoreIcon } from './menu.js';
 import { EditorSkeleton, NoteListSkeleton } from './note-skeleton.js';
 import { useSync, type SyncRuntime } from './data/use-sync.js';
 import { AttachmentService } from './attachments/service.js';
@@ -940,10 +940,7 @@ function Workspace({
           </button>
         </div>
         <div className="toolbar-group">
-          <ToolbarPopover
-            label="More workspace options"
-            icon={<Ellipsis aria-hidden="true" />}
-          >
+          <ToolbarPopover label="More workspace options" icon={<MoreIcon />}>
             {attachments && (
               <button
                 className="menu-item"
@@ -1324,18 +1321,22 @@ function MoveToMenu({
   ];
   return (
     <div className="note-menu-move">
-      <button
-        className="note-menu-item note-menu-tag-toggle"
+      <MenuItem
+        className="note-menu-tag-toggle"
         disabled={disabled}
         aria-expanded={open}
         aria-label="Move to"
         onClick={() => setOpen(!open)}
+        icon={<FolderInput aria-hidden="true" />}
+        trailing={
+          <>
+            <span className="note-menu-destination">{currentName}</span>
+            <ChevronDown aria-hidden="true" className="note-menu-chevron" />
+          </>
+        }
       >
-        <FolderInput aria-hidden="true" />
-        <span>Move to</span>
-        <span className="note-menu-destination">{currentName}</span>
-        <ChevronDown aria-hidden="true" className="note-menu-chevron" />
-      </button>
+        Move to
+      </MenuItem>
       {open && (
         <div
           className="note-menu-folders"
@@ -1345,9 +1346,8 @@ function MoveToMenu({
           {options.map((option) => {
             const selected = option.id === current;
             return (
-              <button
+              <MenuItem
                 key={option.id ?? ''}
-                className="note-menu-item"
                 disabled={disabled}
                 aria-pressed={selected}
                 style={{ '--depth': option.depth } as React.CSSProperties}
@@ -1355,10 +1355,10 @@ function MoveToMenu({
                   setOpen(false);
                   if (!selected) move(option.id);
                 }}
+                trailing={selected && <Check aria-hidden="true" />}
               >
-                <span className="note-menu-folder-name">{option.name}</span>
-                {selected && <Check aria-hidden="true" />}
-              </button>
+                {option.name}
+              </MenuItem>
             );
           })}
         </div>
@@ -1392,41 +1392,58 @@ function NoteActions({
 }) {
   if (note.deletedAt)
     return (
-      <button className="note-menu-item" disabled={disabled} onClick={remove}>
+      <MenuItem disabled={disabled} onClick={remove}>
         Restore
-      </button>
+      </MenuItem>
     );
   return (
     <>
-      <button className="note-menu-item" disabled={disabled} onClick={pin}>
-        <Pin aria-hidden="true" /> {note.pinned ? 'Unpin Note' : 'Pin Note'}
-      </button>
-      <button
-        className="note-menu-item"
+      <MenuItem
+        disabled={disabled}
+        onClick={pin}
+        icon={<Pin aria-hidden="true" />}
+      >
+        {note.pinned ? 'Unpin Note' : 'Pin Note'}
+      </MenuItem>
+      <MenuItem
         disabled={disabled}
         onClick={toggleLock}
         title="Prevents editing on this device; does not hide or encrypt the note"
+        icon={
+          locked ? <LockOpen aria-hidden="true" /> : <Lock aria-hidden="true" />
+        }
       >
-        {locked ? <LockOpen aria-hidden="true" /> : <Lock aria-hidden="true" />}
         {locked ? 'Unlock Note' : 'Lock Note'}
-      </button>
-      <hr />
-      <button className="note-menu-item" disabled={disabled} onClick={newNote}>
-        <SquarePen aria-hidden="true" /> New Note
-      </button>
-      <button className="note-menu-item" disabled={disabled} onClick={copyLink}>
-        <Copy aria-hidden="true" /> Copy Note Link
-      </button>
-      <hr />
+      </MenuItem>
+      <MenuSeparator />
+      <MenuItem
+        disabled={disabled}
+        onClick={newNote}
+        icon={<SquarePen aria-hidden="true" />}
+      >
+        New Note
+      </MenuItem>
+      <MenuItem
+        disabled={disabled}
+        onClick={copyLink}
+        icon={<Copy aria-hidden="true" />}
+      >
+        Copy Note Link
+      </MenuItem>
+      <MenuSeparator />
       <MoveToMenu
         folders={folders}
         current={note.folderId ?? null}
         disabled={disabled}
         move={move}
       />
-      <button className="note-menu-item" disabled={disabled} onClick={remove}>
-        <Trash2 aria-hidden="true" /> Delete
-      </button>
+      <MenuItem
+        disabled={disabled}
+        onClick={remove}
+        icon={<Trash2 aria-hidden="true" />}
+      >
+        Delete
+      </MenuItem>
     </>
   );
 }
@@ -1454,15 +1471,18 @@ function NoteTags({
   );
   return (
     <div className="note-tags">
-      <button
-        className="note-menu-item note-menu-tag-toggle"
+      <MenuItem
+        className="note-menu-tag-toggle"
         disabled={disabled}
         aria-expanded={show}
         onClick={() => setShow(!show)}
+        icon={<TagIcon aria-hidden="true" />}
+        trailing={
+          <ChevronDown aria-hidden="true" className="note-menu-chevron" />
+        }
       >
-        <TagIcon aria-hidden="true" /> Add tag
-        <ChevronDown aria-hidden="true" className="note-menu-chevron" />
-      </button>
+        Add tag
+      </MenuItem>
       {attached.length > 0 && (
         <div className="note-tag-chips">
           {attached.map((tag) => (

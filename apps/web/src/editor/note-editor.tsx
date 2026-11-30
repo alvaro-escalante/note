@@ -10,7 +10,6 @@ import {
 } from '@tiptap/pm/state';
 import {
   Bold,
-  Ellipsis,
   Check,
   Italic,
   Strikethrough,
@@ -31,6 +30,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { ToolbarPopover } from '../toolbar.js';
+import { MoreButton } from '../menu.js';
 import {
   AddLinkIcon,
   ChecklistIcon,
@@ -903,16 +903,13 @@ export function NoteEditor({
       )}
       {locked && <span className="note-lock-label">Locked on this device</span>}
       {onNoteActions && (
-        <button
-          type="button"
-          className="toolbar-icon editor-note-actions"
+        <MoreButton
+          className="editor-note-actions"
           aria-label="Note actions"
           aria-haspopup="dialog"
           aria-expanded={menuOpen}
           onClick={(event) => onNoteActions(event.currentTarget)}
-        >
-          <Ellipsis aria-hidden="true" />
-        </button>
+        />
       )}
     </div>
   );

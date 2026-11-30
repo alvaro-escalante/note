@@ -26,6 +26,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useRepository } from './data/context.js';
+import { MenuItem, MoreButton } from './menu.js';
 import type { Folder, Section, SmartFolder, Tag } from './data/repository.js';
 
 type EntityKind = 'section' | 'folder' | 'tag' | 'smart';
@@ -665,17 +666,14 @@ export function Sidebar({
           )}
         </button>
         {actions && (
-          <button
-            type="button"
+          <MoreButton
             className="sidebar-row-actions"
             aria-label={`Actions for ${name}`}
             aria-expanded={expanded}
             aria-controls={expanded ? actionId : undefined}
             disabled={pending || !!editor}
             onClick={() => setMenu(expanded ? undefined : key)}
-          >
-            ⋯
-          </button>
+          />
         )}
         {actions && expanded && (
           <div
@@ -687,15 +685,14 @@ export function Sidebar({
             {actions.map(({ label, run, disabled }) => {
               const ActionIcon = actionIcon(label);
               return (
-                <button
-                  type="button"
+                <MenuItem
                   key={label}
                   onClick={run}
                   disabled={disabled || pending}
+                  icon={ActionIcon && <ActionIcon aria-hidden="true" />}
                 >
-                  {ActionIcon && <ActionIcon aria-hidden="true" />}
                   {label}
-                </button>
+                </MenuItem>
               );
             })}
           </div>

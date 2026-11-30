@@ -369,6 +369,11 @@ label {
   max-height: calc(100dvh - var(--popover-top, 3rem) - 1rem);
   overflow: auto;
   margin: 0;
+}
+/* Shared menu panel (menu.tsx): the workspace options look, used by every
+   dropdown and context menu. */
+.menu-panel {
+  box-sizing: border-box;
   padding: var(--space-2);
   border: 0;
   border-radius: var(--radius-lg);
@@ -389,32 +394,72 @@ label {
 .toolbar-popover > label {
   padding: var(--space-1) var(--space-3);
 }
-/* Workspace menu rows: icon, label, optional trailing control. */
-.toolbar-popover .menu-item {
+/* Menu rows: icon, label, optional shortcut or trailing control. */
+.menu-item {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   min-block-size: 2rem;
-  /* Bleed through the popover padding so the hover spans edge to edge. */
-  margin-inline: calc(-1 * var(--space-2));
+  box-sizing: border-box;
   padding: var(--space-1) var(--space-4);
+  border: 0;
   border-radius: 0;
+  background: transparent;
+  color: var(--ink);
   font-size: var(--text-small);
+  font-weight: 400;
   line-height: 1.25;
+  text-align: start;
 }
-.toolbar-popover .menu-item:hover:enabled,
-.toolbar-popover label.menu-item:hover {
+/* Bleed through the panel padding so the hover spans edge to edge. */
+.menu-panel .menu-item {
+  margin-inline: calc(-1 * var(--space-2));
+}
+button.menu-item:hover:enabled,
+label.menu-item:hover {
   background: var(--format-hover);
 }
-.toolbar-popover .menu-item > svg {
+.menu-item svg {
   flex: none;
   inline-size: 1rem;
   block-size: 1rem;
+  stroke-width: var(--icon-stroke);
+}
+.menu-label {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu-item:has(.note-menu-destination) .menu-label {
+  flex: none;
+}
+.menu-check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 1rem;
+  margin-inline-start: calc(-1 * var(--space-2));
+}
+.menu-shortcut {
+  margin-inline-start: var(--space-3);
+  color: var(--muted);
+  font: inherit;
+  letter-spacing: 0.04em;
 }
 .menu-separator {
   margin: var(--space-1) calc(-1 * var(--space-2));
   border: 0;
   border-top: 1px solid var(--line);
+}
+/* Every "..." trigger: the thin workspace-options icon and round button. */
+.more-trigger {
+  color: var(--ink);
+}
+.more-trigger .more-icon {
+  inline-size: 1.0625rem;
+  block-size: 1.0625rem;
 }
 /* Switch: a styled checkbox keeps native keyboard and form behaviour. */
 .menu-switch {
@@ -906,32 +951,8 @@ label {
   padding: var(--space-1) 0;
   border-block: 1px solid var(--line);
 }
-.sidebar-row .sidebar-menu > button {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-block-size: 1.875rem;
-  padding: var(--space-1) var(--space-3);
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--ink);
-  font-size: var(--text-small);
-  text-align: start;
-}
-.sidebar-row .sidebar-menu > button:hover:enabled {
-  background: var(--hover);
-}
-.sidebar-row .sidebar-menu > button:disabled {
-  color: var(--muted);
-  opacity: 0.55;
-  cursor: default;
-}
-.sidebar-menu > button svg {
-  inline-size: 1rem;
-  block-size: 1rem;
-  flex: none;
-  color: var(--muted);
+.sidebar-row .sidebar-menu > .menu-item:hover:enabled {
+  background: var(--format-hover);
 }
 .sidebar-toggle {
   padding-inline: var(--space-1);
@@ -1190,13 +1211,15 @@ label {
 }
 .note-rows .note-row-actions {
   margin: var(--space-2) var(--space-1) 0 0;
-  border: 0;
-  background: transparent;
-  padding: var(--space-1);
 }
-.note-rows li > button svg {
-  width: 1rem;
-  height: 1rem;
+.note-rows .note-row-actions:hover:enabled,
+.sidebar-row > .sidebar-row-actions:hover:enabled {
+  background: var(--selected);
+}
+/* Same round trigger as the workspace one, without growing the row. */
+.sidebar-row > .sidebar-row-actions {
+  margin-block: -0.375rem;
+  border-radius: var(--radius-pill);
 }
 .note-preview,
 .editor-footer {
@@ -1207,43 +1230,10 @@ label {
   position: fixed;
   z-index: 100;
   display: grid;
-  inline-size: min(18rem, calc(100vw - 16px));
+  align-content: start;
+  inline-size: min(16rem, calc(100vw - 16px));
   max-block-size: calc(100dvh - 16px);
   overflow: auto;
-  box-sizing: border-box;
-  padding: var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--paper);
-  box-shadow: var(--shadow-panel);
-}
-.note-context-menu hr {
-  inline-size: 100%;
-  margin: var(--space-1) 0;
-  border: 0;
-  border-top: 1px solid var(--line);
-}
-.note-context-menu .note-menu-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-block-size: 2rem;
-  /* Bleed through the menu padding so the hover spans edge to edge. */
-  margin-inline: calc(-1 * var(--space-2));
-  padding: var(--space-1) calc(var(--space-2) * 2);
-  box-sizing: border-box;
-  text-align: start;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-.note-context-menu button.note-menu-item:hover:enabled {
-  background: var(--selected);
-}
-.note-menu-item svg {
-  inline-size: 1rem;
-  block-size: 1rem;
-  flex: none;
 }
 .note-menu-move {
   display: grid;
@@ -1265,25 +1255,23 @@ label {
 .note-menu-folders {
   display: grid;
 }
-.note-menu-folders .note-menu-item {
+.note-menu-folders .menu-item {
   padding-inline-start: calc(
-    var(--space-2) * 3 + 1rem + var(--depth, 0) * var(--space-3)
+    var(--space-4) + var(--space-3) + 1rem + var(--depth, 0) * var(--space-3)
   );
 }
-.note-menu-folder-name {
-  flex: 1;
-  min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.note-menu-folders .note-menu-item[aria-pressed='true'] {
+/* Selection inside a menu is a check mark, never a filled row. */
+.menu-panel .menu-item[aria-pressed='true'] {
+  background: transparent;
   font-weight: 600;
 }
-.note-menu-folders .note-menu-item svg {
+.menu-panel button.menu-item[aria-pressed='true']:hover:enabled {
+  background: var(--format-hover);
+}
+.note-menu-folders .menu-item svg {
   color: var(--muted);
 }
-.note-menu-item .note-menu-chevron {
+.menu-item .note-menu-chevron {
   inline-size: 0.85rem;
   block-size: 0.85rem;
   color: var(--muted);
@@ -1314,8 +1302,8 @@ label {
   align-items: center;
   flex-wrap: wrap;
   gap: 0.3rem;
-  padding: var(--space-1) calc(var(--space-2) * 2) var(--space-1)
-    calc(2rem + var(--space-2));
+  padding: var(--space-1) var(--space-2) var(--space-1)
+    calc(var(--space-4) + var(--space-3) + 1rem - var(--space-2));
 }
 /* The tag input spans the menu, aligned with the row icons and chevrons. */
 .tag-picker {
@@ -1334,7 +1322,7 @@ label {
   overflow-wrap: anywhere;
 }
 /* Let the "Add tag" row bleed edge to edge like the other menu rows. */
-.note-tags .note-menu-item {
+.note-tags .menu-item {
   max-inline-size: none;
 }
 .editor-footer {
@@ -2655,8 +2643,8 @@ button.upload-ring-retry-button {
 .spelling-submenu {
   display: grid;
 }
-.spelling-submenu .note-menu-item {
-  padding-inline-start: calc(var(--space-2) * 2 + var(--space-3));
+.spelling-submenu .menu-item {
+  padding-inline-start: calc(var(--space-4) + var(--space-3));
 }
 .spelling-backdrop {
   position: fixed;

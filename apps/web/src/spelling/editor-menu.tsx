@@ -3,6 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { desktop } from '../desktop.js';
 import { NoteMenu } from '../note-menu.js';
+import { MenuItem, MenuSeparator } from '../menu.js';
 import { spellChecker, type SpellingSettings } from './checker.js';
 import { noteChecksSpelling } from './extension.js';
 
@@ -78,21 +79,16 @@ export function EditorMenu({
     flag && editor.state.doc.textBetween(flag.from, flag.to, '￼') === flag.word;
   const noteChecked = noteChecksSpelling(editor.state.doc);
   const item = (label: string, action: () => unknown, disabled = false) => (
-    <button
-      key={label}
-      className="note-menu-item"
-      disabled={disabled}
-      onClick={act(action)}
-    >
+    <MenuItem key={label} disabled={disabled} onClick={act(action)}>
       {label}
-    </button>
+    </MenuItem>
   );
   return (
     <NoteMenu target={menuTarget} label="Editor actions" close={close}>
       {flag && (
         <>
           {suggestions === undefined ? (
-            <p className="note-menu-item spelling-pending">Checking…</p>
+            <p className="menu-item spelling-pending">Checking…</p>
           ) : suggestions.length ? (
             suggestions.map((suggestion) =>
               item(
@@ -108,9 +104,9 @@ export function EditorMenu({
               ),
             )
           ) : (
-            <p className="note-menu-item spelling-pending">No Guesses Found</p>
+            <p className="menu-item spelling-pending">No Guesses Found</p>
           )}
-          <hr />
+          <MenuSeparator />
           {item('Add to Dictionary', () =>
             onSpellingChange({
               ...spelling,
@@ -118,7 +114,7 @@ export function EditorMenu({
             }),
           )}
           {item('Ignore', () => spellChecker().ignore(flag.word))}
-          <hr />
+          <MenuSeparator />
         </>
       )}
       {!flag && (
@@ -140,17 +136,19 @@ export function EditorMenu({
             editor.state.selection.empty,
           )}
           {item('Paste', () => paste(editor), !editable)}
-          <hr />
+          <MenuSeparator />
         </>
       )}
-      <button
-        className="note-menu-item note-menu-tag-toggle"
+      <MenuItem
+        className="note-menu-tag-toggle"
         aria-expanded={spellingOpen}
         onClick={() => setSpellingOpen((open) => !open)}
+        trailing={
+          <ChevronDown className="note-menu-chevron" aria-hidden="true" />
+        }
       >
         Spelling
-        <ChevronDown className="note-menu-chevron" aria-hidden="true" />
-      </button>
+      </MenuItem>
       {spellingOpen && (
         <div className="spelling-submenu" role="group" aria-label="Spelling">
           {item(
