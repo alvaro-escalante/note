@@ -1,5 +1,5 @@
-import { Lock, Pin } from 'lucide-react';
-import { memo, useLayoutEffect, useRef, useState } from 'react';
+import { Folder as FolderIcon, Lock, Pin } from 'lucide-react';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { NoteSummary, SearchHit } from './data/repository.js';
 import { Snippet } from './snippet.js';
 import { MoreButton } from './menu.js';
@@ -8,8 +8,64 @@ import type { AttachmentService } from './attachments/service.js';
 import { AttachmentImage } from './attachments/view.js';
 
 type Row = NoteSummary | SearchHit;
-const rowHeight = 64;
+const baseRowHeight = 64;
+/** Pill line: 18px pills plus the row gap. */
+const pillLineHeight = 22;
 const overscan = 8;
+const maxTags = 2;
+
+/** Names for the folder and tag pills, read from summaries only. */
+export type RowPills = {
+  folders: ReadonlyMap<string, string>;
+  tags: ReadonlyMap<string, string>;
+  /** False in a folder's own view: the folder pill would repeat it. */
+  showFolder: boolean;
+};
+
+export function rowPills(note: NoteSummary, pills: RowPills) {
+  const folder =
+    pills.showFolder && note.folderId
+      ? pills.folders.get(note.folderId)
+      : undefined;
+  const tags = note.tagIds.flatMap((id) => {
+    const name = pills.tags.get(id);
+    return name === undefined ? [] : [name];
+  });
+  return {
+    folder,
+    tags: tags.slice(0, maxTags),
+    more: Math.max(0, tags.length - maxTags),
+  };
+}
+
+function Pills({ note, pills }: { note: NoteSummary; pills: RowPills }) {
+  const { folder, tags, more } = rowPills(note, pills);
+  return (
+    <span className="note-pills">
+      {folder !== undefined && (
+        <span className="note-pill" title={folder}>
+          <FolderIcon aria-hidden="true" />
+          <span className="note-pill-text">{folder}</span>
+        </span>
+      )}
+      {tags.map((name, index) => (
+        <span key={index} className="note-pill" title={`#${name}`}>
+          <span className="note-pill-text">#{name}</span>
+        </span>
+      ))}
+      {more > 0 && (
+        <span className="note-pill" aria-label={`${more} more tags`}>
+          +{more}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function hasPills(note: NoteSummary, pills: RowPills) {
+  const { folder, tags } = rowPills(note, pills);
+  return folder !== undefined || tags.length > 0;
+}
 
 const NoteRow = memo(function NoteRow({
   note,
@@ -19,6 +75,7 @@ const NoteRow = memo(function NoteRow({
   setMenu,
   locked,
   attachments,
+  pills,
 }: {
   note: Row;
   selected: boolean;
@@ -27,6 +84,8 @@ const NoteRow = memo(function NoteRow({
   setMenu: (target?: NoteMenuTarget) => void;
   locked: boolean;
   attachments?: AttachmentService;
+  /** Set when the list reserves a pill line for every row. */
+  pills?: RowPills;
 }) {
   const title = note.title || 'Untitled note';
   const thumbnail = !locked && attachments ? note.thumbnail : undefined;
@@ -77,6 +136,7 @@ const NoteRow = memo(function NoteRow({
             )}
           </span>
         </span>
+        {pills && <Pills note={note} pills={pills} />}
         {thumbnail && (
           <span className="note-row-thumb" aria-hidden="true">
             <AttachmentImage
@@ -120,6 +180,7 @@ export const NoteRows = memo(function NoteRows({
   setMenu,
   lockedNotes,
   attachments,
+  pills,
 }: {
   rows: Row[];
   label?: string;
@@ -130,8 +191,17 @@ export const NoteRows = memo(function NoteRows({
   setMenu: (target?: NoteMenuTarget) => void;
   lockedNotes: ReadonlySet<string>;
   attachments?: AttachmentService;
+  pills?: RowPills;
 }) {
   const list = useRef<HTMLUListElement>(null);
+  // Every row reserves the pill line when any row has a pill, so heights
+  // stay equal and stable while tags or folders change.
+  const shownPills = useMemo(
+    () =>
+      pills && rows.some((note) => hasPills(note, pills)) ? pills : undefined,
+    [pills, rows],
+  );
+  const rowHeight = baseRowHeight + (shownPills ? pillLineHeight : 0);
   const [[first, last], setRange] = useState([0, 30]);
   useLayoutEffect(() => {
     const element = list.current;
@@ -168,7 +238,7 @@ export const NoteRows = memo(function NoteRows({
       pane.removeEventListener('scroll', measure);
       resize?.disconnect();
     };
-  }, [virtual, rows.length]);
+  }, [virtual, rows.length, rowHeight]);
   if (!rows.length) return null;
   const spacer = (height: number) =>
     height > 0 && (
@@ -182,6 +252,7 @@ export const NoteRows = memo(function NoteRows({
         className="note-rows"
         aria-label={label}
         data-virtual={virtual}
+        data-pills={!!shownPills}
         style={{ '--note-row-height': `${rowHeight}px` } as React.CSSProperties}
       >
         {virtual && spacer(first * rowHeight)}
@@ -195,6 +266,7 @@ export const NoteRows = memo(function NoteRows({
             setMenu={setMenu}
             locked={lockedNotes.has(note.id)}
             attachments={attachments}
+            pills={shownPills}
           />
         ))}
         {virtual &&

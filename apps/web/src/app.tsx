@@ -49,7 +49,7 @@ import { Drafts } from './editor/drafts.js';
 import { usePanes } from './panes.js';
 import { ResizableNoteList } from './resizable-note-list.js';
 import { Sidebar, type Scope } from './sidebar.js';
-import { NoteRows } from './note-rows.js';
+import { NoteRows, type RowPills } from './note-rows.js';
 import { SettingsDialog } from './settings-dialog.js';
 import { NoteMenu, type NoteMenuTarget } from './note-menu.js';
 import { MenuItem, MenuSeparator, MoreIcon } from './menu.js';
@@ -900,6 +900,20 @@ function Workspace({
                 : scope.kind === 'tag'
                   ? tags.data?.find(({ id }) => id === scope.id)?.name
                   : smart.data?.find(({ id }) => id === scope.id)?.name;
+  const showFolderPill = q !== '' || scope.kind !== 'folder';
+  const pills = useMemo<RowPills>(
+    () => ({
+      folders: new Map(
+        flattenFolders(folders.data ?? []).map(({ folder }) => [
+          folder.id,
+          folder.name,
+        ]),
+      ),
+      tags: new Map((tags.data ?? []).map((tag) => [tag.id, tag.name])),
+      showFolder: showFolderPill,
+    }),
+    [folders.data, tags.data, showFolderPill],
+  );
   // Search results retain their existing ranking and pagination.
   const listGroups = useMemo(() => {
     const pinnedCount = q ? 0 : rows.filter((note) => note.pinned).length;
@@ -1211,6 +1225,7 @@ function Workspace({
               setMenu={setMenu}
               lockedNotes={lockedNotes}
               attachments={attachments}
+              pills={pills}
             />
           ))}
           {q && (searchPage > 0 || rows.length === 50) && (
