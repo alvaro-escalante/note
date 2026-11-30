@@ -1,8 +1,21 @@
-import { Palette } from 'lucide-react';
 import { useState } from 'react';
 
-/** Accent colour preference. Per device, applied before first render. */
-const key = 'notex:accent';
+/**
+ * Accent colour preferences. Per device, applied before first render.
+ * - notes: links and checked task circles inside notes.
+ * - system: the app chrome (focus rings, carets, selected options, toggles).
+ * Hovers and sidebar icons are always neutral grey.
+ */
+export type AccentScope = 'notes' | 'system';
+
+const scopes = {
+  notes: { key: 'notex:accent', variable: '--accent-base', flag: 'accent' },
+  system: {
+    key: 'notex:accent-system',
+    variable: '--system-accent-base',
+    flag: 'systemAccent',
+  },
+} as const;
 const hex = /^#[0-9a-f]{6}$/i;
 
 export const accentPresets = [
@@ -16,9 +29,9 @@ export const accentPresets = [
   { name: 'Graphite', color: '#7d7a76' },
 ] as const;
 
-export function readAccent(): string | null {
+export function readAccent(scope: AccentScope = 'notes'): string | null {
   try {
-    const stored = localStorage.getItem(key);
+    const stored = localStorage.getItem(scopes[scope].key);
     return stored && hex.test(stored) ? stored.toLowerCase() : null;
   } catch {
     return null;
@@ -26,20 +39,25 @@ export function readAccent(): string | null {
 }
 
 /** `null` restores the built-in gold palette exactly. */
-export function applyAccent(color: string | null) {
+export function applyAccent(
+  color: string | null,
+  scope: AccentScope = 'notes',
+) {
   const root = document.documentElement;
+  const { variable, flag } = scopes[scope];
   if (color && hex.test(color)) {
-    root.style.setProperty('--accent-base', color);
-    root.dataset.accent = '';
+    root.style.setProperty(variable, color);
+    root.dataset[flag] = '';
   } else {
-    root.style.removeProperty('--accent-base');
-    delete root.dataset.accent;
+    root.style.removeProperty(variable);
+    delete root.dataset[flag];
   }
 }
 
-export function saveAccent(color: string | null) {
-  applyAccent(color);
+export function saveAccent(color: string | null, scope: AccentScope = 'notes') {
+  applyAccent(color, scope);
   try {
+    const { key } = scopes[scope];
     if (color) localStorage.setItem(key, color.toLowerCase());
     else localStorage.removeItem(key);
   } catch {
@@ -47,19 +65,37 @@ export function saveAccent(color: string | null) {
   }
 }
 
-export function AccentSetting() {
-  const [accent, setAccent] = useState(readAccent);
+export function applyAccents() {
+  applyAccent(readAccent('notes'), 'notes');
+  applyAccent(readAccent('system'), 'system');
+}
+
+/** Settings > Accent colour: one row of swatches for a scope. */
+export function AccentPicker({
+  scope,
+  label,
+  hint,
+}: {
+  scope: AccentScope;
+  label: string;
+  hint?: string;
+}) {
+  const [accent, setAccent] = useState(() => readAccent(scope));
   const choose = (color: string | null) => {
     setAccent(color);
-    saveAccent(color);
+    saveAccent(color, scope);
   };
   const custom = !!accent && !accentPresets.some((p) => p.color === accent);
   return (
-    <fieldset className="accent-setting">
-      <legend>
-        <Palette aria-hidden="true" />
-        Accent colour
-      </legend>
+    <div
+      className="accent-row"
+      role="radiogroup"
+      aria-label={`${label} accent`}
+    >
+      <span className="accent-row-label">
+        {label}
+        {hint && <small>{hint}</small>}
+      </span>
       <div className="accent-swatches">
         {accentPresets.map((preset) => (
           <label
@@ -70,7 +106,7 @@ export function AccentSetting() {
           >
             <input
               type="radio"
-              name="accent"
+              name={`accent-${scope}`}
               className="sr-only"
               checked={accent === preset.color}
               onChange={() => choose(preset.color)}
@@ -92,6 +128,6 @@ export function AccentSetting() {
           />
         </label>
       </div>
-    </fieldset>
+    </div>
   );
 }

@@ -23,6 +23,21 @@ describe('accent colour', () => {
     ).toBe('');
   });
 
+  it('keeps the notes and system accents independent', () => {
+    saveAccent('#2f7ae5', 'notes');
+    saveAccent('#d6453b', 'system');
+    const root = document.documentElement;
+    expect(readAccent('notes')).toBe('#2f7ae5');
+    expect(readAccent('system')).toBe('#d6453b');
+    expect(root.style.getPropertyValue('--accent-base')).toBe('#2f7ae5');
+    expect(root.style.getPropertyValue('--system-accent-base')).toBe('#d6453b');
+    expect(root.dataset.systemAccent).toBe('');
+    saveAccent(null, 'system');
+    expect(readAccent('system')).toBeNull();
+    expect(root.dataset.systemAccent).toBeUndefined();
+    expect(readAccent('notes')).toBe('#2f7ae5');
+  });
+
   it('ignores invalid stored values', () => {
     localStorage.setItem('notex:accent', 'red; background: url(x)');
     expect(readAccent()).toBeNull();

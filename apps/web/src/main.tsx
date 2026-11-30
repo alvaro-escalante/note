@@ -2,13 +2,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import branding from '../../desktop/src/branding.json' with { type: 'json' };
-import { applyAccent, readAccent } from './accent.js';
+import { applyAccents } from './accent.js';
 import { App, WorkspaceSkeleton } from './app.js';
 import { RepositoryProvider } from './data/context.js';
 import { LocalRepository } from './data/localRepository.js';
 import { configureContentWorker } from './data/localContent.js';
 import { configureSearchWorker } from './data/search-client.js';
 import { desktop, desktopAuth } from './desktop.js';
+import { applyNoteFont, readNoteFont } from './note-font.js';
 import { revealScrollbarsWhileScrolling } from './scrollbars.js';
 import './styles.css';
 import './mac-shell.css';
@@ -27,7 +28,8 @@ configureSearchWorker(
 );
 
 revealScrollbarsWhileScrolling();
-applyAccent(readAccent());
+applyAccents();
+applyNoteFont(readNoteFont());
 
 if (desktop && navigator.platform.startsWith('Mac'))
   document.documentElement.classList.add('mac-shell');

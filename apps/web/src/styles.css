@@ -1,5 +1,14 @@
 @import 'tailwindcss';
 
+/* Bundled locally: the font never waits on the network. */
+@font-face {
+  font-family: 'Anthropic Sans';
+  src: url('./fonts/anthropic-sans.woff2') format('woff2');
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light dark;
   --paper: #fff;
@@ -17,8 +26,8 @@
   --note-row-focused: #99823c;
   --note-row-focused-ink: #fff;
   --task-ring: #757575;
-  --task-checked: #2da35f;
-  --selected: #f5e8cb;
+  --task-checked: var(--gold);
+  --selected: #e8e6e3;
   --sidebar-row-active: var(--selected);
   --selection: #eed5ae;
   --hover: #eeece8;
@@ -68,8 +77,8 @@
     --note-row-selected: #202020;
     --focus-ring: #505050;
     --task-ring: #6b6b6b;
-    --task-checked: #36cc73;
-    --selected: #4e4029;
+    --task-checked: var(--gold);
+    --selected: #3d3b39;
     --sidebar-row-active: #1a1a1a;
     --selection: #9c631c;
     --hover: #373533;
@@ -82,21 +91,35 @@
   }
 }
 
-/* Custom accent (accent.tsx): every accent token derives from one colour.
-   Without data-accent the hand-tuned gold palette above applies untouched. */
+/* Accents (accent.tsx). Without a custom colour the gold palette applies.
+   Notes accent: links and checked task circles inside notes.
+   System accent: the app chrome (focus rings, carets, selected options,
+   toggles, buttons) and the text selection highlight. Hovers and sidebar icons always stay neutral grey. */
+:root[data-system-accent] {
+  --gold: var(--system-accent-base);
+  --accent: color-mix(in oklab, var(--system-accent-base) 78%, black);
+  --selection: color-mix(in oklab, var(--system-accent-base) 32%, white);
+}
+:root:not([data-accent])[data-system-accent] {
+  --note-link: #795300;
+  --task-checked: #a56d00;
+}
 :root[data-accent] {
-  --gold: var(--accent-base);
-  --accent: color-mix(in oklab, var(--accent-base) 78%, black);
-  --note-row-focused: color-mix(in oklab, var(--accent-base) 88%, black);
-  --selected: color-mix(in oklab, var(--accent-base) 20%, white);
-  --selection: color-mix(in oklab, var(--accent-base) 32%, white);
+  --note-link: color-mix(in oklab, var(--accent-base) 78%, black);
+  --task-checked: var(--accent-base);
 }
 @media (prefers-color-scheme: dark) {
+  :root[data-system-accent] {
+    --gold: color-mix(in oklab, var(--system-accent-base) 85%, white);
+    --accent: color-mix(in oklab, var(--system-accent-base) 72%, white);
+    --selection: color-mix(in oklab, var(--system-accent-base) 55%, #202020);
+  }
+  :root:not([data-accent])[data-system-accent] {
+    --note-link: #efb849;
+    --task-checked: #efb849;
+  }
   :root[data-accent] {
-    --gold: color-mix(in oklab, var(--accent-base) 85%, white);
-    --accent: color-mix(in oklab, var(--accent-base) 72%, white);
-    --selected: color-mix(in oklab, var(--accent-base) 30%, #202020);
-    --selection: color-mix(in oklab, var(--accent-base) 55%, #202020);
+    --note-link: color-mix(in oklab, var(--accent-base) 72%, white);
   }
 }
 
@@ -122,6 +145,13 @@ body {
   color: var(--ink);
   margin: 0;
   font: var(--text-body)/1.5 var(--font-ui);
+}
+/* Font setting: the whole interface switches to the variable Anthropic Sans.
+   Sizes and weights stay per element; optical size follows the font size. */
+:root[data-note-font='anthropic-sans'] {
+  --font-ui:
+    'Anthropic Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Text',
+    system-ui, sans-serif;
 }
 button,
 select,
@@ -176,7 +206,7 @@ a {
   cursor: pointer;
 }
 mark {
-  background: var(--selected);
+  background: var(--selection);
   color: inherit;
 }
 label {
@@ -349,7 +379,7 @@ label {
 }
 .toolbar-popover:popover-open {
   display: grid;
-  gap: var(--space-1);
+  gap: 0;
 }
 .toolbar-popover button {
   border: 0;
@@ -363,11 +393,11 @@ label {
 .toolbar-popover .menu-item {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  min-block-size: 1.875rem;
+  gap: var(--space-3);
+  min-block-size: 2rem;
   /* Bleed through the popover padding so the hover spans edge to edge. */
   margin-inline: calc(-1 * var(--space-2));
-  padding: var(--space-1) calc(var(--space-2) * 2);
+  padding: var(--space-1) var(--space-4);
   border-radius: 0;
   font-size: var(--text-small);
   line-height: 1.25;
@@ -376,20 +406,15 @@ label {
 .toolbar-popover label.menu-item:hover {
   background: var(--format-hover);
 }
-.menu-item > svg,
-.accent-setting legend > svg {
+.toolbar-popover .menu-item > svg {
+  flex: none;
   inline-size: 1rem;
   block-size: 1rem;
-  flex: none;
-  color: var(--muted);
 }
 .menu-separator {
   margin: var(--space-1) calc(-1 * var(--space-2));
   border: 0;
   border-top: 1px solid var(--line);
-}
-.toolbar-popover .sign-out {
-  margin-left: 0;
 }
 /* Switch: a styled checkbox keeps native keyboard and form behaviour. */
 .menu-switch {
@@ -432,25 +457,73 @@ label {
   opacity: 0.55;
   cursor: default;
 }
-.accent-setting {
-  margin: 0;
-  border: 0;
-  padding: var(--space-1) var(--space-2) var(--space-2) calc(var(--space-2) * 2);
+/* Settings dialog (settings-dialog.tsx), built on the spelling dialog shell. */
+.app-settings {
+  inline-size: min(24rem, 100%);
 }
-.accent-setting legend {
-  float: left;
-  display: flex;
-  align-items: center;
+.app-settings:focus {
+  outline: none;
+}
+.settings-panel {
+  display: grid;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--hover);
+}
+.accent-row {
+  display: grid;
   gap: var(--space-2);
-  margin-bottom: var(--space-2);
-  padding: var(--space-1) 0 0;
+}
+.accent-row + .accent-row {
+  margin-block-start: var(--space-3);
+  padding-block-start: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+.accent-row-label {
+  display: grid;
+  gap: 0.125rem;
+  font-weight: 600;
+}
+.accent-row-label small {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 400;
 }
 .accent-swatches {
-  clear: both;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  padding-inline-start: calc(1rem + var(--space-2));
+}
+.note-font-options {
+  display: flex;
+  gap: var(--space-2);
+}
+.note-font-option {
+  flex: 1;
+  padding: var(--space-2);
+  background: var(--capsule);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.note-font-option[data-font='anthropic-sans'] {
+  font-family: 'Anthropic Sans', var(--font-ui);
+  font-variation-settings:
+    'opsz' 12,
+    'GRAD' 0;
+}
+.note-font-option:hover {
+  background: var(--format-hover);
+}
+.note-font-option:has(input:checked) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.note-font-option:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 .accent-swatch {
   position: relative;
@@ -580,9 +653,6 @@ label {
   display: block;
   max-width: 100%;
   max-height: 12rem;
-}
-.sign-out {
-  margin-left: auto;
 }
 .mobile-back {
   display: none;
@@ -808,7 +878,7 @@ label {
   flex: none;
 }
 .sidebar-row-label svg {
-  color: var(--gold);
+  color: var(--muted);
 }
 .sidebar-count {
   margin-inline-start: auto;
@@ -1211,7 +1281,7 @@ label {
   font-weight: 600;
 }
 .note-menu-folders .note-menu-item svg {
-  color: var(--gold);
+  color: var(--muted);
 }
 .note-menu-item .note-menu-chevron {
   inline-size: 0.85rem;
@@ -1360,6 +1430,35 @@ label {
   padding-inline: var(--editor-inset) clamp(1.5rem, 4vw, 2rem);
   line-height: 1.65;
 }
+/* Painted selection (editor/selection-paint.ts): full line-height blocks
+   under the text, so lines join without gaps. The native highlight is hidden
+   in notes; code blocks keep CodeMirror's own selection. */
+.editor-content {
+  position: relative;
+  isolation: isolate;
+}
+.selection-layer {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.selection-layer svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.selection-layer path {
+  fill: var(--selection);
+}
+/* Hide the native highlight only while the painted layer is drawing, so a
+   failed paint falls back to the browser selection instead of nothing. */
+.editor-content:has(> .selection-layer path) .tiptap::selection,
+.editor-content:has(> .selection-layer path)
+  .tiptap
+  :not(.cm-editor, .cm-editor *)::selection {
+  background: transparent;
+}
 .editor-content a {
   color: var(--note-link);
 }
@@ -1472,6 +1571,9 @@ label {
 .tiptap ol {
   list-style: decimal;
 }
+.tiptap li + li {
+  margin-block-start: 0.375rem;
+}
 .tiptap ul[data-dashed] > li::marker {
   content: '-  ';
 }
@@ -1511,6 +1613,15 @@ label {
   border-color: var(--task-checked);
   background-color: var(--task-checked);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.4 8.5 3.1 3.7 6.1-8.5' fill='none' stroke='%2314241b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+/* White tick on the accent fill; the pale dark-mode gold keeps the dark tick. */
+@media not (prefers-color-scheme: dark) {
+  .tiptap li[data-type='taskItem'] > label > input:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.4 8.5 3.1 3.7 6.1-8.5' fill='none' stroke='%23fff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+}
+:root[data-accent] .tiptap li[data-type='taskItem'] > label > input:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.4 8.5 3.1 3.7 6.1-8.5' fill='none' stroke='%23fff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 @media (prefers-reduced-motion: no-preference) {
   .tiptap li[data-type='taskItem'] > label > input:checked {
@@ -1561,6 +1672,26 @@ label {
   padding: 0.05rem 0.3rem;
   border-radius: 0.25rem;
   background: var(--code);
+}
+/* Note body with Anthropic Sans: weight 360, opsz 12, grade 0, 15px / 21px. */
+:root[data-note-font='anthropic-sans'] .tiptap {
+  font-size: 15px;
+  font-weight: 360;
+  line-height: 21px;
+  letter-spacing: normal;
+  font-variation-settings:
+    'opsz' 12,
+    'GRAD' 0;
+}
+:root[data-note-font='anthropic-sans'] .tiptap :is(h2, h3) {
+  line-height: 1.2;
+}
+/* Mono blocks, inline code and code blocks keep their current styling. */
+:root[data-note-font='anthropic-sans']
+  .tiptap
+  :is(p[data-mono], code, .code-block) {
+  font-weight: 400;
+  font-variation-settings: normal;
 }
 .tiptap table {
   width: 100%;
@@ -1679,7 +1810,8 @@ label {
   z-index: 2;
   inset: calc(100% + 0.25rem) auto auto 0.375rem;
   width: min(14rem, calc(100% - 0.75rem));
-  padding: 0.375rem;
+  padding: 0 0 0.375rem;
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--paper);
@@ -1688,10 +1820,28 @@ label {
 .code-language-popup[data-above] {
   inset-block: auto calc(100% + 0.25rem);
 }
+/* Borderless full-width search field with a hairline under it. */
 .code-language-popup input {
+  display: block;
   width: 100%;
-  padding: 0.25rem 0.375rem;
-  margin-bottom: 0.25rem;
+  box-sizing: border-box;
+  margin: 0 0 0.375rem;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  box-shadow: none;
+}
+.code-language-popup input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.code-language-popup input:focus,
+.code-language-popup input:focus-visible {
+  outline: none;
 }
 .code-language-popup [role='listbox'] {
   max-height: var(--language-list-height, 13rem);
@@ -1703,12 +1853,12 @@ label {
   align-items: center;
   gap: 0.5rem;
   min-height: 1.5rem;
-  padding: 0.25rem 0.375rem;
-  border-radius: var(--radius-sm);
+  padding: 0.25rem 0.75rem;
+  border-radius: 0;
   cursor: pointer;
 }
 .code-language-popup [role='option'][aria-selected='true'] {
-  color: var(--accent);
+  color: var(--ink);
   font-weight: 650;
 }
 .code-language-popup [role='option']:is(:hover, [data-active]) {

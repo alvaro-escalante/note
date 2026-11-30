@@ -8,7 +8,6 @@ import {
   Ellipsis,
   FolderInput,
   Lock,
-  ListChecks,
   LockOpen,
   LogOut,
   PanelLeft,
@@ -17,7 +16,7 @@ import {
   RefreshCw,
   Rows3,
   Search,
-  SpellCheck,
+  SlidersHorizontal,
   SquarePen,
   Tag as TagIcon,
   Trash2,
@@ -52,6 +51,7 @@ import { usePanes } from './panes.js';
 import { ResizableNoteList } from './resizable-note-list.js';
 import { Sidebar, type Scope } from './sidebar.js';
 import { NoteRows } from './note-rows.js';
+import { SettingsDialog } from './settings-dialog.js';
 import { NoteMenu, type NoteMenuTarget } from './note-menu.js';
 import { EditorSkeleton, NoteListSkeleton } from './note-skeleton.js';
 import { useSync, type SyncRuntime } from './data/use-sync.js';
@@ -66,7 +66,6 @@ import {
   oversizedFilesMessage,
 } from './attachments/storage.js';
 import type { LocalRepository } from './data/localRepository.js';
-import { AccentSetting } from './accent.js';
 import { desktop, DesktopPreferences } from './desktop.js';
 import { DesktopUpdateBanner } from './desktop-update.js';
 import { ToolbarPopover } from './toolbar.js';
@@ -75,7 +74,6 @@ import {
   spellChecker,
   type SpellingSettings,
 } from './spelling/checker.js';
-import { SpellingSettingsDialog } from './spelling/spelling-settings.js';
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : 'Something went wrong.';
@@ -469,7 +467,7 @@ function Workspace({
   useEffect(() => {
     spellChecker().configure(JSON.parse(spellingKey) as SpellingSettings);
   }, [spellingKey]);
-  const [spellingOpen, setSpellingOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const notes = useQuery({
     queryKey: ['notes', scope],
     enabled: !q,
@@ -969,34 +967,19 @@ function Workspace({
               </button>
             )}
             <hr className="menu-separator" />
-            <label className="menu-item menu-switch">
-              <ListChecks aria-hidden="true" />
-              <span>Move checked items down</span>
-              <input
-                type="checkbox"
-                role="switch"
-                checked={settings.data?.data.moveCheckedItems === true}
-                disabled={!settings.data || actions.isPending}
-                onChange={(event) => {
-                  const checked = event.target.checked;
-                  run(async () => {
-                    client.setQueryData(
-                      ['settings'],
-                      await repo.updateSettings({
-                        ...settings.data?.data,
-                        moveCheckedItems: checked,
-                      }),
-                    );
-                  });
-                }}
-              />
-            </label>
-            <button className="menu-item" onClick={() => setSpellingOpen(true)}>
-              <SpellCheck aria-hidden="true" />
-              Spelling…
-            </button>
             {desktop && <DesktopPreferences />}
-            <AccentSetting />
+            <button
+              className="menu-item"
+              onClick={(event) => {
+                event.currentTarget
+                  .closest<HTMLElement>('[popover]')
+                  ?.hidePopover();
+                setSettingsOpen(true);
+              }}
+            >
+              <SlidersHorizontal aria-hidden="true" />
+              Settings…
+            </button>
             <hr className="menu-separator" />
             <button
               className="menu-item sign-out"
@@ -1049,11 +1032,24 @@ function Workspace({
         </label>
       </header>
       {desktop && <DesktopUpdateBanner drafts={drafts} />}
-      {spellingOpen && (
-        <SpellingSettingsDialog
+      {settingsOpen && (
+        <SettingsDialog
           spelling={spelling}
-          onChange={saveSpelling}
-          close={() => setSpellingOpen(false)}
+          onSpellingChange={saveSpelling}
+          moveCheckedItems={settings.data?.data.moveCheckedItems === true}
+          moveCheckedItemsDisabled={!settings.data || actions.isPending}
+          onMoveCheckedItemsChange={(checked) =>
+            run(async () => {
+              client.setQueryData(
+                ['settings'],
+                await repo.updateSettings({
+                  ...settings.data?.data,
+                  moveCheckedItems: checked,
+                }),
+              );
+            })
+          }
+          close={() => setSettingsOpen(false)}
         />
       )}
       {engine && sync.initial && sync.status === 'syncing' && (

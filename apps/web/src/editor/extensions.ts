@@ -12,6 +12,7 @@ import { AddMarkStep, RemoveMarkStep, ReplaceStep } from '@tiptap/pm/transform';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
 import { CodeBlock } from './code-block.js';
+import { SelectionPaint } from './selection-paint.js';
 import { selectionToText } from './markdown-serialize.js';
 
 function inlineOnly(tr: Transaction) {
@@ -535,5 +536,6 @@ export function extensions(sortTasks: () => boolean) {
     }),
     TableKit,
     NoteLink,
+    SelectionPaint,
   ];
 }
