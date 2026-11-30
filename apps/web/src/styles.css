@@ -861,9 +861,61 @@ label.menu-item:hover {
     border-radius: var(--radius-panel);
     background: var(--sidebar);
     box-shadow: 0 1px 3px #0000000f;
+    overflow-x: hidden;
+    transition:
+      flex-basis 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      margin 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      border-width 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      transform 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      opacity 180ms ease-out,
+      visibility 0s;
+  }
+  /* Toggling the sidebar collapses its width while it slides and fades, so
+     the other panes glide over instead of jumping. Its content keeps full
+     width and is clipped rather than reflowed mid-animation. */
+  .pane.sidebar > .sidebar {
+    min-width: calc(var(--sidebar-width) - var(--space-2) - 2px);
+  }
+  .pane.sidebar[data-hidden='true'] {
+    display: block;
+    flex-basis: 0;
+    margin-left: 0;
+    border-inline-width: 0;
+    opacity: 0;
+    transform: translateX(-14px);
+    visibility: hidden;
+    transition:
+      flex-basis 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      margin 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      border-width 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      transform 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      opacity 160ms ease-in,
+      visibility 0s 280ms;
   }
   .note-list {
     min-width: var(--note-list-min-width);
+    overflow-x: hidden;
+    transition:
+      flex-basis 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      min-width 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      border-width 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      opacity 180ms ease-out,
+      visibility 0s;
+  }
+  /* The note list collapses and fades like the sidebar. */
+  .note-list[data-hidden='true'] {
+    display: block;
+    flex-basis: 0;
+    min-width: 0;
+    border-right-width: 0;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      flex-basis 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      min-width 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      border-width 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      opacity 160ms ease-in,
+      visibility 0s 280ms;
   }
   .editor-pane {
     min-width: 320px;
@@ -885,6 +937,19 @@ label.menu-item:hover {
 }
 .list-heading {
   min-width: 0;
+}
+.list-tools:has(.list-cover) {
+  flex-wrap: nowrap;
+}
+.list-cover {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  /* Overhang the padding so a cover never changes the header height. */
+  margin-block: -3px;
+  border-radius: 3px;
+  object-fit: cover;
+  box-shadow: 0px 1px 3px 1px #161515;
 }
 .list-heading h1 {
   overflow-wrap: anywhere;
@@ -2192,6 +2257,7 @@ label.menu-item:hover {
     padding-inline-end: clamp(1rem, 4vw, 3rem);
   }
   .desktop-toggle,
+  .focus-toggle,
   .note-list-divider {
     display: none;
   }
@@ -3000,4 +3066,22 @@ button.upload-ring-retry-button {
 }
 .menu-submenu-trigger[aria-expanded='true'] {
   background: var(--format-hover);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pane.sidebar,
+  .pane.sidebar[data-hidden='true'],
+  .note-list,
+  .note-list[data-hidden='true'] {
+    transition: none;
+  }
+}
+/* Rows keep their full width while the list collapses or grows, so they are
+   clipped instead of rewrapping every frame. */
+@media (width > 760px) and (prefers-reduced-motion: no-preference) {
+  .note-list:is([data-hidden='true'], [data-opening]) > * {
+    min-width: max(
+      var(--note-list-min-width),
+      var(--note-list-width, clamp(14rem, 26vw, 24rem))
+    );
+  }
 }

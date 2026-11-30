@@ -57,7 +57,7 @@ function combine(
   if (
     !('input' in a) ||
     !('input' in b) ||
-    !['rename', 'reorder', 'tag', 'update'].includes(b.action)
+    !['rename', 'reorder', 'tag', 'update', 'image'].includes(b.action)
   )
     return next;
   if (
@@ -402,6 +402,8 @@ export class LocalRepository implements NotesRepository {
     id: string,
     input: Parameters<NotesRepository['moveFolder']>[1],
   ) => this.write('folder', 'move', id, input, () => undefined);
+  setFolderImage = (id: string, image: string | null) =>
+    this.write('folder', 'image', id, { image }, () => undefined);
   deleteFolder = (id: string) =>
     this.write('folder', 'delete', id, undefined, () => undefined);
 

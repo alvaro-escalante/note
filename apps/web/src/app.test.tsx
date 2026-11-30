@@ -49,6 +49,7 @@ function fake(overrides: Partial<NotesRepository> = {}): NotesRepository {
     createFolder: unexpected,
     moveFolder: unexpected,
     renameFolder: unexpected,
+    setFolderImage: unexpected,
     reorderFolder: unexpected,
     deleteFolder: unexpected,
     notes: async () => [],

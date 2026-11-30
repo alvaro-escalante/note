@@ -13,6 +13,7 @@ const section = named.extend({ position: z.number() });
 const flatFolder = section.extend({
   sectionId: shared.id.nullable(),
   parentId: shared.id.nullable(),
+  image: z.string().nullable().optional(),
 });
 export type Folder = z.output<typeof flatFolder> & { children: Folder[] };
 const folder: z.ZodType<Folder> = flatFolder.extend({
@@ -78,6 +79,7 @@ export interface NotesRepository {
     id: string,
     input: z.input<typeof shared.folderPlacement>,
   ): Promise<void>;
+  setFolderImage(id: string, image: string | null): Promise<void>;
   deleteFolder(id: string): Promise<void>;
   notes(filters?: NoteFilters): Promise<NoteSummary[]>;
   note(id: string): Promise<Note>;
@@ -242,6 +244,14 @@ export class ApiRepository implements NotesRepository {
       flatFolder,
       'PATCH',
       shared.folderPlacement.parse(input),
+    );
+  };
+  setFolderImage = async (id: string, image: string | null) => {
+    await this.request(
+      `/folders/${pathId(id)}/image`,
+      flatFolder,
+      'PATCH',
+      shared.folderImage.parse({ image }),
     );
   };
   deleteFolder = (id: string) =>

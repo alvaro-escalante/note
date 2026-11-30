@@ -29,6 +29,13 @@
       "when": 1795037450436,
       "tag": "0003_sync_operations",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796079742474,
+      "tag": "0004_folder_image",
+      "breakpoints": true
     }
   ]
 }

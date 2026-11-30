@@ -33,6 +33,16 @@ export const folderPlacement = z.strictObject({
 export const folderCreate = sectionCreate.extend({
   ...folderPlacement.partial().shape,
 });
+// A folder's cover: a small thumbnail the client resizes before saving, kept
+// inline so it renders offline with the folder row.
+export const folderImageMaxLength = 96_000;
+export const folderImage = z.strictObject({
+  image: z
+    .string()
+    .max(folderImageMaxLength)
+    .regex(/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+=*$/)
+    .nullable(),
+});
 
 export type Json = z.infer<ReturnType<typeof z.json>>;
 export type TipTapMark = { type: string; attrs?: Record<string, Json> };

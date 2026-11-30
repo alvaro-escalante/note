@@ -12,6 +12,8 @@ import {
   Bold,
   Check,
   Italic,
+  Maximize2,
+  Minimize2,
   Strikethrough,
   Underline,
   Code,
@@ -30,6 +32,7 @@ import {
 } from 'react';
 import { ToolbarPopover } from '../toolbar.js';
 import { MoreButton } from '../menu.js';
+import { usePanes } from '../panes.js';
 import {
   AddLinkIcon,
   ChecklistIcon,
@@ -848,6 +851,9 @@ export function NoteEditor({
               <MarkdownIcon />,
             )}
           </div>
+          <div className="toolbar-group" role="group" aria-label="View">
+            <FocusButton />
+          </div>
         </>
       )}
       {sourceMode ? (
@@ -1013,5 +1019,29 @@ export function NoteEditor({
         retry={retry ?? (() => void drafts.flush(note.id))}
       />
     </div>
+  );
+}
+
+// Hides the sidebar and the note list together; pressed while both are hidden.
+function FocusButton() {
+  const focused = usePanes((panes) => !panes.sidebar && !panes.list);
+  const focus = usePanes((panes) => panes.focus);
+  const label = focused ? 'Exit focus' : 'Focus';
+  return (
+    <button
+      type="button"
+      className="toolbar-icon focus-toggle"
+      title={label}
+      aria-label={label}
+      aria-pressed={focused}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={focus}
+    >
+      {focused ? (
+        <Minimize2 aria-hidden="true" />
+      ) : (
+        <Maximize2 aria-hidden="true" />
+      )}
+    </button>
   );
 }

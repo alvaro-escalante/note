@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   folderCreate,
+  folderImage,
   folderPlacement,
   id,
   instant,
@@ -43,6 +44,7 @@ export const syncOperation = z.discriminatedUnion('kind', [
     folder.extend({ action: z.literal('rename'), input: rename }),
     folder.extend({ action: z.literal('reorder'), input: reorder }),
     folder.extend({ action: z.literal('move'), input: folderPlacement }),
+    folder.extend({ action: z.literal('image'), input: folderImage }),
     folder.extend({ action: z.literal('delete') }),
   ]),
   z.discriminatedUnion('action', [
@@ -110,6 +112,7 @@ const sectionRow = named.extend({ position: reorder.shape.position });
 const folderRow = sectionRow.extend({
   sectionId: id.nullable(),
   parentId: id.nullable(),
+  image: z.string().nullable().optional(),
 });
 const noteRow = versioned.extend({
   id,

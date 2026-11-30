@@ -197,6 +197,8 @@ export class LocalProjection {
           assign(this.folders, id, { ...touch, ...operation.input });
         if (action === 'reorder')
           assign(this.folders, id, { ...touch, ...operation.input });
+        if (action === 'image')
+          assign(this.folders, id, { ...touch, ...operation.input });
         if (action === 'move') {
           const value = operation.input;
           const target = this.placement(value.parentId, value.sectionId);

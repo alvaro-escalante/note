@@ -1,13 +1,13 @@
 import { rename, reorder, smartFilter, type SmartFilter } from '@notex/shared';
 import { useMutation } from '@tanstack/react-query';
 import {
-  ArrowDown,
-  ArrowUp,
   ChevronRight,
   Folder as FolderIcon,
   FolderInput,
   FolderPlus,
   FolderSearch,
+  ImageMinus,
+  ImagePlus,
   ListFilter,
   Notebook,
   NotebookPen,
@@ -20,12 +20,14 @@ import {
 import {
   useEffect,
   useId,
+  useRef,
   useState,
   type DragEvent,
   type FormEvent,
   type ReactNode,
 } from 'react';
 import { useRepository } from './data/context.js';
+import { folderThumbnail } from './folder-image.js';
 import { MenuItem, MoreButton } from './menu.js';
 import type { Folder, Section, SmartFolder, Tag } from './data/repository.js';
 
@@ -62,9 +64,9 @@ function actionIcon(label: string) {
   if (label === 'New folder') return FolderPlus;
   if (label.startsWith('New ')) return Plus;
   if (label === 'Rename' || label === 'Edit') return Pencil;
-  if (label === 'Move up') return ArrowUp;
-  if (label === 'Move down') return ArrowDown;
   if (label.startsWith('Move to')) return FolderInput;
+  if (label.endsWith('image…')) return ImagePlus;
+  if (label === 'Remove image') return ImageMinus;
   if (label === 'Delete') return Trash2;
 }
 const scopeIcons = {
@@ -287,6 +289,8 @@ export function Sidebar({
   const [drop, setDrop] = useState<{ key: string; edge: DropEdge }>();
   const idPrefix = useId();
   const editorId = `${idPrefix}-form`;
+  const imageInput = useRef<HTMLInputElement>(null);
+  const imageTarget = useRef<string>(undefined);
   useEffect(() => {
     if (menu)
       document
@@ -701,26 +705,6 @@ export function Sidebar({
     );
   }
 
-  function reorderActions(
-    kind: 'section' | 'folder',
-    rows: Positioned[],
-    item: Positioned,
-  ): Action[] {
-    const index = rows.findIndex(({ id }) => id === item.id);
-    return [
-      {
-        label: 'Move up',
-        disabled: index <= 0,
-        run: () => order(kind, rows, item, index - 1),
-      },
-      {
-        label: 'Move down',
-        disabled: index >= rows.length - 1,
-        run: () => order(kind, rows, item, index + 1),
-      },
-    ];
-  }
-
   function createAction(kind: EntityKind, placement?: Placement): Action {
     return {
       label: `New ${labels[kind]}`,
@@ -749,7 +733,22 @@ export function Sidebar({
                 label: 'Rename',
                 run: () => open({ mode: 'edit', kind: 'folder', id, name }),
               },
-              ...reorderActions('folder', rows, folder),
+              {
+                label: folder.image ? 'Change image…' : 'Add image…',
+                run: () => {
+                  setMenu(undefined);
+                  imageTarget.current = id;
+                  imageInput.current?.click();
+                },
+              },
+              ...(folder.image
+                ? [
+                    {
+                      label: 'Remove image',
+                      run: () => run(() => repo.setFolderImage(id, null)),
+                    },
+                  ]
+                : []),
               { label: 'Move to…', run: () => open({ mode: 'move', folder }) },
               deleteAction(target, name),
             ],
@@ -925,6 +924,21 @@ export function Sidebar({
           );
         })}
       </div>
+      <input
+        ref={imageInput}
+        type="file"
+        accept="image/*"
+        hidden
+        aria-hidden="true"
+        tabIndex={-1}
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          const id = imageTarget.current;
+          event.currentTarget.value = '';
+          if (!file || !id) return;
+          run(async () => repo.setFolderImage(id, await folderThumbnail(file)));
+        }}
+      />
       {renderEditor()}
       {mutation.error && (
         <p className="sidebar-error" role="alert">
@@ -977,7 +991,6 @@ export function Sidebar({
                     run: () =>
                       open({ mode: 'edit', kind: 'section', id, name }),
                   },
-                  ...reorderActions('section', sectionsInOrder, section),
                   deleteAction(target, name),
                 ],
               })}

@@ -57,6 +57,7 @@ export const folders = pgTable(
     parentId: uuid('parent_id').references((): AnyPgColumn => folders.id),
     name: text('name').notNull(),
     position: integer('position').notNull().default(0),
+    image: text('image'),
     ...syncColumns(),
   },
   (t) => [

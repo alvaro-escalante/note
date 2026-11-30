@@ -58,6 +58,7 @@ export const usePanes = create<
     mobile: Pane;
     show: (pane: Pane) => void;
     toggle: (pane: 'sidebar' | 'list') => void;
+    focus: () => void;
     toggleSection: (id: string) => void;
     resizeList: (width: number) => void;
   }
@@ -74,6 +75,12 @@ export const usePanes = create<
         listWidth,
       }),
     ),
+  // Focus mode hides both panels; with both hidden it shows them again.
+  focus: () =>
+    set(({ sidebar, list, collapsed, listWidth }) => {
+      const show = !sidebar && !list;
+      return persist({ sidebar: show, list: show, collapsed, listWidth });
+    }),
   toggleSection: (id) =>
     set(({ sidebar, list, collapsed, listWidth }) =>
       persist({

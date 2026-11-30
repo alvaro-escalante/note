@@ -37,6 +37,13 @@ export function ResizableNoteList({
     max: number;
   }>(null);
   const width = preview ?? listWidth;
+  // While the list animates open its rows keep their final width (see CSS).
+  const [opening, setOpening] = useState(false);
+  const [wasHidden, setWasHidden] = useState(hidden);
+  if (wasHidden !== hidden) {
+    setWasHidden(hidden);
+    setOpening(!hidden);
+  }
 
   const measure = useCallback(() => {
     const list = listRef.current;
@@ -89,6 +96,13 @@ export function ResizableNoteList({
         id={id}
         className="pane note-list"
         data-hidden={hidden}
+        data-opening={opening || undefined}
+        onTransitionEnd={(event) => {
+          if (event.target === event.currentTarget) setOpening(false);
+        }}
+        onTransitionCancel={(event) => {
+          if (event.target === event.currentTarget) setOpening(false);
+        }}
         aria-label="Notes"
         style={
           {

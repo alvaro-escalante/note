@@ -517,6 +517,8 @@ function Workspace({
     setMenu(undefined);
     navigate('/app');
     panes.show('list');
+    // Open the new view's first note, as on startup.
+    pickedStartNote.current = false;
   };
   const structuralChange = () => {
     for (const key of ['sections', 'folders', 'tags', 'smart-folders', 'note'])
@@ -833,8 +835,9 @@ function Workspace({
           ),
     [q, hits.data, notes.data, provisional, scope],
   );
-  // On startup, open the first pinned note, or else the first note, unless
-  // the URL already names a view. Phone layouts keep starting on the list.
+  // On startup and when a sidebar view is picked, open the first pinned note,
+  // or else the first note, unless the URL already names a view. Phone
+  // layouts keep starting on the list.
   const pickedStartNote = useRef(false);
   useEffect(() => {
     if (pickedStartNote.current) return;
@@ -900,6 +903,10 @@ function Workspace({
                 : scope.kind === 'tag'
                   ? tags.data?.find(({ id }) => id === scope.id)?.name
                   : smart.data?.find(({ id }) => id === scope.id)?.name;
+  const scopeImage =
+    !q && scope.kind === 'folder'
+      ? findFolder(folders.data ?? [], scope.id)?.image
+      : undefined;
   const showFolderPill = q !== '' || scope.kind !== 'folder';
   const pills = useMemo<RowPills>(
     () => ({
@@ -1199,6 +1206,9 @@ function Workspace({
                 </p>
               )}
             </div>
+            {scopeImage && (
+              <img className="list-cover" src={scopeImage} alt="" />
+            )}
           </header>
           {listError ? (
             <p className="list-empty" role="alert">

@@ -1,5 +1,6 @@
 import {
   folderCreate,
+  folderImage,
   folderPlacement,
   idParams,
   rename,
@@ -229,6 +230,11 @@ export function sidebarRoutes(app: FastifyInstance, db: Db) {
       return reply.code(204).send();
     });
   }
+  app.patch('/folders/:id/image', async (request) => {
+    const { id } = parse(idParams, request.params);
+    const input = parse(folderImage, request.body);
+    return write(db, (tx) => mutateFolder(tx, { id, action: 'image', input }));
+  });
   app.patch('/folders/:id/move', async (request) => {
     const { id } = parse(idParams, request.params);
     const input = parse(folderPlacement, request.body);

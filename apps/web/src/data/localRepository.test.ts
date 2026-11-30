@@ -401,6 +401,23 @@ describe('LocalRepository', () => {
     expect((await repo.settings()).data).not.toHaveProperty('extra');
   });
 
+  it('sets, coalesces and clears a folder cover image offline', async () => {
+    const { repo } = open();
+    await repo.login(credentials);
+    const id = crypto.randomUUID();
+    await repo.createFolder({ id, name: 'Covered' });
+    const first = 'data:image/webp;base64,AAAA';
+    const second = 'data:image/jpeg;base64,BBBB';
+    await repo.setFolderImage(id, first);
+    await repo.setFolderImage(id, second);
+    expect((await repo.folders())[0]!.image).toBe(second);
+    await repo.setFolderImage(id, null);
+    expect((await repo.folders())[0]!.image).toBeNull();
+    await expect(
+      repo.setFolderImage(id, 'javascript:alert(1)'),
+    ).rejects.toThrow();
+  });
+
   it('looks up synced backlinks by index and overlays queued link removals', async () => {
     const { repo } = open();
     await repo.login(credentials);
