@@ -32,6 +32,7 @@ const NoteRow = memo(function NoteRow({
   const thumbnail = !locked && attachments ? note.thumbnail : undefined;
   return (
     <li
+      data-note-id={note.id}
       aria-current={selected}
       onContextMenu={(event) => {
         event.preventDefault();

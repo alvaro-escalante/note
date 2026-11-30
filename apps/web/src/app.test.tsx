@@ -378,6 +378,77 @@ describe('workspace', () => {
     expect(editor.getAttribute('contenteditable')).toBe('true');
   });
 
+  it('asks before deleting from every path and deletes only on confirm', async () => {
+    const text = 'Groceries';
+    const note: Note = {
+      ...section,
+      title: text,
+      preview: '',
+      bodyText: text,
+      body: {
+        type: 'doc',
+        content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+      },
+      bodyHash: '',
+      folderId: null,
+      pinned: false,
+      tagIds: [],
+      createdAt: section.updatedAt,
+      editedAt: section.updatedAt,
+    };
+    const deleteNote = vi.fn(async () => {});
+    mount(
+      fake({
+        note: async () => note,
+        notes: async () => [note],
+        backlinks: async () => [],
+        deleteNote,
+      }),
+      `/app/note/${note.id}`,
+    );
+    await screen.findByRole('textbox', { name: 'Note body' });
+    const list = within(screen.getByRole('region', { name: 'Notes' }));
+    const row = await list.findByRole('button', {
+      name: new RegExp(`^${text}`),
+    });
+    const dialog = () =>
+      screen.getByRole('alertdialog', { name: `Delete "${text}"?` });
+    const cancelDialog = () => {
+      expect(
+        within(dialog()).getByText(
+          'It will move to Recently Deleted for 30 days.',
+        ),
+      ).toBeTruthy();
+      expect(document.activeElement).toBe(
+        within(dialog()).getByRole('button', { name: 'Cancel' }),
+      );
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+    };
+    // Row "..." menu.
+    fireEvent.click(list.getByRole('button', { name: `Actions for ${text}` }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    cancelDialog();
+    // Right-click.
+    fireEvent.contextMenu(row, { clientX: 100, clientY: 120 });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    cancelDialog();
+    // Keyboard shortcut on the focused row.
+    row.focus();
+    fireEvent.keyDown(row, { key: 'Backspace', metaKey: true });
+    cancelDialog();
+    // Note header "..." menu, confirmed with Enter.
+    fireEvent.click(screen.getByRole('button', { name: 'Note actions' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(deleteNote).not.toHaveBeenCalled();
+    fireEvent.keyDown(
+      within(dialog()).getByRole('button', { name: 'Cancel' }),
+      { key: 'Enter' },
+    );
+    await vi.waitFor(() => expect(deleteNote).toHaveBeenCalledWith(note.id));
+    expect(deleteNote).toHaveBeenCalledTimes(1);
+  });
+
   it('shows list and editor skeletons until their queries resolve', async () => {
     const pending = () => new Promise<never>(() => {});
     mount(fake({ notes: pending, note: pending }), `/app/note/${section.id}`);

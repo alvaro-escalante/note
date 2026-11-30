@@ -53,6 +53,7 @@ import { NoteRows } from './note-rows.js';
 import { SettingsDialog } from './settings-dialog.js';
 import { NoteMenu, type NoteMenuTarget } from './note-menu.js';
 import { MenuItem, MenuSeparator, MoreIcon } from './menu.js';
+import { ConfirmDeleteDialog, type DeleteRequest } from './confirm-delete.js';
 import { EditorSkeleton, NoteListSkeleton } from './note-skeleton.js';
 import { useSync, type SyncRuntime } from './data/use-sync.js';
 import { AttachmentService } from './attachments/service.js';
@@ -729,6 +730,21 @@ function Workspace({
       void client.invalidateQueries({ queryKey: ['note', note.id] });
       updateLists();
     });
+  const [deleteRequest, setDeleteRequest] = useState<DeleteRequest>();
+  // Every delete path asks first (menus, right-click, keyboard).
+  const requestDelete = (targets: NoteSummary[], permanent = false) => {
+    if (!targets.length) return;
+    setDeleteRequest({
+      titles: targets.map((note) => note.title),
+      permanent,
+      confirm: () => {
+        for (const note of targets)
+          mutateNote(note, () => repo.deleteNote(note.id));
+      },
+    });
+  };
+  const requestDeleteRef = useRef(requestDelete);
+  requestDeleteRef.current = requestDelete;
   const toggleNoteLock = (id: string) => {
     setActionError('');
     try {
@@ -774,11 +790,8 @@ function Workspace({
         }}
         remove={() => {
           closeMenu();
-          mutateNote(note, () =>
-            note.deletedAt
-              ? repo.restoreNote(note.id)
-              : repo.deleteNote(note.id),
-          );
+          if (note.deletedAt) mutateNote(note, () => repo.restoreNote(note.id));
+          else requestDelete([note]);
         }}
       />
       {!note.deletedAt && (
@@ -835,6 +848,33 @@ function Workspace({
     if (first && !window.matchMedia?.('(max-width: 760px)').matches)
       navigate(notePath(first.id), { replace: true });
   }, [kind, rawId, q, notes.data, rows, navigate]);
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+  // Cmd+Backspace (or Cmd+Delete) in the note list deletes the focused note.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (
+        !(event.metaKey || event.ctrlKey) ||
+        event.altKey ||
+        event.shiftKey ||
+        event.repeat ||
+        (event.key !== 'Backspace' && event.key !== 'Delete')
+      )
+        return;
+      const active = document.activeElement;
+      if (!(active instanceof HTMLElement) || !active.closest('.note-list'))
+        return;
+      if (active.closest('input, textarea, [contenteditable="true"]')) return;
+      const id =
+        active.closest<HTMLElement>('[data-note-id]')?.dataset.noteId ?? noteId;
+      const note = rowsRef.current.find((row) => row.id === id);
+      if (!note || note.deletedAt) return;
+      event.preventDefault();
+      requestDeleteRef.current([note]);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [noteId]);
   const listError = q ? hits.error : notes.error;
   const taxonomyError =
     sections.error ??
@@ -1263,6 +1303,12 @@ function Workspace({
             }}
           />
         </main>
+        {deleteRequest && (
+          <ConfirmDeleteDialog
+            request={deleteRequest}
+            close={() => setDeleteRequest(undefined)}
+          />
+        )}
         {menu && menuNote && (
           <NoteMenu
             key={menu.id}

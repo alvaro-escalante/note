@@ -2762,3 +2762,59 @@ button.upload-ring-retry-button {
   inline-size: 0.85rem;
   block-size: 0.85rem;
 }
+/* Delete confirmation (confirm-delete.tsx). */
+.confirm-dialog {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  margin: auto;
+  inline-size: min(20rem, calc(100% - 2rem));
+  block-size: fit-content;
+  padding: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--capsule);
+  box-shadow: var(--shadow-panel);
+  color: var(--ink);
+  text-align: center;
+}
+.confirm-dialog::backdrop {
+  background: #0005;
+}
+.confirm-dialog h2 {
+  margin: var(--space-2) 0 var(--space-1);
+  font-size: var(--text-body);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.confirm-dialog p {
+  margin: 0 0 var(--space-4);
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.confirm-dialog-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+.confirm-dialog-actions button {
+  block-size: 1.875rem;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--hover);
+  color: var(--ink);
+  font-size: var(--text-small);
+  font-weight: 550;
+}
+.confirm-dialog-actions button:hover:enabled {
+  background: var(--selected);
+}
+.confirm-dialog-actions .destructive,
+.confirm-dialog-actions .destructive:hover:enabled {
+  background: #d93a30;
+  color: #fff;
+}
+.confirm-dialog-actions .destructive:hover:enabled {
+  background: #c2322a;
+}
