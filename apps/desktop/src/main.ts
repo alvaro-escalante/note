@@ -552,8 +552,8 @@ async function start() {
     if (typeof name !== 'string' || !(bytes instanceof ArrayBuffer))
       throw new Error('Invalid download.');
     const safe =
-      // eslint-disable-next-line no-control-regex
       basename(name)
+        // eslint-disable-next-line no-control-regex
         .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')
         .trim() || 'download';
     const folder = app.getPath('downloads');
