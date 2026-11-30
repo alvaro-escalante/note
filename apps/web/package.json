@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run"
+    "test": "vitest run --exclude src/spelling/extension.test.ts && vitest run src/spelling/extension.test.ts"
   },
   "dependencies": {
     "@codemirror/commands": "6.11.1",
