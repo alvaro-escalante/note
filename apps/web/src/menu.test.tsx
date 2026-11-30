@@ -1,18 +1,17 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { MenuItem, MoreButton } from './menu.js';
 import { NoteMenu } from './note-menu.js';
 import { ToolbarPopover } from './toolbar.js';
 
-function sources(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return sources(path);
-    return /\.tsx?$/.test(name) && !/\.test\./.test(name) ? [path] : [];
-  });
-}
+const sources = import.meta.glob<string>(
+  ['./**/*.{ts,tsx}', '!./**/*.test.*'],
+  {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  },
+);
 
 describe('shared menu', () => {
   it('note menus and toolbar popovers render the shared panel and rows', () => {
@@ -59,9 +58,10 @@ describe('shared menu', () => {
   });
 
   it('no component builds its own menu rows or three-dot icon', () => {
-    for (const file of sources(join(__dirname))) {
-      if (file.endsWith('menu.tsx') && !file.includes('editor-menu')) continue;
-      const text = readFileSync(file, 'utf8');
+    const files = Object.entries(sources);
+    expect(files.length).toBeGreaterThan(20);
+    for (const [file, text] of files) {
+      if (file === './menu.tsx') continue;
       expect(text, file).not.toMatch(/note-menu-item|\bEllipsis\b|⋯/);
     }
   });
