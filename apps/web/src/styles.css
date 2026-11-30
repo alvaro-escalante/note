@@ -2864,3 +2864,18 @@ button.upload-ring-retry-button {
 .note-rows .note-row:has(.note-row-thumb) .note-pills {
   grid-column: 1;
 }
+/* Side submenu (MenuFlyout): the same panel, flown out from its row. */
+.menu-contents {
+  display: contents;
+}
+.menu-flyout {
+  position: fixed;
+  z-index: 101;
+  display: grid;
+  inline-size: 14rem;
+  max-block-size: calc(100dvh - 16px);
+  overflow: auto;
+}
+.menu-submenu-trigger[aria-expanded='true'] {
+  background: var(--format-hover);
+}

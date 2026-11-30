@@ -124,6 +124,22 @@ describe('editor context menu formatting', () => {
     expect(editor.isActive('paragraph')).toBe(true);
   });
 
+  it('opens Format as a side submenu from the keyboard', () => {
+    const { view } = setup();
+    view();
+    const trigger = button('Format');
+    expect(trigger.getAttribute('aria-haspopup')).toBe('true');
+    fireEvent.keyDown(trigger, { key: 'ArrowRight' });
+    const flyout = screen.getByRole('group', { name: 'Format' });
+    expect(flyout.classList.contains('menu-flyout')).toBe(true);
+    expect(document.activeElement).toBe(button('Title'));
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(button('Heading'));
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' });
+    expect(screen.queryByRole('group', { name: 'Format' })).toBeNull();
+    expect(document.activeElement).toBe(button('Format'));
+  });
+
   it('opens the link dialog from Link…', async () => {
     const { view, onLink } = setup();
     view();
