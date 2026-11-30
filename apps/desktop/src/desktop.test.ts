@@ -16,6 +16,7 @@ import { appProtocol } from './protocol.js';
 import { parsePreferences, defaults } from './settings.js';
 import { TokenStore } from './token-store.js';
 import { desktopUpdates } from './updates.js';
+import { hideOnClose, quitWhenAllClosed } from './window-lifecycle.js';
 
 const id = '18ec3033-a88f-40f3-af2a-4228c46f9352';
 const token = 'A'.repeat(43);
@@ -323,5 +324,19 @@ test('preferences require HTTPS off loopback and validate shortcut syntax', () =
   assert.throws(
     () => parsePreferences({ ...defaults, shortcut: 'N' }),
     /two or more/,
+  );
+});
+
+test('closing the Mac window hides it and keeps the app running until quit', () => {
+  const mac = { platform: 'darwin' as const, runInMenuBar: false };
+  assert.equal(hideOnClose({ ...mac, quitting: false }), true);
+  assert.equal(hideOnClose({ ...mac, quitting: true }), false);
+  assert.equal(quitWhenAllClosed(mac), false);
+  const linux = { platform: 'linux' as const, runInMenuBar: false };
+  assert.equal(hideOnClose({ ...linux, quitting: false }), false);
+  assert.equal(quitWhenAllClosed(linux), true);
+  assert.equal(
+    hideOnClose({ platform: 'win32', runInMenuBar: true, quitting: false }),
+    true,
   );
 });

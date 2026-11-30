@@ -35,6 +35,7 @@ import { appOrigin, appProtocol, isAppUrl, isPage } from './protocol.js';
 import { loadPreferences, parsePreferences } from './settings.js';
 import { isMissing, TokenStore, writePrivate } from './token-store.js';
 import { desktopUpdates } from './updates.js';
+import { hideOnClose, quitWhenAllClosed } from './window-lifecycle.js';
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -302,9 +303,19 @@ async function start() {
     current.on('unmaximize', scheduleSave);
     current.on('close', (event) => {
       save();
-      if (!quitting && preferences.current.runInMenuBar) {
+      if (
+        hideOnClose({
+          quitting,
+          platform: process.platform,
+          runInMenuBar: preferences.current.runInMenuBar,
+        })
+      ) {
         event.preventDefault();
-        current.hide();
+        // Leaving full screen first avoids a black space on macOS.
+        if (current.isFullScreen()) {
+          current.once('leave-full-screen', () => current.hide());
+          current.setFullScreen(false);
+        } else current.hide();
       }
     });
     current.on('closed', () => {
@@ -542,8 +553,9 @@ async function start() {
       throw new Error('Invalid download.');
     const safe =
       // eslint-disable-next-line no-control-regex
-      basename(name).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim() ||
-      'download';
+      basename(name)
+        .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')
+        .trim() || 'download';
     const folder = app.getPath('downloads');
     const ext = extname(safe);
     const stem = safe.slice(0, safe.length - ext.length);
@@ -651,7 +663,13 @@ async function start() {
   app.on('activate', show);
   app.on('second-instance', show);
   app.on('window-all-closed', () => {
-    if (!preferences.current.runInMenuBar) app.quit();
+    if (
+      quitWhenAllClosed({
+        platform: process.platform,
+        runInMenuBar: preferences.current.runInMenuBar,
+      })
+    )
+      app.quit();
   });
   let finishQuit: (() => void) | undefined;
   ipcMain.on('notex:quit-flushed', (event) => {
