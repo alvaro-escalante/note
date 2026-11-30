@@ -1261,6 +1261,8 @@ label.menu-item:hover {
 /* Selection inside a menu is a check mark, never a filled row. */
 .menu-panel .menu-item[aria-pressed='true'] {
   background: transparent;
+}
+.note-menu-folders .menu-item[aria-pressed='true'] {
   font-weight: 600;
 }
 .menu-panel button.menu-item[aria-pressed='true']:hover:enabled {

@@ -44,6 +44,7 @@ import { hashBody } from '../data/localContent.js';
 import type { Note, NoteSummary } from '../data/repository.js';
 import { Drafts, sameBody } from './drafts.js';
 import { extensions } from './extensions.js';
+import { formatCommands, formatState, textStyles } from './format-commands.js';
 import { LinkDialog, noteLabel, type LinkTarget } from './link-dialog.js';
 import { markdownToDoc, pasteMarkdown } from './markdown-paste.js';
 import { docToMarkdown, selectionToText } from './markdown-serialize.js';
@@ -74,13 +75,6 @@ import {
 
 const SOURCE_EDIT = 'markdownSource';
 const SOURCE_APPLY_MS = 400;
-
-const textStyles = [
-  ['Title', 1],
-  ['Heading', 2],
-  ['Subheading', 3],
-  ['Body', null],
-] as const;
 
 function isTableNodeSelection(selection: Selection) {
   return (
@@ -475,27 +469,8 @@ export function NoteEditor({
     editor,
     selector: ({ editor }) => {
       if (!editor) return null;
-      const style = textStyles.find(([, level]) =>
-        level
-          ? editor.isActive('heading', { level })
-          : editor.isActive('paragraph', { monostyled: false }),
-      )?.[0];
-      const bullet = editor.isActive('bulletList');
-      const dashed =
-        bullet && editor.getAttributes('bulletList').dashed === true;
       return {
-        style,
-        monostyled: editor.isActive('paragraph', { monostyled: true }),
-        active: {
-          bold: editor.isActive('bold'),
-          italic: editor.isActive('italic'),
-          underline: editor.isActive('underline'),
-          strike: editor.isActive('strike'),
-          bulletList: bullet && !dashed,
-          dashedList: dashed,
-          orderedList: editor.isActive('orderedList'),
-          blockquote: editor.isActive('blockquote'),
-        },
+        ...formatState(editor),
         canRemoveTable:
           isTableNodeSelection(editor.state.selection) ||
           editor.can().deleteTable(),
@@ -517,18 +492,9 @@ export function NoteEditor({
     document.activeElement?.closest('.toolbar-popover')
       ? editor.chain()
       : editor.chain().focus();
-  // Block styles apply to the selected lines, not the whole paragraph. The
-  // split runs as its own step: Tiptap's block commands (clearNodes) read the
-  // pre-chain document, so they break on positions an earlier step moved.
-  const blockChain = () => {
-    editor.commands.isolateLines();
-    return focusChain();
-  };
-  const setParagraphStyle = (monostyled: boolean) =>
-    blockChain()
-      .setParagraph()
-      .updateAttributes('paragraph', { monostyled })
-      .run();
+  const format = formatCommands(editor, focusChain);
+  const { blockChain } = format;
+  const setParagraphStyle = format.monostyled;
   const removeTable = () => {
     const chain = editor.chain().focus();
     return isTableNodeSelection(editor.state.selection)
@@ -1016,6 +982,7 @@ export function NoteEditor({
           editor={editor}
           target={editorMenu}
           spelling={spelling}
+          onLink={openLink}
           onSpellingChange={(next) => {
             spellChecker().configure(next);
             onSpellingChange?.(next);

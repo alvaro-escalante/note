@@ -4,6 +4,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { desktop } from '../desktop.js';
 import { NoteMenu } from '../note-menu.js';
 import { MenuItem, MenuSeparator } from '../menu.js';
+import {
+  formatAvailability,
+  formatCommands,
+  formatShortcuts,
+  formatState,
+  shortcutLabel,
+  textStyles,
+} from '../editor/format-commands.js';
 import { spellChecker, type SpellingSettings } from './checker.js';
 import { noteChecksSpelling } from './extension.js';
 
@@ -29,23 +37,39 @@ async function paste(editor: Editor) {
   }
 }
 
-/** The editor's right-click menu: spelling fixes, clipboard and Spelling. */
+/**
+ * The editor's right-click menu: spelling fixes, clipboard, formatting and
+ * Spelling.
+ */
 export function EditorMenu({
   editor,
   target,
   spelling,
   onSpellingChange,
+  onLink,
   close,
 }: {
   editor: Editor;
   target: EditorMenuTarget;
   spelling: SpellingSettings;
   onSpellingChange: (next: SpellingSettings) => void;
+  /** Opens the link dialog for the selection. */
+  onLink?: () => unknown;
   close: () => void;
 }) {
   const { flag } = target;
   const [suggestions, setSuggestions] = useState<string[]>();
   const [spellingOpen, setSpellingOpen] = useState(false);
+  const [formatOpen, setFormatOpen] = useState(false);
+  // Read once per opening: availability dry-runs commands.
+  const format = useMemo(
+    () => ({
+      state: formatState(editor),
+      available: formatAvailability(editor),
+      run: formatCommands(editor),
+    }),
+    [editor, target],
+  );
   const menuTarget = useMemo(() => {
     // Detached, so a click back in the editor counts as outside the menu;
     // Escape returns focus to the editor.
@@ -136,6 +160,108 @@ export function EditorMenu({
             editor.state.selection.empty,
           )}
           {item('Paste', () => paste(editor), !editable)}
+          <MenuSeparator />
+        </>
+      )}
+      {onLink && (
+        <>
+          {(
+            [
+              ['Bold', 'bold'],
+              ['Italic', 'italic'],
+              ['Underline', 'underline'],
+              ['Strikethrough', 'strike'],
+              ['Inline code', 'code'],
+            ] as const
+          ).map(([label, key]) => (
+            <MenuItem
+              key={label}
+              checked={format.state.active[key]}
+              aria-pressed={format.state.active[key]}
+              shortcut={shortcutLabel(formatShortcuts[key])}
+              disabled={!format.available[key]}
+              onClick={act(format.run[key])}
+            >
+              {label}
+            </MenuItem>
+          ))}
+          <MenuItem
+            checked={format.state.active.link}
+            aria-pressed={format.state.active.link}
+            disabled={!format.available.link}
+            onClick={act(onLink)}
+          >
+            Link…
+          </MenuItem>
+          <MenuItem
+            className="note-menu-tag-toggle"
+            checked={false}
+            aria-expanded={formatOpen}
+            disabled={!format.available.blocks}
+            onClick={() => setFormatOpen((open) => !open)}
+            trailing={
+              <ChevronDown className="note-menu-chevron" aria-hidden="true" />
+            }
+          >
+            Format
+          </MenuItem>
+          {formatOpen && (
+            <div className="spelling-submenu" role="group" aria-label="Format">
+              {textStyles.map(([label, level]) => (
+                <MenuItem
+                  key={label}
+                  checked={format.state.style === label}
+                  aria-pressed={format.state.style === label}
+                  shortcut={shortcutLabel(formatShortcuts[label])}
+                  onClick={act(() => format.run.style(level))}
+                >
+                  {label}
+                </MenuItem>
+              ))}
+              <MenuItem
+                checked={format.state.monostyled}
+                aria-pressed={format.state.monostyled}
+                onClick={act(() =>
+                  format.run.monostyled(!format.state.monostyled),
+                )}
+              >
+                Monostyled
+              </MenuItem>
+              {(
+                [
+                  ['Bulleted list', 'bulletList', 'bulletList'],
+                  ['Dashed list', 'dashedList', 'bulletList'],
+                  ['Numbered list', 'orderedList', 'orderedList'],
+                  ['Checklist', 'taskList', 'taskList'],
+                  ['Block quote', 'blockquote', 'blockquote'],
+                ] as const
+              ).map(([label, key, availability]) => (
+                <MenuItem
+                  key={label}
+                  checked={format.state.active[key]}
+                  aria-pressed={format.state.active[key]}
+                  shortcut={
+                    key in formatShortcuts
+                      ? shortcutLabel(
+                          formatShortcuts[key as keyof typeof formatShortcuts],
+                        )
+                      : undefined
+                  }
+                  disabled={!format.available[availability]}
+                  onClick={act(format.run[key])}
+                >
+                  {label}
+                </MenuItem>
+              ))}
+            </div>
+          )}
+          <MenuItem
+            checked={false}
+            disabled={!format.available.clear}
+            onClick={act(format.run.clear)}
+          >
+            Clear formatting
+          </MenuItem>
           <MenuSeparator />
         </>
       )}
