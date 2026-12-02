@@ -80,6 +80,7 @@ const errorText = (error: unknown) =>
   error instanceof Error ? error.message : 'Something went wrong.';
 const unauthorized = (error: unknown) =>
   error instanceof ApiError && error.status === 401;
+const isPhoneLayout = () => !!window.matchMedia?.('(max-width: 760px)').matches;
 const notePath = (id: string) => `/app/note/${id}`;
 type NewNote = Parameters<ReturnType<typeof useRepository>['createNote']>[0];
 const emptyBody: NoteBody = {
@@ -502,8 +503,12 @@ function Workspace({
     enabled: !!noteId && !!runtime,
     queryFn: () => runtime!.pendingNote(noteId!),
   });
+  // The view whose first note should open once its list loads: "startup", a
+  // scope picked in the sidebar, or nothing.
+  const openFirstIn = useRef<Scope | 'startup' | undefined>('startup');
   const openNote = useCallback(
     (id: string) => {
+      openFirstIn.current = undefined;
       setMenu(undefined);
       navigate(notePath(id));
       usePanes.getState().show('editor');
@@ -517,8 +522,7 @@ function Workspace({
     setMenu(undefined);
     navigate('/app');
     panes.show('list');
-    // Open the new view's first note, as on startup.
-    pickedStartNote.current = false;
+    openFirstIn.current = next;
   };
   const structuralChange = () => {
     for (const key of ['sections', 'folders', 'tags', 'smart-folders', 'note'])
@@ -732,6 +736,8 @@ function Workspace({
       void client.invalidateQueries({ queryKey: ['note', note.id] });
       updateLists();
     });
+  const noteIdRef = useRef(noteId);
+  noteIdRef.current = noteId;
   const [deleteRequest, setDeleteRequest] = useState<DeleteRequest>();
   // Every delete path asks first (menus, right-click, keyboard).
   const requestDelete = (targets: NoteSummary[], permanent = false) => {
@@ -740,8 +746,36 @@ function Workspace({
       titles: targets.map((note) => note.title),
       permanent,
       confirm: () => {
+        // The list as it was: the next note down, or else the one above.
+        const list = rowsRef.current;
+        const removed = new Set(targets.map(({ id }) => id));
         for (const note of targets)
-          mutateNote(note, () => repo.deleteNote(note.id));
+          mutateNote(note, async () => {
+            await repo.deleteNote(note.id);
+            // Cached lists must not offer it as a view's first note.
+            client.setQueriesData<NoteSummary[]>(
+              {
+                queryKey: ['notes'],
+                predicate: ({ queryKey }) =>
+                  (queryKey[1] as Partial<Scope> | undefined)?.kind !== 'trash',
+              },
+              (cached) => cached?.filter(({ id }) => id !== note.id),
+            );
+            if (noteIdRef.current !== note.id) return;
+            const index = list.findIndex(({ id }) => id === note.id);
+            const left = ({ id }: NoteSummary) => !removed.has(id);
+            const next =
+              index < 0
+                ? undefined
+                : (list.slice(index + 1).find(left) ??
+                  list.slice(0, index).reverse().find(left));
+            if (next && !isPhoneLayout())
+              navigate(notePath(next.id), { replace: true });
+            else {
+              navigate('/app', { replace: true });
+              usePanes.getState().show('list');
+            }
+          });
       },
     });
   };
@@ -836,21 +870,23 @@ function Workspace({
     [q, hits.data, notes.data, provisional, scope],
   );
   // On startup and when a sidebar view is picked, open the first pinned note,
-  // or else the first note, unless the URL already names a view. Phone
-  // layouts keep starting on the list.
-  const pickedStartNote = useRef(false);
+  // or else the first note. Phone layouts keep starting on the list.
   useEffect(() => {
-    if (pickedStartNote.current) return;
-    if (kind || rawId || q) {
-      pickedStartNote.current = true;
+    const target = openFirstIn.current;
+    if (!target) return;
+    // Only startup yields to a view named in the URL. After a sidebar pick the
+    // URL can still hold the previous note, because the router applies
+    // navigation in a later render than the scope.
+    if (q || (target === 'startup' && (kind || rawId))) {
+      openFirstIn.current = undefined;
       return;
     }
-    if (!notes.data) return;
-    pickedStartNote.current = true;
+    if (!notes.data || (target !== 'startup' && target !== scope)) return;
+    openFirstIn.current = undefined;
     const first = rows[0];
-    if (first && !window.matchMedia?.('(max-width: 760px)').matches)
+    if (first && !isPhoneLayout())
       navigate(notePath(first.id), { replace: true });
-  }, [kind, rawId, q, notes.data, rows, navigate]);
+  }, [kind, rawId, q, scope, notes.data, rows, navigate]);
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
   // Cmd+Backspace (or Cmd+Delete) in the note list deletes the focused note.
@@ -1006,6 +1042,7 @@ function Workspace({
               <button
                 className="menu-item"
                 onClick={() => {
+                  openFirstIn.current = undefined;
                   navigate('/app/attachments');
                   panes.show('editor');
                 }}

@@ -466,6 +466,98 @@ describe('workspace', () => {
     ).toBe('true');
   });
 
+  const noteNamed = (
+    title: string,
+    index: number,
+    folderId?: string,
+  ): Note => ({
+    ...section,
+    id: `00000000-0000-4000-8000-00000000000${index}`,
+    title,
+    preview: '',
+    bodyText: title,
+    body: {
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: title }] },
+      ],
+    },
+    bodyHash: '',
+    folderId: folderId ?? null,
+    pinned: false,
+    tagIds: [],
+    createdAt: section.updatedAt,
+    editedAt: `2026-01-0${9 - index}T00:00:00.000Z`,
+  });
+  const shown = (text: string) =>
+    vi.waitFor(() =>
+      expect(
+        screen.getByRole('textbox', { name: 'Note body' }).textContent,
+      ).toBe(text),
+    );
+
+  it('opens the next note after deleting, the previous for the last one, then none', async () => {
+    let all = [noteNamed('One', 1), noteNamed('Two', 2), noteNamed('Three', 3)];
+    mount(
+      fake({
+        note: async (id) => all.find((note) => note.id === id)!,
+        notes: async () => all,
+        backlinks: async () => [],
+        deleteNote: async (id) => {
+          all = all.filter((note) => note.id !== id);
+        },
+      }),
+      `/app/note/${all[1]!.id}`,
+    );
+    const remove = async () => {
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Note actions' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      fireEvent.keyDown(document.activeElement!, { key: 'Enter' });
+    };
+    await shown('Two');
+    await screen.findByRole('button', { name: /^Three/ });
+    await remove();
+    await shown('Three');
+    await remove();
+    await shown('One');
+    await remove();
+    expect(await screen.findByText('Select or create a note.')).toBeTruthy();
+  });
+
+  it('opens the first note of a folder on the first click', async () => {
+    const folder = {
+      ...section,
+      id: user.id,
+      name: 'Plans',
+      sectionId: null,
+      parentId: null,
+      image: null,
+      children: [],
+    } as unknown as Folder;
+    const all = [noteNamed('One', 1), noteNamed('Planned', 2, folder.id)];
+    mount(
+      fake({
+        folders: async () => [folder],
+        note: async (id) => all.find((note) => note.id === id)!,
+        notes: async (filter) =>
+          all.filter(
+            (note) => !filter?.folderId || note.folderId === filter.folderId,
+          ),
+        backlinks: async () => [],
+      }),
+    );
+    await shown('One');
+    fireEvent.click(await screen.findByRole('button', { name: /^Plans/ }));
+    await shown('Planned');
+    // Again with both lists cached.
+    fireEvent.click(screen.getByRole('button', { name: /^All Notes/ }));
+    await shown('One');
+    fireEvent.click(screen.getByRole('button', { name: /^Plans/ }));
+    await shown('Planned');
+  });
+
   it('flushes pending edits on window blur and note switch before the draft timer', async () => {
     const note: Note = {
       ...section,

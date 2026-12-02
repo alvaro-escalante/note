@@ -46,7 +46,7 @@ const button = (name: string) =>
   screen.getByRole('button', { name: new RegExp(`^${name}`) });
 
 describe('editor context menu formatting', () => {
-  it('lists marks, Link…, a Format submenu and Clear formatting with shortcuts', () => {
+  it('lists marks as icons, then every format inline', () => {
     const { view } = setup();
     view();
     for (const name of [
@@ -56,7 +56,6 @@ describe('editor context menu formatting', () => {
       'Strikethrough',
       'Inline code',
       'Link…',
-      'Format',
       'Clear formatting',
       'Cut',
       'Copy',
@@ -64,10 +63,11 @@ describe('editor context menu formatting', () => {
       'Spelling',
     ])
       expect(button(name)).toBeTruthy();
-    expect(button('Bold').querySelector('.menu-shortcut')?.textContent).toBe(
-      shortcutLabel('Mod-b'),
-    );
-    fireEvent.click(button('Format'));
+    const marks = screen.getByRole('group', { name: 'Text marks' });
+    expect(marks.querySelectorAll('button svg')).toHaveLength(6);
+    expect(marks.textContent).toBe('');
+    expect(button('Bold').title).toBe(`Bold ${shortcutLabel('Mod-b')}`);
+    expect(screen.queryByRole('button', { name: 'Format' })).toBeNull();
     for (const name of [
       'Title',
       'Heading',
@@ -94,25 +94,21 @@ describe('editor context menu formatting', () => {
     first.unmount();
     view();
     expect(button('Bold').getAttribute('aria-pressed')).toBe('true');
-    expect(button('Bold').querySelector('.menu-check svg')).not.toBeNull();
   });
 
   it('applies block styles and clears formatting', async () => {
     const { editor, view } = setup();
     let menu = view();
-    fireEvent.click(button('Format'));
     fireEvent.click(button('Heading'));
     await flush();
     expect(editor.isActive('heading', { level: 2 })).toBe(true);
     menu.unmount();
     menu = view();
-    fireEvent.click(button('Format'));
     expect(button('Heading').getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(button('Body'));
     await flush();
     menu.unmount();
     menu = view();
-    fireEvent.click(button('Format'));
     fireEvent.click(button('Checklist'));
     await flush();
     expect(editor.isActive('taskList')).toBe(true);
@@ -122,22 +118,6 @@ describe('editor context menu formatting', () => {
     await flush();
     expect(editor.isActive('taskList')).toBe(false);
     expect(editor.isActive('paragraph')).toBe(true);
-  });
-
-  it('opens Format as a side submenu from the keyboard', () => {
-    const { view } = setup();
-    view();
-    const trigger = button('Format');
-    expect(trigger.getAttribute('aria-haspopup')).toBe('true');
-    fireEvent.keyDown(trigger, { key: 'ArrowRight' });
-    const flyout = screen.getByRole('group', { name: 'Format' });
-    expect(flyout.classList.contains('menu-flyout')).toBe(true);
-    expect(document.activeElement).toBe(button('Title'));
-    fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
-    expect(document.activeElement).toBe(button('Heading'));
-    fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' });
-    expect(screen.queryByRole('group', { name: 'Format' })).toBeNull();
-    expect(document.activeElement).toBe(button('Format'));
   });
 
   it('opens the link dialog from Link…', async () => {
@@ -155,7 +135,9 @@ describe('editor context menu formatting', () => {
       'Bold',
       'Inline code',
       'Link…',
-      'Format',
+      'Title',
+      'Monostyled',
+      'Checklist',
       'Clear formatting',
     ])
       expect((button(name) as HTMLButtonElement).disabled).toBe(true);

@@ -1,4 +1,4 @@
-import { Extension, Node, wrappingInputRule } from '@tiptap/core';
+import { type Editor, Extension, Node, wrappingInputRule } from '@tiptap/core';
 import { BulletList, TaskItem, TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
 import type { Node as PMNode } from '@tiptap/pm/model';
@@ -8,7 +8,13 @@ import {
   TextSelection,
   type Transaction,
 } from '@tiptap/pm/state';
-import { AddMarkStep, RemoveMarkStep, ReplaceStep } from '@tiptap/pm/transform';
+import {
+  AddMarkStep,
+  canSplit,
+  RemoveMarkStep,
+  ReplaceAroundStep,
+  ReplaceStep,
+} from '@tiptap/pm/transform';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
 import { CodeBlock } from './code-block.js';
@@ -183,7 +189,7 @@ const Monostyled = Extension.create({
   },
   addKeyboardShortcuts() {
     // Enter breaks the line inside the current paragraph, keeping its format
-    // (plain or Monostyled). Mod-Enter starts a new plain paragraph. List
+    // (plain or Monostyled), except in the title line. Mod-Enter starts a new plain paragraph. List
     // items keep Enter for their next item.
     const inParagraph = () => {
       const { $from, $to } = this.editor.state.selection;
@@ -194,8 +200,31 @@ const Monostyled = Extension.create({
       const container = $from.depth > 1 ? $from.node(-1).type.name : '';
       return container !== 'listItem' && container !== 'taskItem';
     };
+    // A note's first plain paragraph is drawn as its title, so Enter there
+    // must leave the block or the next line would look like a title too.
+    const leaveTitleLine = () => {
+      const { $from } = this.editor.state.selection;
+      return (
+        inParagraph() &&
+        $from.depth === 1 &&
+        $from.index(0) === 0 &&
+        $from.parent.attrs.monostyled !== true &&
+        this.editor.commands.splitBlock({ keepMarks: false })
+      );
+    };
+    // As from the menus, a heading shortcut styles only the selected lines.
+    // False lets the heading extension's own handler run next.
+    const isolate = () => {
+      if (inParagraph()) this.editor.commands.isolateLines();
+      return false;
+    };
     return {
-      Enter: () => inParagraph() && this.editor.commands.setHardBreak(),
+      'Mod-Alt-1': isolate,
+      'Mod-Alt-2': isolate,
+      'Mod-Alt-3': isolate,
+      Enter: () =>
+        leaveTitleLine() ||
+        (inParagraph() && this.editor.commands.setHardBreak()),
       'Mod-Enter': () =>
         inParagraph() &&
         this.editor
@@ -237,6 +266,62 @@ function sectionEnd(doc: PMNode, pos: number): number {
   return end;
 }
 
+// Enter in a title, heading or subheading continues as body text. A
+// break before the first character keeps the default: it only pushes the
+// heading down.
+function breakToBody(editor: Editor): boolean {
+  const { state, view } = editor;
+  const { $from, $to, empty } = state.selection;
+  const paragraph = state.schema.nodes.paragraph;
+  if (
+    !paragraph ||
+    !$from.sameParent($to) ||
+    $from.parent.type.name !== 'heading' ||
+    (empty && !$from.parentOffset && $from.parent.content.size)
+  )
+    return false;
+  const tr = state.tr.deleteSelection();
+  const at = tr.selection.from;
+  const after = [{ type: paragraph }];
+  if (!canSplit(tr.doc, at, 1, after)) return false;
+  tr.split(at, 1, after);
+  view.dispatch(
+    tr.setSelection(TextSelection.create(tr.doc, at + 2)).scrollIntoView(),
+  );
+  return true;
+}
+
+// Enter on a heading line with no text drops the heading: both the line and
+// the new one below it are body.
+function dropEmptyHeading(editor: Editor): boolean {
+  const { state, view } = editor;
+  const { $from, $to } = state.selection;
+  const heading = $from.parent;
+  const paragraph = state.schema.nodes.paragraph;
+  if (
+    !paragraph ||
+    !$from.sameParent($to) ||
+    heading.type.name !== 'heading' ||
+    heading.textContent.trim()
+  )
+    return false;
+  // Links to notes, images and the like have no text but are content.
+  let blank = true;
+  heading.forEach((child) => {
+    blank &&= child.isText;
+  });
+  if (!blank) return false;
+  const start = $from.start();
+  const tr = state.tr.delete(start, $from.end());
+  tr.setBlockType(start, start, paragraph);
+  if (!canSplit(tr.doc, start)) return false;
+  tr.split(start);
+  view.dispatch(
+    tr.setSelection(TextSelection.create(tr.doc, start + 2)).scrollIntoView(),
+  );
+  return true;
+}
+
 const collapseKey = new PluginKey<DecorationSet>('collapsibleHeadings');
 
 const CollapsibleHeadings = Extension.create<
@@ -264,37 +349,40 @@ const CollapsibleHeadings = Extension.create<
     ];
   },
   addKeyboardShortcuts() {
+    const insertAfterCollapsed = ({ editor }: { editor: Editor }) => {
+      const { collapsed } = this.storage;
+      const { state, view } = editor;
+      const { $from, $to, empty } = state.selection;
+      if ($from.depth !== 1 || !$from.sameParent($to)) return false;
+      const pos = $from.before(1);
+      const end = collapsed.get(pos);
+      if (end === undefined) return false;
+      const heading = $from.parent;
+      if (!empty || $from.parentOffset < heading.content.size) {
+        // Break the heading itself, with its section expanded.
+        collapsed.delete(pos);
+        view.dispatch(state.tr.setMeta(collapseKey, true));
+        return false;
+      }
+      const paragraph = state.schema.nodes.paragraph?.create();
+      if (!paragraph) return false;
+      // The new line goes after the hidden blocks, so it stays visible.
+      const at = Math.max(
+        pos + heading.nodeSize,
+        Math.min(end, sectionEnd(state.doc, pos)),
+      );
+      const tr = state.tr.insert(at, paragraph);
+      view.dispatch(
+        tr.setSelection(TextSelection.create(tr.doc, at + 1)).scrollIntoView(),
+      );
+      return true;
+    };
+    const lineBreak = (props: { editor: Editor }) =>
+      insertAfterCollapsed(props) ||
+      dropEmptyHeading(props.editor) ||
+      breakToBody(props.editor);
     return {
-      Enter: ({ editor }) => {
-        const { collapsed } = this.storage;
-        const { state, view } = editor;
-        const { $from, $to, empty } = state.selection;
-        if ($from.depth !== 1 || !$from.sameParent($to)) return false;
-        const pos = $from.before(1);
-        const end = collapsed.get(pos);
-        if (end === undefined) return false;
-        const heading = $from.parent;
-        if (!empty || $from.parentOffset < heading.content.size) {
-          // Split the heading normally with its section expanded.
-          collapsed.delete(pos);
-          view.dispatch(state.tr.setMeta(collapseKey, true));
-          return false;
-        }
-        const paragraph = state.schema.nodes.paragraph?.create();
-        if (!paragraph) return false;
-        // The new line goes after the hidden blocks, so it stays visible.
-        const at = Math.max(
-          pos + heading.nodeSize,
-          Math.min(end, sectionEnd(state.doc, pos)),
-        );
-        const tr = state.tr.insert(at, paragraph);
-        view.dispatch(
-          tr
-            .setSelection(TextSelection.create(tr.doc, at + 1))
-            .scrollIntoView(),
-        );
-        return true;
-      },
+      Enter: lineBreak,
     };
   },
   addProseMirrorPlugins() {
@@ -497,6 +585,97 @@ const SortTasks = Extension.create<{ enabled: () => boolean }>({
   },
 });
 
+// A typed "- text" line. "- [ ]" is a checklist, not a dash.
+const dashLine = /^\s*-\s+(?!\[[ xX]?\])(?=\S)/;
+
+// Turns the "- text" lines that start at `pos` into a dashed list. Lines are
+// split by hard breaks and may span several paragraphs; the first line that
+// is not a dash ends the list and stays as body.
+function dashLinesToList(tr: Transaction, pos: number): boolean {
+  const { paragraph, bulletList, listItem } = tr.doc.type.schema.nodes;
+  if (!paragraph || !bulletList || !listItem) return false;
+  const $pos = tr.doc.resolve(pos);
+  const items: PMNode[] = [];
+  let rest: PMNode | undefined;
+  let end = pos;
+  for (let index = $pos.index(); index < $pos.parent.childCount; index++) {
+    const block = $pos.parent.child(index);
+    if (block.type !== paragraph || block.attrs.monostyled === true) break;
+    // Line ranges inside the paragraph.
+    const lines: { from: number; to: number }[] = [];
+    let from = 0;
+    block.forEach((child, offset) => {
+      if (child.type.name !== 'hardBreak') return;
+      lines.push({ from, to: offset });
+      from = offset + child.nodeSize;
+    });
+    lines.push({ from, to: block.content.size });
+    const found: PMNode[] = [];
+    for (const line of lines) {
+      const text = block.textBetween(line.from, line.to, '', '\ufffc');
+      const prefix = dashLine.exec(text);
+      if (!prefix) break;
+      found.push(
+        listItem.create(
+          null,
+          paragraph.create(
+            null,
+            block.content.cut(line.from + prefix[0].length, line.to),
+          ),
+        ),
+      );
+    }
+    if (!found.length) break;
+    items.push(...found);
+    end += block.nodeSize;
+    const next = lines[found.length];
+    if (next) {
+      rest = block.copy(block.content.cut(next.from));
+      break;
+    }
+  }
+  if (!items.length) return false;
+  const list = bulletList.create({ dashed: true }, items);
+  if (!$pos.parent.canReplaceWith($pos.index(), $pos.index(), bulletList))
+    return false;
+  tr.replaceWith(pos, end, rest ? [list, rest] : list);
+  return true;
+}
+
+// Giving a line a heading style makes the typed "- text" lines directly below
+// it a dashed list. Only restyling a block counts (a ReplaceAroundStep), never
+// typing, pasting, remote changes or undo.
+const DashListsUnderHeadings = Extension.create({
+  name: 'dashListsUnderHeadings',
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        appendTransaction(transactions, oldState, newState) {
+          const { $to } = newState.selection;
+          if ($to.parent.type.name !== 'heading') return null;
+          if (
+            !transactions.some(({ steps }) =>
+              steps.some((step) => step instanceof ReplaceAroundStep),
+            ) ||
+            transactions.some(
+              (tr) => tr.getMeta('history$') || tr.getMeta('preventUpdate'),
+            )
+          )
+            return null;
+          // A heading that only changed level keeps the lines below it.
+          let before = $to.start();
+          for (const tr of [...transactions].reverse())
+            before = tr.mapping.invert().map(before);
+          if (oldState.doc.resolve(before).parent.type.name === 'heading')
+            return null;
+          const tr = newState.tr;
+          return dashLinesToList(tr, $to.after()) ? tr : null;
+        },
+      }),
+    ];
+  },
+});
+
 const KeyboardTaskItem = TaskItem.extend({
   addNodeView() {
     const render = this.parent?.();
@@ -528,6 +707,7 @@ export function extensions(sortTasks: () => boolean) {
     DashedList,
     Monostyled,
     CollapsibleHeadings,
+    DashListsUnderHeadings,
     SortTasks.configure({ enabled: sortTasks }),
     TaskList,
     KeyboardTaskItem.configure({

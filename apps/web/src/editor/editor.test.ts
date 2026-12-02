@@ -1,3 +1,4 @@
+import { formatCommands } from './format-commands.js';
 import { language } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
@@ -428,7 +429,7 @@ describe('Enter on a collapsed heading', () => {
     ]);
   });
 
-  it('expands the section and splits normally from the middle of the heading', () => {
+  it('expands the section and continues as body from the middle of the heading', () => {
     const editor = mount('<p>Title</p><h2>Heading</h2><p>Body</p>');
     collapse(editor, 'Heading');
     editor.commands.setTextSelection(headingPos(editor, 'Heading') + 4);
@@ -441,7 +442,7 @@ describe('Enter on a collapsed heading', () => {
     ).toEqual([
       ['paragraph', 'Title'],
       ['heading', 'Hea'],
-      ['heading', 'ding'],
+      ['paragraph', 'ding'],
       ['paragraph', 'Body'],
     ]);
     expect(editor.view.dom.querySelector('.heading-hidden')).toBeNull();
@@ -491,6 +492,117 @@ describe('Enter on a collapsed heading', () => {
       'paragraph',
     ]);
     expect(editor.state.selection.$from.index(0)).toBe(2);
+  });
+});
+
+describe('Enter in titles and headings', () => {
+  const enterAt = (html: string, offset: number) => {
+    const editor = mount(html);
+    editor.commands.setTextSelection(offset);
+    key(editor.view.dom, 'Enter');
+    return editor;
+  };
+  it.each([1, 2, 3])('continues as body after h%i', (level) => {
+    const html = `<h${level}>hello</h${level}><p>next</p>`;
+    const end = enterAt(html, 6);
+    expect(end.getHTML()).toBe(
+      `<h${level}>hello</h${level}><p></p><p>next</p>`,
+    );
+    expect(end.state.selection.from).toBe(8);
+    expect(end.isActive('paragraph')).toBe(true);
+    expect(enterAt(html, 3).getHTML()).toBe(
+      `<h${level}>he</h${level}><p>llo</p><p>next</p>`,
+    );
+  });
+
+  it('keeps the heading when breaking before it', () => {
+    expect(enterAt('<h2>hello</h2><p>next</p>', 1).getHTML()).toContain(
+      '<h2>hello</h2>',
+    );
+  });
+
+  it.each([1, 2, 3])('drops an h%i with no text', (level) => {
+    for (const text of ['', '  ']) {
+      const editor = mount('<p>Title</p><p>above</p><p></p><p>next</p>');
+      editor.commands.setTextSelection(15);
+      editor.commands.setHeading({ level: level as 1 | 2 | 3 });
+      editor.view.dispatch(editor.state.tr.insertText(text));
+      expect(editor.isActive('heading', { level })).toBe(true);
+      key(editor.view.dom, 'Enter');
+      editor.view.dispatch(editor.state.tr.insertText('body'));
+      expect(editor.getHTML()).toBe(
+        '<p>Title</p><p>above</p><p></p><p>body</p><p>next</p>',
+      );
+    }
+  });
+
+  it('leaves the title line of a new note', () => {
+    const editor = mount('<p></p>');
+    editor.view.dispatch(editor.state.tr.insertText('My title'));
+    key(editor.view.dom, 'Enter');
+    editor.view.dispatch(editor.state.tr.insertText('Body'));
+    key(editor.view.dom, 'Enter');
+    editor.view.dispatch(editor.state.tr.insertText('More'));
+    expect(editor.getHTML()).toBe('<p>My title</p><p>Body<br>More</p>');
+  });
+
+  it('does not carry a bold title into the body', () => {
+    const editor = enterAt('<p><strong>Title</strong></p>', 6);
+    editor.view.dispatch(editor.state.tr.insertText('Body'));
+    expect(editor.getHTML()).toBe('<p><strong>Title</strong></p><p>Body</p>');
+  });
+});
+
+describe('dash lines under a new heading', () => {
+  const list = (...items: string[]) =>
+    `<ul data-dashed="">${items.map((item) => `<li><p>${item}</p></li>`).join('')}</ul>`;
+  const subheading = (html: string, at: number) => {
+    const editor = mount(html);
+    editor.commands.setTextSelection(at);
+    formatCommands(editor).style(3);
+    return editor;
+  };
+  it('become a dashed list, in one block or several', () => {
+    expect(
+      subheading(
+        '<p>T</p><p>Sub<br>- hello<br>- foo<br>- other</p>',
+        6,
+      ).getHTML(),
+    ).toContain(`<h3>Sub</h3>${list('hello', 'foo', 'other')}`);
+    expect(
+      subheading('<p>T</p><p>Sub</p><p>- a</p><p>- b</p>', 6).getHTML(),
+    ).toContain(`<h3>Sub</h3>${list('a', 'b')}`);
+  });
+
+  it('keep their marks and leave the other lines as body', () => {
+    expect(
+      subheading(
+        '<p>T</p><p>Sub<br>- <strong>bold</strong> x<br>- [ ] task<br>plain</p>',
+        6,
+      ).getHTML(),
+    ).toContain(
+      `<h3>Sub</h3>${list('<strong>bold</strong> x')}<p>- [ ] task<br>plain</p>`,
+    );
+  });
+
+  it('work for an empty heading line and the keyboard shortcut', () => {
+    expect(subheading('<p>T</p><p><br>- a<br>- b</p>', 4).getHTML()).toContain(
+      `<h3></h3>${list('a', 'b')}`,
+    );
+    const editor = mount('<p>T</p><p>Sub<br>- a<br>- b</p>');
+    editor.commands.setTextSelection(6);
+    const mac = /Mac/.test(navigator.platform);
+    key(editor.view.dom, '3', { altKey: true, metaKey: mac, ctrlKey: !mac });
+    expect(editor.getHTML()).toContain(`<h3>Sub</h3>${list('a', 'b')}`);
+  });
+
+  it('stay as they are when a heading only changes level, and undo restores them', () => {
+    expect(subheading('<p>T</p><h2>Sub</h2><p>- a</p>', 6).getHTML()).toContain(
+      '<h3>Sub</h3><p>- a</p>',
+    );
+    const editor = subheading('<p>T</p><p>Sub</p><p>- a</p>', 6);
+    editor.commands.undo();
+    expect(editor.getHTML()).toBe('<p>T</p><p>Sub</p><p>- a</p>');
   });
 });
 

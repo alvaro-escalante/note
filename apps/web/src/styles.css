@@ -3052,20 +3052,30 @@ button.upload-ring-retry-button {
 .note-rows .note-row:has(.note-row-thumb) .note-pills {
   grid-column: 1;
 }
-/* Side submenu (MenuFlyout): the same panel, flown out from its row. */
-.menu-contents {
-  display: contents;
+/* A row of icon buttons inside a menu (text marks). */
+.menu-icons {
+  display: flex;
+  justify-content: space-between;
 }
-.menu-flyout {
-  position: fixed;
-  z-index: 101;
+.menu-icons button {
   display: grid;
-  inline-size: 14rem;
-  max-block-size: calc(100dvh - 16px);
-  overflow: auto;
+  place-items: center;
+  min-inline-size: 2rem;
+  min-block-size: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
 }
-.menu-submenu-trigger[aria-expanded='true'] {
+.menu-icons button:hover:enabled,
+.menu-icons button[aria-pressed='true'] {
   background: var(--format-hover);
+}
+.menu-icons svg {
+  inline-size: 1.0625rem;
+  block-size: 1.0625rem;
+  stroke-width: var(--icon-stroke);
 }
 @media (prefers-reduced-motion: reduce) {
   .pane.sidebar,
