@@ -1552,6 +1552,13 @@ label.menu-item:hover {
   :not(.cm-editor, .cm-editor *)::selection {
   background: transparent;
 }
+/* Inline code has its own background over the painted layer, so it keeps the
+   native highlight. */
+.editor-content:has(> .selection-layer path)
+  .tiptap
+  :is(code, code *):not(.cm-editor *)::selection {
+  background: var(--selection);
+}
 .editor-content a {
   color: var(--note-link);
 }
@@ -1774,8 +1781,19 @@ label.menu-item:hover {
   font-size: var(--text-small);
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-sm);
-  background-color: var(--monostyled-bg);
+  position: relative;
   line-height: 1.4;
+}
+/* Behind the painted selection (z-index -1), which an opaque background on
+   the paragraph itself would cover. */
+.tiptap p[data-mono]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: inherit;
+  background-color: var(--monostyled-bg);
+  pointer-events: none;
 }
 .tiptap code {
   padding: 0.05rem 0.3rem;
