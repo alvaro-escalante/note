@@ -215,11 +215,8 @@ function LoginForm({
   });
   return (
     <main className={full ? 'login login-screen' : 'login'}>
-      {full && (
-        <div className="login-tools">
-          <DesktopPreferences />
-        </div>
-      )}
+      {/* No button here: the menu bar's Preferences… (⌘,) sets the server. */}
+      {full && <DesktopPreferences />}
       {full && desktop && <DesktopUpdateBanner />}
       <form
         className={full ? 'login-card' : undefined}
@@ -1583,7 +1580,7 @@ function Workspace({
         </label>
       </header>
       {desktop && <DesktopUpdateBanner drafts={drafts} />}
-      {desktop && <DesktopPreferences button={false} />}
+      {desktop && <DesktopPreferences />}
       {settingsOpen && (
         <SettingsDialog
           spelling={spelling}

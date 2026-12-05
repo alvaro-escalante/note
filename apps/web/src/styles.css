@@ -282,28 +282,6 @@ label {
     linear-gradient(180deg, #34353b 0%, #1a1b1f 28%, #0b0b0c 55%);
   color: #f2f2f3;
 }
-.login-tools {
-  position: absolute;
-  top: max(0.75rem, env(safe-area-inset-top));
-  right: 0.75rem;
-}
-.login-tools .menu-item {
-  width: auto;
-  padding: 0.35rem 0.75rem;
-  border: 0;
-  border-radius: 999px;
-  background: #ffffff0f;
-  color: #c9c9ce;
-  font-size: var(--text-small);
-}
-.login-tools .menu-item:hover {
-  background: #ffffff1c;
-  color: #fff;
-}
-.login-tools .menu-item svg {
-  inline-size: 1em;
-  block-size: 1em;
-}
 .login-screen .login-card {
   position: relative;
   box-sizing: border-box;

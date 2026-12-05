@@ -1,4 +1,3 @@
-import { Settings } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type {
   DesktopSettings,
@@ -20,9 +19,9 @@ export const desktopAuth =
     logout: desktop.logout,
   } satisfies Pick<NotesRepository, 'me' | 'login' | 'logout'>);
 
-// The menu bar's Preferences… (⌘,) opens this dialog. The sign-in screen
-// also shows a button for it, to set the server before signing in.
-export function DesktopPreferences({ button = true }: { button?: boolean }) {
+// The menu bar's Preferences… (⌘,) opens this dialog, signed in or not, so
+// the server can be set before signing in.
+export function DesktopPreferences() {
   const dialog = useRef<HTMLDialogElement>(null);
   const [settings, setSettings] = useState<DesktopSettings>();
   const [error, setError] = useState('');
@@ -74,12 +73,6 @@ export function DesktopPreferences({ button = true }: { button?: boolean }) {
   };
   return (
     <>
-      {button && (
-        <button type="button" className="menu-item" onClick={open}>
-          <Settings aria-hidden="true" />
-          Preferences…
-        </button>
-      )}
       <dialog
         ref={dialog}
         onCancel={(event) => {
