@@ -63,6 +63,8 @@
   --ease-ui: 120ms ease-out;
   --icon-stroke: 1.25;
   --border-strong: #c9c4bd;
+  /* The text cursor ignores the accent: white in dark mode, ink in light. */
+  --caret: var(--ink);
   --surface-2: #f5f4f2;
 }
 
@@ -103,7 +105,7 @@
 
 /* Accents (accent.tsx). Without a custom colour the gold palette applies.
    Notes accent: links and checked task circles inside notes.
-   System accent: the app chrome (focus rings, carets, selected options,
+   System accent: the app chrome (focus rings, selected options,
    toggles, buttons) and the text selection highlight. Hovers and sidebar icons always stay neutral grey. */
 :root[data-system-accent] {
   --row-accent: var(--system-accent-base);
@@ -1509,7 +1511,7 @@ label.menu-item:hover {
   font-family: var(--font-mono);
   font-size: 0.9rem;
   line-height: 1.6;
-  caret-color: var(--accent);
+  caret-color: var(--caret);
   tab-size: 2;
 }
 .markdown-source:focus-visible {
@@ -1570,7 +1572,7 @@ label.menu-item:hover {
 .tiptap {
   min-height: 35vh;
   overflow-wrap: anywhere;
-  caret-color: var(--accent);
+  caret-color: var(--caret);
 }
 .tiptap > :first-child:is(p:not([data-mono]), h1, h2, h3, h4, h5, h6),
 .tiptap h1 {
@@ -2025,8 +2027,8 @@ label.menu-item:hover {
 }
 .code-block .cm-editor .cm-content,
 .code-block .cm-editor .cm-cursor {
-  caret-color: var(--accent);
-  border-left-color: var(--accent);
+  caret-color: var(--caret);
+  border-left-color: var(--caret);
 }
 .code-block .cm-editor .cm-selectionBackground {
   background: var(--selection);
