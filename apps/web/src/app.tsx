@@ -52,7 +52,12 @@ import { usePanes } from './panes.js';
 import { ResizableNoteList } from './resizable-note-list.js';
 import { Sidebar, type Scope } from './sidebar.js';
 import { DownloadToasts } from './downloads/toast.js';
-import { lastViewKey, readLastView, writeLastView } from './last-view.js';
+import {
+  lastViewKey,
+  readLastView,
+  startView,
+  writeLastView,
+} from './last-view.js';
 import { NoteRows, type RowPills } from './note-rows.js';
 import { SettingsDialog } from './settings-dialog.js';
 import { NoteMenu, type NoteMenuTarget } from './note-menu.js';
@@ -380,7 +385,9 @@ function Workspace({
   const client = useQueryClient();
   const panes = usePanes();
   const viewKey = lastViewKey(account);
-  const [restored] = useState(() => readLastView(viewKey));
+  const [saved] = useState(() => readLastView(viewKey));
+  // Startup goes back to the note this device last edited, in its view.
+  const restored = startView(saved);
   const [scope, setScope] = useState<Scope>(
     () => restored?.scope ?? { kind: 'all' },
   );
@@ -568,10 +575,30 @@ function Workspace({
   }, [scopeExists]);
   const lastNote = useRef(restored?.noteId);
   if (noteId) lastNote.current = noteId;
+  const lastEdit = useRef(saved?.edited);
+  const place = useRef({ scope, noteId });
+  place.current = { scope, noteId };
   useEffect(() => {
     if (scopeExists)
-      writeLastView(viewKey, { scope, noteId: lastNote.current });
+      writeLastView(viewKey, {
+        scope,
+        noteId: lastNote.current,
+        edited: lastEdit.current,
+      });
   }, [viewKey, scope, noteId, scopeExists]);
+  // Remember the note being edited, and the view it was edited in.
+  useEffect(
+    () =>
+      drafts.subscribe(() => {
+        const { scope, noteId } = place.current;
+        if (!noteId || !drafts.get(noteId).pending) return;
+        const previous = lastEdit.current;
+        if (previous?.noteId === noteId && previous.scope === scope) return;
+        lastEdit.current = { scope, noteId };
+        writeLastView(viewKey, { scope, noteId, edited: lastEdit.current });
+      }),
+    [drafts, viewKey],
+  );
   // The view whose first note should open once its list loads: "startup", a
   // scope picked in the sidebar, or nothing.
   const openFirstIn = useRef<Scope | 'startup' | undefined>('startup');
@@ -959,10 +986,17 @@ function Workspace({
       newNoteRef.current();
       return;
     }
-    const first =
-      (target === 'startup' &&
-        rows.find(({ id }) => id === restored?.noteId)) ||
-      rows[0];
+    const remembered =
+      target === 'startup'
+        ? rows.find(({ id }) => id === restored?.noteId)
+        : undefined;
+    // Phones start on the list, unless there is a note to go back to.
+    if (remembered) {
+      navigate(notePath(remembered.id), { replace: true });
+      if (isPhoneLayout()) usePanes.getState().show('editor');
+      return;
+    }
+    const first = rows[0];
     if (first && !isPhoneLayout())
       navigate(notePath(first.id), { replace: true });
   }, [
