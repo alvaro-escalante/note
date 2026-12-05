@@ -1,5 +1,6 @@
 import { syncPullResponse, syncPushResponse } from '@notex/shared';
 import type { ZodType } from 'zod';
+import { apiFetch } from './api.js';
 import { ApiError } from './repository.js';
 import type { SyncTransport } from './sync-engine.js';
 
@@ -10,7 +11,7 @@ async function request<T>(
   account: string,
   body?: unknown,
 ) {
-  const response = await fetch(path, {
+  const response = await apiFetch(path, {
     credentials: 'include',
     signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
     method: body === undefined ? 'GET' : 'POST',

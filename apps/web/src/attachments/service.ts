@@ -1,4 +1,5 @@
 import { liveQuery } from 'dexie';
+import { apiFetch } from '../data/api.js';
 import { ApiError } from '../data/repository.js';
 import {
   cacheAttachment,
@@ -185,7 +186,7 @@ export class AttachmentService {
   }
 
   private async readConfig(signal: AbortSignal) {
-    const response = await fetch('/attachments/config', {
+    const response = await apiFetch('/attachments/config', {
       credentials: 'same-origin',
       signal,
     });
@@ -399,7 +400,10 @@ export class AttachmentService {
     if (cached && accepts(cached.type)) return cached;
     const url = attachmentHref(item.id);
     if (!url) return;
-    const response = await fetch(url, { credentials: 'same-origin', signal });
+    const response = await apiFetch(url, {
+      credentials: 'same-origin',
+      signal,
+    });
     if (response.status === 401) this.unauthorized();
     if (!response.ok || !response.body)
       throw new Error(

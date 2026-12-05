@@ -19,6 +19,7 @@ import {
   localTextSearch,
   type createTextIndex,
 } from './localContent.js';
+import { apiTarget } from './api.js';
 import { createBackgroundSearch } from './search-client.js';
 import {
   byName,
@@ -806,7 +807,12 @@ export class LocalRepository implements NotesRepository {
       session: { revision, profile },
     } = await this.scope();
     return {
-      workerBinding: { revision, database: this.name, account: profile.id },
+      workerBinding: {
+        revision,
+        database: this.name,
+        account: profile.id,
+        api: apiTarget(),
+      },
       takeBatch: (limit: number) => this.takeBatch(limit, revision),
       applyPush: (response: SyncPushResponse) =>
         this.applyPush(response, revision),

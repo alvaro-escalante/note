@@ -1,10 +1,12 @@
 import type { SyncOperation } from '@notex/shared';
+import type { ApiTarget } from './api.js';
 import type { PullProgress, PushProgress } from './sync-engine.js';
 
 export type WorkerBinding = {
   database: string;
   revision: string;
   account: string;
+  api?: ApiTarget;
 };
 
 export type Job =

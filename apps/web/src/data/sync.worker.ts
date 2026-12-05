@@ -1,3 +1,4 @@
+import { setApiTarget } from './api.js';
 import { LocalRepository } from './localRepository.js';
 import { ApiError } from './repository.js';
 import { syncTransport } from './sync-transport.js';
@@ -18,6 +19,7 @@ globalThis.onmessage = ({ data }: MessageEvent<WorkerRequest>) => {
     return;
   }
   const { id, binding, job } = data;
+  setApiTarget(binding.api);
   const repo = (local ??= new LocalRepository(undefined, binding.database));
   const control = new AbortController();
   active.set(id, control);

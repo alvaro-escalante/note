@@ -1,5 +1,6 @@
 import { DefaultHttpStack, DetailedError, Upload } from 'tus-js-client';
 import type { PendingAttachment } from './storage.js';
+import { apiAuthorization, apiFetch, apiUrl } from '../data/api.js';
 import { attachmentHref } from './href.js';
 export { attachmentHref };
 
@@ -33,7 +34,7 @@ export function startUpload(
   row: PendingAttachment & { blob: Blob },
   callbacks: UploadCallbacks,
 ): UploadAttempt {
-  const endpoint = new URL('/uploads', window.location.origin).href;
+  const endpoint = new URL(apiUrl('/uploads'), window.location.origin).href;
   const uploadUrl = `${endpoint}/${row.id}`;
   let upload: Upload;
   let stopped: () => void;
@@ -53,6 +54,7 @@ export function startUpload(
       retryDelays: [1000, 3000, 5000],
       storeFingerprintForResuming: false,
       httpStack: new DefaultHttpStack({}),
+      headers: apiAuthorization(),
       onBeforeRequest: (req) => {
         const url = new URL(req.getURL(), window.location.origin).href;
         if (url !== endpoint && url !== uploadUrl)
@@ -97,7 +99,7 @@ export function startUpload(
 }
 
 export async function terminateUpload(id: string, signal: AbortSignal) {
-  const response = await fetch(`/uploads/${id}`, {
+  const response = await apiFetch(`/uploads/${id}`, {
     method: 'DELETE',
     credentials: 'same-origin',
     headers: { 'Tus-Resumable': '1.0.0' },
