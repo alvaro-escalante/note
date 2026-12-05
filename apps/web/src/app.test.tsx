@@ -18,6 +18,7 @@ import {
 } from './data/repository.js';
 import { readPanes, usePanes } from './panes.js';
 import { Snippet } from './snippet.js';
+import { createVerifier } from './lock/crypto.js';
 
 const user = {
   id: '98cb9ca6-9791-4934-9555-36b169e8cad8',
@@ -58,6 +59,7 @@ function fake(overrides: Partial<NotesRepository> = {}): NotesRepository {
     updateNote: unexpected,
     deleteNote: unexpected,
     restoreNote: unexpected,
+    purgeNote: unexpected,
     backlinks: unexpected,
     tags: async () => [],
     createTag: unexpected,
@@ -72,6 +74,29 @@ function fake(overrides: Partial<NotesRepository> = {}): NotesRepository {
     settings: async () => ({ userId: user.id, data: {}, version: 1 }),
     updateSettings: unexpected,
     ...overrides,
+  };
+}
+
+function makeNote(title: string, minutes = 0): Note {
+  const at = new Date(Date.UTC(2026, 0, 3, 0, minutes)).toISOString();
+  return {
+    ...section,
+    id: crypto.randomUUID(),
+    title,
+    preview: '',
+    bodyText: title,
+    body: {
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: title }] },
+      ],
+    },
+    bodyHash: '',
+    folderId: null,
+    pinned: false,
+    tagIds: [],
+    createdAt: at,
+    editedAt: at,
   };
 }
 
@@ -456,6 +481,178 @@ describe('workspace', () => {
     );
     await vi.waitFor(() => expect(deleteNote).toHaveBeenCalledWith(note.id));
     expect(deleteNote).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for the lock password to delete a locked note, from the menu and the keyboard', async () => {
+    const { verifier } = await createVerifier('hunter22', undefined, 1000);
+    const locked = { ...makeNote('Diary'), locked: true as const };
+    const deleteNote = vi.fn(async () => {});
+    mount(
+      fake({
+        notes: async () => [locked],
+        deleteNote,
+        settings: async () => ({
+          userId: user.id,
+          data: { noteLock: verifier },
+          version: 1,
+        }),
+      }),
+    );
+    const list = within(await screen.findByRole('region', { name: 'Notes' }));
+    const row = await list.findByRole('button', { name: /^Locked ?Diary/ });
+    fireEvent.click(list.getByRole('button', { name: 'Actions for Diary' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    let dialog = within(screen.getByRole('alertdialog'));
+    const field = () =>
+      dialog.getByLabelText<HTMLInputElement>('Lock password');
+    expect(field().value).toBe('');
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete' }));
+    expect((await dialog.findByRole('alert')).textContent).toMatch(/Enter/);
+    fireEvent.change(field(), { target: { value: 'wrong' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete' }));
+    await vi.waitFor(() =>
+      expect(dialog.getByRole('alert').textContent).toMatch(/Wrong/),
+    );
+    expect(deleteNote).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    // Keyboard: Cmd+Backspace on the row asks too.
+    row.focus();
+    fireEvent.keyDown(row, { key: 'Backspace', metaKey: true });
+    dialog = within(screen.getByRole('alertdialog'));
+    fireEvent.change(field(), { target: { value: 'hunter22' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete' }));
+    await vi.waitFor(() => expect(deleteNote).toHaveBeenCalledWith(locked.id));
+  });
+
+  it('selects notes with Cmd and Shift, then moves and deletes them together', async () => {
+    const { verifier } = await createVerifier('hunter22', undefined, 1000);
+    const notes = [
+      makeNote('Alpha', 3),
+      makeNote('Beta', 2),
+      { ...makeNote('Gamma', 1), locked: true as const },
+    ];
+    const folder: Folder = {
+      ...section,
+      id: crypto.randomUUID(),
+      name: 'Archive',
+      sectionId: null,
+      parentId: null,
+      children: [],
+    };
+    const updateNote = vi.fn(async (id: string) =>
+      notes.find((n) => n.id === id)!,
+    );
+    const deleteNote = vi.fn(async () => {});
+    mount(
+      fake({
+        notes: async () => notes,
+        folders: async () => [folder],
+        updateNote,
+        deleteNote,
+        settings: async () => ({
+          userId: user.id,
+          data: { noteLock: verifier },
+          version: 1,
+        }),
+      }),
+    );
+    const list = within(await screen.findByRole('region', { name: 'Notes' }));
+    const row = (title: string) =>
+      list.getByRole('button', { name: new RegExp(`^(Locked ?)?${title}`) });
+    await list.findByRole('button', { name: /^Alpha/ });
+    fireEvent.click(row('Alpha'), { metaKey: true });
+    fireEvent.click(row('Beta'), { metaKey: true });
+    const panel = () =>
+      within(screen.getByRole('region', { name: 'Selected notes' }));
+    expect(panel().getByText('2 notes selected')).toBeTruthy();
+    fireEvent.click(row('Gamma'), { shiftKey: true });
+    expect(panel().getByText('3 notes selected')).toBeTruthy();
+    fireEvent.change(panel().getByLabelText('Move to folder'), {
+      target: { value: folder.id },
+    });
+    await vi.waitFor(() => expect(updateNote).toHaveBeenCalledTimes(3));
+    expect(updateNote).toHaveBeenCalledWith(notes[0]!.id, {
+      folderId: folder.id,
+    });
+    expect(screen.queryByRole('region', { name: 'Selected notes' })).toBeNull();
+    // Select all with Cmd+A in the list, Esc clears, select again and delete.
+    row('Alpha').focus();
+    fireEvent.keyDown(row('Alpha'), { key: 'a', metaKey: true });
+    expect(panel().getByText('3 notes selected')).toBeTruthy();
+    fireEvent.keyDown(row('Alpha'), { key: 'Escape' });
+    expect(screen.queryByRole('region', { name: 'Selected notes' })).toBeNull();
+    fireEvent.keyDown(row('Alpha'), { key: 'a', metaKey: true });
+    fireEvent.click(panel().getByRole('button', { name: 'Delete' }));
+    const dialog = within(screen.getByRole('alertdialog'));
+    expect(dialog.getByText(/1 of these notes is locked/)).toBeTruthy();
+    fireEvent.change(dialog.getByLabelText('Lock password'), {
+      target: { value: 'hunter22' },
+    });
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete' }));
+    await vi.waitFor(() => expect(deleteNote).toHaveBeenCalledTimes(3));
+  });
+
+  it('restores or deletes immediately from Recently Deleted, one or many', async () => {
+    const trashed = [
+      { ...makeNote('Old one', 2), deletedAt: section.updatedAt },
+      { ...makeNote('Old two', 1), deletedAt: section.updatedAt },
+    ];
+    const restoreNote = vi.fn(async (id: string) =>
+      trashed.find((n) => n.id === id)!,
+    );
+    const purgeNote = vi.fn(async () => {});
+    mount(
+      fake({
+        notes: async (filters) => (filters?.deleted ? trashed : []),
+        restoreNote,
+        purgeNote,
+      }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Recently Deleted/ }),
+    );
+    const list = within(screen.getByRole('region', { name: 'Notes' }));
+    await list.findByRole('button', { name: /^Old one/ });
+    // The menu offers Delete Immediately right under Restore.
+    fireEvent.click(list.getByRole('button', { name: 'Actions for Old one' }));
+    const items = screen
+      .getAllByRole('button')
+      .map((button) => button.textContent);
+    expect(items.indexOf('Delete Immediately')).toBe(
+      items.indexOf('Restore') + 1,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Immediately' }));
+    const dialog = within(screen.getByRole('alertdialog'));
+    expect(dialog.getByText('Delete "Old one" permanently?')).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete' }));
+    await vi.waitFor(() =>
+      expect(purgeNote).toHaveBeenCalledWith(trashed[0]!.id),
+    );
+    // Bulk: Restore and Delete Immediately.
+    const row = (title: string) =>
+      list.getByRole('button', { name: new RegExp(`^${title}`) });
+    fireEvent.click(row('Old one'), { metaKey: true });
+    fireEvent.click(row('Old two'), { metaKey: true });
+    const panel = within(
+      screen.getByRole('region', { name: 'Selected notes' }),
+    );
+    fireEvent.click(panel.getByRole('button', { name: 'Restore' }));
+    await vi.waitFor(() => expect(restoreNote).toHaveBeenCalledTimes(2));
+    fireEvent.click(row('Old one'), { metaKey: true });
+    fireEvent.click(row('Old two'), { metaKey: true });
+    fireEvent.click(
+      within(screen.getByRole('region', { name: 'Selected notes' })).getByRole(
+        'button',
+        { name: 'Delete Immediately' },
+      ),
+    );
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: 'Delete',
+      }),
+    );
+    await vi.waitFor(() => expect(purgeNote).toHaveBeenCalledTimes(3));
   });
 
   it('shows list and editor skeletons until their queries resolve', async () => {

@@ -47,6 +47,7 @@ import {
   type NoteFilters,
   type NoteSummary,
   type Tag,
+  type BulkNoteOperation,
 } from './data/repository.js';
 import { Drafts, settleDraftsForSignOut } from './editor/drafts.js';
 import {
@@ -847,13 +848,100 @@ function Workspace({
   const noteIdRef = useRef(noteId);
   noteIdRef.current = noteId;
   const [deleteRequest, setDeleteRequest] = useState<DeleteRequest>();
+  // Multi-selection in the note list: Cmd-click, Shift-click, Cmd+A, or a
+  // long-press on a phone.
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
+  const pickAnchor = useRef<string | undefined>(undefined);
+  const pick = useCallback((id: string, mode: 'toggle' | 'range') => {
+    const list = rowsRef.current;
+    setPicked((current) => {
+      const next = new Set(current);
+      // Starting a selection keeps the open note in it, like Finder.
+      const open = noteIdRef.current;
+      if (!next.size && open && open !== id && !isPhoneLayout()) next.add(open);
+      if (mode === 'range') {
+        const anchor = pickAnchor.current ?? open;
+        const from = list.findIndex((note) => note.id === anchor);
+        const to = list.findIndex((note) => note.id === id);
+        if (from >= 0 && to >= 0) {
+          for (const note of list.slice(
+            Math.min(from, to),
+            Math.max(from, to) + 1,
+          ))
+            next.add(note.id);
+          return next;
+        }
+      }
+      if (!next.delete(id)) next.add(id);
+      pickAnchor.current = id;
+      return next;
+    });
+  }, []);
+  const clearPicked = useCallback(() => {
+    pickAnchor.current = undefined;
+    setPicked((current) => (current.size ? new Set() : current));
+  }, []);
+  // Saved together where the store allows: one local transaction.
+  const bulkNotes = async (operations: BulkNoteOperation[]) => {
+    if (repo.bulkNotes) await repo.bulkNotes(operations);
+    else
+      for (const operation of operations) {
+        if (operation.action === 'move')
+          await repo.updateNote(operation.id, { folderId: operation.folderId });
+        else if (operation.action === 'pin')
+          await repo.updateNote(operation.id, { pinned: operation.pinned });
+        else if (operation.action === 'delete')
+          await repo.deleteNote(operation.id);
+        else if (operation.action === 'restore')
+          await repo.restoreNote(operation.id);
+        else await repo.purgeNote(operation.id);
+      }
+    for (const { id } of operations)
+      void client.invalidateQueries({ queryKey: ['note', id], exact: true });
+    updateLists();
+  };
   // Every delete path asks first (menus, right-click, keyboard).
   const requestDelete = (targets: NoteSummary[], permanent = false) => {
     if (!targets.length) return;
+    // Deleting a locked note asks for the lock password, even when it is
+    // open: one ask covers the whole batch.
+    const locked = targets.filter(
+      (note) =>
+        note.locked === true ||
+        (activeNoteRef.current?.id === note.id &&
+          isLockedBody(activeNoteRef.current.body)),
+    ).length;
+    const verifier = lockVerifier;
     setDeleteRequest({
       titles: targets.map((note) => note.title),
       permanent,
+      locked,
+      verify: async (password) =>
+        !!verifier && !!(await unlockKey(verifier, password)),
       confirm: () => {
+        setPicked(new Set());
+        if (permanent) {
+          const removed = new Set(targets.map(({ id }) => id));
+          run(async () => {
+            await bulkNotes(
+              targets.map(({ id }) => ({ id, action: 'purge' as const })),
+            );
+            if (noteIdRef.current && removed.has(noteIdRef.current))
+              navigate('/app', { replace: true });
+          });
+          return;
+        }
+        if (targets.length > 1) {
+          const removed = new Set(targets.map(({ id }) => id));
+          run(async () => {
+            await bulkNotes(
+              targets.map(({ id }) => ({ id, action: 'delete' as const })),
+            );
+            if (noteIdRef.current && removed.has(noteIdRef.current))
+              navigate('/app', { replace: true });
+          });
+          return;
+        }
         // The list as it was: the next note down, or else the one above.
         const list = rowsRef.current;
         const removed = new Set(targets.map(({ id }) => id));
@@ -1046,6 +1134,10 @@ function Workspace({
           if (note.deletedAt) mutateNote(note, () => repo.restoreNote(note.id));
           else requestDelete([note]);
         }}
+        purge={() => {
+          closeMenu();
+          requestDelete([note], true);
+        }}
       />
       {!note.deletedAt && (
         <NoteTags
@@ -1148,6 +1240,16 @@ function Workspace({
       if (!(active instanceof HTMLElement) || !active.closest('.note-list'))
         return;
       if (active.closest('input, textarea, [contenteditable="true"]')) return;
+      const selection = pickedRef.current;
+      if (selection.size) {
+        const notes = rowsRef.current.filter(
+          (row) => selection.has(row.id) && !row.deletedAt,
+        );
+        if (!notes.length) return;
+        event.preventDefault();
+        requestDeleteRef.current(notes);
+        return;
+      }
       const id =
         active.closest<HTMLElement>('[data-note-id]')?.dataset.noteId ?? noteId;
       const note = rowsRef.current.find((row) => row.id === id);
@@ -1158,6 +1260,38 @@ function Workspace({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [noteId]);
+  const pickedRef = useRef(picked);
+  pickedRef.current = picked;
+  // Esc clears the selection; Cmd+A in the note list selects every note.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && pickedRef.current.size) {
+        if (document.querySelector('dialog[open]')) return;
+        clearPicked();
+        return;
+      }
+      if (
+        event.key.toLowerCase() !== 'a' ||
+        !(event.metaKey || event.ctrlKey) ||
+        event.altKey ||
+        event.shiftKey
+      )
+        return;
+      const active = document.activeElement;
+      if (
+        !(active instanceof HTMLElement) ||
+        !active.closest('.note-list') ||
+        active.closest('input, textarea, [contenteditable="true"]')
+      )
+        return;
+      event.preventDefault();
+      setPicked(new Set(rowsRef.current.map(({ id }) => id)));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [clearPicked]);
+  // A new folder, tag, section or search starts a new selection.
+  useEffect(() => clearPicked(), [scope, q, clearPicked]);
   const listError = q ? hits.error : notes.error;
   const taxonomyError =
     sections.error ??
@@ -1212,6 +1346,53 @@ function Workspace({
         ]
       : [{ label: undefined, notes: rows }];
   }, [q, rows]);
+  const pickedNotes = rows.filter((note) => picked.has(note.id));
+  const selectionPanel =
+    pickedNotes.length >= 2 || (pickedNotes.length && isPhoneLayout()) ? (
+      <SelectionPanel
+        count={pickedNotes.length}
+        trash={scope.kind === 'trash'}
+        allPinned={pickedNotes.every((note) => note.pinned)}
+        folders={folders.data ?? []}
+        disabled={actions.isPending}
+        cancel={clearPicked}
+        move={(folderId) => {
+          clearPicked();
+          run(() =>
+            bulkNotes(
+              pickedNotes.map(({ id }) => ({
+                id,
+                action: 'move' as const,
+                folderId,
+              })),
+            ),
+          );
+        }}
+        pin={() => {
+          const pinned = !pickedNotes.every((note) => note.pinned);
+          clearPicked();
+          run(() =>
+            bulkNotes(
+              pickedNotes.map(({ id }) => ({
+                id,
+                action: 'pin' as const,
+                pinned,
+              })),
+            ),
+          );
+        }}
+        remove={() => requestDelete(pickedNotes)}
+        restore={() => {
+          clearPicked();
+          run(() =>
+            bulkNotes(
+              pickedNotes.map(({ id }) => ({ id, action: 'restore' as const })),
+            ),
+          );
+        }}
+        purge={() => requestDelete(pickedNotes, true)}
+      />
+    ) : undefined;
   const renderEditor = (note: Note, noteDrafts: Drafts) => (
     <NoteEditor
       note={note}
@@ -1542,6 +1723,9 @@ function Workspace({
               lockedNotes={lockedNotes}
               attachments={attachments}
               pills={pills}
+              picked={picked}
+              selecting={picked.size > 0 && isPhoneLayout()}
+              pick={pick}
             />
           ))}
           {q && (searchPage > 0 || rows.length === 50) && (
@@ -1562,7 +1746,9 @@ function Workspace({
           )}
         </ResizableNoteList>
         <main ref={editorPane} className="pane editor-pane" aria-label="Editor">
-          {kind === 'attachments' && attachments ? (
+          {selectionPanel && !isPhoneLayout() ? (
+            selectionPanel
+          ) : kind === 'attachments' && attachments ? (
             <Suspense fallback={<EditorSkeleton />}>
               <AttachmentsView
                 service={attachments}
@@ -1625,6 +1811,9 @@ function Workspace({
             }}
           />
         </main>
+        {selectionPanel && isPhoneLayout() && (
+          <div className="selection-bar">{selectionPanel}</div>
+        )}
         {lockPrompt && <LockPasswordDialog prompt={lockPrompt} />}
         {deleteRequest && (
           <ConfirmDeleteDialog
@@ -1653,6 +1842,96 @@ function findFolder(folders: Folder[], id: string): Folder | undefined {
     const child = findFolder(folder.children, id);
     if (child) return child;
   }
+}
+
+/** With several notes selected: their count and the bulk actions. */
+function SelectionPanel({
+  count,
+  trash,
+  allPinned,
+  folders,
+  disabled,
+  cancel,
+  move,
+  pin,
+  remove,
+  restore,
+  purge,
+}: {
+  count: number;
+  trash: boolean;
+  allPinned: boolean;
+  folders: Folder[];
+  disabled: boolean;
+  cancel: () => void;
+  move: (folderId: string | null) => void;
+  pin: () => void;
+  remove: () => void;
+  restore: () => void;
+  purge: () => void;
+}) {
+  return (
+    <section className="selection-panel" aria-label="Selected notes">
+      <div className="selection-panel-head">
+        <h2>
+          {count} {count === 1 ? 'note' : 'notes'} selected
+        </h2>
+        <button type="button" className="selection-cancel" onClick={cancel}>
+          Cancel
+        </button>
+      </div>
+      <div className="selection-actions" role="group" aria-label="Bulk actions">
+        {trash ? (
+          <>
+            <button type="button" disabled={disabled} onClick={restore}>
+              Restore
+            </button>
+            <button
+              type="button"
+              className="destructive"
+              disabled={disabled}
+              onClick={purge}
+            >
+              Delete Immediately
+            </button>
+          </>
+        ) : (
+          <>
+            <select
+              aria-label="Move to folder"
+              disabled={disabled}
+              value=""
+              onChange={(event) => {
+                const { value } = event.target;
+                if (value) move(value === 'none' ? null : value);
+              }}
+            >
+              <option value="" disabled>
+                Move to folder…
+              </option>
+              <option value="none">No folder</option>
+              {flattenFolders(folders).map(({ folder, depth }) => (
+                <option key={folder.id} value={folder.id}>
+                  {'\u2003'.repeat(depth) + folder.name}
+                </option>
+              ))}
+            </select>
+            <button type="button" disabled={disabled} onClick={pin}>
+              {allPinned ? 'Unpin' : 'Pin'}
+            </button>
+            <button
+              type="button"
+              className="destructive"
+              disabled={disabled}
+              onClick={remove}
+            >
+              Delete
+            </button>
+          </>
+        )}
+      </div>
+    </section>
+  );
 }
 
 function flattenFolders(
@@ -1749,6 +2028,7 @@ function NoteActions({
   pin,
   move,
   remove,
+  purge,
 }: {
   note: NoteSummary;
   folders: Folder[];
@@ -1762,12 +2042,23 @@ function NoteActions({
   pin: () => void;
   move: (id: string | null) => void;
   remove: () => void;
+  purge: () => void;
 }) {
   if (note.deletedAt)
     return (
-      <MenuItem disabled={disabled} onClick={remove}>
-        Restore
-      </MenuItem>
+      <>
+        <MenuItem disabled={disabled} onClick={remove}>
+          Restore
+        </MenuItem>
+        <MenuItem
+          disabled={disabled}
+          className="destructive"
+          onClick={purge}
+          icon={<Trash2 aria-hidden="true" />}
+        >
+          Delete Immediately
+        </MenuItem>
+      </>
     );
   return (
     <>

@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { LockPasswordInput } from './lock/password-input.js';
 
 export type DeleteRequest = {
   /** Titles of the notes to delete; one entry per note. */
@@ -6,16 +7,21 @@ export type DeleteRequest = {
   /** Deleting from Recently Deleted removes the notes for good. */
   permanent?: boolean;
   confirm: () => void;
+  /** How many of the notes are locked; those need the lock password. */
+  locked?: number;
+  /** Checks the lock password; true when it is right. */
+  verify?: (password: string) => Promise<boolean>;
 };
 
 export function deleteDialogText({
   titles,
   permanent,
 }: Pick<DeleteRequest, 'titles' | 'permanent'>) {
+  const forGood = permanent ? ' permanently' : '';
   const title =
     titles.length === 1
-      ? `Delete "${titles[0] || 'Untitled note'}"?`
-      : `Delete ${titles.length} notes?`;
+      ? `Delete "${titles[0] || 'Untitled note'}"${forGood}?`
+      : `Delete ${titles.length} notes${forGood}?`;
   const text = permanent
     ? "This can't be undone."
     : titles.length === 1
@@ -40,6 +46,10 @@ export function ConfirmDeleteDialog({
   const heading = useId();
   const body = useId();
   const { title, text } = deleteDialogText(request);
+  const locked = (request.locked ?? 0) > 0;
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
@@ -53,7 +63,17 @@ export function ConfirmDeleteDialog({
         previous.focus({ preventScroll: true });
     };
   }, []);
-  const confirm = () => {
+  const confirm = async () => {
+    if (busy) return;
+    if (locked) {
+      if (!password) return setError('Enter the lock password.');
+      setBusy(true);
+      const right = await (request.verify?.(password) ??
+        Promise.resolve(false));
+      setBusy(false);
+      setPassword('');
+      if (!right) return setError('Wrong password. Try again.');
+    }
     close();
     request.confirm();
   };
@@ -83,17 +103,47 @@ export function ConfirmDeleteDialog({
         ) {
           event.preventDefault();
           event.stopPropagation();
-          confirm();
+          void confirm();
         }
       }}
     >
       <h2 id={heading}>{title}</h2>
       <p id={body}>{text}</p>
+      {locked && (
+        <div className="confirm-dialog-lock">
+          <p>
+            {request.titles.length === 1
+              ? 'This note is locked. Enter the lock password to delete it.'
+              : `${request.locked} of these notes ${
+                  request.locked === 1 ? 'is' : 'are'
+                } locked. Enter the lock password to delete them.`}
+          </p>
+          <LockPasswordInput
+            label="Lock password"
+            value={password}
+            onChange={(value) => {
+              setPassword(value);
+              setError('');
+            }}
+            disabled={busy}
+          />
+          {error && (
+            <p role="alert" className="lock-error">
+              {error}
+            </p>
+          )}
+        </div>
+      )}
       <div className="confirm-dialog-actions">
         <button ref={cancel} type="button" onClick={close}>
           Cancel
         </button>
-        <button type="button" className="destructive" onClick={confirm}>
+        <button
+          type="button"
+          className="destructive"
+          disabled={busy}
+          onClick={() => void confirm()}
+        >
           Delete
         </button>
       </div>

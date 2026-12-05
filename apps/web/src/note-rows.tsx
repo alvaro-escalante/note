@@ -1,4 +1,10 @@
-import { Folder as FolderIcon, Lock, PencilOff, Pin } from 'lucide-react';
+import {
+  Check,
+  Folder as FolderIcon,
+  Lock,
+  PencilOff,
+  Pin,
+} from 'lucide-react';
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { NoteSummary, SearchHit } from './data/repository.js';
 import { Snippet } from './snippet.js';
@@ -76,6 +82,9 @@ const NoteRow = memo(function NoteRow({
   locked,
   attachments,
   pills,
+  picked = false,
+  selecting = false,
+  pick,
 }: {
   note: Row;
   selected: boolean;
@@ -83,15 +92,27 @@ const NoteRow = memo(function NoteRow({
   openNote: (id: string) => void;
   setMenu: (target?: NoteMenuTarget) => void;
   locked: boolean;
+  /** In the multi-selection. */
+  picked?: boolean;
+  /** Phone selection mode: taps toggle and rows show a checkbox. */
+  selecting?: boolean;
+  pick?: (id: string, mode: 'toggle' | 'range') => void;
   attachments?: AttachmentService;
   /** Set when the list reserves a pill line for every row. */
   pills?: RowPills;
 }) {
   const title = note.title || 'Untitled note';
   const thumbnail = !locked && attachments ? note.thumbnail : undefined;
+  // Long-press (touch) starts selecting; the click that follows is eaten.
+  const press = useRef<{
+    timer?: ReturnType<typeof setTimeout>;
+    fired?: boolean;
+  }>({});
+  const endPress = () => clearTimeout(press.current.timer);
   return (
     <li
       data-note-id={note.id}
+      data-picked={picked}
       aria-current={selected}
       onContextMenu={(event) => {
         event.preventDefault();
@@ -114,11 +135,40 @@ const NoteRow = memo(function NoteRow({
       <button
         type="button"
         className="note-row"
+        aria-pressed={selecting || picked ? picked : undefined}
+        onPointerDown={(event) => {
+          press.current.fired = false;
+          if (event.pointerType !== 'touch' || !pick) return;
+          endPress();
+          press.current.timer = setTimeout(() => {
+            press.current.fired = true;
+            pick(note.id, 'toggle');
+          }, 500);
+        }}
+        onPointerUp={endPress}
+        onPointerLeave={endPress}
+        onPointerCancel={endPress}
         onClick={(event) => {
+          if (press.current.fired) {
+            press.current.fired = false;
+            return;
+          }
           event.currentTarget.focus({ preventScroll: true });
-          openNote(note.id);
+          if (pick && (event.metaKey || event.ctrlKey || selecting))
+            pick(note.id, 'toggle');
+          else if (pick && event.shiftKey) pick(note.id, 'range');
+          else openNote(note.id);
         }}
       >
+        {selecting && (
+          <span
+            className="note-row-check"
+            data-checked={picked}
+            aria-hidden="true"
+          >
+            {picked && <Check />}
+          </span>
+        )}
         <strong>
           {note.pinned && <Pin aria-label="Pinned" />}
           {note.locked && <Lock role="img" aria-label="Locked" />}
@@ -184,6 +234,9 @@ export const NoteRows = memo(function NoteRows({
   lockedNotes,
   attachments,
   pills,
+  picked,
+  selecting,
+  pick,
 }: {
   rows: Row[];
   label?: string;
@@ -195,6 +248,9 @@ export const NoteRows = memo(function NoteRows({
   lockedNotes: ReadonlySet<string>;
   attachments?: AttachmentService;
   pills?: RowPills;
+  picked?: ReadonlySet<string>;
+  selecting?: boolean;
+  pick?: (id: string, mode: 'toggle' | 'range') => void;
 }) {
   const list = useRef<HTMLUListElement>(null);
   // Every row reserves the pill line when any row has a pill, so heights
@@ -270,6 +326,9 @@ export const NoteRows = memo(function NoteRows({
             locked={lockedNotes.has(note.id)}
             attachments={attachments}
             pills={shownPills}
+            picked={picked?.has(note.id)}
+            selecting={selecting}
+            pick={pick}
           />
         ))}
         {virtual &&
