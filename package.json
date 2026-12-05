@@ -27,7 +27,8 @@
     "desktop:install": "node scripts/desktop-install.mjs",
     "desktop:update": "pnpm dist:desktop && pnpm desktop:install",
     "dev:offline": "pnpm --filter @notex/web... build && WEB_DIST_DIR=apps/web/dist pnpm dev",
-    "dev:all": "pnpm --filter @notex/shared build && pnpm -r --parallel dev"
+    "dev:all": "pnpm --filter @notex/shared build && pnpm -r --parallel dev",
+    "android:install": "\"${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb\" -d get-state >/dev/null 2>&1 || { echo 'No Android phone found over USB. Plug it in, unlock it and allow USB debugging, then retry.' >&2; exit 1; } && pnpm --filter @notex/mobile apk && \"${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb\" -d install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
