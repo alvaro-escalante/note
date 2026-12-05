@@ -9,3 +9,5 @@ coverage/
 .DS_Store
 .notex-attachments/
 .attachment-test-*/
+apps/web/dist-mobile/
+apps/mobile/android/app/build/

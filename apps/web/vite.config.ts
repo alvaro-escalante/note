@@ -44,6 +44,7 @@ export default defineConfig(({ mode }) => ({
     tailwind(),
     collectShellScripts,
     mode !== 'desktop' &&
+      mode !== 'mobile' &&
       VitePWA({
         registerType: 'prompt',
         injectRegister: false,

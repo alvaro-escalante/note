@@ -1,0 +1,12 @@
+{
+  "appId": "net.alvaronaves.note",
+  "appName": "Note",
+  "webDir": "../web/dist-mobile",
+  "server": {
+    "androidScheme": "https",
+    "hostname": "localhost"
+  },
+  "android": {
+    "backgroundColor": "#f5f2ea"
+  }
+}

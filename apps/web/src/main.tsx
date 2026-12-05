@@ -8,8 +8,11 @@ import { RepositoryProvider } from './data/context.js';
 import { LocalRepository } from './data/localRepository.js';
 import { configureContentWorker } from './data/localContent.js';
 import { configureSearchWorker } from './data/search-client.js';
+import { setApiTarget } from './data/api.js';
+import { ApiError } from './data/repository.js';
 import { desktop, desktopAuth } from './desktop.js';
 import { applyNoteFont, readNoteFont } from './note-font.js';
+import { usePanes } from './panes.js';
 import { revealScrollbarsWhileScrolling } from './scrollbars.js';
 import './styles.css';
 import './mac-shell.css';
@@ -33,6 +36,8 @@ applyNoteFont(readNoteFont());
 
 if (desktop && navigator.platform.startsWith('Mac'))
   document.documentElement.classList.add('mac-shell');
+const mobile = import.meta.env.MODE === 'mobile';
+if (mobile) document.documentElement.classList.add('mobile-shell');
 
 const client = new QueryClient({
   defaultOptions: {
@@ -42,7 +47,12 @@ const client = new QueryClient({
 });
 const root = createRoot(document.getElementById('root')!);
 root.render(<WorkspaceSkeleton />);
-if (!desktop && import.meta.env.PROD && 'serviceWorker' in navigator) {
+if (
+  !desktop &&
+  !mobile &&
+  import.meta.env.PROD &&
+  'serviceWorker' in navigator
+) {
   const register = () => {
     void navigator.serviceWorker
       .register('/sw.js')
@@ -53,9 +63,27 @@ if (!desktop && import.meta.env.PROD && 'serviceWorker' in navigator) {
   if (document.readyState === 'complete') register();
   else window.addEventListener('load', register, { once: true });
 }
+/** Android: back steps out of the note, then the list, like the back button. */
+function mobileBack() {
+  const { mobile, show } = usePanes.getState();
+  if (mobile === 'sidebar') return false;
+  show(mobile === 'editor' ? 'list' : 'sidebar');
+  return true;
+}
+
 async function mount() {
-  const repository =
-    desktop && desktopAuth
+  const native = mobile
+    ? await (
+        await import('../../mobile/src/bridge.js')
+      ).startMobile({
+        setApiTarget,
+        unauthorized: (message) => new ApiError(401, message),
+        back: mobileBack,
+      })
+    : undefined;
+  const repository = native
+    ? new LocalRepository(native.auth, native.database, true)
+    : desktop && desktopAuth
       ? new LocalRepository(
           desktopAuth,
           `notex-desktop:${(await desktop.settings()).apiOrigin}`,

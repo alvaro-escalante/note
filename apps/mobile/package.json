@@ -1,0 +1,24 @@
+{
+  "name": "@notex/mobile",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Note for Android",
+  "scripts": {
+    "build:web": "pnpm --filter @notex/web exec vite build --mode mobile --outDir dist-mobile --emptyOutDir",
+    "sync": "pnpm build:web && cap sync android",
+    "apk": "pnpm sync && node scripts/gradle.mjs assembleDebug",
+    "apk:local": "VITE_NOTE_SERVER=http://localhost:3000 pnpm apk",
+    "install:device": "node scripts/gradle.mjs installDebug",
+    "open": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.3.8",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.3.8",
+    "capacitor-secure-storage-plugin": "0.14.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.3.8"
+  }
+}
