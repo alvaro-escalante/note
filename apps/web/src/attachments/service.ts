@@ -6,6 +6,7 @@ import {
   isPreviewable,
   MAX_CACHED_ATTACHMENT_BYTES,
   MAX_IMAGE_PREVIEW_BYTES,
+  MAX_UPLOAD_BYTES,
   oversizedFilesMessage,
   readCachedAttachment,
   reconcileImageCache,
@@ -23,6 +24,9 @@ import {
   terminateUpload,
   type UploadAttempt,
 } from './transport.js';
+
+// Saving goes through memory; uploads are capped at the same size.
+const MAX_SAVED_DOWNLOAD_BYTES = MAX_UPLOAD_BYTES;
 
 interface AttachmentOptions {
   db: AttachmentDatabase;
@@ -447,11 +451,45 @@ export class AttachmentService {
     return blob;
   }
 
+  /**
+   * The whole file for saving, any size: the local copy when there is one,
+   * otherwise streamed from the server with progress.
+   */
+  async downloadFile(
+    item: AttachmentItem,
+    signal: AbortSignal,
+    onProgress?: (fraction: number) => void,
+  ): Promise<Blob | undefined> {
+    if (item.size <= MAX_CACHED_ATTACHMENT_BYTES) {
+      const cached = await readCachedAttachment(this.db, item).catch(
+        () => undefined,
+      );
+      signal.throwIfAborted();
+      if (cached) return cached;
+    }
+    const pending = await this.db.pendingAttachments
+      .get(item.id)
+      .catch(() => undefined);
+    signal.throwIfAborted();
+    if (pending?.blob) return pending.blob;
+    const blob = await this.download(
+      item,
+      signal,
+      MAX_SAVED_DOWNLOAD_BYTES,
+      () => true,
+      onProgress,
+    );
+    if (blob && blob.size <= MAX_CACHED_ATTACHMENT_BYTES)
+      void cacheAttachment(this.db, item, blob).catch(() => undefined);
+    return blob;
+  }
+
   private async download(
     item: AttachmentItem,
     signal: AbortSignal,
     limit: number,
     accepts: (mime: string) => boolean,
+    onProgress?: (fraction: number) => void,
   ): Promise<Blob | undefined> {
     const url = attachmentHref(item.id);
     if (!url) return;
@@ -465,6 +503,8 @@ export class AttachmentService {
         `Could not download ${item.originalName} (${response.status}).`,
       );
     const mime = response.headers.get('Content-Type')?.split(';')[0] ?? '';
+    const length =
+      Number(response.headers.get('Content-Length')) || item.size || 0;
     const reader = response.body.getReader();
     try {
       if (!accepts(mime)) return;
@@ -479,6 +519,7 @@ export class AttachmentService {
             `${item.originalName} exceeds the local attachment size limit.`,
           );
         parts.push(new Uint8Array(value));
+        if (onProgress && length > 0) onProgress(total / length);
       }
       return new Blob(parts, { type: mime });
     } finally {

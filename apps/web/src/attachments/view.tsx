@@ -44,6 +44,8 @@ import {
   type AttachmentItem,
 } from './storage.js';
 import { attachmentHref } from './href.js';
+import { saveBlob } from '../downloads/save.js';
+import { trackDownload } from '../downloads/toast.js';
 
 export function useAttachmentEntries(
   service: AttachmentService,
@@ -124,71 +126,31 @@ export function AttachmentCard({
   const live = useUploadProgress(item.id, service.progress);
   const ringShown = useRingVisible(live);
   const href = available ? attachmentHref(item.id) : undefined;
-  const [downloadState, setDownloadState] = useState<string>();
-  const [toast, setToast] = useState<{ path: string }>();
-  const download = useRef<AbortController>(null);
-  useEffect(() => () => download.current?.abort(), [service, item.id, href]);
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(undefined), 5_000);
-    return () => clearTimeout(timer);
-  }, [toast]);
-  const downloadSmall = () => {
-    if (download.current && !download.current.signal.aborted) return;
-    const controller = new AbortController();
-    download.current = controller;
-    setDownloadState('pending');
-    const signal = AbortSignal.any([
-      controller.signal,
-      AbortSignal.timeout(30_000),
-    ]);
-    void service
-      .openSmallAttachment(item, signal)
-      .then(async (blob) => {
-        signal.throwIfAborted();
-        if (!blob)
-          throw new Error('This attachment is not available on this device.');
-        if (desktop?.saveDownload) {
-          const path = await desktop.saveDownload({
-            name: item.originalName,
-            bytes: await blob.arrayBuffer(),
-          });
-          setToast({ path });
-        } else {
-          const url = URL.createObjectURL(
-            blob.slice(0, blob.size, 'application/octet-stream'),
-          );
-          const link = document.createElement('a');
-          link.href = url;
-          link.download = item.originalName;
-          link.click();
-          setTimeout(() => URL.revokeObjectURL(url), 1_000);
-        }
-        setDownloadState(undefined);
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        const message = !navigator.onLine
-          ? "Can't download while offline."
-          : error instanceof Error
-            ? error.message
-            : 'Could not download attachment.';
-        setDownloadState(message);
-      })
-      .finally(() => {
-        if (download.current === controller) download.current = null;
-      });
-  };
+  const [downloading, setDownloading] = useState(false);
+  // Every download shows on the shared download card; it carries on when the
+  // note closes. A browser streams a large file itself.
   const startDownload = () => {
-    if (!href) return;
-    if (item.size > MAX_CACHED_ATTACHMENT_BYTES) {
+    if (!href || downloading) return;
+    if (!desktop?.saveDownload && item.size > MAX_CACHED_ATTACHMENT_BYTES) {
       const link = document.createElement('a');
       link.href = href;
       link.download = item.originalName;
       link.click();
       return;
     }
-    downloadSmall();
+    setDownloading(true);
+    void trackDownload(item.originalName, async (progress) => {
+      const blob = await service.downloadFile(
+        item,
+        new AbortController().signal,
+        progress,
+      );
+      if (!blob)
+        throw new Error('This attachment is not available on this device.');
+      return saveBlob(item.originalName, blob);
+    })
+      .catch(() => undefined)
+      .finally(() => setDownloading(false));
   };
   const invoke = (action: Promise<void>) => {
     void action.catch(onError ?? (() => undefined));
@@ -228,11 +190,6 @@ export function AttachmentCard({
       onRetry={controls ? () => invoke(service.resume(item.id)) : undefined}
     />
   );
-  const status = downloadState && (
-    <span className="file-card-status" role="status">
-      {downloadState === 'pending' ? 'Preparing download…' : downloadState}
-    </span>
-  );
   const removeBadge = controls && onRemove && (
     <button
       type="button"
@@ -263,13 +220,13 @@ export function AttachmentCard({
                   className="attachment-image-action"
                   aria-label={`Download ${name}`}
                   title="Download"
-                  disabled={downloadState === 'pending'}
+                  disabled={downloading}
                   onClick={(event) => {
                     event.stopPropagation();
                     startDownload();
                   }}
                 >
-                  {downloadState === 'pending' ? (
+                  {downloading ? (
                     <Loader2
                       size={16}
                       className="file-card-spinner"
@@ -297,7 +254,6 @@ export function AttachmentCard({
             </span>
           )}
         </span>
-        {status}
       </span>
     );
   }
@@ -365,7 +321,6 @@ export function AttachmentCard({
             </>
           )}
         </span>
-        {status}
       </span>
       {busy ? (
         controls && (
@@ -407,7 +362,7 @@ export function AttachmentCard({
             disabled={!href}
             onClick={startDownload}
           >
-            {downloadState === 'pending' ? (
+            {downloading ? (
               <Loader2
                 size={20}
                 className="file-card-spinner"
@@ -432,19 +387,6 @@ export function AttachmentCard({
         </span>
       )}
       {removeBadge}
-      {toast && (
-        <span className="file-card-toast" role="status">
-          Saved to Downloads
-          {desktop?.showInFolder && (
-            <button
-              type="button"
-              onClick={() => void desktop?.showInFolder?.(toast.path)}
-            >
-              Show in Finder
-            </button>
-          )}
-        </span>
-      )}
     </span>
   );
 }

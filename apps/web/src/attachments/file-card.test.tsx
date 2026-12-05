@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UploadProgressStore } from './progress.js';
 import type { AttachmentService } from './service.js';
 import type { AttachmentItem } from './storage.js';
+import { DownloadToasts } from '../downloads/toast.js';
 import { AttachmentCard } from './view.js';
 
 const item: AttachmentItem = {
@@ -16,12 +17,12 @@ const item: AttachmentItem = {
 function fakeService(open: () => Promise<Blob | undefined>) {
   return {
     progress: new UploadProgressStore(),
-    openSmallAttachment: vi.fn(open),
+    downloadFile: vi.fn(open),
     cancel: vi.fn(() => Promise.resolve()),
     resume: vi.fn(() => Promise.resolve()),
     pause: vi.fn(() => Promise.resolve()),
   } as unknown as AttachmentService & {
-    openSmallAttachment: ReturnType<typeof vi.fn>;
+    downloadFile: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -70,7 +71,7 @@ describe('AttachmentCard', () => {
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(service.openSmallAttachment).toHaveBeenCalled();
+    expect(service.downloadFile).toHaveBeenCalled();
     expect(click).toHaveBeenCalled();
     fireEvent.click(
       screen.getByLabelText(`Remove ${small.originalName} from note`),
@@ -82,10 +83,13 @@ describe('AttachmentCard', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     const service = fakeService(() => Promise.reject(new Error('net')));
     render(
-      <AttachmentCard
-        service={service}
-        entry={{ item: small, available: true }}
-      />,
+      <>
+        <DownloadToasts />
+        <AttachmentCard
+          service={service}
+          entry={{ item: small, available: true }}
+        />
+      </>,
     );
     await act(async () => {
       fireEvent.keyDown(
@@ -95,8 +99,7 @@ describe('AttachmentCard', () => {
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(await screen.findByRole('status')).toHaveProperty(
-      'textContent',
+    expect((await screen.findByRole('status')).textContent).toContain(
       "Can't download while offline.",
     );
   });

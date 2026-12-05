@@ -1,5 +1,6 @@
 import type { Editor } from '@tiptap/core';
 import { desktop } from '../desktop.js';
+import { saveBlob } from '../downloads/save.js';
 import { docToMarkdown } from './markdown-serialize.js';
 
 // Download the open note as Markdown or PDF. Everything is built locally
@@ -62,22 +63,10 @@ export const noteHtmlDocument = (title: string, body: string) =>
     title || 'Untitled note',
   )}</title><style>${printStyles}</style></head><body>${body}</body></html>`;
 
-async function save(name: string, blob: Blob) {
-  if (desktop?.saveDownload)
-    return desktop.saveDownload({ name, bytes: await blob.arrayBuffer() });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1_000);
-  return undefined;
-}
-
 /** Returns the saved path on desktop, undefined when the browser handles it. */
 export function downloadMarkdown(editor: Editor, title: string) {
   const markdown = docToMarkdown(editor.state.doc);
-  return save(
+  return saveBlob(
     exportFileName(title, 'md'),
     new Blob([markdown.endsWith('\n') ? markdown : `${markdown}\n`], {
       type: 'text/markdown;charset=utf-8',
@@ -89,7 +78,7 @@ export async function downloadPdf(editor: Editor, title: string) {
   const html = noteHtmlDocument(title, editor.getHTML());
   if (desktop?.printPdf && desktop.saveDownload) {
     const bytes = await desktop.printPdf(html);
-    return save(
+    return saveBlob(
       exportFileName(title, 'pdf'),
       new Blob([bytes], { type: 'application/pdf' }),
     );
