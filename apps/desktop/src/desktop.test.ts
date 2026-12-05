@@ -249,6 +249,7 @@ test('preload exposes named operations only and never passes the IPC event to th
     },
   );
   assert.deepEqual(Object.keys(bridge).sort(), [
+    'chooseDownloadFolder',
     'dragOut',
     'login',
     'logout',
@@ -325,6 +326,29 @@ test('preferences require HTTPS off loopback and validate shortcut syntax', () =
   assert.throws(
     () => parsePreferences({ ...defaults, shortcut: 'N' }),
     /two or more/,
+  );
+});
+
+test('download preferences default to Downloads and validate the folder', () => {
+  const { downloadFolder: _folder, askWhereToSave: _ask, ...older } = defaults;
+  void _folder;
+  void _ask;
+  assert.deepEqual(parsePreferences(older), defaults);
+  assert.deepEqual(
+    parsePreferences({
+      ...defaults,
+      downloadFolder: '/Users/me/Desktop',
+      askWhereToSave: true,
+    }),
+    { ...defaults, downloadFolder: '/Users/me/Desktop', askWhereToSave: true },
+  );
+  assert.throws(
+    () => parsePreferences({ ...defaults, downloadFolder: 'relative/path' }),
+    /download settings/,
+  );
+  assert.throws(
+    () => parsePreferences({ ...defaults, askWhereToSave: 'yes' }),
+    /download settings/,
   );
 });
 

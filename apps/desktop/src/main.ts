@@ -23,17 +23,19 @@ import {
   mkdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { basename, dirname, extname, join } from 'node:path';
+import { basename, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import branding from './branding.json' with { type: 'json' };
 import { backupProfile } from './profile-backup.js';
 import { DesktopAuth } from './auth.js';
 import {
   desktopQuitGraceMs,
+  downloadCancelled,
   type DesktopCommand,
   type DesktopSync,
 } from './contract.js';
@@ -185,10 +187,21 @@ async function start() {
     error: 'Sync error',
     auth: 'Sign in again',
   };
+  // The chosen downloads folder, or Downloads if unset or since removed.
+  const downloadPath = () => {
+    const chosen = preferences.current.downloadFolder;
+    try {
+      if (chosen && statSync(chosen).isDirectory()) return chosen;
+    } catch {
+      // Gone or unreadable: fall back below.
+    }
+    return app.getPath('downloads');
+  };
   const settings = () => ({
     ...preferences.current,
     signedIn: !!auth.profile(),
     shortcutWarning,
+    downloadPath: downloadPath(),
   });
   const updateTray = () => {
     app.dock?.setBadge(sync === 'error' || sync === 'auth' ? '!' : '');
@@ -564,7 +577,18 @@ async function start() {
     if (typeof name !== 'string' || !(bytes instanceof ArrayBuffer))
       throw new Error('Invalid download.');
     const safe = safeFileName(name);
-    const folder = app.getPath('downloads');
+    const folder = downloadPath();
+    if (preferences.current.askWhereToSave) {
+      const options = { defaultPath: join(folder, safe) };
+      const choice = await (window
+        ? dialog.showSaveDialog(window, options)
+        : dialog.showSaveDialog(options));
+      if (choice.canceled || !choice.filePath)
+        throw new Error(downloadCancelled);
+      await writeFile(choice.filePath, Buffer.from(bytes));
+      saved.add(choice.filePath);
+      return choice.filePath;
+    }
     const ext = extname(safe);
     const stem = safe.slice(0, safe.length - ext.length);
     for (let index = 0; index < 1000; index += 1) {
@@ -612,13 +636,24 @@ async function start() {
     }
   });
   handle('show-in-folder', (input) => {
-    if (
-      typeof input !== 'string' ||
-      !saved.has(input) ||
-      dirname(input) !== app.getPath('downloads')
-    )
+    if (typeof input !== 'string' || !saved.has(input))
       throw new Error('Unknown download.');
     shell.showItemInFolder(input);
+  });
+  // Not queued behind the other calls: the panel stays open while it waits.
+  ipcMain.handle('notex:choose-download-folder', async (event) => {
+    if (!trusted(event)) throw new Error('Untrusted desktop frame.');
+    const options = {
+      defaultPath: downloadPath(),
+      buttonLabel: 'Choose',
+      properties: ['openDirectory', 'createDirectory'] as (
+        'openDirectory' | 'createDirectory'
+      )[],
+    };
+    const choice = await (window
+      ? dialog.showOpenDialog(window, options)
+      : dialog.showOpenDialog(options));
+    return choice.canceled ? null : (choice.filePaths[0] ?? null);
   });
   handle('login', (input) => auth.login(input));
   handle('logout', async () => {

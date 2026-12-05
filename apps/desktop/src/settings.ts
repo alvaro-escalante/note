@@ -7,6 +7,8 @@ export const defaults: Preferences = {
   shortcut: 'Command+Option+N',
   launchAtLogin: false,
   runInMenuBar: false,
+  downloadFolder: '',
+  askWhereToSave: false,
 };
 
 export function parseOrigin(value: string) {
@@ -60,11 +62,25 @@ export function parsePreferences(value: unknown): Preferences {
     throw new Error(
       'Use two or more of Command, Option, Control and Shift, followed by a letter, digit or F-key (or leave blank).',
     );
+  // Download choices came later: older preference files do not have them.
+  const downloadFolder =
+    'downloadFolder' in value ? value.downloadFolder : defaults.downloadFolder;
+  const askWhereToSave =
+    'askWhereToSave' in value ? value.askWhereToSave : defaults.askWhereToSave;
+  if (
+    typeof downloadFolder !== 'string' ||
+    (downloadFolder && !downloadFolder.startsWith('/')) ||
+    downloadFolder.length > 4096 ||
+    typeof askWhereToSave !== 'boolean'
+  )
+    throw new Error('Invalid download settings.');
   return {
     apiOrigin: parseOrigin(value.apiOrigin),
     shortcut,
     launchAtLogin: value.launchAtLogin,
     runInMenuBar: value.runInMenuBar,
+    downloadFolder,
+    askWhereToSave,
   };
 }
 

@@ -9,12 +9,21 @@ export interface Preferences {
   shortcut: string;
   launchAtLogin: boolean;
   runInMenuBar: boolean;
+  /** Where downloads are saved; empty means the Mac's Downloads folder. */
+  downloadFolder?: string;
+  /** Ask with a save panel for each download instead. */
+  askWhereToSave?: boolean;
 }
 
 export interface DesktopSettings extends Preferences {
   signedIn: boolean;
   shortcutWarning: string;
+  /** The folder downloads go to now, resolved to a full path. */
+  downloadPath?: string;
 }
+
+/** A download the person cancelled in the save panel. */
+export const downloadCancelled = 'Download cancelled.';
 
 export type DesktopCommand =
   'new-note' | 'sidebar' | 'list' | 'find' | 'preferences';
@@ -40,6 +49,8 @@ export interface DesktopBridge {
   restartForUpdate(): Promise<void>;
   saveDownload?(input: { name: string; bytes: ArrayBuffer }): Promise<string>;
   showInFolder?(path: string): Promise<void>;
+  /** Folder picker for the downloads folder; null if cancelled. */
+  chooseDownloadFolder?(): Promise<string | null>;
   /** Starts a macOS drag of this file, e.g. an image out to Finder. */
   dragOut?(input: { name: string; bytes: ArrayBuffer }): void;
   /** Renders a standalone HTML document to PDF bytes, off screen. */
