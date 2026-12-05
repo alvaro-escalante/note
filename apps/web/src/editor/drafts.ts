@@ -244,3 +244,29 @@ export class Drafts {
     await task;
   }
 }
+
+/**
+ * Before signing out: give pending edits a few seconds to save locally, then
+ * ask before discarding any that still have not. True means sign out.
+ */
+export async function settleDraftsForSignOut(
+  drafts: Pick<Drafts, 'flushAll' | 'hasPending'>,
+  confirm: (message: string) => boolean = (message) => window.confirm(message),
+  timeoutMs = 3000,
+): Promise<boolean> {
+  if (!drafts.hasPending()) return true;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    drafts.flushAll().catch(() => undefined),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, timeoutMs);
+    }),
+  ]);
+  clearTimeout(timer);
+  return (
+    !drafts.hasPending() ||
+    confirm(
+      "Some edits on this device haven't saved yet. Sign out anyway? Those edits will be lost.",
+    )
+  );
+}

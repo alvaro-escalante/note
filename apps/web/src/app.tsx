@@ -47,7 +47,7 @@ import {
   type NoteSummary,
   type Tag,
 } from './data/repository.js';
-import { Drafts } from './editor/drafts.js';
+import { Drafts, settleDraftsForSignOut } from './editor/drafts.js';
 import { usePanes } from './panes.js';
 import { ResizableNoteList } from './resizable-note-list.js';
 import { Sidebar, type Scope } from './sidebar.js';
@@ -1206,10 +1206,7 @@ function Workspace({
               disabled={actions.isPending}
               onClick={() =>
                 run(async () => {
-                  if (drafts.hasPending())
-                    throw new Error(
-                      'Wait for your edits to save before signing out.',
-                    );
+                  if (!(await settleDraftsForSignOut(drafts))) return;
                   if (
                     runtime &&
                     (await runtime.pendingCount()) &&

@@ -1,7 +1,7 @@
 import type { NoteBody } from '@notex/shared';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, ApiRepository, type Note } from '../data/repository.js';
-import { Drafts } from './drafts.js';
+import { Drafts, settleDraftsForSignOut } from './drafts.js';
 
 const id = 'a0cb9ca6-9791-4934-9555-36b169e8cad8';
 const time = '2026-01-03T00:00:00.000Z';
@@ -132,4 +132,44 @@ it('drops a draft whose note no longer exists instead of retrying forever', asyn
   expect(drafts.get(id).status).toBe('saved');
   await vi.advanceTimersByTimeAsync(20_000);
   expect(update).toHaveBeenCalledOnce();
+});
+
+describe('settleDraftsForSignOut', () => {
+  it('signs out straight away when nothing is pending', async () => {
+    const confirm = vi.fn();
+    const drafts = { hasPending: () => false, flushAll: vi.fn() };
+    expect(await settleDraftsForSignOut(drafts, confirm)).toBe(true);
+    expect(drafts.flushAll).not.toHaveBeenCalled();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('saves pending edits first, then signs out without asking', async () => {
+    let pending = true;
+    const confirm = vi.fn();
+    const drafts = {
+      hasPending: () => pending,
+      flushAll: vi.fn(async () => {
+        pending = false;
+      }),
+    };
+    expect(await settleDraftsForSignOut(drafts, confirm)).toBe(true);
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('asks after a short wait when edits stay stuck', async () => {
+    const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+    const drafts = {
+      hasPending: () => true,
+      flushAll: () => new Promise<void>(() => undefined),
+    };
+    const first = settleDraftsForSignOut(drafts, confirm);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await first).toBe(false);
+    expect(confirm).toHaveBeenCalledWith(
+      "Some edits on this device haven't saved yet. Sign out anyway? Those edits will be lost.",
+    );
+    const second = settleDraftsForSignOut(drafts, confirm);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await second).toBe(true);
+  });
 });
