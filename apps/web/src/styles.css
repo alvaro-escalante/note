@@ -332,7 +332,7 @@ label {
   isolation: isolate;
 }
 .login-screen .login-field {
-  --field-end: 0.7;
+  --field-end: 0.45;
   /* Blue at both ends, easing out to a faint grey across the middle. */
   --field-edge: linear-gradient(
     90deg,
@@ -358,7 +358,7 @@ label {
   box-sizing: border-box;
   padding: 0 1.25rem;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: 14px;
   background:
     linear-gradient(#141517, #111214) padding-box,
     var(--field-edge) border-box;
@@ -374,16 +374,16 @@ label {
   border-radius: inherit;
   background: var(--field-edge);
   filter: blur(8px);
-  opacity: 0.45;
+  opacity: 0.25;
   pointer-events: none;
   transition: opacity var(--ease-ui);
 }
 .login-screen .login-field:focus-within {
-  --field-end: 0.95;
+  --field-end: 0.6;
   color: #9a9aa2;
 }
 .login-screen .login-field:focus-within::before {
-  opacity: 0.65;
+  opacity: 0.35;
 }
 .login-screen .login-field svg {
   flex: none;
