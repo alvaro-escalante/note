@@ -37,8 +37,17 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     {
       name: 'app-title',
-      transformIndexHtml: (html) =>
-        html.replace('%APP_NAME%', branding.APP_NAME),
+      transformIndexHtml: (html) => {
+        const titled = html.replace('%APP_NAME%', branding.APP_NAME);
+        // Android draws the app under the status and navigation bars; the
+        // shell pads itself with the safe-area insets.
+        return mode === 'mobile'
+          ? titled.replace(
+              'initial-scale=1.0"',
+              'initial-scale=1.0, viewport-fit=cover"',
+            )
+          : titled;
+      },
     },
     mode !== 'desktop' && react(),
     tailwind(),

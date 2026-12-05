@@ -1,4 +1,5 @@
 import { App } from '@capacitor/app';
+import { SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { SecureStoragePlugin } from 'capacitor-secure-storage-plugin';
 
 export interface Profile {
@@ -161,5 +162,14 @@ export async function startMobile(options: {
       if (previous) void revoke(previous);
     },
   };
-  return { auth, database: `notex-mobile:${serverOrigin}` };
+  return {
+    auth,
+    database: `notex-mobile:${serverOrigin}`,
+    /** Light bar icons over a dark screen; otherwise follow the theme. */
+    systemBars(dark: boolean) {
+      void SystemBars.setStyle({
+        style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Default,
+      }).catch(() => {});
+    },
+  };
 }

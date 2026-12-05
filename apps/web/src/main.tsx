@@ -17,6 +17,7 @@ import { revealScrollbarsWhileScrolling } from './scrollbars.js';
 import './styles.css';
 import './mac-shell.css';
 import './mobile-shell.css';
+import { setSystemBarsStyle } from './system-bars.js';
 
 configureContentWorker(
   () =>
@@ -82,6 +83,7 @@ async function mount() {
         back: mobileBack,
       })
     : undefined;
+  if (native) setSystemBarsStyle(native.systemBars);
   const repository = native
     ? new LocalRepository(native.auth, native.database, true)
     : desktop && desktopAuth

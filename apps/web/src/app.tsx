@@ -89,6 +89,7 @@ import {
 } from './attachments/storage.js';
 import type { LocalRepository } from './data/localRepository.js';
 import { desktop, DesktopPreferences } from './desktop.js';
+import { useDarkSystemBars } from './system-bars.js';
 import { DesktopUpdateBanner } from './desktop-update.js';
 import { ToolbarPopover } from './toolbar.js';
 import {
@@ -207,6 +208,7 @@ function LoginForm({
   full?: boolean;
 }) {
   const repo = useRepository();
+  useDarkSystemBars(full);
   const login = useMutation({
     mutationFn: (input: Parameters<typeof repo.login>[0]) => repo.login(input),
     onSuccess: onLogin,

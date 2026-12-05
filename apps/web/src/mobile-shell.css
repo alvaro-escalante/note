@@ -13,13 +13,14 @@
 .mobile-shell .login {
   padding-top: max(2rem, env(safe-area-inset-top));
 }
+/* The sign-in gradient runs under the status and navigation bars; the card
+   keeps its content clear of them. */
 .mobile-shell body:has(.login-screen) {
+  padding: 0;
   background: #0b0b0c;
 }
 .mobile-shell .login-screen {
-  min-height: calc(
-    100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)
-  );
+  min-height: 100dvh;
 }
 /* Same full-screen sign-in as phone-width browsers, at any width. */
 .mobile-shell .login-screen {
@@ -30,11 +31,12 @@
   display: flex;
   flex-direction: column;
   width: 100%;
+  min-width: 0;
   min-height: 100%;
   gap: 0.75rem;
   padding: max(13vh, calc(env(safe-area-inset-top) + 3rem))
     max(1.5rem, env(safe-area-inset-right))
-    max(1.5rem, env(safe-area-inset-bottom))
+    calc(env(safe-area-inset-bottom) + 1.5rem)
     max(1.5rem, env(safe-area-inset-left));
   border: 0;
   border-radius: 0;

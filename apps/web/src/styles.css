@@ -269,9 +269,12 @@ label {
   position: relative;
   display: grid;
   min-height: 100dvh;
+  /* minmax(0, …): the card never grows past the screen to fit its fields. */
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: 2rem 1.25rem;
   overflow: hidden;
+  overflow-x: clip;
   color-scheme: dark;
   background:
     radial-gradient(60% 50% at 0% 50%, rgb(79 124 255 / 0.28), transparent),
@@ -414,6 +417,9 @@ label {
 .login-screen .login-field input {
   flex: 1;
   align-self: stretch;
+  /* Without a width an input is about 20 characters wide, which on a phone
+     (Android's font) pushed the card past the right edge. */
+  width: 100%;
   min-width: 0;
   padding: 0;
   border-radius: 0;
