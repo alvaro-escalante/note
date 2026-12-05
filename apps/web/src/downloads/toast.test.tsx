@@ -12,14 +12,17 @@ describe('download card', () => {
     const { container } = render(<DownloadToasts />);
     let report: (fraction: number) => void = () => undefined;
     let finish: (path?: string) => void = () => undefined;
-    const done = trackDownload(
-      'Report.pdf',
-      (progress) =>
-        new Promise<string | undefined>((resolve) => {
-          report = progress;
-          finish = resolve;
-        }),
-    );
+    let done: Promise<string | undefined> = Promise.resolve(undefined);
+    act(() => {
+      done = trackDownload(
+        'Report.pdf',
+        (progress) =>
+          new Promise<string | undefined>((resolve) => {
+            report = progress;
+            finish = resolve;
+          }),
+      );
+    });
     expect(screen.getByText('Report.pdf')).toBeTruthy();
     expect(container.textContent).toContain('Preparing download…');
     act(() => report(0.42));
