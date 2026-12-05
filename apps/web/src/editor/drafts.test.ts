@@ -1,6 +1,6 @@
 import type { NoteBody } from '@notex/shared';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { ApiRepository, type Note } from '../data/repository.js';
+import { ApiError, ApiRepository, type Note } from '../data/repository.js';
 import { Drafts } from './drafts.js';
 
 const id = 'a0cb9ca6-9791-4934-9555-36b169e8cad8';
@@ -117,4 +117,19 @@ it('recovers a closing-tab checkpoint and clears it after the local commit', asy
     { immediate: true },
   );
   expect(localStorage.getItem(prefix + id)).toBeNull();
+});
+
+it('drops a draft whose note no longer exists instead of retrying forever', async () => {
+  const repo = new ApiRepository();
+  const update = vi
+    .spyOn(repo, 'updateNote')
+    .mockRejectedValue(new ApiError(404, 'Note not found'));
+  const drafts = new Drafts(repo, vi.fn());
+  drafts.edit(id, body('draft'));
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(update).toHaveBeenCalledOnce();
+  expect(drafts.hasPending()).toBe(false);
+  expect(drafts.get(id).status).toBe('saved');
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect(update).toHaveBeenCalledOnce();
 });

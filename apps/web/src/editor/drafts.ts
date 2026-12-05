@@ -1,5 +1,9 @@
 import { noteBody, type NoteBody } from '@notex/shared';
-import type { Note, NotesRepository } from '../data/repository.js';
+import {
+  ApiError,
+  type Note,
+  type NotesRepository,
+} from '../data/repository.js';
 import { saveTiming } from '../data/save-config.js';
 import { id as noteId, instant } from '@notex/shared';
 
@@ -149,6 +153,18 @@ export class Drafts {
       () => {},
     );
   }
+  private forget(id: string) {
+    clearTimeout(this.timers.get(id));
+    this.timers.delete(id);
+    if (this.recoveryPrefix)
+      try {
+        localStorage.removeItem(this.recoveryPrefix + id);
+      } catch (error) {
+        console.error('Could not remove the recovered draft', error);
+      }
+    if (this.drafts.delete(id))
+      for (const listener of this.listeners) listener();
+  }
   async flush(id: string, immediate = true): Promise<void> {
     clearTimeout(this.timers.get(id));
     this.timers.delete(id);
@@ -207,6 +223,13 @@ export class Drafts {
         }
       })
       .catch((error: unknown) => {
+        // The note was deleted or purged (here or on another device): there is
+        // nothing left to save into, so retrying would keep it pending forever.
+        if (error instanceof ApiError && error.status === 404) {
+          console.warn('Dropped an edit to a note that no longer exists', id);
+          this.forget(id);
+          return;
+        }
         this.set(id, {
           ...this.get(id),
           status: 'error',
