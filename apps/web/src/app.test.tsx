@@ -558,6 +558,89 @@ describe('workspace', () => {
     await shown('Planned');
   });
 
+  const plans = () =>
+    ({
+      ...section,
+      id: user.id,
+      name: 'Plans',
+      sectionId: null,
+      parentId: null,
+      image: null,
+      children: [],
+    }) as unknown as Folder;
+
+  it('restores the last folder and note on this device, or falls back to All Notes', async () => {
+    const folder = plans();
+    const all = [
+      noteNamed('One', 1),
+      noteNamed('Planned', 3, folder.id),
+      noteNamed('Older plan', 2, folder.id),
+    ];
+    const repository = (folders: Folder[]) =>
+      fake({
+        folders: async () => folders,
+        note: async (id) => all.find((note) => note.id === id)!,
+        notes: async (filter) =>
+          all.filter(
+            (note) => !filter?.folderId || note.folderId === filter.folderId,
+          ),
+        backlinks: async () => [],
+      });
+    const key = `notex-last-view:${user.id}`;
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        scope: { kind: 'folder', id: folder.id },
+        noteId: all[2]!.id,
+      }),
+    );
+    const view = mount(repository([folder]));
+    expect(await screen.findByRole('heading', { name: 'Plans' })).toBeTruthy();
+    await shown('Older plan');
+    view.unmount();
+    // The folder was deleted elsewhere since the last launch.
+    mount(repository([]));
+    expect(
+      await screen.findByRole('heading', { name: 'All Notes' }),
+    ).toBeTruthy();
+    // The remembered note is still listed there, so it stays open.
+    await shown('Older plan');
+    expect(JSON.parse(localStorage.getItem(key)!).scope).toEqual({
+      kind: 'all',
+    });
+  });
+
+  it('starts the first note when an empty folder is opened', async () => {
+    const folder = plans();
+    const all = [noteNamed('One', 1)];
+    const createNote = vi.fn(
+      async (input: Parameters<NotesRepository['createNote']>[0]) => {
+        const note = {
+          ...noteNamed('', 2, folder.id),
+          id: input.id,
+        };
+        all.push(note);
+        return note;
+      },
+    );
+    mount(
+      fake({
+        folders: async () => [folder],
+        note: async (id) => all.find((note) => note.id === id)!,
+        notes: async (filter) =>
+          all.filter(
+            (note) => !filter?.folderId || note.folderId === filter.folderId,
+          ),
+        backlinks: async () => [],
+        createNote,
+      }),
+    );
+    await shown('One');
+    fireEvent.click(await screen.findByRole('button', { name: /^Plans/ }));
+    await vi.waitFor(() => expect(createNote).toHaveBeenCalledTimes(1));
+    expect(createNote.mock.calls[0]![0].folderId).toBe(folder.id);
+  });
+
   it('flushes pending edits on window blur and note switch before the draft timer', async () => {
     const note: Note = {
       ...section,

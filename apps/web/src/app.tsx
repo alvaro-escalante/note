@@ -50,6 +50,7 @@ import { Drafts } from './editor/drafts.js';
 import { usePanes } from './panes.js';
 import { ResizableNoteList } from './resizable-note-list.js';
 import { Sidebar, type Scope } from './sidebar.js';
+import { lastViewKey, readLastView, writeLastView } from './last-view.js';
 import { NoteRows, type RowPills } from './note-rows.js';
 import { SettingsDialog } from './settings-dialog.js';
 import { NoteMenu, type NoteMenuTarget } from './note-menu.js';
@@ -335,7 +336,11 @@ function Workspace({
   const repo = useRepository();
   const client = useQueryClient();
   const panes = usePanes();
-  const [scope, setScope] = useState<Scope>({ kind: 'all' });
+  const viewKey = lastViewKey(account);
+  const [restored] = useState(() => readLastView(viewKey));
+  const [scope, setScope] = useState<Scope>(
+    () => restored?.scope ?? { kind: 'all' },
+  );
   const [search, setSearch] = useState('');
   const [searchPage, setSearchPage] = useState(0);
   const [menu, setMenu] = useState<NoteMenuTarget>();
@@ -504,6 +509,26 @@ function Workspace({
     enabled: !!noteId && !!runtime,
     queryFn: () => runtime!.pendingNote(noteId!),
   });
+  // A restored folder, tag, section or smart folder may be gone by now.
+  const scopeExists =
+    scope.kind === 'folder'
+      ? folders.data && !!findFolder(folders.data, scope.id)
+      : scope.kind === 'section'
+        ? sections.data?.some(({ id }) => id === scope.id)
+        : scope.kind === 'tag'
+          ? tags.data?.some(({ id }) => id === scope.id)
+          : scope.kind === 'smart'
+            ? smart.data?.some(({ id }) => id === scope.id)
+            : true;
+  useEffect(() => {
+    if (scopeExists === false) setScope({ kind: 'all' });
+  }, [scopeExists]);
+  const lastNote = useRef(restored?.noteId);
+  if (noteId) lastNote.current = noteId;
+  useEffect(() => {
+    if (scopeExists)
+      writeLastView(viewKey, { scope, noteId: lastNote.current });
+  }, [viewKey, scope, noteId, scopeExists]);
   // The view whose first note should open once its list loads: "startup", a
   // scope picked in the sidebar, or nothing.
   const openFirstIn = useRef<Scope | 'startup' | undefined>('startup');
@@ -883,11 +908,31 @@ function Workspace({
       return;
     }
     if (!notes.data || (target !== 'startup' && target !== scope)) return;
+    // Wait until a restored view is known to exist (or has fallen back).
+    if (target === 'startup' && !scopeExists) return;
     openFirstIn.current = undefined;
-    const first = rows[0];
+    // Opening an empty folder starts its first note.
+    if (target !== 'startup' && target.kind === 'folder' && !rows.length) {
+      newNoteRef.current();
+      return;
+    }
+    const first =
+      (target === 'startup' &&
+        rows.find(({ id }) => id === restored?.noteId)) ||
+      rows[0];
     if (first && !isPhoneLayout())
       navigate(notePath(first.id), { replace: true });
-  }, [kind, rawId, q, scope, notes.data, rows, navigate]);
+  }, [
+    kind,
+    rawId,
+    q,
+    scope,
+    scopeExists,
+    notes.data,
+    rows,
+    navigate,
+    restored,
+  ]);
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
   // Cmd+Backspace (or Cmd+Delete) in the note list deletes the focused note.
