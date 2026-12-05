@@ -44,21 +44,17 @@ export function AddLinkIcon() {
   );
 }
 
-// Code block: a soft squircle with fine chevrons, lighter than Lucide's
-// square-code so it sits beside the bare <> glyph without looking boxy.
+// Code block: a </> glyph tucked into the open top-left corner of a
+// rounded frame, so neither part is squeezed inside the other.
 export function CodeBlockIcon() {
   return (
     <svg {...base}>
-      <rect
-        x="3.25"
-        y="3.25"
-        width="17.5"
-        height="17.5"
-        rx="5.5"
+      <path
+        d="M17.5 7h1a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1-2.5 2.5H9a2.5 2.5 0 0 1-2.5-2.5V13"
         strokeWidth="1.5"
       />
       <path
-        d="m10 9.5-2.5 2.5 2.5 2.5M14 9.5l2.5 2.5-2.5 2.5"
+        d="M5.25 3 2 6.5 5.25 10M12.25 3l3.25 3.5-3.25 3.5M9.75 2l-2 9"
         strokeWidth="1.6"
       />
     </svg>
