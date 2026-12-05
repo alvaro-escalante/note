@@ -5,6 +5,7 @@ import { sql } from 'drizzle-orm';
 import Fastify, { LogController } from 'fastify';
 import { authRoutes } from './auth.js';
 import { attachmentRoutes } from './attachments.js';
+import { registerCors } from './cors.js';
 import type { Db } from './db.js';
 import { HttpError, setErrorHandler } from './http.js';
 import { metadataRoutes } from './metadata.js';
@@ -45,6 +46,7 @@ export async function buildApp(
   });
   app.decorateRequest('userId', '');
   setErrorHandler(app);
+  registerCors(app);
   await app.register(cookie, { secret: options.secret });
   await app.register(rateLimit, { global: false });
   app.addHook('preValidation', async (request) => {

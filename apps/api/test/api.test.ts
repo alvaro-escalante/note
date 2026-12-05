@@ -536,6 +536,46 @@ describe('Phase 1 API on PostgreSQL', () => {
     ).toBe(401);
   });
 
+  it('allows CORS for the Android app origin only, without credentials', async () => {
+    const preflight = await app.inject({
+      method: 'OPTIONS',
+      url: '/sync/push',
+      headers: {
+        origin: 'https://localhost',
+        'access-control-request-method': 'POST',
+        'access-control-request-headers': 'authorization, content-type',
+      },
+    });
+    expect(preflight.statusCode).toBe(204);
+    expect(preflight.headers['access-control-allow-origin']).toBe(
+      'https://localhost',
+    );
+    expect(preflight.headers['access-control-allow-headers']).toContain(
+      'authorization',
+    );
+    expect(
+      preflight.headers['access-control-allow-credentials'],
+    ).toBeUndefined();
+    const anonymous = await app.inject({
+      method: 'GET',
+      url: '/me',
+      headers: { origin: 'https://localhost' },
+    });
+    expect(anonymous.statusCode).toBe(401);
+    expect(anonymous.headers['access-control-allow-origin']).toBe(
+      'https://localhost',
+    );
+    const other = await app.inject({
+      method: 'OPTIONS',
+      url: '/sync/push',
+      headers: {
+        origin: 'https://evil.example',
+        'access-control-request-method': 'POST',
+      },
+    });
+    expect(other.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
   it('shares the five-attempt credential limit between token issuance and login', async () => {
     const remoteAddress = '192.0.2.4';
     const issue = (password: string) =>
