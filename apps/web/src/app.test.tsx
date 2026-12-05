@@ -359,7 +359,9 @@ describe('workspace', () => {
     expect(
       menu.queryByRole('group', { name: 'Move note to folder' }),
     ).toBeNull();
-    fireEvent.click(menu.getByRole('button', { name: 'Lock Note' }));
+    const readOnly = menu.getByRole('switch', { name: 'Read only' });
+    expect(readOnly.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(readOnly);
     expect(
       article
         .getByRole('textbox', { name: 'Note body' })
@@ -373,14 +375,15 @@ describe('workspace', () => {
     const editor = await screen.findByRole('textbox', { name: 'Note body' });
     expect(editor.getAttribute('contenteditable')).toBe('false');
     fireEvent.click(screen.getByRole('button', { name: 'Note actions' }));
-    const unlock = screen.getByRole('button', { name: 'Unlock Note' });
+    const unlock = screen.getByRole('switch', { name: 'Read only' });
+    expect(unlock.getAttribute('aria-checked')).toBe('true');
     fireEvent.keyDown(unlock, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: 'Note actions' }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Note actions' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Unlock Note' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Read only' }));
     expect(editor.getAttribute('contenteditable')).toBe('true');
   });
 

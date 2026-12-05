@@ -8,11 +8,11 @@ import {
   Copy,
   FolderInput,
   Lock,
-  LockOpen,
   LogOut,
   Mail,
   PanelLeft,
   Paperclip,
+  PencilOff,
   Pin,
   RefreshCw,
   Rows3,
@@ -886,7 +886,7 @@ function Workspace({
       closeMenu();
       if (next.has(id)) void drafts.flush(id);
     } catch (error) {
-      setActionError(`Could not change the note lock: ${errorText(error)}`);
+      setActionError(`Could not change read only: ${errorText(error)}`);
     }
   };
   const noteActions = (note: NoteSummary) => (
@@ -1636,12 +1636,14 @@ function NoteActions({
       <MenuItem
         disabled={disabled}
         onClick={toggleLock}
-        title="Prevents editing on this device; does not hide or encrypt the note"
-        icon={
-          locked ? <LockOpen aria-hidden="true" /> : <Lock aria-hidden="true" />
-        }
+        role="switch"
+        aria-checked={locked}
+        className="menu-switch"
+        title="Stops editing on this device; does not hide or encrypt the note"
+        icon={<PencilOff aria-hidden="true" />}
+        trailing={<span className="switch-track" aria-hidden="true" />}
       >
-        {locked ? 'Unlock Note' : 'Lock Note'}
+        Read only
       </MenuItem>
       <MenuSeparator />
       <MenuItem

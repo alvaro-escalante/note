@@ -895,7 +895,7 @@ export function NoteEditor({
           </button>
         )
       )}
-      {locked && <span className="note-lock-label">Locked on this device</span>}
+      {locked && <span className="note-lock-label">Read only on this device</span>}
       {onNoteActions && (
         <MoreButton
           className="editor-note-actions"

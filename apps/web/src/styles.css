@@ -781,7 +781,8 @@ label.menu-item:hover {
 .menu-switch > span {
   flex: 1;
 }
-.menu-switch input[type='checkbox'] {
+.menu-switch input[type='checkbox'],
+.menu-switch .switch-track {
   appearance: none;
   position: relative;
   flex: none;
@@ -793,7 +794,8 @@ label.menu-item:hover {
   cursor: pointer;
   transition: background-color var(--ease-ui);
 }
-.menu-switch input[type='checkbox']::before {
+.menu-switch input[type='checkbox']::before,
+.menu-switch .switch-track::before {
   content: '';
   position: absolute;
   inset-block-start: 2px;
@@ -805,13 +807,16 @@ label.menu-item:hover {
   box-shadow: 0 1px 2px #0003;
   transition: transform var(--ease-ui);
 }
-.menu-switch input[type='checkbox']:checked {
+.menu-switch input[type='checkbox']:checked,
+.menu-switch[aria-checked='true'] .switch-track {
   background: var(--gold);
 }
-.menu-switch input[type='checkbox']:checked::before {
+.menu-switch input[type='checkbox']:checked::before,
+.menu-switch[aria-checked='true'] .switch-track::before {
   transform: translateX(0.75rem);
 }
-.menu-switch input[type='checkbox']:disabled {
+.menu-switch input[type='checkbox']:disabled,
+.menu-switch:disabled .switch-track {
   opacity: 0.55;
   cursor: default;
 }
