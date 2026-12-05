@@ -29,8 +29,9 @@
     "mac:install": "pnpm dist:desktop && pnpm desktop:install",
     "dev:offline": "pnpm --filter @notex/web... build && WEB_DIST_DIR=apps/web/dist pnpm dev",
     "dev:all": "pnpm --filter @notex/shared build && pnpm -r --parallel dev",
-    "android:install": "\"${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb\" -d get-state >/dev/null 2>&1 || { echo 'No Android phone found over USB. Plug it in, unlock it and allow USB debugging, then retry.' >&2; exit 1; } && pnpm --filter @notex/mobile apk && \"${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb\" -d install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk",
-    "devices:install": "\"${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb\" -d get-state >/dev/null 2>&1 || { echo 'No Android phone found over USB. Plug it in, unlock it and allow USB debugging, then retry.' >&2; exit 1; } && pnpm mac:install && pnpm android:install"
+    "android:check": "node scripts/android.mjs check",
+    "android:install": "pnpm android:check && pnpm --filter @notex/mobile apk && node scripts/android.mjs install",
+    "devices:install": "pnpm android:check && pnpm mac:install && pnpm android:install"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

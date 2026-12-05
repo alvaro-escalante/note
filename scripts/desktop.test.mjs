@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import console from 'node:console';
 import {
   mkdir,
   mkdtemp,
@@ -252,4 +253,38 @@ test('keeps the transparent notebook as the app icon, open and closed', async ()
   const hook = local.afterSign.toString();
   assert.match(hook, /set-finder-icon\.swift/);
   assert.match(hook, /'icon', 'notebook\.png'/);
+});
+
+test('checks for an Android phone before installing', async () => {
+  const { adbPath, main, phoneConnected } = await import('./android.mjs');
+  assert.equal(
+    adbPath({ ANDROID_HOME: '/sdk' }, '/home'),
+    join('/sdk', 'platform-tools', 'adb'),
+  );
+  assert.equal(
+    adbPath({}, '/home'),
+    join('/home', 'Library/Android/sdk', 'platform-tools', 'adb'),
+  );
+  const calls = [];
+  const phone = (state) => (adb, args) => {
+    calls.push(args.join(' '));
+    return args[1] === 'get-state'
+      ? { status: state ? 0 : 1, stdout: state ? 'device\n' : '' }
+      : { status: 0 };
+  };
+  assert.equal(phoneConnected(phone(true), 'adb'), true);
+  assert.equal(phoneConnected(phone(false), 'adb'), false);
+  calls.length = 0;
+  const error = console.error;
+  console.error = () => {};
+  try {
+    assert.equal(main('install', phone(false), 'adb'), 1);
+    assert.deepEqual(calls, ['-d get-state']);
+  } finally {
+    console.error = error;
+  }
+  assert.equal(main('check', phone(true), 'adb'), 0);
+  calls.length = 0;
+  assert.equal(main('install', phone(true), 'adb'), 0);
+  assert.equal(calls[1]?.startsWith('-d install -r '), true);
 });
