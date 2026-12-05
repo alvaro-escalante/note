@@ -49,6 +49,7 @@ const bridge: DesktopBridge = {
   saveDownload: (input) => ipcRenderer.invoke('notex:save-download', input),
   printPdf: (html) => ipcRenderer.invoke('notex:print-pdf', html),
   showInFolder: (path) => ipcRenderer.invoke('notex:show-in-folder', path),
+  dragOut: (input) => ipcRenderer.send('notex:drag-out', input),
   paste: () => ipcRenderer.invoke('notex:paste'),
 };
 contextBridge.exposeInMainWorld('notexDesktop', bridge);

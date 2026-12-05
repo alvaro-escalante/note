@@ -1,4 +1,7 @@
 import { mergeAttributes, Node } from '@tiptap/core';
+import { useRef, type DragEvent } from 'react';
+import { desktop } from '../desktop.js';
+import { startOutbound } from './drag-out.js';
 import { Paperclip } from 'lucide-react';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import {
@@ -85,12 +88,62 @@ function ResizeHandle({
   );
 }
 
+function useDragOut(
+  service: AttachmentService,
+  item: AttachmentItem,
+  available: boolean,
+  editor: import('@tiptap/core').Editor,
+  getPos: NodeViewProps['getPos'],
+) {
+  const file = useRef<{ id: string; blob: Promise<Blob | undefined> }>(null);
+  const held = useRef(false);
+  if (!desktop?.dragOut || !available || !isPreviewable(item)) return {};
+  const load = () => {
+    if (file.current?.id !== item.id)
+      file.current = {
+        id: item.id,
+        blob: service
+          .downloadFile(item, new AbortController().signal)
+          .catch(() => undefined),
+      };
+    return file.current.blob;
+  };
+  return {
+    // Fetch the original as soon as the mouse goes down, so it is ready
+    // by the time the drag starts.
+    onPointerDown: () => {
+      held.current = true;
+      window.addEventListener('pointerup', () => (held.current = false), {
+        once: true,
+        capture: true,
+      });
+      void load();
+    },
+    // Capture runs before ProseMirror's own drag handling on the editor.
+    onDragStartCapture: (event: DragEvent) => {
+      if ((event.target as HTMLElement).closest?.('.attachment-resize-handle'))
+        return;
+      event.preventDefault();
+      event.stopPropagation();
+      const pos = typeof getPos === 'function' ? getPos() : undefined;
+      if (typeof pos === 'number') startOutbound({ editor, pos, id: item.id });
+      void load()
+        .then((blob) => blob?.arrayBuffer())
+        .then((bytes) => {
+          if (bytes && held.current)
+            desktop?.dragOut?.({ name: item.originalName, bytes });
+        });
+    },
+  };
+}
+
 function AttachmentNodeView({
   node,
   extension,
   editor,
   deleteNode,
   updateAttributes,
+  getPos,
 }: NodeViewProps) {
   const { service, noteId, onError } =
     extension.options as EditorAttachmentsOptions;
@@ -105,6 +158,13 @@ function AttachmentNodeView({
   const entry = entries.find((candidate) => candidate.item.id === item.id);
   const image = isPreviewable(item);
   const width = image ? imageWidth(node.attrs.width) : null;
+  const dragOut = useDragOut(
+    service,
+    item,
+    entry?.available === true,
+    editor,
+    getPos,
+  );
   return (
     <NodeViewWrapper
       as="span"
@@ -112,8 +172,9 @@ function AttachmentNodeView({
       contentEditable={false}
       // TipTap only lets ProseMirror move a node view when the drag starts on
       // a [data-drag-handle]; without it the browser drags the bare <img>.
-      draggable={editor.isEditable}
+      draggable={editor.isEditable || !!dragOut.onDragStartCapture}
       data-drag-handle={editor.isEditable ? '' : undefined}
+      {...dragOut}
       data-width={width ?? undefined}
       style={{
         display: 'inline-block',

@@ -40,6 +40,8 @@ export interface DesktopBridge {
   restartForUpdate(): Promise<void>;
   saveDownload?(input: { name: string; bytes: ArrayBuffer }): Promise<string>;
   showInFolder?(path: string): Promise<void>;
+  /** Starts a macOS drag of this file, e.g. an image out to Finder. */
+  dragOut?(input: { name: string; bytes: ArrayBuffer }): void;
   /** Renders a standalone HTML document to PDF bytes, off screen. */
   printPdf?(html: string): Promise<ArrayBuffer>;
   /** Pastes the clipboard into the focused editor, as Edit > Paste does. */

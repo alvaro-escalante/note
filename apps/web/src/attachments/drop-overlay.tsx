@@ -1,5 +1,6 @@
 import branding from '../../../desktop/src/branding.json' with { type: 'json' };
 import { useEffect, useRef, useState } from 'react';
+import { dropOutbound, outboundActive } from './drag-out.js';
 
 export const ATTACH_FILES_EVENT = 'notex:attach-files';
 const pending: File[] = [];
@@ -19,6 +20,8 @@ export function dispatchAttachFiles(files: File[]): void {
 }
 
 export function hasFiles(event: DragEvent): boolean {
+  // An image dragged out of a note and back in is a move, not an upload.
+  if (outboundActive()) return false;
   return Array.from(event.dataTransfer?.types ?? []).includes('Files');
 }
 
@@ -67,12 +70,23 @@ export function DropOverlay({
     // Capture phase on window: the editor underneath never sees file drags,
     // so ProseMirror shows no drop cursor and never handles the drop itself.
     const over = (event: DragEvent) => {
+      if (outboundActive()) {
+        event.preventDefault();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+        return;
+      }
       if (!hasFiles(event)) return;
       event.preventDefault();
       event.stopPropagation();
       if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
     };
     const drop = (event: DragEvent) => {
+      if (outboundActive()) {
+        event.preventDefault();
+        event.stopPropagation();
+        dropOutbound(event);
+        return;
+      }
       if (!hasFiles(event)) return;
       event.preventDefault();
       event.stopPropagation();

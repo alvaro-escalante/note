@@ -17,8 +17,14 @@ import {
 } from 'electron';
 import updater from 'electron-updater';
 import type { IpcMainEvent, IpcMainInvokeEvent, Rectangle } from 'electron';
-import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { basename, dirname, extname, join } from 'node:path';
@@ -36,6 +42,12 @@ import { loadPreferences, parsePreferences } from './settings.js';
 import { isMissing, TokenStore, writePrivate } from './token-store.js';
 import { desktopUpdates } from './updates.js';
 import { hideOnClose, quitWhenAllClosed } from './window-lifecycle.js';
+
+const safeFileName = (name: string) =>
+  basename(name)
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')
+    .trim() || 'download';
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -551,11 +563,7 @@ async function start() {
     };
     if (typeof name !== 'string' || !(bytes instanceof ArrayBuffer))
       throw new Error('Invalid download.');
-    const safe =
-      basename(name)
-        // eslint-disable-next-line no-control-regex
-        .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')
-        .trim() || 'download';
+    const safe = safeFileName(name);
     const folder = app.getPath('downloads');
     const ext = extname(safe);
     const stem = safe.slice(0, safe.length - ext.length);
@@ -649,6 +657,40 @@ async function start() {
       tray = undefined;
     }
     return settings();
+  });
+  // Dragging an image out of a note: Finder needs a real file, so the bytes
+  // go to a private temp folder (cleared on launch) and macOS takes the drag.
+  const dragRoot = join(app.getPath('temp'), 'notex-drag');
+  rmSync(dragRoot, { recursive: true, force: true });
+  ipcMain.on('notex:drag-out', (event, input: unknown) => {
+    const { name, bytes } = (input ?? {}) as {
+      name?: unknown;
+      bytes?: unknown;
+    };
+    if (
+      !trusted(event) ||
+      typeof name !== 'string' ||
+      !(bytes instanceof ArrayBuffer) ||
+      bytes.byteLength > 500 * 1024 * 1024
+    )
+      return;
+    try {
+      const folder = join(dragRoot, randomUUID());
+      mkdirSync(folder, { recursive: true, mode: 0o700 });
+      const file = join(folder, safeFileName(name));
+      writeFileSync(file, Buffer.from(bytes), { mode: 0o600 });
+      let icon = nativeImage.createFromPath(file);
+      if (icon.isEmpty()) icon = nativeImage.createFromPath(iconPath);
+      const { width, height } = icon.getSize();
+      if (width > 128 || height > 128)
+        icon =
+          width >= height
+            ? icon.resize({ width: 128 })
+            : icon.resize({ height: 128 });
+      event.sender.startDrag({ file, icon });
+    } catch (error) {
+      console.error('Could not drag the file out', error);
+    }
   });
   ipcMain.on('notex:sync', (event, status: unknown) => {
     if (
