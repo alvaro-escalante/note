@@ -7,8 +7,10 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY packages/shared/package.json packages/shared/
-RUN pnpm --filter @notex/api... --filter @notex/web... install --frozen-lockfile
+COPY apps/mobile/package.json apps/mobile/
+RUN pnpm --filter @notex/api... --filter @notex/web... --filter @notex/mobile install --frozen-lockfile
 COPY packages/shared packages/shared
+COPY apps/mobile/src apps/mobile/src
 COPY apps/desktop/src/contract.ts apps/desktop/src/contract.ts
 COPY apps/desktop/src/branding.json apps/desktop/src/branding.json
 COPY apps/api apps/api
