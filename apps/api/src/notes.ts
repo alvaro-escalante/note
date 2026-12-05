@@ -145,6 +145,22 @@ async function insertRevision(
     .where(sql`${noteRevisions.id} in (${overflow})`);
 }
 
+// A locked note's body is ciphertext (the web app's lock/crypto.ts). Once a
+// note is locked, its older plain-text revisions are deleted, so the server
+// keeps no readable copy of it.
+const isLocked = (body: NoteBody) =>
+  !!body.attrs?.locked && typeof body.attrs.locked === 'object';
+async function purgePlainRevisions(tx: Tx, noteId: string) {
+  await tx
+    .delete(noteRevisions)
+    .where(
+      and(
+        eq(noteRevisions.noteId, noteId),
+        sql`not coalesce(${noteRevisions.body} -> 'attrs' ? 'locked', false)`,
+      ),
+    );
+}
+
 async function recordSave(
   tx: Tx,
   noteId: string,
@@ -256,6 +272,7 @@ export async function mutateNote(
           derived.bodyHash < current.bodyHash))
     ) {
       await insertRevision(tx, id, body, incomingTime, true);
+      if (isLocked(current.body)) await purgePlainRevisions(tx, id);
       return { row: synced(current), conflict: true };
     }
     const folderId =
@@ -280,6 +297,7 @@ export async function mutateNote(
     if (changed && preserveDisplaced)
       await insertRevision(tx, id, current.body, current.editedAt, true);
     await recordSave(tx, id, body, links, editedAt, now);
+    if (isLocked(body)) await purgePlainRevisions(tx, id);
     return { row: await readNote(tx, id) };
   }
   const note = await readNote(tx, id);

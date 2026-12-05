@@ -873,6 +873,43 @@ describe('Phase 1 API on PostgreSQL', () => {
     expect(history[19]?.body).toEqual(body(paragraph('snapshot 4')));
   });
 
+  it('deletes plain-text revisions once a note is locked, and keeps none after', async () => {
+    const id = await makeNote('secret plan');
+    const path = `/notes/${id}`;
+    const revisions = () =>
+      db.select().from(noteRevisions).where(eq(noteRevisions.noteId, id));
+    await db
+      .update(noteRevisions)
+      .set({ createdAt: sql`${noteRevisions.createdAt} - interval '1 minute'` })
+      .where(eq(noteRevisions.noteId, id));
+    await request('PATCH', path, {
+      body: body(paragraph('secret plan, more detail')),
+      editedAt: editTime(1),
+    });
+    expect((await revisions()).length).toBeGreaterThan(1);
+    const locked = {
+      type: 'doc' as const,
+      attrs: { locked: { v: 1, iv: 'aXY=', data: 'Y2lwaGVy' } },
+      content: [paragraph('secret plan')],
+    };
+    const saved = (
+      await request('PATCH', path, { body: locked, editedAt: editTime(2) })
+    ).json();
+    expect(saved.body).toEqual(locked);
+    const history = await revisions();
+    expect(history.length).toBeGreaterThan(0);
+    expect(JSON.stringify(history)).not.toContain('more detail');
+    // A stale plain-text edit from an offline device does not stay behind.
+    await request('PATCH', path, {
+      body: body(paragraph('secret plan, offline copy')),
+      editedAt: editTime(-5),
+    });
+    expect(JSON.stringify(await revisions())).not.toContain('offline copy');
+    // Idempotent: saving the same locked body again changes nothing.
+    await request('PATCH', path, { body: locked, editedAt: editTime(2) });
+    expect(await revisions()).toHaveLength(history.length);
+  });
+
   it('retains rejected edits with their original edit time and prunes the oldest snapshots across both kinds', async () => {
     const id = await makeNote('original');
     const path = `/notes/${id}`;
