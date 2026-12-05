@@ -108,8 +108,21 @@ export function readContent(body: NoteBody) {
   };
 }
 
+// A locked note (lock/crypto.ts) keeps only its title in plain text.
+const isLocked = (body: NoteBody) =>
+  !!body.attrs?.locked && typeof body.attrs.locked === 'object';
+
 export function deriveContent(body: NoteBody) {
   const { bodyText, title, preview, links } = readContent(body);
+  if (isLocked(body))
+    return {
+      bodyText: title,
+      title,
+      preview: '',
+      thumbnail: undefined,
+      links: [] as string[],
+      locked: true as const,
+    };
   return {
     bodyText,
     title,

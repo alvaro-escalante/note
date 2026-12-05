@@ -5,6 +5,7 @@ import type { NoteBody, SyncChange } from '@notex/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LocalRepository } from './localRepository.js';
 import { ApiError } from './repository.js';
+import { createVerifier, lockBody } from '../lock/crypto.js';
 
 const a = { id: crypto.randomUUID(), email: 'a@example.com' };
 const b = { id: crypto.randomUUID(), email: 'b@example.com' };
@@ -399,6 +400,40 @@ describe('LocalRepository', () => {
     await repo.updateSettings({ theme: 'light' });
     expect(await repo.settings()).toMatchObject({ data: { theme: 'light' } });
     expect((await repo.settings()).data).not.toHaveProperty('extra');
+  });
+
+  it('stores a locked note as ciphertext with only its title readable', async () => {
+    const { repo, name } = open();
+    await repo.login(credentials);
+    const id = crypto.randomUUID();
+    const { key } = await createVerifier('hunter22', undefined, 1000);
+    const plain = text('Diary');
+    plain.content!.push({
+      type: 'paragraph',
+      content: [{ type: 'text', text: 'secret-sentinel words' }],
+    });
+    await repo.createNote({ id, body: text('Diary'), editedAt: at });
+    await repo.updateNote(id, {
+      body: await lockBody(key, id, plain),
+      editedAt: '2025-01-01T10:00:01.000Z',
+    });
+    const [summary] = await repo.notes();
+    expect(summary).toMatchObject({
+      id,
+      title: 'Diary',
+      preview: '',
+      locked: true,
+    });
+    expect(await repo.search('sentinel')).toEqual([]);
+    expect(await repo.search('diary')).toMatchObject([{ id }]);
+    const db = new Dexie(`${name}:account:${a.id}`);
+    await db.open();
+    try {
+      const rows = await Promise.all(db.tables.map((table) => table.toArray()));
+      expect(JSON.stringify(rows)).not.toContain('sentinel');
+    } finally {
+      db.close();
+    }
   });
 
   it('sets, coalesces and clears a folder cover image offline', async () => {

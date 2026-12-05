@@ -18,11 +18,13 @@ const noteContent = ({
   title,
   preview,
   thumbnail,
+  locked,
 }: ReturnType<typeof deriveContent>) => ({
   bodyText,
   title,
   preview,
   ...(thumbnail && { thumbnail }),
+  ...(locked && { locked }),
 });
 
 type FlatFolder = Omit<Folder, 'children'>;
@@ -284,9 +286,11 @@ export class LocalProjection {
           if (value.folderId !== undefined) changes.folderId = value.folderId;
           if (value.pinned !== undefined) changes.pinned = value.pinned;
           let dropThumbnail = false;
+          let dropLocked = false;
           if (value.body && bodyHash !== row.bodyHash) {
             const derived = content ?? deriveContent(value.body);
             dropThumbnail = !derived.thumbnail;
+            dropLocked = !derived.locked;
             this.pendingLinks.set(id, derived.links);
             Object.assign(changes, noteContent(derived), {
               body: value.body,
@@ -298,6 +302,7 @@ export class LocalProjection {
           }
           assign(this.notes, id, changes);
           if (dropThumbnail) delete this.notes.get(id)!.thumbnail;
+          if (dropLocked) delete this.notes.get(id)!.locked;
         }
         if (action === 'tag') {
           const { tagId, attached } = operation.input;

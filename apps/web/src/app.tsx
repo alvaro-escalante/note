@@ -8,6 +8,7 @@ import {
   Copy,
   FolderInput,
   Lock,
+  LockOpen,
   LogOut,
   Mail,
   PanelLeft,
@@ -48,6 +49,17 @@ import {
   type Tag,
 } from './data/repository.js';
 import { Drafts, settleDraftsForSignOut } from './editor/drafts.js';
+import {
+  createVerifier,
+  isLockedBody,
+  lockBody,
+  readVerifier,
+  unlockBody,
+  unlockKey,
+} from './lock/crypto.js';
+import { LockedNote } from './lock/locked-note.js';
+import { LockPasswordDialog, type LockPrompt } from './lock/password-dialog.js';
+import { lockSession } from './lock/session.js';
 import { usePanes } from './panes.js';
 import { ResizableNoteList } from './resizable-note-list.js';
 import { Sidebar, type Scope } from './sidebar.js';
@@ -430,25 +442,26 @@ function Workspace({
     for (const key of ['notes', 'search', 'link-picker', 'backlinks'])
       void client.invalidateQueries({ queryKey: [key] });
   }, [client]);
+  const [noteSaved] = useState(() => (note: Note) => {
+    const queryKey = ['note', note.id];
+    // A liveQuery-triggered read may have captured the pre-save body.
+    void client.cancelQueries({ queryKey, exact: true });
+    client.setQueryData<Note>(queryKey, (cached) =>
+      !cached || BigInt(note.serverSeq) >= BigInt(cached.serverSeq)
+        ? note
+        : cached,
+    );
+    if (runtime) {
+      client.setQueryData(['note-pending', note.id], true);
+      void client.invalidateQueries({ queryKey, exact: true });
+    }
+    updateLists();
+  });
   const [drafts] = useState(
     () =>
       new Drafts(
         repo,
-        (note) => {
-          const queryKey = ['note', note.id];
-          // A liveQuery-triggered read may have captured the pre-save body.
-          void client.cancelQueries({ queryKey, exact: true });
-          client.setQueryData<Note>(queryKey, (cached) =>
-            !cached || BigInt(note.serverSeq) >= BigInt(cached.serverSeq)
-              ? note
-              : cached,
-          );
-          if (runtime) {
-            client.setQueryData(['note-pending', note.id], true);
-            void client.invalidateQueries({ queryKey, exact: true });
-          }
-          updateLists();
-        },
+        noteSaved,
         (at) =>
           window.dispatchEvent(new CustomEvent('notex-edit', { detail: at })),
         runtime?.recoveryPrefix,
@@ -889,6 +902,99 @@ function Workspace({
       setActionError(`Could not change read only: ${errorText(error)}`);
     }
   };
+  // Locked notes (lock/): one password, asked for in a dialog.
+  const [lockPrompt, setLockPrompt] = useState<LockPrompt>();
+  const activeNoteRef = useRef<Note | undefined>(undefined);
+  const askLockKey = (
+    prompt: Omit<LockPrompt, 'submit' | 'cancel'>,
+    submit: (password: string, hint: string) => Promise<CryptoKey | string>,
+  ) =>
+    new Promise<CryptoKey | undefined>((resolve) =>
+      setLockPrompt({
+        ...prompt,
+        cancel: () => {
+          setLockPrompt(undefined);
+          resolve(undefined);
+        },
+        submit: async (password, hint) => {
+          const result = await submit(password, hint);
+          if (typeof result === 'string') return result;
+          setLockPrompt(undefined);
+          resolve(result);
+        },
+      }),
+    );
+  const lockVerifier = readVerifier(settings.data?.data.noteLock);
+  const enterLockPassword = (title: string) => {
+    const verifier = lockVerifier;
+    if (!verifier) return Promise.resolve(undefined);
+    return askLockKey(
+      { mode: 'enter', title, hint: verifier.hint },
+      async (password) =>
+        (await unlockKey(verifier, password)) ?? 'Wrong password. Try again.',
+    );
+  };
+  const lockNote = async (id: string) => {
+    await drafts.flush(id);
+    const note = await repo.note(id);
+    if (isLockedBody(note.body)) return;
+    const attachments = JSON.stringify(note.body).includes(
+      '"type":"attachment"',
+    );
+    const title = `Lock "${note.title || 'Untitled note'}"`;
+    let key = lockSession.key();
+    if (!lockVerifier)
+      key = await askLockKey(
+        { mode: 'create', title: 'Create a lock password', attachments },
+        async (password, hint) => {
+          const latest = await repo.settings();
+          if (readVerifier(latest.data.noteLock))
+            return 'A lock password was just set on another device. Close this and lock the note again.';
+          const created = await createVerifier(password, hint);
+          client.setQueryData(
+            ['settings'],
+            await repo.updateSettings({
+              ...latest.data,
+              noteLock: created.verifier,
+            }),
+          );
+          return created.key;
+        },
+      );
+    else if (!key) {
+      const verifier = lockVerifier;
+      key = await askLockKey(
+        { mode: 'enter', title, hint: verifier.hint, attachments },
+        async (password) =>
+          (await unlockKey(verifier, password)) ?? 'Wrong password. Try again.',
+      );
+    } else if (attachments) {
+      const ready = key;
+      key = await askLockKey(
+        { mode: 'confirm', title, attachments },
+        async () => ready,
+      );
+    }
+    if (!key) return;
+    lockSession.set(key);
+    drafts.edit(id, await lockBody(key, id, (await repo.note(id)).body));
+    await drafts.flush(id);
+  };
+  const removeLock = async (id: string) => {
+    const key =
+      lockSession.key() ?? (await enterLockPassword('Remove the lock'));
+    if (!key) return;
+    await lockSession.flush();
+    const note = await repo.note(id);
+    let body: NoteBody;
+    try {
+      body = await unlockBody(key, id, note.body);
+    } catch {
+      throw new Error('That password does not open this note.');
+    }
+    drafts.edit(id, body);
+    await drafts.flush(id);
+  };
   const noteActions = (note: NoteSummary) => (
     <>
       <NoteActions
@@ -897,6 +1003,15 @@ function Workspace({
         disabled={actions.isPending}
         locked={lockedNotes.has(note.id)}
         toggleLock={() => toggleNoteLock(note.id)}
+        encrypted={
+          note.locked === true ||
+          (activeNoteRef.current?.id === note.id &&
+            isLockedBody(activeNoteRef.current.body))
+        }
+        toggleEncryption={(encrypted) => {
+          closeMenu();
+          run(() => (encrypted ? removeLock(note.id) : lockNote(note.id)));
+        }}
         newNote={() => {
           closeMenu();
           newNote();
@@ -1045,6 +1160,7 @@ function Workspace({
     settings.error;
   const isProvisional = !!provisional && provisional.note.id === noteId;
   const activeNote = isProvisional ? provisional.note : selected.data;
+  activeNoteRef.current = activeNote;
   const scopeName =
     scope.kind === 'all'
       ? 'All Notes'
@@ -1089,6 +1205,35 @@ function Workspace({
         ]
       : [{ label: undefined, notes: rows }];
   }, [q, rows]);
+  const renderEditor = (note: Note, noteDrafts: Drafts) => (
+    <NoteEditor
+      note={note}
+      drafts={noteDrafts}
+      sortTasks={settings.data?.data.moveCheckedItems === true}
+      spelling={spelling}
+      onSpellingChange={saveSpelling}
+      openNote={openNote}
+      attachments={attachments}
+      focusOnOpen={focusNote === note.id}
+      saveStatus={saveStatus}
+      syncMessage={sync.status === 'error' ? sync.message : undefined}
+      backlinks={backlinks.data}
+      retry={() => void flush()}
+      scrollPositions={scrollPositions.current}
+      locked={lockedNotes.has(note.id)}
+      menuOpen={menu?.id === note.id && menu.source === 'editor'}
+      onNoteActions={
+        isProvisional
+          ? undefined
+          : (anchor) =>
+              setMenu(
+                menu?.anchor === anchor
+                  ? undefined
+                  : { id: note.id, anchor, source: 'editor' },
+              )
+      }
+    />
+  );
   const menuNote = menu
     ? selected.data?.id === menu.id
       ? selected.data
@@ -1434,37 +1579,18 @@ function Workspace({
           ) : (
             <article key={activeNote.id}>
               <Suspense fallback={<EditorSkeleton />}>
-                <NoteEditor
-                  note={activeNote}
-                  drafts={drafts}
-                  sortTasks={settings.data?.data.moveCheckedItems === true}
-                  spelling={spelling}
-                  onSpellingChange={saveSpelling}
-                  openNote={openNote}
-                  attachments={attachments}
-                  focusOnOpen={focusNote === activeNote.id}
-                  saveStatus={saveStatus}
-                  syncMessage={
-                    sync.status === 'error' ? sync.message : undefined
-                  }
-                  backlinks={backlinks.data}
-                  retry={() => void flush()}
-                  scrollPositions={scrollPositions.current}
-                  locked={lockedNotes.has(activeNote.id)}
-                  menuOpen={
-                    menu?.id === activeNote.id && menu.source === 'editor'
-                  }
-                  onNoteActions={
-                    isProvisional
-                      ? undefined
-                      : (anchor) =>
-                          setMenu(
-                            menu?.anchor === anchor
-                              ? undefined
-                              : { id: activeNote.id, anchor, source: 'editor' },
-                          )
-                  }
-                />
+                {isLockedBody(activeNote.body) ? (
+                  <LockedNote
+                    note={activeNote}
+                    verifier={lockVerifier}
+                    repository={repo}
+                    onSaved={noteSaved}
+                  >
+                    {renderEditor}
+                  </LockedNote>
+                ) : (
+                  renderEditor(activeNote, drafts)
+                )}
               </Suspense>
             </article>
           )}
@@ -1485,6 +1611,7 @@ function Workspace({
             }}
           />
         </main>
+        {lockPrompt && <LockPasswordDialog prompt={lockPrompt} />}
         {deleteRequest && (
           <ConfirmDeleteDialog
             request={deleteRequest}
@@ -1601,6 +1728,8 @@ function NoteActions({
   disabled,
   locked,
   toggleLock,
+  encrypted,
+  toggleEncryption,
   newNote,
   copyLink,
   pin,
@@ -1612,6 +1741,8 @@ function NoteActions({
   disabled: boolean;
   locked: boolean;
   toggleLock: () => void;
+  encrypted: boolean;
+  toggleEncryption: (encrypted: boolean) => void;
   newNote: () => void;
   copyLink: () => void;
   pin: () => void;
@@ -1644,6 +1775,20 @@ function NoteActions({
         trailing={<span className="switch-track" aria-hidden="true" />}
       >
         Read only
+      </MenuItem>
+      <MenuItem
+        disabled={disabled}
+        onClick={() => toggleEncryption(encrypted)}
+        title="Encrypts the note with your lock password"
+        icon={
+          encrypted ? (
+            <LockOpen aria-hidden="true" />
+          ) : (
+            <Lock aria-hidden="true" />
+          )
+        }
+      >
+        {encrypted ? 'Remove Lock' : 'Lock Note'}
       </MenuItem>
       <MenuSeparator />
       <MenuItem

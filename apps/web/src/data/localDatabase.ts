@@ -11,6 +11,7 @@ type AttachmentRow = Extract<SyncChange, { kind: 'attachment' }>['row'];
 type NoteRow = Extract<SyncChange, { kind: 'note' }>['row'];
 export type StoredNoteSummary = Omit<NoteRow, 'body' | 'bodyText'> & {
   thumbnail?: NoteThumbnail;
+  locked?: true;
 };
 type StoredNoteBody = Pick<NoteRow, 'id' | 'body'>;
 type StoredNoteSearch = Pick<NoteRow, 'id' | 'bodyText'> & { links: string[] };
@@ -20,14 +21,17 @@ export function splitNote({
   bodyText,
   ...row
 }: NoteRow & { thumbnail?: NoteThumbnail }) {
-  const { links, thumbnail } = deriveContent(body);
+  const { links, thumbnail, locked } = deriveContent(body);
   const summary: StoredNoteSummary = { ...row };
   if (thumbnail) summary.thumbnail = thumbnail;
   else delete summary.thumbnail;
+  // The server's preview of a locked note is its title: show none instead.
+  if (locked) Object.assign(summary, { locked, preview: '' });
+  else delete summary.locked;
   return {
     summary,
     body: { id: summary.id, body },
-    search: { id: summary.id, bodyText, links },
+    search: { id: summary.id, bodyText: locked ? row.title : bodyText, links },
   };
 }
 

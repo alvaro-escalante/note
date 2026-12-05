@@ -43,6 +43,8 @@ const summary = sync.extend({
       name: z.string(),
     })
     .optional(),
+  // Derived on this device: the body is encrypted (lock/crypto.ts).
+  locked: z.literal(true).optional(),
 });
 const note = summary.extend({ body: shared.noteBody, bodyText: z.string() });
 const hit = summary.extend({ snippet: z.string(), rank: z.number() });

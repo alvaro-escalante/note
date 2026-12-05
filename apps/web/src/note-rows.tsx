@@ -1,4 +1,4 @@
-import { Folder as FolderIcon, PencilOff, Pin } from 'lucide-react';
+import { Folder as FolderIcon, Lock, PencilOff, Pin } from 'lucide-react';
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { NoteSummary, SearchHit } from './data/repository.js';
 import { Snippet } from './snippet.js';
@@ -121,7 +121,10 @@ const NoteRow = memo(function NoteRow({
       >
         <strong>
           {note.pinned && <Pin aria-label="Pinned" />}
-          {locked && <PencilOff role="img" aria-label="Read only on this device" />}
+          {note.locked && <Lock role="img" aria-label="Locked" />}
+          {locked && (
+            <PencilOff role="img" aria-label="Read only on this device" />
+          )}
           {title}
         </strong>
         <span className="note-preview">
@@ -132,7 +135,7 @@ const NoteRow = memo(function NoteRow({
             {'snippet' in note ? (
               <Snippet text={note.snippet} />
             ) : (
-              note.preview || 'No additional text'
+              note.preview || (note.locked ? 'Locked' : 'No additional text')
             )}
           </span>
         </span>

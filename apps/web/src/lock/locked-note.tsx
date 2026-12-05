@@ -1,0 +1,235 @@
+import type { NoteBody } from '@notex/shared';
+import { Lock } from 'lucide-react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
+import type { Note, NotesRepository } from '../data/repository.js';
+import { Drafts } from '../editor/drafts.js';
+import {
+  lockBody,
+  lockedTag,
+  unlockBody,
+  unlockKey,
+  type LockVerifier,
+} from './crypto.js';
+import { lockSession } from './session.js';
+
+/**
+ * A locked note in the editor pane: a centred password field, then the
+ * editor over the decrypted body, held in memory only. Edits are encrypted
+ * before they reach the normal save path, so no plain text is stored or
+ * synced. Leaving the note or hiding the app locks it again.
+ */
+export function LockedNote({
+  note,
+  verifier,
+  repository,
+  onSaved,
+  children,
+}: {
+  note: Note;
+  verifier?: LockVerifier;
+  repository: Pick<NotesRepository, 'updateNote'>;
+  onSaved: (note: Note) => void;
+  children: (note: Note, drafts: Drafts) => ReactNode;
+}) {
+  const [plain, setPlain] = useState<NoteBody>();
+  const [key, setKey] = useState(lockSession.key);
+  const keyRef = useRef(key);
+  keyRef.current = key;
+  // The key edits are saved with; it outlives a re-lock until they are saved.
+  const saveKey = useRef(key);
+  // Ciphertexts this note saved, to tell our own echoes from other devices.
+  const own = useRef(new Set<string>());
+  const saved = useRef(onSaved);
+  saved.current = onSaved;
+  const [drafts] = useState(
+    () =>
+      // No recovery prefix: drafts of a locked note never reach localStorage.
+      new Drafts(
+        {
+          async updateNote(id, input, options) {
+            const current = saveKey.current;
+            if (!current || !input.body)
+              throw new Error('This note is locked.');
+            const body = input.body as NoteBody;
+            const locked = await lockBody(current, id, body);
+            own.current.add(lockedTag(locked)!);
+            const result = await repository.updateNote(
+              id,
+              { body: locked, editedAt: input.editedAt },
+              options,
+            );
+            saved.current(result);
+            if (lockedTag(result.body) === lockedTag(locked))
+              return { ...result, body, bodyHash: '' };
+            // Another device's newer edit won: show that one.
+            return {
+              ...result,
+              body: await unlockBody(current, id, result.body),
+              bodyHash: '',
+            };
+          },
+        } as NotesRepository,
+        () => {},
+      ),
+  );
+
+  // Decrypt whenever the stored body changes, unless it is our own save.
+  useEffect(() => {
+    if (!key) return;
+    const tag = lockedTag(note.body);
+    if (tag && own.current.has(tag) && plain) return;
+    let cancelled = false;
+    unlockBody(key, note.id, note.body).then(
+      (body) => {
+        if (!cancelled) setPlain(body);
+      },
+      () => {
+        // The key no longer opens this note (password changed elsewhere).
+        if (cancelled) return;
+        lockSession.clear();
+        setKey(undefined);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [key, note.id, note.body, plain]);
+
+  // Lock again on leaving the note, hiding the app or closing the window:
+  // save pending edits (encrypted), then drop the text and the key.
+  useEffect(() => {
+    const relock = () => {
+      lockSession.clear();
+      setPlain(undefined);
+      setKey(undefined);
+      keyRef.current = undefined;
+      const used = saveKey.current;
+      void drafts.flushAll().finally(() => {
+        if (saveKey.current === used && !keyRef.current)
+          saveKey.current = undefined;
+      });
+    };
+    const hidden = () => {
+      if (document.visibilityState === 'hidden' && keyRef.current) relock();
+    };
+    const unload = (event: BeforeUnloadEvent) => {
+      if (!drafts.hasPending()) return;
+      void drafts.flushAll();
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    const unregister = lockSession.register(drafts.flushAll);
+    document.addEventListener('visibilitychange', hidden);
+    window.addEventListener('pagehide', relock);
+    window.addEventListener('beforeunload', unload);
+    return () => {
+      unregister();
+      document.removeEventListener('visibilitychange', hidden);
+      window.removeEventListener('pagehide', relock);
+      window.removeEventListener('beforeunload', unload);
+      lockSession.clear();
+      // The save key outlives the component just long enough to save.
+      void drafts.flushAll().finally(() => {
+        saveKey.current = undefined;
+      });
+    };
+  }, [drafts]);
+
+  const unlocked = useMemo(
+    () => (key && plain ? { ...note, body: plain, bodyHash: '' } : undefined),
+    [key, plain, note],
+  );
+  if (unlocked) return children(unlocked, drafts);
+  if (key) return null;
+  return (
+    <PasswordScreen
+      verifier={verifier}
+      unlock={(next) => {
+        lockSession.set(next);
+        saveKey.current = next;
+        setKey(next);
+      }}
+    />
+  );
+}
+
+function PasswordScreen({
+  verifier,
+  unlock,
+}: {
+  verifier?: LockVerifier;
+  unlock: (key: CryptoKey) => void;
+}) {
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [showHint, setShowHint] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => input.current?.focus({ preventScroll: true }), []);
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!verifier) return;
+    const password = input.current?.value ?? '';
+    if (!password) return setError('Enter the password.');
+    setBusy(true);
+    setError('');
+    const key = await unlockKey(verifier, password).catch(() => undefined);
+    setBusy(false);
+    if (key) unlock(key);
+    else {
+      setError('Wrong password. Try again.');
+      input.current?.select();
+    }
+  };
+  return (
+    <form
+      className="locked-note"
+      aria-label="Locked note"
+      onSubmit={(event) => void submit(event)}
+    >
+      <Lock className="locked-note-icon" aria-hidden="true" />
+      <h2>This note is locked.</h2>
+      {verifier ? (
+        <>
+          <p>Enter the note password to view this note.</p>
+          <input
+            ref={input}
+            type="password"
+            autoComplete="current-password"
+            aria-label="Note password"
+            placeholder="Password"
+            disabled={busy}
+          />
+          {error && (
+            <p role="alert" className="lock-error">
+              {error}
+            </p>
+          )}
+          {verifier.hint &&
+            (showHint ? (
+              <p className="lock-hint">Hint: {verifier.hint}</p>
+            ) : (
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => setShowHint(true)}
+              >
+                Show hint
+              </button>
+            ))}
+          <button type="submit" className="lock-primary" disabled={busy}>
+            {busy ? 'Unlocking…' : 'View Note'}
+          </button>
+        </>
+      ) : (
+        <p>The lock password hasn't synced to this device yet.</p>
+      )}
+    </form>
+  );
+}
