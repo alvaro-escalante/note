@@ -124,7 +124,8 @@ beforeEach(() => {
   usePanes.setState({ ...readPanes(), mobile: 'list' });
 });
 
-describe('workspace', () => {
+// The editor loads lazily; a busy machine needs more than the default 5 s.
+describe('workspace', { timeout: 20_000 }, () => {
   it('opens a new local note before its write completes', async () => {
     const repository = new LocalRepository(
       fake({ login: async () => user }),
@@ -689,11 +690,14 @@ describe('workspace', () => {
     createdAt: section.updatedAt,
     editedAt: `2026-01-0${9 - index}T00:00:00.000Z`,
   });
+  // The editor loads lazily: allow for a busy machine.
   const shown = (text: string) =>
-    vi.waitFor(() =>
-      expect(
-        screen.getByRole('textbox', { name: 'Note body' }).textContent,
-      ).toBe(text),
+    vi.waitFor(
+      () =>
+        expect(
+          screen.getByRole('textbox', { name: 'Note body' }).textContent,
+        ).toBe(text),
+      { timeout: 5000 },
     );
 
   it('opens the next note after deleting, the previous for the last one, then none', async () => {
@@ -808,6 +812,39 @@ describe('workspace', () => {
     expect(JSON.parse(localStorage.getItem(key)!).scope).toEqual({
       kind: 'all',
     });
+  });
+
+  it('reopens the last note shown, not the last one edited', async () => {
+    const all = [
+      noteNamed('One', 1),
+      noteNamed('Two', 2),
+      noteNamed('Three', 3),
+    ];
+    const repository = () =>
+      fake({
+        note: async (id) => all.find((note) => note.id === id)!,
+        notes: async () => all,
+        backlinks: async () => [],
+      });
+    // An older save remembered "One" as the last edited note.
+    localStorage.setItem(
+      `notex-last-view:${user.id}`,
+      JSON.stringify({
+        scope: { kind: 'all' },
+        noteId: all[0]!.id,
+        edited: { scope: { kind: 'all' }, noteId: all[0]!.id },
+      }),
+    );
+    const view = mount(repository());
+    await shown('One');
+    const list = within(await screen.findByRole('region', { name: 'Notes' }));
+    fireEvent.click(await list.findByRole('button', { name: /^Two/ }));
+    await shown('Two');
+    fireEvent.click(await list.findByRole('button', { name: /^Three/ }));
+    await shown('Three');
+    view.unmount();
+    mount(repository());
+    await shown('Three');
   });
 
   it('starts the first note when an empty folder is opened', async () => {

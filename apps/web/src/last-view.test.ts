@@ -1,35 +1,33 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { readLastView, startView, writeLastView } from './last-view.js';
+import { readLastView, writeLastView } from './last-view.js';
 
 const key = 'notex-last-view:test';
 afterEach(() => localStorage.removeItem(key));
 
 describe('last view', () => {
-  it('starts at the last edited note, in the view it was edited in', () => {
-    writeLastView(key, {
-      scope: { kind: 'tag', id: 't1' },
-      noteId: 'seen',
-      edited: { scope: { kind: 'folder', id: 'f1' }, noteId: 'edited' },
-    });
-    expect(startView(readLastView(key))).toEqual({
+  it('reopens the last note shown, in its view: A then B gives B', () => {
+    writeLastView(key, { scope: { kind: 'all' }, noteId: 'A' });
+    writeLastView(key, { scope: { kind: 'folder', id: 'f1' }, noteId: 'B' });
+    expect(readLastView(key)).toEqual({
       scope: { kind: 'folder', id: 'f1' },
-      noteId: 'edited',
+      noteId: 'B',
     });
   });
 
-  it('falls back to the last view without an edit, or a broken one', () => {
+  it('ignores an older saved edited note, and a broken view', () => {
     localStorage.setItem(
       key,
       JSON.stringify({
         scope: { kind: 'all' },
         noteId: 'seen',
-        edited: { scope: { kind: 'folder' }, noteId: 'x' },
+        edited: { scope: { kind: 'folder', id: 'f1' }, noteId: 'edited' },
       }),
     );
-    expect(startView(readLastView(key))).toEqual({
+    expect(readLastView(key)).toEqual({
       scope: { kind: 'all' },
       noteId: 'seen',
-      edited: undefined,
     });
+    localStorage.setItem(key, JSON.stringify({ scope: { kind: 'folder' } }));
+    expect(readLastView(key)).toBeUndefined();
   });
 });
