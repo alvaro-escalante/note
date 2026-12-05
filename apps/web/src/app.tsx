@@ -1212,12 +1212,6 @@ function Workspace({
           </label>
         </div>
       )}
-      {engine && sync.status === 'error' && (
-        <div className="notice" role="alert">
-          Sync error{sync.message && `: ${sync.message}`}{' '}
-          <button onClick={() => void flush()}>Retry sync</button>
-        </div>
-      )}
       {storageWarning && (
         <p className="notice" role="alert">
           {storageWarning}
@@ -1377,6 +1371,9 @@ function Workspace({
                   attachments={attachments}
                   focusOnOpen={focusNote === activeNote.id}
                   saveStatus={saveStatus}
+                  syncMessage={
+                    sync.status === 'error' ? sync.message : undefined
+                  }
                   backlinks={backlinks.data}
                   retry={() => void flush()}
                   scrollPositions={scrollPositions.current}

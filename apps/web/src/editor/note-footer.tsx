@@ -47,6 +47,7 @@ export function NoteFooter({
   note,
   draft,
   status,
+  statusDetail,
   backlinks = [],
   openNote,
   retry,
@@ -54,6 +55,7 @@ export function NoteFooter({
   note: Note;
   draft: Draft;
   status: SaveStatus;
+  statusDetail?: string;
   backlinks?: NoteSummary[];
   openNote: (id: string) => void;
   retry: () => void;
@@ -65,23 +67,37 @@ export function NoteFooter({
       ? ([TriangleAlert, 'Could not save on this device'] as const)
       : states[status];
   const edited = new Date(note.editedAt);
-  const failed = draft.status === 'error' || status === 'error';
+  // A stalled sync is only a small cloud here; clicking it retries.
+  const syncFailed = status === 'error' && draft.status !== 'error';
+  const syncTitle = `Sync paused${statusDetail ? `: ${statusDetail}` : ''}. Click to retry.`;
   return (
     <footer className="editor-footer">
       <span className="editor-footer-status">
-        <span
-          role="status"
-          title={draft.error ?? (label || undefined)}
-          aria-label={note.deletedAt ? undefined : label || undefined}
-        >
-          {Icon && <Icon aria-hidden="true" />}
-          {note.deletedAt
-            ? 'Recently deleted'
-            : draft.status === 'error'
-              ? label
-              : ''}
-        </span>
-        {failed && (
+        {syncFailed ? (
+          <button
+            type="button"
+            className="editor-footer-sync"
+            title={syncTitle}
+            aria-label={syncTitle}
+            onClick={retry}
+          >
+            <CloudOff aria-hidden="true" />
+          </button>
+        ) : (
+          <span
+            role="status"
+            title={draft.error ?? (label || undefined)}
+            aria-label={note.deletedAt ? undefined : label || undefined}
+          >
+            {Icon && <Icon aria-hidden="true" />}
+            {note.deletedAt
+              ? 'Recently deleted'
+              : draft.status === 'error'
+                ? label
+                : ''}
+          </span>
+        )}
+        {draft.status === 'error' && (
           <button type="button" onClick={retry}>
             Retry
           </button>

@@ -101,6 +101,7 @@ export function NoteEditor({
   attachments,
   focusOnOpen,
   saveStatus = 'saved',
+  syncMessage,
   backlinks,
   retry,
   scrollPositions,
@@ -117,6 +118,8 @@ export function NoteEditor({
   attachments?: AttachmentService;
   focusOnOpen?: boolean;
   saveStatus?: SaveStatus;
+  /** Why sync stopped, shown on the footer's cloud. */
+  syncMessage?: string;
   backlinks?: NoteSummary[];
   retry?: () => void;
   scrollPositions?: Map<string, number>;
@@ -1014,6 +1017,7 @@ export function NoteEditor({
         note={note}
         drafts={drafts}
         status={saveStatus}
+        statusDetail={syncMessage}
         backlinks={backlinks}
         openNote={openNote}
         retry={retry ?? (() => void drafts.flush(note.id))}

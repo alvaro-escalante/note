@@ -1458,6 +1458,20 @@ label.menu-item:hover {
   inline-size: 1em;
   block-size: 1em;
 }
+.editor-footer .editor-footer-sync {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.editor-footer .editor-footer-sync:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
 .backlinks-popover {
   position: fixed;
   inset: auto auto var(--backlinks-bottom)
