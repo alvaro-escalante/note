@@ -823,6 +823,117 @@ label.menu-item:hover {
 .app-settings {
   inline-size: min(24rem, 100%);
 }
+/* One height whatever is on it: each page scrolls inside. */
+.spelling-settings.app-settings {
+  block-size: min(38rem, calc(100dvh - 32px));
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+}
+.settings-page {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-block-size: 0;
+  overflow: auto;
+}
+/* A row that opens a page of its own, with a count and a chevron. */
+.spelling-settings .settings-link {
+  inline-size: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.spelling-settings .settings-link:hover {
+  background: var(--format-hover);
+}
+.settings-link svg {
+  flex: none;
+  inline-size: 0.9rem;
+  block-size: 0.9rem;
+  color: var(--muted);
+}
+.spelling-row > .settings-link-count,
+.settings-link-count {
+  flex: none;
+  color: var(--muted);
+}
+.settings-subpage {
+  grid-template-rows: auto auto minmax(0, 1fr);
+  min-block-size: 0;
+}
+.settings-subpage-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--space-2);
+}
+.settings-subpage-bar h3 {
+  margin: 0;
+  font-size: var(--text-small);
+  font-weight: 650;
+}
+.settings-subpage-bar .settings-link-count {
+  justify-self: end;
+  padding-inline-end: var(--space-1);
+}
+.spelling-settings .settings-back {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.1rem;
+  padding: 0.2rem 0.5rem 0.2rem 0.2rem;
+  border: 0;
+  border-radius: var(--radius-sm, 6px);
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.spelling-settings .settings-back:hover {
+  background: var(--format-hover);
+}
+.settings-back svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+.settings-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--hover);
+  color: var(--muted);
+}
+.settings-search svg {
+  flex: none;
+  inline-size: 0.9rem;
+  block-size: 0.9rem;
+}
+.settings-search input {
+  flex: 1;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 2.25rem;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+.settings-search:focus-within {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+.settings-subpage .spelling-words,
+.settings-subpage .spelling-empty {
+  align-self: start;
+  max-block-size: 100%;
+  overflow: auto;
+}
 .app-settings:focus {
   outline: none;
 }
