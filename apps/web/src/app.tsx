@@ -1112,7 +1112,6 @@ function Workspace({
               </button>
             )}
             <hr className="menu-separator" />
-            {desktop && <DesktopPreferences />}
             <button
               className="menu-item"
               onClick={(event) => {
@@ -1123,7 +1122,7 @@ function Workspace({
               }}
             >
               <SlidersHorizontal aria-hidden="true" />
-              Settings…
+              Settings
             </button>
             <hr className="menu-separator" />
             <button
@@ -1177,6 +1176,7 @@ function Workspace({
         </label>
       </header>
       {desktop && <DesktopUpdateBanner drafts={drafts} />}
+      {desktop && <DesktopPreferences button={false} />}
       {settingsOpen && (
         <SettingsDialog
           spelling={spelling}

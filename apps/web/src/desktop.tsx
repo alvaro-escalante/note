@@ -20,7 +20,9 @@ export const desktopAuth =
     logout: desktop.logout,
   } satisfies Pick<NotesRepository, 'me' | 'login' | 'logout'>);
 
-export function DesktopPreferences() {
+// The menu bar's Preferences… (⌘,) opens this dialog. The sign-in screen
+// also shows a button for it, to set the server before signing in.
+export function DesktopPreferences({ button = true }: { button?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [settings, setSettings] = useState<DesktopSettings>();
   const [error, setError] = useState('');
@@ -69,10 +71,12 @@ export function DesktopPreferences() {
   };
   return (
     <>
-      <button type="button" className="menu-item" onClick={open}>
-        <Settings aria-hidden="true" />
-        Preferences…
-      </button>
+      {button && (
+        <button type="button" className="menu-item" onClick={open}>
+          <Settings aria-hidden="true" />
+          Preferences…
+        </button>
+      )}
       <dialog
         ref={dialog}
         onCancel={(event) => {
