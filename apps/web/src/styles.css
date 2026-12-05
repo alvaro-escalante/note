@@ -63,8 +63,8 @@
   --ease-ui: 120ms ease-out;
   --icon-stroke: 1.25;
   --border-strong: #c9c4bd;
-  /* The text cursor ignores the accent: white in dark mode, ink in light. */
-  --caret: var(--ink);
+  /* The text cursor is always white, whatever the theme or accent. */
+  --caret: #fff;
   --surface-2: #f5f4f2;
 }
 
