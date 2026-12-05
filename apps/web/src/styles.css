@@ -581,6 +581,7 @@ label {
   font-weight: 500;
   /* Shorter than the Back button beside it, so the bar keeps its height. */
   line-height: 1;
+  margin: 0;
 }
 .editor-toolbar .markdown-back {
   margin-inline-start: auto;

@@ -165,6 +165,10 @@
   scrollbar-width: none;
   padding-inline: var(--space-3);
 }
+/* The Markdown header starts where the Markdown text below it starts. */
+.mobile-shell .editor-toolbar:has(> .markdown-header) {
+  padding-inline-start: var(--editor-inset);
+}
 .mobile-shell .editor-toolbar::-webkit-scrollbar {
   display: none;
 }
