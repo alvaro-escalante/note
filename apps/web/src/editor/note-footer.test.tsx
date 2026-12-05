@@ -22,7 +22,7 @@ const note: Note = {
   deletedAt: null,
 };
 
-it('renders each save state and retries a failed draft', () => {
+it('renders each save state and retries a stalled sync', () => {
   const retry = vi.fn();
   const openNote = vi.fn();
   const tree = (status: SaveStatus) => (
@@ -42,13 +42,15 @@ it('renders each save state and retries a failed draft', () => {
     ['saving', 'Syncing'],
     ['offline', 'Offline'],
     ['saved', null],
-    ['error', 'Sync paused'],
   ] as const) {
     rerender(tree(status));
     expect(screen.getByRole('status').getAttribute('aria-label')).toBe(label);
     expect(screen.getByRole('status').textContent).toBe('');
   }
-  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  // A stalled sync is a small cloud button that retries.
+  rerender(tree('error'));
+  expect(screen.queryByRole('status')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /^Sync paused/ }));
   expect(retry).toHaveBeenCalledOnce();
   expect(screen.getByRole('time').getAttribute('datetime')).toBe(editedAt);
   expect(screen.queryByText('Backlinks 0')).toBeNull();
