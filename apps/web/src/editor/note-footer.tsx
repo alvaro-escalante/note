@@ -9,7 +9,18 @@ import { UploadIndicator } from '../attachments/upload-indicator.js';
 import type { Note, NoteSummary } from '../data/repository.js';
 import type { Draft, Drafts } from './drafts.js';
 
-// Footer stamp, local time: "Edited 01/12/26 @20:25".
+const date = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
+const time = new Intl.DateTimeFormat('en-GB', {
+  hour: '2-digit',
+  minute: '2-digit',
+});
+const compact = import.meta.env.MODE === 'mobile';
+
+// The Android app's shorter stamp, local time: "Edited 01/12/26 @20:25".
 const pad = (value: number) => String(value).padStart(2, '0');
 export const editedLabel = (when: Date) =>
   `Edited ${pad(when.getDate())}/${pad(when.getMonth() + 1)}/${pad(
@@ -147,7 +158,9 @@ export function NoteFooter({
       )}
       <UploadIndicator />
       <time dateTime={note.editedAt}>
-        {editedLabel(edited)}
+        {compact
+          ? editedLabel(edited)
+          : `Edited ${date.format(edited)} at ${time.format(edited)}`}
       </time>
     </footer>
   );
