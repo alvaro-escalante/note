@@ -302,17 +302,23 @@ label {
     0 30px 80px #00000080;
   text-align: center;
 }
+/* Logo and app name side by side. */
+.login-screen .login-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+}
 .login-logo {
-  justify-self: center;
-  width: 64px;
-  height: 64px;
-  margin-bottom: 0.25rem;
+  flex: none;
+  width: 56px;
+  height: 56px;
   filter: drop-shadow(0 8px 18px #0008);
 }
 .login-screen h1 {
   margin: 0;
   font-size: 2.25rem;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: -0.02em;
 }
 .login-lede {
@@ -396,7 +402,7 @@ label {
     place-items: stretch;
     padding: 0;
     background:
-      radial-gradient(30rem 22rem at 50% -10%, #4f7cff1f 0%, transparent 70%),
+      radial-gradient(30rem 22rem at 50% -10%, #ffffff0d 0%, transparent 70%),
       #0b0b0c;
   }
   .login-screen .login-card {
@@ -415,11 +421,8 @@ label {
     box-shadow: none;
     text-align: left;
   }
-  .login-screen .login-logo {
-    align-self: flex-start;
-    width: 72px;
-    height: 72px;
-    margin-bottom: 1rem;
+  .login-screen .login-brand {
+    justify-content: flex-start;
   }
   .login-screen h1 {
     font-size: 2rem;
@@ -439,8 +442,8 @@ label {
     background: #17181a;
   }
   .login-screen .login-field:focus-within {
-    border-color: var(--login-glow);
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--login-glow) 30%, transparent);
+    border-color: #ffffff40;
+    box-shadow: 0 0 0 3px #ffffff14;
   }
   .login-screen .login-field input {
     padding: 0;
@@ -451,23 +454,24 @@ label {
     min-height: 56px;
     border: 0;
     border-radius: 14px;
-    background: var(--login-glow);
-    color: #fff;
-    font-size: 1.0625rem;
+    background: linear-gradient(180deg, #f2f2f3, #e6e6e8);
+    box-shadow: inset 0 1px 0 #ffffffb3;
+    color: #0b0b0c;
+    font-size: 1rem;
     font-weight: 600;
   }
   .login-screen .login-error {
     order: -1;
   }
   .login-screen .login-submit:hover:not(:disabled) {
-    background: var(--login-glow);
+    background: linear-gradient(180deg, #f2f2f3, #e6e6e8);
   }
   .login-screen .login-submit:active:not(:disabled) {
-    background: color-mix(in oklab, var(--login-glow) 85%, #000);
-    transform: none;
+    background: #d9d9dc;
+    transform: scale(0.985);
   }
   .login-screen .login-submit:disabled {
-    opacity: 0.6;
+    opacity: 0.5;
   }
 }
 .app-brand {

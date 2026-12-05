@@ -26,7 +26,7 @@
   place-items: stretch;
   padding: 0;
   background:
-    radial-gradient(30rem 22rem at 50% -10%, #4f7cff1f 0%, transparent 70%),
+    radial-gradient(30rem 22rem at 50% -10%, #ffffff0d 0%, transparent 70%),
     #0b0b0c;
 }
 .mobile-shell .login-screen .login-card {
@@ -45,11 +45,8 @@
   box-shadow: none;
   text-align: left;
 }
-.mobile-shell .login-screen .login-logo {
-  align-self: flex-start;
-  width: 72px;
-  height: 72px;
-  margin-bottom: 1rem;
+.mobile-shell .login-screen .login-brand {
+  justify-content: flex-start;
 }
 .mobile-shell .login-screen h1 {
   font-size: 2rem;
@@ -69,8 +66,8 @@
   background: #17181a;
 }
 .mobile-shell .login-screen .login-field:focus-within {
-  border-color: var(--login-glow);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--login-glow) 30%, transparent);
+  border-color: #ffffff40;
+  box-shadow: 0 0 0 3px #ffffff14;
 }
 .mobile-shell .login-screen .login-field input {
   padding: 0;
@@ -81,23 +78,24 @@
   min-height: 56px;
   border: 0;
   border-radius: 14px;
-  background: var(--login-glow);
-  color: #fff;
-  font-size: 1.0625rem;
+  background: linear-gradient(180deg, #f2f2f3, #e6e6e8);
+  box-shadow: inset 0 1px 0 #ffffffb3;
+  color: #0b0b0c;
+  font-size: 1rem;
   font-weight: 600;
 }
 .mobile-shell .login-screen .login-error {
   order: -1;
 }
 .mobile-shell .login-screen .login-submit:hover:not(:disabled) {
-  background: var(--login-glow);
+  background: linear-gradient(180deg, #f2f2f3, #e6e6e8);
 }
 .mobile-shell .login-screen .login-submit:active:not(:disabled) {
-  background: color-mix(in oklab, var(--login-glow) 85%, #000);
-  transform: none;
+  background: #d9d9dc;
+  transform: scale(0.985);
 }
 .mobile-shell .login-screen .login-submit:disabled {
-  opacity: 0.6;
+  opacity: 0.5;
 }
 .mobile-shell .workspace {
   height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
