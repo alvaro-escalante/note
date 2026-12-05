@@ -227,7 +227,16 @@ function PasswordScreen({
                 Show hint
               </button>
             ))}
-          <button type="submit" className="lock-primary" disabled={busy}>
+          {/* Shown once a password is typed; its space is kept, so nothing
+              moves. Enter in the field still submits. */}
+          <button
+            type="submit"
+            className="lock-primary"
+            data-shown={password !== '' || busy}
+            aria-hidden={password === '' && !busy}
+            tabIndex={password === '' && !busy ? -1 : undefined}
+            disabled={busy}
+          >
             {busy ? 'Unlocking…' : 'View Note'}
           </button>
         </>

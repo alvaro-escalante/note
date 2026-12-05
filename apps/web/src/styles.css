@@ -3656,6 +3656,21 @@ button.upload-ring-retry-button {
   inline-size: 100%;
   margin-block-start: var(--space-2);
 }
+.locked-note .lock-primary[data-shown='false'] {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(4px);
+}
+.locked-note .lock-primary[data-shown='true'] {
+  transition:
+    opacity 150ms ease-out,
+    transform 150ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .locked-note .lock-primary[data-shown='true'] {
+    transition: none;
+  }
+}
 .lock-dialog .lock-primary {
   background: var(--accent);
   color: var(--paper);

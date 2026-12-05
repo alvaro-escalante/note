@@ -79,7 +79,7 @@ async function unlock(password: string) {
   fireEvent.change(screen.getByLabelText('Note password'), {
     target: { value: password },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'View Note' }));
+  fireEvent.submit(screen.getByRole('form', { name: 'Locked note' }));
 }
 
 afterEach(() => {
@@ -95,6 +95,13 @@ describe('LockedNote', () => {
     expect(screen.queryByText(/secret-sentinel/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Show hint' }));
     expect(screen.getByText('Hint: pet')).toBeTruthy();
+    // View Note appears only once something is typed.
+    expect(screen.queryByRole('button', { name: 'View Note' })).toBeNull();
+    const field = screen.getByLabelText('Note password');
+    fireEvent.change(field, { target: { value: 'x' } });
+    expect(screen.getByRole('button', { name: 'View Note' })).toBeTruthy();
+    fireEvent.change(field, { target: { value: '' } });
+    expect(screen.queryByRole('button', { name: 'View Note' })).toBeNull();
     await unlock('wrong');
     expect((await screen.findByRole('alert')).textContent).toMatch(
       /Wrong password/,
