@@ -1110,7 +1110,7 @@ function Workspace({
       <header className="app-bar">
         <strong className="app-brand">
           <img src="/icon-192.png" alt="" width={28} height={28} />
-          Notes
+          {branding.APP_NAME}
         </strong>
         <div
           className="toolbar-group desktop-toggle"
