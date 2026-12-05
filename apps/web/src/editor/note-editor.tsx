@@ -40,7 +40,12 @@ import {
   MarkdownIcon,
   PdfIcon,
 } from './toolbar-icons.js';
-import { downloadMarkdown, downloadPdf } from './export-note.js';
+import {
+  downloadMarkdown,
+  downloadPdf,
+  exportFileName,
+} from './export-note.js';
+import { trackDownload } from '../downloads/toast.js';
 import { desktop } from '../desktop.js';
 import { hashBody } from '../data/localContent.js';
 import type { Note, NoteSummary } from '../data/repository.js';
@@ -141,21 +146,21 @@ export function NoteEditor({
   const linkOpen = useRef(false);
   linkOpen.current = !!linkSelection;
   const [attachmentError, setAttachmentError] = useState('');
-  const [exported, setExported] = useState<{ path: string }>();
-  useEffect(() => {
-    if (!exported) return;
-    const timer = setTimeout(() => setExported(undefined), 5_000);
-    return () => clearTimeout(timer);
-  }, [exported]);
   const exportNote = (run: typeof downloadPdf) => {
     if (!editor) return false;
-    void run(editor, note.title)
-      .then((path) => path && setExported({ path }))
-      .catch((error: unknown) =>
-        setAttachmentError(
-          error instanceof Error ? error.message : 'Could not export note.',
-        ),
+    const pdf = run === downloadPdf;
+    const fail = (error: unknown) =>
+      setAttachmentError(
+        error instanceof Error ? error.message : 'Could not export note.',
       );
+    // A browser prints the PDF through its own dialog: no card for that.
+    if (pdf && !desktop?.printPdf) {
+      void run(editor, note.title).catch(fail);
+      return true;
+    }
+    void trackDownload(exportFileName(note.title, pdf ? 'pdf' : 'md'), () =>
+      run(editor, note.title),
+    ).catch(() => undefined);
     return true;
   };
   // The Markdown source view: a plain text editor over the same document.
@@ -908,19 +913,6 @@ export function NoteEditor({
       {attachmentError && (
         <p className="notice" role="alert">
           {attachmentError}
-        </p>
-      )}
-      {exported && (
-        <p className="notice export-notice" role="status">
-          Saved to Downloads
-          {desktop?.showInFolder && (
-            <button
-              type="button"
-              onClick={() => void desktop?.showInFolder?.(exported.path)}
-            >
-              Show in Finder
-            </button>
-          )}
         </p>
       )}
       {hasConflict && (

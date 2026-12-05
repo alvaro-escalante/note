@@ -50,6 +50,7 @@ import { Drafts } from './editor/drafts.js';
 import { usePanes } from './panes.js';
 import { ResizableNoteList } from './resizable-note-list.js';
 import { Sidebar, type Scope } from './sidebar.js';
+import { DownloadToasts } from './downloads/toast.js';
 import { lastViewKey, readLastView, writeLastView } from './last-view.js';
 import { NoteRows, type RowPills } from './note-rows.js';
 import { SettingsDialog } from './settings-dialog.js';
@@ -151,23 +152,26 @@ export function App({ local }: { local?: LocalRepository } = {}) {
     );
   if (!session.data) return <WorkspaceSkeleton />;
   return (
-    <Routes>
-      <Route
-        path="/app/:kind?/:noteId?"
-        element={
-          local ? (
-            <LocalWorkspace
-              key={session.data.id}
-              local={local}
-              account={session.data.id}
-            />
-          ) : (
-            <Workspace key={session.data.id} account={session.data.id} />
-          )
-        }
-      />
-      <Route path="*" element={<Navigate to="/app" replace />} />
-    </Routes>
+    <>
+      <DownloadToasts />
+      <Routes>
+        <Route
+          path="/app/:kind?/:noteId?"
+          element={
+            local ? (
+              <LocalWorkspace
+                key={session.data.id}
+                local={local}
+                account={session.data.id}
+              />
+            ) : (
+              <Workspace key={session.data.id} account={session.data.id} />
+            )
+          }
+        />
+        <Route path="*" element={<Navigate to="/app" replace />} />
+      </Routes>
+    </>
   );
 }
 
