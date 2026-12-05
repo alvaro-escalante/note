@@ -1,5 +1,6 @@
 import {
   idParams,
+  isLockedNoteBody,
   noteCreate,
   noteList,
   noteUpdate,
@@ -148,8 +149,7 @@ async function insertRevision(
 // A locked note's body is ciphertext (the web app's lock/crypto.ts). Once a
 // note is locked, its older plain-text revisions are deleted, so the server
 // keeps no readable copy of it.
-const isLocked = (body: NoteBody) =>
-  !!body.attrs?.locked && typeof body.attrs.locked === 'object';
+const isLocked = isLockedNoteBody;
 async function purgePlainRevisions(tx: Tx, noteId: string) {
   await tx
     .delete(noteRevisions)
@@ -258,6 +258,16 @@ export async function mutateNote(
       await tx.select(noteDetail).from(notes).where(liveNote(id)),
       'Note',
     );
+    // A locked note never turns back into plain text by an ordinary edit,
+    // however new: only Remove Lock may do that. The edit is dropped, not
+    // kept as a revision, so no plain text is stored.
+    if (
+      input.body &&
+      isLocked(current.body) &&
+      !isLocked(input.body) &&
+      !input.unlock
+    )
+      return { row: synced(current), conflict: 'locked' as const };
     const now = new Date();
     const body = input.body ?? current.body;
     const { links, ...derived } = derive(body);

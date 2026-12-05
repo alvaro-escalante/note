@@ -242,7 +242,9 @@ async function apply(
             status: 'rejected',
             current,
             message:
-              'A newer note body won; this edit was saved as a superseded revision',
+              result.conflict === 'locked'
+                ? 'This note is locked; a plain-text edit to it was dropped'
+                : 'A newer note body won; this edit was saved as a superseded revision',
           }
         : { status: 'applied', current };
     }

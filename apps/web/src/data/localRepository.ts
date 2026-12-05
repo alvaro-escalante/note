@@ -354,6 +354,20 @@ export class LocalRepository implements NotesRepository {
                   : view.smartFolders.has(target))
         )
           throw new ApiError(409, 'This ID is already in use');
+        // A locked note only turns back into plain text through Remove Lock.
+        // Any other plain edit (say, pending from before it was locked) is
+        // dropped here, before it reaches the outbox.
+        if (
+          operation.kind === 'note' &&
+          operation.action === 'update' &&
+          operation.input.body &&
+          !operation.input.unlock &&
+          !shared.isLockedNoteBody(operation.input.body)
+        ) {
+          const current = view.notes.get(target);
+          if (current && shared.isLockedNoteBody(current.body))
+            return read(view, target);
+        }
         const next = {
           operation,
           opId: operation.opId,

@@ -1,4 +1,10 @@
-import { id, type Json, type NoteBody, type TipTapNode } from '@notex/shared';
+import {
+  id,
+  isLockedNoteBody,
+  type Json,
+  type NoteBody,
+  type TipTapNode,
+} from '@notex/shared';
 import { saveTiming } from './save-config.js';
 
 function canonical(value: Json): string {
@@ -109,8 +115,7 @@ export function readContent(body: NoteBody) {
 }
 
 // A locked note (lock/crypto.ts) keeps only its title in plain text.
-const isLocked = (body: NoteBody) =>
-  !!body.attrs?.locked && typeof body.attrs.locked === 'object';
+const isLocked = isLockedNoteBody;
 
 export function deriveContent(body: NoteBody) {
   const { bodyText, title, preview, links } = readContent(body);

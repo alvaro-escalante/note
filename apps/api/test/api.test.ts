@@ -395,6 +395,58 @@ function registerSyncTests() {
       }
     });
 
+    it('drops plain-text pushes to a locked note unless they remove the lock', async () => {
+      const id = randomUUID();
+      const locked = {
+        type: 'doc' as const,
+        attrs: { locked: { v: 1, iv: 'aXY=', data: 'Y2lwaGVy' } },
+        content: [paragraph('Locked title')],
+      };
+      const update = (input: object) =>
+        push({
+          kind: 'note',
+          action: 'update',
+          id,
+          opId: randomUUID(),
+          input,
+        } as SyncOperation);
+      await push({
+        kind: 'note',
+        action: 'create',
+        id,
+        opId: randomUUID(),
+        input: { body: body(paragraph('Plain')), editedAt: editTime(0) },
+      });
+      expect(
+        (await update({ body: locked, editedAt: editTime(10) }))[0]?.status,
+      ).toBe('applied');
+      for (const offset of [5, 20]) {
+        const [result] = await update({
+          body: body(paragraph(`plain edit ${offset}`)),
+          editedAt: editTime(offset),
+        });
+        expect(result).toMatchObject({
+          status: 'rejected',
+          current: { row: { body: locked } },
+          message: expect.stringContaining('locked'),
+        });
+      }
+      const [unlocked] = await update({
+        body: body(paragraph('Unlocked')),
+        editedAt: editTime(30),
+        unlock: true,
+      });
+      expect(unlocked).toMatchObject({
+        status: 'applied',
+        current: { row: { body: body(paragraph('Unlocked')) } },
+      });
+      const stored = await db
+        .select()
+        .from(noteRevisions)
+        .where(eq(noteRevisions.noteId, id));
+      expect(JSON.stringify(stored)).not.toContain('plain edit');
+    });
+
     it('pulls permanent deletions and rejects both restoration and ID reuse', async () => {
       const id = await makeNote('Permanently removed');
       const start = (await pull('0')).nextCursor;
@@ -908,6 +960,24 @@ describe('Phase 1 API on PostgreSQL', () => {
     // Idempotent: saving the same locked body again changes nothing.
     await request('PATCH', path, { body: locked, editedAt: editTime(2) });
     expect(await revisions()).toHaveLength(history.length);
+    // A newer plain-text edit cannot unlock it either.
+    const newer = (
+      await request('PATCH', path, {
+        body: body(paragraph('secret plan, newer plain edit')),
+        editedAt: editTime(50),
+      })
+    ).json();
+    expect(newer.body).toEqual(locked);
+    expect(JSON.stringify(await revisions())).not.toContain('newer plain');
+    // Remove Lock says so explicitly, and is accepted.
+    const unlocked = (
+      await request('PATCH', path, {
+        body: body(paragraph('secret plan, unlocked')),
+        editedAt: editTime(60),
+        unlock: true,
+      })
+    ).json();
+    expect(unlocked.body).toEqual(body(paragraph('secret plan, unlocked')));
   });
 
   it('retains rejected edits with their original edit time and prunes the oldest snapshots across both kinds', async () => {

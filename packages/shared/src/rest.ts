@@ -73,6 +73,14 @@ export const noteBody = z.strictObject({
   content: z.array(node).optional(),
 });
 export type NoteBody = z.infer<typeof noteBody>;
+/**
+ * A locked note's body is ciphertext on the doc's attrs (the web app's
+ * lock/crypto.ts) with only the title in plain text.
+ */
+export const isLockedNoteBody = (body: NoteBody) =>
+  !!body.attrs?.locked &&
+  typeof body.attrs.locked === 'object' &&
+  !Array.isArray(body.attrs.locked);
 export const noteCreate = z.strictObject({
   id,
   folderId: id.nullable().optional(),
@@ -83,6 +91,13 @@ export const noteCreate = z.strictObject({
 export const noteUpdate = noteCreate
   .omit({ id: true })
   .partial()
+  // Remove Lock: the one way to replace a locked body with plain text, sent
+  // after the password was checked on the device.
+  .extend({ unlock: z.literal(true).optional() })
+  .refine(
+    (value) => !value.unlock || value.body !== undefined,
+    'unlock needs a body',
+  )
   .refine(
     (value) => (value.body === undefined) === (value.editedAt === undefined),
     'body and editedAt must be provided together',

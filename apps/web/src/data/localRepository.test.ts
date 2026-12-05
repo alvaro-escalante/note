@@ -417,6 +417,12 @@ describe('LocalRepository', () => {
       body: await lockBody(key, id, plain),
       editedAt: '2025-01-01T10:00:01.000Z',
     });
+    // A pending plain edit from before the lock is dropped, not stored.
+    const dropped = await repo.updateNote(id, {
+      body: text('Diary plain-sentinel'),
+      editedAt: '2025-01-01T10:00:02.000Z',
+    });
+    expect(dropped.body.attrs).toHaveProperty('locked');
     const [summary] = await repo.notes();
     expect(summary).toMatchObject({
       id,
@@ -434,6 +440,14 @@ describe('LocalRepository', () => {
     } finally {
       db.close();
     }
+    // Remove Lock is explicit, and is applied.
+    const unlocked = await repo.updateNote(id, {
+      body: text('Diary again'),
+      editedAt: '2025-01-01T10:00:03.000Z',
+      unlock: true,
+    });
+    expect(unlocked.body).toEqual(text('Diary again'));
+    expect((await repo.notes())[0]).not.toHaveProperty('locked');
   });
 
   it('sets, coalesces and clears a folder cover image offline', async () => {
