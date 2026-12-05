@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
   ChevronDown,
+  ChevronLeft,
   Copy,
   FolderInput,
   Lock,
@@ -1020,8 +1021,12 @@ function Workspace({
             panes.show(panes.mobile === 'editor' ? 'list' : 'sidebar')
           }
           hidden={panes.mobile === 'sidebar'}
+          aria-label={
+            panes.mobile === 'editor' ? 'Back to notes' : 'Back to folders'
+          }
         >
-          {panes.mobile === 'editor' ? 'Back to notes' : 'Back to folders'}
+          <ChevronLeft aria-hidden="true" />
+          {panes.mobile === 'editor' ? 'Notes' : 'Folders'}
         </button>
         <div className="toolbar-group">
           <button

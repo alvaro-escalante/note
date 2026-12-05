@@ -16,6 +16,7 @@ import { usePanes } from './panes.js';
 import { revealScrollbarsWhileScrolling } from './scrollbars.js';
 import './styles.css';
 import './mac-shell.css';
+import './mobile-shell.css';
 
 configureContentWorker(
   () =>

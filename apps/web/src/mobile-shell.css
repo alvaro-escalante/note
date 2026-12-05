@@ -1,0 +1,134 @@
+/* Android app (Capacitor): a phone-first shell over the stacked panes.
+   Folders, then notes, then the note, each full screen with a slim top bar. */
+.mobile-shell {
+  --mobile-bar: 3.5rem;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+.mobile-shell body {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: var(--paper);
+}
+.mobile-shell .login {
+  padding-top: max(2rem, env(safe-area-inset-top));
+}
+.mobile-shell .workspace {
+  height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+
+/* Top bar: back on the left, actions on the right, search on its own row. */
+.mobile-shell .app-bar {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--mobile-bar);
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+.mobile-shell .workspace[data-mobile='list'] .app-bar {
+  border-bottom: 0;
+}
+.mobile-shell .workspace[data-mobile='sidebar'] .app-bar {
+  background: var(--sidebar);
+}
+.mobile-shell .app-bar .app-brand {
+  grid-column: 1;
+  grid-row: 1;
+  margin: 0;
+  padding-inline-start: var(--space-2);
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+.mobile-shell .app-bar .app-brand img {
+  display: none;
+}
+.mobile-shell .workspace:not([data-mobile='sidebar']) .app-bar .app-brand {
+  display: none;
+}
+.mobile-shell .mobile-back:not([hidden]) {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  min-height: 2.75rem;
+  padding: 0 var(--space-3) 0 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--accent);
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+.mobile-shell .mobile-back svg {
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  stroke-width: 2;
+}
+.mobile-shell .app-bar .toolbar-group {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.mobile-shell .app-bar .toolbar-icon {
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  color: var(--accent);
+}
+.mobile-shell .app-bar .toolbar-icon svg {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+}
+.mobile-shell .workspace[data-mobile='list'] .search-pill {
+  grid-column: 1 / -1;
+  display: flex;
+  width: auto;
+  margin: 0 var(--space-2) var(--space-2);
+  padding: 0 var(--space-3);
+  min-height: 2.5rem;
+  border-radius: var(--radius-md);
+  background: var(--selected);
+  box-shadow: none;
+}
+.mobile-shell .search-pill input[type='search'] {
+  width: 100%;
+  font-size: 1rem;
+}
+
+/* Lists: comfortable touch rows. */
+.mobile-shell .pane.sidebar,
+.mobile-shell .pane.note-list {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Editor: one scrolling row of tools instead of wrapped capsules. */
+.mobile-shell .editor-toolbar {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-inline: var(--space-3);
+}
+.mobile-shell .editor-toolbar::-webkit-scrollbar {
+  display: none;
+}
+.mobile-shell .editor-toolbar > * {
+  flex-shrink: 0;
+}
+.mobile-shell .editor-toolbar .toolbar-icon {
+  inline-size: 2.5rem;
+  block-size: 2.25rem;
+}
+.mobile-shell .editor-content {
+  padding-inline: var(--space-4);
+  font-size: 1.0625rem;
+}
+
+/* Inputs at 16px or more never trigger zoom and read well on a phone. */
+.mobile-shell :is(input, select, textarea) {
+  font-size: max(1rem, 1em);
+}
