@@ -254,9 +254,9 @@ label {
   overflow: hidden;
   color-scheme: dark;
   background:
-    radial-gradient(40% 35% at 0% 50%, rgb(79 124 255 / 0.16), transparent),
+    radial-gradient(60% 50% at 0% 50%, rgb(79 124 255 / 0.28), transparent),
     radial-gradient(60rem 40rem at 50% 110%, #26272b 0%, transparent 70%),
-    linear-gradient(180deg, #2a2b30 0%, #17181b 22%, #0b0b0c 45%);
+    linear-gradient(180deg, #34353b 0%, #1a1b1f 28%, #0b0b0c 55%);
   color: #f2f2f3;
 }
 .login-tools {
@@ -393,14 +393,31 @@ label {
 }
 .login-screen .login-field input {
   flex: 1;
+  align-self: stretch;
   min-width: 0;
-  padding: 0.95rem 0;
+  padding: 0;
+  border-radius: 0;
   border: 0;
   outline: 0;
   background: transparent;
   color: #f2f2f3;
   font-size: 1rem;
   caret-color: #fff;
+}
+/* Saved-password autofill: keep the field's own fill, not Chromium's yellow. */
+.login-screen .login-field input:-webkit-autofill,
+.login-screen .login-field input:-webkit-autofill:hover,
+.login-screen .login-field input:-webkit-autofill:focus {
+  -webkit-box-shadow: inset 0 0 0 1000px #131416;
+  box-shadow: inset 0 0 0 1000px #131416;
+  -webkit-text-fill-color: #f2f2f3;
+  caret-color: #fff;
+  transition:
+    background-color 600000s 0s,
+    color 600000s 0s;
+}
+.login-screen .login-field input:autofill {
+  box-shadow: inset 0 0 0 1000px #131416;
 }
 .login-screen .login-field input::placeholder {
   color: #6e6e76;
