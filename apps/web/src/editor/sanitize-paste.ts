@@ -2,60 +2,67 @@ import { Extension } from '@tiptap/core';
 import { DOMParser, type ParseOptions } from '@tiptap/pm/model';
 import { Plugin } from '@tiptap/pm/state';
 
-export function sanitizePasteDOM(root: ParentNode) {
-  for (const element of Array.from(
-    root.querySelectorAll('span, font, script, style, [style], [class]'),
-  )) {
-    const tag = element.localName;
-    if (tag === 'style' || tag === 'script') {
-      element.remove();
+const bold = /(?:^|;)\s*font-weight:\s*(?:bold|bolder|[6-9]00)\s*(?:;|$)/i;
+const italic = /(?:^|;)\s*font-style:\s*(?:italic|oblique)\s*(?:;|$)/i;
+
+// Copies the clipboard tree without scripts, styles, classes and the font and
+// bare span wrappers, keeping bold and italic inline styles as marks. Building
+// a fresh tree by appending is linear; unwrapping in place removes each child
+// from its parent, which costs a sibling scan per node on a wide paste.
+export function sanitizePasteDOM<T extends Node & ParentNode>(root: T): T {
+  const clean = root.cloneNode(false) as T;
+  copyClean(root, clean);
+  return clean;
+}
+
+function copyClean(from: ParentNode, to: ParentNode) {
+  for (let node = from.firstChild; node; node = node.nextSibling) {
+    if (node.nodeType !== Node.ELEMENT_NODE) {
+      to.append(node.cloneNode(false));
       continue;
     }
+    const element = node as Element;
+    const tag = element.localName;
+    if (tag === 'style' || tag === 'script') continue;
     const inline = element.getAttribute('style');
-    const bold =
-      inline &&
-      /(?:^|;)\s*font-weight:\s*(?:bold|bolder|[6-9]00)\s*(?:;|$)/i.test(
-        inline,
-      );
-    const italic =
-      inline &&
-      /(?:^|;)\s*font-style:\s*(?:italic|oblique)\s*(?:;|$)/i.test(inline);
-    if (bold || italic) {
-      const mark = element.ownerDocument.createElement(bold ? 'strong' : 'em');
-      const inner =
-        bold && italic ? element.ownerDocument.createElement('em') : mark;
-      if (inner !== mark) mark.append(inner);
-      while (element.firstChild) inner.append(element.firstChild);
-      element.append(mark);
-    }
-    const style = inline !== null;
     const classes = element.hasAttribute('class');
+    let target: ParentNode;
     if (
       tag === 'font' ||
       (tag === 'span' &&
-        element.attributes.length === Number(style) + Number(classes))
+        element.attributes.length === Number(inline !== null) + Number(classes))
     ) {
-      const first = element.firstChild;
-      if (!first || first === element.lastChild) {
-        if (first) element.replaceWith(first);
-        else element.remove();
-      } else {
-        // Move children without spreading an unbounded clipboard node list.
-        const children = element.ownerDocument.createDocumentFragment();
-        while (element.firstChild) children.append(element.firstChild);
-        element.replaceWith(children);
-      }
+      target = to;
     } else {
-      if (style) element.removeAttribute('style');
-      if (classes) element.removeAttribute('class');
+      const copy = element.cloneNode(false) as Element;
+      copy.removeAttribute('style');
+      copy.removeAttribute('class');
+      to.append(copy);
+      target = copy;
     }
+    const strong = inline !== null && bold.test(inline);
+    const em = inline !== null && italic.test(inline);
+    if (strong || em) {
+      const document = element.ownerDocument;
+      const mark = document.createElement(strong ? 'strong' : 'em');
+      target.append(mark);
+      target = mark;
+      if (strong && em) {
+        const inner = document.createElement('em');
+        mark.append(inner);
+        target = inner;
+      }
+    }
+    copyClean(element, target);
   }
 }
 
 class ClipboardParser extends DOMParser {
   override parseSlice(dom: ParentNode, options?: ParseOptions) {
-    sanitizePasteDOM(dom);
-    return super.parseSlice(dom, options);
+    return super.parseSlice(
+      sanitizePasteDOM(dom as Node & ParentNode),
+      options,
+    );
   }
 }
 
