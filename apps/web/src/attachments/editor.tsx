@@ -88,6 +88,15 @@ function ResizeHandle({
   );
 }
 
+/** Chromium's DownloadURL drag format: "mime:name:url". */
+export const downloadUrl = (
+  item: Pick<AttachmentItem, 'mime' | 'originalName'>,
+  url: string,
+) =>
+  `${item.mime || 'application/octet-stream'}:${
+    item.originalName.replace(/[:\\/]/g, '-') || 'image'
+  }:${url}`;
+
 function useDragOut(
   service: AttachmentService,
   item: AttachmentItem,
@@ -97,7 +106,23 @@ function useDragOut(
 ) {
   const file = useRef<{ id: string; blob: Promise<Blob | undefined> }>(null);
   const held = useRef(false);
-  if (!desktop?.dragOut || !available || !isPreviewable(item)) return {};
+  if (!available || !isPreviewable(item)) return {};
+  if (!desktop?.dragOut) {
+    const href = attachmentHref(item.id);
+    if (!href) return {};
+    return {
+      // Browsers: Chromium saves a dragged DownloadURL to wherever it is
+      // dropped (Finder, the desktop). Bubble phase, after ProseMirror has
+      // filled (and cleared) the transfer, and no preventDefault so moving
+      // the image inside the note still works. Safari and Firefox ignore it.
+      onDragStart: (event: DragEvent) => {
+        event.dataTransfer?.setData(
+          'DownloadURL',
+          downloadUrl(item, new URL(href, location.href).href),
+        );
+      },
+    };
+  }
   const load = () => {
     if (file.current?.id !== item.id)
       file.current = {
@@ -172,7 +197,7 @@ function AttachmentNodeView({
       contentEditable={false}
       // TipTap only lets ProseMirror move a node view when the drag starts on
       // a [data-drag-handle]; without it the browser drags the bare <img>.
-      draggable={editor.isEditable || !!dragOut.onDragStartCapture}
+      draggable={editor.isEditable || Object.keys(dragOut).length > 0}
       data-drag-handle={editor.isEditable ? '' : undefined}
       {...dragOut}
       data-width={width ?? undefined}
