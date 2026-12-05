@@ -220,18 +220,17 @@ function LoginForm({
       >
         {full ? (
           <>
-            <img
-              className="login-logo"
-              src="/icon-192.png"
-              alt=""
-              width={64}
-              height={64}
-            />
-            <h1>Sign in</h1>
-            <p className="login-lede">
-              Welcome back to {branding.APP_NAME}. Your notes are right where
-              you left them.
-            </p>
+            <h1 className="login-brand">
+              <img
+                className="login-logo"
+                src="/icon-192.png"
+                alt=""
+                width={56}
+                height={56}
+              />
+              {branding.APP_NAME}
+            </h1>
+            <p className="login-lede">Sign in to your notes</p>
           </>
         ) : null}
         <label className="login-field">
