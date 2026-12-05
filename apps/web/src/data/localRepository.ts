@@ -32,6 +32,7 @@ import {
 import {
   ApiError,
   ApiRepository,
+  type BulkNoteOperation,
   type NoteFilters,
   type NotesRepository,
 } from './repository.js';
@@ -456,6 +457,52 @@ export class LocalRepository implements NotesRepository {
     this.write('note', 'restore', id, undefined, (view, key) =>
       view.notes.get(key)!,
     );
+  purgeNote = (id: string) =>
+    this.write('note', 'purge', id, undefined, () => undefined);
+  /** Bulk actions on selected notes: one local transaction for all. */
+  bulkNotes = async (changes: BulkNoteOperation[]) => {
+    if (!changes.length) return;
+    const scope = await this.scope();
+    const { db } = scope;
+    const at = new Date().toISOString();
+    const operations = changes.map((change) =>
+      shared.syncOperation.parse({
+        opId: crypto.randomUUID(),
+        kind: 'note',
+        id: shared.id.parse(change.id),
+        ...(change.action === 'move'
+          ? { action: 'move', input: { folderId: change.folderId } }
+          : change.action === 'pin'
+            ? { action: 'update', input: { pinned: change.pinned } }
+            : { action: change.action }),
+      }),
+    );
+    await db.transaction(
+      'rw',
+      [
+        db.entities,
+        db.outbox,
+        db.outboxSummaries,
+        db.meta,
+        db.noteSummaries,
+        db.noteBodies,
+        db.noteSearch,
+      ],
+      async () => {
+        const view = await this.projection(scope);
+        let last = await db.outbox.orderBy('order').last();
+        for (const operation of operations) {
+          const next = { operation, opId: operation.opId, sealed: false, at };
+          view.apply(next);
+          const entry = combine(last, next);
+          const order = await db.outbox.put(entry);
+          await db.outboxSummaries.put(summarizeOutbox(entry, order));
+          last = { ...entry, order };
+        }
+        await db.meta.put({ key: 'localWrite', value: crypto.randomUUID() });
+      },
+    );
+  };
   backlinks = async (id: string) => {
     const key = shared.id.parse(id);
     return this.read(

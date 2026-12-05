@@ -62,6 +62,11 @@ export type NoteSummary = z.output<typeof summary>;
 export type Note = z.output<typeof note>;
 export type SearchHit = z.output<typeof hit>;
 export type NoteSort = shared.NoteList['sort'];
+/** One step of a bulk change to selected notes. */
+export type BulkNoteOperation =
+  | { id: string; action: 'delete' | 'restore' | 'purge' }
+  | { id: string; action: 'move'; folderId: string | null }
+  | { id: string; action: 'pin'; pinned: boolean };
 export type NoteFilters = Partial<Omit<shared.NoteList, 'limit' | 'offset'>>;
 
 export interface NotesRepository {
@@ -93,6 +98,10 @@ export interface NotesRepository {
   ): Promise<Note>;
   deleteNote(id: string): Promise<void>;
   restoreNote(id: string): Promise<Note>;
+  /** Delete Immediately, from Recently Deleted only. */
+  purgeNote(id: string): Promise<void>;
+  /** Several note changes saved together, when the store supports it. */
+  bulkNotes?(operations: BulkNoteOperation[]): Promise<void>;
   backlinks(id: string): Promise<NoteSummary[]>;
   tags(): Promise<Tag[]>;
   createTag(input: z.input<typeof shared.tagCreate>): Promise<Tag>;
@@ -273,6 +282,8 @@ export class ApiRepository implements NotesRepository {
     this.request(`/notes/${pathId(id)}`, z.void(), 'DELETE');
   restoreNote = (id: string) =>
     this.request(`/notes/${pathId(id)}/restore`, note, 'POST');
+  purgeNote = (id: string) =>
+    this.request(`/notes/${pathId(id)}/purge`, z.void(), 'POST');
   backlinks = (id: string) =>
     this.all(`/notes/${pathId(id)}/backlinks`, summary);
   tags = () => this.request('/tags', z.array(named));

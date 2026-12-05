@@ -17,6 +17,7 @@ import {
   eq,
   exists,
   gte,
+  inArray,
   isNotNull,
   isNull,
   lte,
@@ -28,6 +29,7 @@ import { write, type Db, type Tx } from './db.js';
 import { first, HttpError, parse, synced } from './http.js';
 import { clampEditTime, derive } from './note-content.js';
 import {
+  attachments,
   folders,
   noteLinks,
   noteRevisions,
@@ -217,7 +219,24 @@ type NoteMutation =
       Extract<SyncOperation, { kind: 'note'; action: 'update' }>,
       'opId' | 'kind'
     >
-  | { id: string; action: 'delete' | 'restore' };
+  | { id: string; action: 'delete' | 'restore' | 'purge' };
+
+/**
+ * Removes notes for good, leaving a tombstone so other devices drop them
+ * too. Returns the attachment hashes whose bytes may now be unreferenced;
+ * maintenance sweeps those files.
+ */
+export async function purgeNotes(tx: Tx, ids: string[]) {
+  if (!ids.length) return [];
+  const retired = await tx
+    .delete(attachments)
+    .where(inArray(attachments.noteId, ids))
+    .returning({ sha256: attachments.sha256 });
+  await tx.delete(noteLinks).where(inArray(noteLinks.toNoteId, ids));
+  await tx.insert(purgedNotes).values(ids.map((id) => ({ id })));
+  await tx.delete(notes).where(inArray(notes.id, ids));
+  return retired.map(({ sha256 }) => sha256);
+}
 
 export async function mutateNote(
   tx: Tx,
@@ -311,6 +330,12 @@ export async function mutateNote(
     return { row: await readNote(tx, id) };
   }
   const note = await readNote(tx, id);
+  if (op.action === 'purge') {
+    if (!note.deletedAt)
+      throw new HttpError(409, 'Only a deleted note can be deleted for good');
+    await purgeNotes(tx, [id]);
+    return { row: note, purged: true as const };
+  }
   if (op.action === 'delete' && !note.deletedAt) {
     await tx
       .update(notes)
@@ -348,6 +373,11 @@ export function noteRoutes(app: FastifyInstance, db: Db) {
   app.delete('/notes/:id', async (request, reply) => {
     const { id } = parse(idParams, request.params);
     await write(db, (tx) => mutateNote(tx, { id, action: 'delete' }));
+    return reply.code(204).send();
+  });
+  app.post('/notes/:id/purge', async (request, reply) => {
+    const { id } = parse(idParams, request.params);
+    await write(db, (tx) => mutateNote(tx, { id, action: 'purge' }));
     return reply.code(204).send();
   });
   app.post('/notes/:id/restore', async (request) => {

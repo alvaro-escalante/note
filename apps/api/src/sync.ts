@@ -236,6 +236,11 @@ async function apply(
         op.action === 'move' ? { ...op, action: 'update' } : op,
         true,
       );
+      if ('purged' in result)
+        return {
+          status: 'applied',
+          current: await currentChange(tx, op, userId),
+        };
       const current = { kind: op.kind, row: wire(result.row) };
       return result.conflict
         ? {

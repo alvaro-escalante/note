@@ -270,8 +270,18 @@ export class LocalProjection {
           this.notes,
           id,
           'Note',
-          action === 'restore' || action === 'delete',
+          action === 'restore' || action === 'delete' || action === 'purge',
         );
+        if (action === 'purge') {
+          if (!row.deletedAt)
+            throw new ApiError(
+              409,
+              'Only a deleted note can be deleted for good',
+            );
+          this.notes.delete(id);
+          this.purgedNotes.add(id);
+          return;
+        }
         if (action === 'restore')
           assign(this.notes, id, { ...touch, deletedAt: null });
         if (action === 'delete') assign(this.notes, id, remove);

@@ -59,6 +59,8 @@ export const syncOperation = z.discriminatedUnion('kind', [
     }),
     note.extend({ action: z.literal('delete') }),
     note.extend({ action: z.literal('restore') }),
+    // Delete Immediately: only for a note already in Recently Deleted.
+    note.extend({ action: z.literal('purge') }),
     note.extend({
       action: z.literal('tag'),
       input: z.strictObject({ tagId: id, attached: z.boolean() }),

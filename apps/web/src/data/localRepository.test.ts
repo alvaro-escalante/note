@@ -450,6 +450,25 @@ describe('LocalRepository', () => {
     expect((await repo.notes())[0]).not.toHaveProperty('locked');
   });
 
+  it('applies bulk note changes in one write and purges only deleted notes', async () => {
+    const { repo } = open();
+    await repo.login(credentials);
+    const ids = [crypto.randomUUID(), crypto.randomUUID()];
+    for (const id of ids)
+      await repo.createNote({ id, body: text(`Note ${id}`), editedAt: at });
+    await repo.bulkNotes(
+      ids.map((id) => ({ id, action: 'pin', pinned: true })),
+    );
+    expect((await repo.notes()).every((note) => note.pinned)).toBe(true);
+    await expect(repo.purgeNote(ids[0]!)).rejects.toMatchObject({
+      status: 409,
+    });
+    await repo.bulkNotes(ids.map((id) => ({ id, action: 'delete' })));
+    expect(await repo.notes()).toEqual([]);
+    await repo.bulkNotes(ids.map((id) => ({ id, action: 'purge' })));
+    expect(await repo.notes({ deleted: true })).toEqual([]);
+  });
+
   it('sets, coalesces and clears a folder cover image offline', async () => {
     const { repo } = open();
     await repo.login(credentials);

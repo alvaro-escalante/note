@@ -1,14 +1,8 @@
-import { and, eq, inArray, lte, notExists } from 'drizzle-orm';
+import { and, eq, lte, notExists } from 'drizzle-orm';
 import { storage, sweepBlobs, sweepUploads } from './attachments-storage.js';
 import { write, type Db } from './db.js';
-import {
-  attachments,
-  authTokens,
-  noteLinks,
-  notes,
-  purgedNotes,
-  sessions,
-} from './schema.js';
+import { purgeNotes } from './notes.js';
+import { attachments, authTokens, notes, sessions } from './schema.js';
 
 const dayMs = 86_400_000;
 
@@ -37,19 +31,12 @@ export async function maintain(db: Db, now = new Date(), directory?: string) {
       .orderBy(notes.deletedAt, notes.id)
       .limit(500);
     if (expired.length) {
-      const ids = expired.map(({ id }) => id);
-      const retired = store
-        ? await tx
-            .delete(attachments)
-            .where(inArray(attachments.noteId, ids))
-            .returning({ sha256: attachments.sha256 })
-        : [];
-      await tx.delete(noteLinks).where(inArray(noteLinks.toNoteId, ids));
-      await tx.insert(purgedNotes).values(expired);
-      await tx.delete(notes).where(inArray(notes.id, ids));
       return {
         count: expired.length,
-        retired: retired.map(({ sha256 }) => sha256),
+        retired: await purgeNotes(
+          tx,
+          expired.map(({ id }) => id),
+        ),
       };
     }
     return { count: 0, retired: [] };

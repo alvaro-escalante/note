@@ -447,6 +447,42 @@ function registerSyncTests() {
       expect(JSON.stringify(stored)).not.toContain('plain edit');
     });
 
+    it('deletes a note from Recently Deleted immediately, and only from there', async () => {
+      const id = randomUUID();
+      await push({
+        kind: 'note',
+        action: 'create',
+        id,
+        opId: randomUUID(),
+        input: { body: body(paragraph('Doomed')), editedAt: editTime(0) },
+      });
+      const purge = () =>
+        push({ kind: 'note', action: 'purge', id, opId: randomUUID() });
+      expect((await purge())[0]?.status).toBe('rejected');
+      await push({ kind: 'note', action: 'delete', id, opId: randomUUID() });
+      const [purged] = await purge();
+      expect(purged).toMatchObject({
+        status: 'applied',
+        current: { kind: 'purgedNote', row: { id } },
+      });
+      await request('GET', `/notes/${id}`, undefined, 404);
+      const rest = randomUUID();
+      await request(
+        'POST',
+        '/notes',
+        {
+          id: rest,
+          body: body(paragraph('Doomed too')),
+          editedAt: editTime(0),
+        },
+        201,
+      );
+      await request('POST', `/notes/${rest}/purge`, undefined, 409);
+      await request('DELETE', `/notes/${rest}`, undefined, 204);
+      await request('POST', `/notes/${rest}/purge`, undefined, 204);
+      await request('GET', `/notes/${rest}`, undefined, 404);
+    });
+
     it('pulls permanent deletions and rejects both restoration and ID reuse', async () => {
       const id = await makeNote('Permanently removed');
       const start = (await pull('0')).nextCursor;
