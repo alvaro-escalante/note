@@ -21,6 +21,84 @@
     100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)
   );
 }
+/* Same full-screen sign-in as phone-width browsers, at any width. */
+.mobile-shell .login-screen {
+  place-items: stretch;
+  padding: 0;
+  background:
+    radial-gradient(30rem 22rem at 50% -10%, #4f7cff1f 0%, transparent 70%),
+    #0b0b0c;
+}
+.mobile-shell .login-screen .login-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 100%;
+  gap: 0.75rem;
+  padding: max(13vh, calc(env(safe-area-inset-top) + 3rem))
+    max(1.5rem, env(safe-area-inset-right))
+    max(1.5rem, env(safe-area-inset-bottom))
+    max(1.5rem, env(safe-area-inset-left));
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+}
+.mobile-shell .login-screen .login-logo {
+  align-self: flex-start;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 1rem;
+}
+.mobile-shell .login-screen h1 {
+  font-size: 2rem;
+  font-weight: 700;
+}
+.mobile-shell .login-screen .login-lede {
+  margin: 0 0 1.5rem;
+  max-width: none;
+  color: #8e8e96;
+  font-size: 1rem;
+}
+.mobile-shell .login-screen .login-field {
+  min-height: 56px;
+  padding: 0 1rem;
+  border: 1px solid #ffffff14;
+  border-radius: 14px;
+  background: #17181a;
+}
+.mobile-shell .login-screen .login-field:focus-within {
+  border-color: var(--login-glow);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--login-glow) 30%, transparent);
+}
+.mobile-shell .login-screen .login-field input {
+  padding: 0;
+  font-size: 1.0625rem;
+}
+.mobile-shell .login-screen .login-submit {
+  margin-top: auto;
+  min-height: 56px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--login-glow);
+  color: #fff;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+.mobile-shell .login-screen .login-error {
+  order: -1;
+}
+.mobile-shell .login-screen .login-submit:hover:not(:disabled) {
+  background: var(--login-glow);
+}
+.mobile-shell .login-screen .login-submit:active:not(:disabled) {
+  background: color-mix(in oklab, var(--login-glow) 85%, #000);
+  transform: none;
+}
+.mobile-shell .login-screen .login-submit:disabled {
+  opacity: 0.6;
+}
 .mobile-shell .workspace {
   height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
 }
