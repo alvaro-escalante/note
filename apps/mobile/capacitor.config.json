@@ -7,6 +7,6 @@
     "hostname": "localhost"
   },
   "android": {
-    "backgroundColor": "#ffffff"
+    "backgroundColor": "#00000000"
   }
 }
