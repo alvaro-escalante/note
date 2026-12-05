@@ -31,7 +31,7 @@
     "dev:all": "pnpm --filter @notex/shared build && pnpm -r --parallel dev",
     "android:check": "node scripts/android.mjs check",
     "android:install": "pnpm android:check && pnpm --filter @notex/mobile apk && node scripts/android.mjs install",
-    "devices:install": "pnpm android:check && pnpm mac:install && pnpm android:install"
+    "devices:install": "pnpm android:install && pnpm mac:install"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
