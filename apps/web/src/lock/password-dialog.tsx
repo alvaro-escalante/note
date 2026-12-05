@@ -1,5 +1,6 @@
 import { Lock } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { LockPasswordInput } from './password-input.js';
 
 export type LockPrompt = {
   /** create: set the lock password; enter: type it; confirm: just lock. */
@@ -23,6 +24,9 @@ export function LockPasswordDialog({ prompt }: { prompt: LockPrompt }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [showHint, setShowHint] = useState(false);
+  // Held only in this dialog, which starts empty every time it opens.
+  const [password, setPassword] = useState('');
+  const [verify, setVerify] = useState('');
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
@@ -39,11 +43,9 @@ export function LockPasswordDialog({ prompt }: { prompt: LockPrompt }) {
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const password = String(data.get('password') ?? '');
     if (prompt.mode === 'create') {
       if (password.length < 4) return setError('Use at least 4 characters.');
-      if (password !== String(data.get('verify') ?? ''))
-        return setError("The passwords don't match.");
+      if (password !== verify) return setError("The passwords don't match.");
     } else if (prompt.mode === 'enter' && !password)
       return setError('Enter the password.');
     setBusy(true);
@@ -51,9 +53,13 @@ export function LockPasswordDialog({ prompt }: { prompt: LockPrompt }) {
     try {
       const failure = await prompt.submit(
         password,
-        String(data.get('hint') ?? ''),
+        String(data.get('note-lock-hint') ?? ''),
       );
-      if (failure) setError(failure);
+      if (failure) {
+        setError(failure);
+        setPassword('');
+        setVerify('');
+      }
     } catch (caught) {
       setError(
         caught instanceof Error ? caught.message : 'Something went wrong.',
@@ -73,7 +79,11 @@ export function LockPasswordDialog({ prompt }: { prompt: LockPrompt }) {
         if (!busy) prompt.cancel();
       }}
     >
-      <form onSubmit={(event) => void submit(event)}>
+      <form
+        autoComplete="off"
+        data-form-type="other"
+        onSubmit={(event) => void submit(event)}
+      >
         <Lock className="lock-dialog-icon" aria-hidden="true" />
         <h2 id={heading}>{prompt.title}</h2>
         {prompt.mode === 'create' && (
@@ -85,27 +95,27 @@ export function LockPasswordDialog({ prompt }: { prompt: LockPrompt }) {
         {prompt.attachments && <p>{ATTACHMENTS_NOTICE}</p>}
         <fieldset disabled={busy}>
           {prompt.mode !== 'confirm' && (
-            <input
-              name="password"
-              type="password"
-              autoComplete={
-                prompt.mode === 'create' ? 'new-password' : 'current-password'
-              }
-              aria-label="Password"
-              placeholder="Password"
+            <LockPasswordInput
+              create={prompt.mode === 'create'}
+              label="Password"
+              value={password}
+              onChange={setPassword}
             />
           )}
           {prompt.mode === 'create' && (
             <>
-              <input
-                name="verify"
-                type="password"
-                autoComplete="new-password"
-                aria-label="Verify password"
+              <LockPasswordInput
+                create
+                label="Verify password"
                 placeholder="Verify"
+                value={verify}
+                onChange={setVerify}
               />
               <input
-                name="hint"
+                name="note-lock-hint"
+                autoComplete="off"
+                data-1p-ignore=""
+                data-lpignore="true"
                 aria-label="Hint (optional)"
                 placeholder="Hint (optional)"
                 maxLength={200}

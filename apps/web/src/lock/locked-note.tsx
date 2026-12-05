@@ -17,6 +17,7 @@ import {
   unlockKey,
   type LockVerifier,
 } from './crypto.js';
+import { LockPasswordInput } from './password-input.js';
 import { lockSession } from './session.js';
 
 /**
@@ -170,27 +171,31 @@ function PasswordScreen({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [showHint, setShowHint] = useState(false);
+  // Held only here: a fresh screen (each re-lock) starts empty.
+  const [password, setPassword] = useState('');
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.focus({ preventScroll: true }), []);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!verifier) return;
-    const password = input.current?.value ?? '';
     if (!password) return setError('Enter the password.');
     setBusy(true);
     setError('');
     const key = await unlockKey(verifier, password).catch(() => undefined);
     setBusy(false);
+    setPassword('');
     if (key) unlock(key);
     else {
       setError('Wrong password. Try again.');
-      input.current?.select();
+      input.current?.focus();
     }
   };
   return (
     <form
       className="locked-note"
       aria-label="Locked note"
+      autoComplete="off"
+      data-form-type="other"
       onSubmit={(event) => void submit(event)}
     >
       <Lock className="locked-note-icon" aria-hidden="true" />
@@ -198,12 +203,11 @@ function PasswordScreen({
       {verifier ? (
         <>
           <p>Enter the note password to view this note.</p>
-          <input
-            ref={input}
-            type="password"
-            autoComplete="current-password"
-            aria-label="Note password"
-            placeholder="Password"
+          <LockPasswordInput
+            inputRef={input}
+            label="Note password"
+            value={password}
+            onChange={setPassword}
             disabled={busy}
           />
           {error && (

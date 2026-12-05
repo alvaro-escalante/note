@@ -185,6 +185,26 @@ input:not([type='checkbox']) {
 input[type='checkbox'] {
   accent-color: var(--gold);
 }
+/* Saved-password autofill: every field keeps its own fill, never Chromium's
+   olive or yellow. A field with another fill sets --autofill-bg (and
+   --autofill-ink) to match. */
+:is(input, textarea, select):is(
+  :-webkit-autofill,
+  :-webkit-autofill:hover,
+  :-webkit-autofill:focus,
+  :-webkit-autofill:active
+) {
+  -webkit-box-shadow: inset 0 0 0 1000px var(--autofill-bg, var(--paper));
+  box-shadow: inset 0 0 0 1000px var(--autofill-bg, var(--paper));
+  -webkit-text-fill-color: var(--autofill-ink, var(--ink));
+  caret-color: var(--autofill-caret, var(--caret));
+  transition:
+    background-color 600000s 0s,
+    color 600000s 0s;
+}
+:is(input, textarea, select):autofill {
+  box-shadow: inset 0 0 0 1000px var(--autofill-bg, var(--paper));
+}
 button,
 select {
   cursor: pointer;
@@ -404,20 +424,11 @@ label {
   font-size: 1rem;
   caret-color: #fff;
 }
-/* Saved-password autofill: keep the field's own fill, not Chromium's yellow. */
-.login-screen .login-field input:-webkit-autofill,
-.login-screen .login-field input:-webkit-autofill:hover,
-.login-screen .login-field input:-webkit-autofill:focus {
-  -webkit-box-shadow: inset 0 0 0 1000px #131416;
-  box-shadow: inset 0 0 0 1000px #131416;
-  -webkit-text-fill-color: #f2f2f3;
-  caret-color: #fff;
-  transition:
-    background-color 600000s 0s,
-    color 600000s 0s;
-}
-.login-screen .login-field input:autofill {
-  box-shadow: inset 0 0 0 1000px #131416;
+/* The sign-in field's fill, for the global autofill rule. */
+.login-screen .login-field input {
+  --autofill-bg: #131416;
+  --autofill-ink: #f2f2f3;
+  --autofill-caret: #fff;
 }
 .login-screen .login-field input::placeholder {
   color: #6e6e76;
@@ -3585,6 +3596,10 @@ button.upload-ring-retry-button {
   min-block-size: 100%;
   padding: var(--space-6, 2rem) var(--editor-inset);
   text-align: center;
+}
+.lock-dialog-icon {
+  display: block;
+  margin-inline: auto;
 }
 .locked-note-icon,
 .lock-dialog-icon {

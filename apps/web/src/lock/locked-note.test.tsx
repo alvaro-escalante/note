@@ -118,6 +118,33 @@ describe('LockedNote', () => {
     expect(lockSession.key()).toBeUndefined();
   });
 
+  it('never prefills the password field and empties it on re-lock', async () => {
+    await setup();
+    const field = screen.getByLabelText<HTMLInputElement>('Note password');
+    expect(field.value).toBe('');
+    expect(field.name).not.toBe('password');
+    expect(field.autocomplete).toBe('off');
+    expect(field.dataset.lpignore).toBe('true');
+    fireEvent.change(field, { target: { value: 'wrong' } });
+    fireEvent.click(screen.getByRole('button', { name: 'View Note' }));
+    await screen.findByRole('alert');
+    expect(screen.getByLabelText<HTMLInputElement>('Note password').value).toBe(
+      '',
+    );
+    await unlock('hunter22');
+    await screen.findByText(/secret-sentinel/);
+    const visibility = vi
+      .spyOn(document, 'visibilityState', 'get')
+      .mockReturnValue('hidden');
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    visibility.mockRestore();
+    expect(screen.getByLabelText<HTMLInputElement>('Note password').value).toBe(
+      '',
+    );
+  });
+
   it('locks again when the app is hidden', async () => {
     await setup();
     await unlock('hunter22');
