@@ -61,27 +61,9 @@
 }
 .mobile-shell .login-screen .login-submit {
   margin-top: auto;
-  min-height: 56px;
-  border: 0;
-  border-radius: 14px;
-  background: linear-gradient(180deg, #f2f2f3, #e6e6e8);
-  box-shadow: inset 0 1px 0 #ffffffb3;
-  color: #0b0b0c;
-  font-size: 1rem;
-  font-weight: 600;
 }
 .mobile-shell .login-screen .login-error {
   order: -1;
-}
-.mobile-shell .login-screen .login-submit:hover:not(:disabled) {
-  background: linear-gradient(180deg, #f2f2f3, #e6e6e8);
-}
-.mobile-shell .login-screen .login-submit:active:not(:disabled) {
-  background: #d9d9dc;
-  transform: scale(0.985);
-}
-.mobile-shell .login-screen .login-submit:disabled {
-  opacity: 0.5;
 }
 .mobile-shell .workspace {
   height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
