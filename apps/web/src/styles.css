@@ -831,6 +831,10 @@ label.menu-item:hover {
   opacity: 0.55;
   cursor: default;
 }
+/* Lock Note: the switch turns red when the note is locked. */
+.menu-switch-danger[aria-checked='true'] .switch-track {
+  background: #e5484d;
+}
 /* Settings dialog (settings-dialog.tsx), built on the spelling dialog shell. */
 .app-settings {
   inline-size: min(24rem, 100%);

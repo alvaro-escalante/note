@@ -8,7 +8,6 @@ import {
   Copy,
   FolderInput,
   Lock,
-  LockOpen,
   LogOut,
   Mail,
   PanelLeft,
@@ -2084,16 +2083,14 @@ function NoteActions({
       <MenuItem
         disabled={disabled}
         onClick={() => toggleEncryption(encrypted)}
+        role="switch"
+        aria-checked={encrypted}
+        className="menu-switch menu-switch-danger"
         title="Encrypts the note with your lock password"
-        icon={
-          encrypted ? (
-            <LockOpen aria-hidden="true" />
-          ) : (
-            <Lock aria-hidden="true" />
-          )
-        }
+        icon={<Lock aria-hidden="true" />}
+        trailing={<span className="switch-track" aria-hidden="true" />}
       >
-        {encrypted ? 'Remove Lock' : 'Lock Note'}
+        Lock Note
       </MenuItem>
       <MenuSeparator />
       <MenuItem
