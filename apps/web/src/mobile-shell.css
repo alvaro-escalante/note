@@ -25,9 +25,6 @@
 .mobile-shell .login-screen {
   place-items: stretch;
   padding: 0;
-  background:
-    radial-gradient(30rem 22rem at 50% -10%, #ffffff0d 0%, transparent 70%),
-    #0b0b0c;
 }
 .mobile-shell .login-screen .login-card {
   display: flex;
@@ -57,17 +54,6 @@
   max-width: none;
   color: #8e8e96;
   font-size: 1rem;
-}
-.mobile-shell .login-screen .login-field {
-  min-height: 56px;
-  padding: 0 1rem;
-  border: 1px solid #ffffff14;
-  border-radius: 14px;
-  background: #17181a;
-}
-.mobile-shell .login-screen .login-field:focus-within {
-  border-color: #ffffff40;
-  box-shadow: 0 0 0 3px #ffffff14;
 }
 .mobile-shell .login-screen .login-field input {
   padding: 0;
