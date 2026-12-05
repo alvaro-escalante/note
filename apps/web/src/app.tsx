@@ -992,8 +992,15 @@ function Workspace({
     } catch {
       throw new Error('That password does not open this note.');
     }
-    drafts.edit(id, body);
     await drafts.flush(id);
+    // The one save allowed to turn a locked note back into plain text.
+    noteSaved(
+      await repo.updateNote(id, {
+        body,
+        editedAt: new Date().toISOString(),
+        unlock: true,
+      }),
+    );
   };
   const noteActions = (note: NoteSummary) => (
     <>
@@ -1581,6 +1588,13 @@ function Workspace({
               <Suspense fallback={<EditorSkeleton />}>
                 {isLockedBody(activeNote.body) ? (
                   <LockedNote
+                    // A new folder, tag or section, or (on a phone) going back
+                    // to the list, remounts it: that locks the note again.
+                    key={`${JSON.stringify(scope)}:${
+                      isPhoneLayout() && panes.mobile !== 'editor'
+                        ? 'away'
+                        : 'open'
+                    }`}
                     note={activeNote}
                     verifier={lockVerifier}
                     repository={repo}
