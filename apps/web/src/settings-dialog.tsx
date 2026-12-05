@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { AccentPicker } from './accent.js';
+import { DownloadSettingsSection } from './downloads/download-settings.js';
 import { NoteFontOptions } from './note-font.js';
 import type { SpellingSettings } from './spelling/checker.js';
 import { SpellingSettingsSection } from './spelling/spelling-settings.js';
@@ -102,6 +103,7 @@ export function SettingsDialog({
             </label>
           </div>
         </section>
+        <DownloadSettingsSection />
         <SpellingSettingsSection
           spelling={spelling}
           onChange={onSpellingChange}

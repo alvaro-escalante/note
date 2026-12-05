@@ -3228,6 +3228,31 @@ button.upload-ring-retry-button {
   inline-size: 0.85rem;
   block-size: 0.85rem;
 }
+/* Settings > Downloads (Mac app). */
+.download-settings .settings-button {
+  flex: none;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-small);
+  cursor: pointer;
+}
+.download-settings .settings-button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.download-settings input[type='radio'] {
+  flex: none;
+  accent-color: var(--accent);
+}
+.download-settings .settings-error {
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  color: #d93a2b;
+  font-size: var(--text-small);
+}
 /* Delete confirmation (confirm-delete.tsx). */
 .confirm-dialog {
   position: fixed;
@@ -3413,28 +3438,47 @@ button.upload-ring-retry-button {
   }
 }
 .download-toast-icon {
+  position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  inline-size: 28px;
-  block-size: 28px;
+  inline-size: 36px;
+  block-size: 36px;
   border-radius: 8px;
-  background: var(--hover);
-  color: var(--muted);
+  color: #fff;
 }
-.download-toast[data-state='done'] .download-toast-icon {
-  background: color-mix(in oklab, #2e9d55 18%, transparent);
-  color: #2e9d55;
+.download-toast-icon .file-card-letter {
+  font-size: 17px;
 }
-.download-toast[data-state='error'] .download-toast-icon {
-  background: color-mix(in oklab, #d93a2b 16%, transparent);
-  color: #d93a2b;
+.download-toast-icon .file-card-letter-pdf {
+  font-size: 10px;
+}
+/* State as a small round badge on the tile's bottom-right corner. */
+.download-toast-badge {
+  position: absolute;
+  inset-block-end: -4px;
+  inset-inline-end: -4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 16px;
+  block-size: 16px;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--muted);
+  color: #fff;
+}
+.download-toast[data-state='done'] .download-toast-badge {
+  background: #2e9d55;
+}
+.download-toast[data-state='error'] .download-toast-badge {
+  background: #d93a2b;
 }
 .download-toast-spinner {
-  inline-size: 14px;
-  block-size: 14px;
-  border: 2px solid currentColor;
+  inline-size: 8px;
+  block-size: 8px;
+  border: 1.5px solid currentColor;
   border-inline-end-color: transparent;
   border-radius: 50%;
   animation: sp-spin 0.8s linear infinite;
@@ -3477,12 +3521,10 @@ button.upload-ring-retry-button {
   position: absolute;
   inset: 0;
   border-radius: inherit;
+  /* The system accent from Settings (gold when none is chosen), live. */
   background: var(--row-accent);
   transform-origin: left;
   transition: transform 160ms linear;
-}
-.download-toast[data-state='done'] .download-toast-bar > span {
-  background: #2e9d55;
 }
 .download-toast-bar[data-indeterminate] > span {
   inset-inline-end: auto;

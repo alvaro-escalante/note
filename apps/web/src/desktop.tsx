@@ -53,6 +53,9 @@ export function DesktopPreferences({ button = true }: { button?: boolean }) {
       shortcut: String(data.get('shortcut')),
       launchAtLogin: data.has('login-item'),
       runInMenuBar: data.has('tray'),
+      // Set in Settings > Downloads; kept as they are here.
+      downloadFolder: settings!.downloadFolder,
+      askWhereToSave: settings!.askWhereToSave,
     };
     setBusy(true);
     setError('');

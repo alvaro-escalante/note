@@ -1,6 +1,12 @@
 import { Check, TriangleAlert, X } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
+import { fileTile, FileGlyph } from '../attachments/file-glyph.js';
+import { downloadCancelled } from '../../../desktop/src/contract.js';
 import { desktop } from '../desktop.js';
+
+/** The folder a saved file is in, by name: "Downloads", "Desktop". */
+export const folderName = (path: string) =>
+  path.split('/').slice(-2, -1)[0] || 'Downloads';
 
 // Slack-style download cards, bottom right: name and progress while the file
 // is prepared, then a short "Saved" before they fade and slide out right.
@@ -77,6 +83,11 @@ export async function trackDownload<T extends string | undefined | void>(
     setTimeout(() => dismissDownload(id), DONE_MS);
     return result;
   } catch (error) {
+    // Cancelled in the Mac save panel: nothing went wrong, just go away.
+    if (error instanceof Error && error.message.includes(downloadCancelled)) {
+      dismissDownload(id);
+      throw error;
+    }
     patch(id, {
       state: 'error',
       error: !navigator.onLine
@@ -105,15 +116,7 @@ export function DownloadToasts() {
           data-state={toast.state}
           data-leaving={toast.leaving ? 'true' : undefined}
         >
-          <span className="download-toast-icon" aria-hidden="true">
-            {toast.state === 'done' ? (
-              <Check size={16} />
-            ) : toast.state === 'error' ? (
-              <TriangleAlert size={16} />
-            ) : (
-              <span className="download-toast-spinner" />
-            )}
-          </span>
+          <FileTile name={toast.name} state={toast.state} />
           <span className="download-toast-body">
             <span className="download-toast-name" title={toast.name}>
               {toast.name}
@@ -125,7 +128,7 @@ export function DownloadToasts() {
                   : `Downloading… ${Math.round(toast.progress * 100)}%`
                 : toast.state === 'done'
                   ? toast.path
-                    ? 'Saved to Downloads'
+                    ? `Saved to ${folderName(toast.path)}`
                     : 'Download ready'
                   : toast.error}
               {toast.state === 'done' &&
@@ -167,5 +170,35 @@ export function DownloadToasts() {
         </div>
       ))}
     </div>
+  );
+}
+
+/** A coloured tile for the file's type, with the state as a corner badge. */
+function FileTile({
+  name,
+  state,
+}: {
+  name: string;
+  state: DownloadToast['state'];
+}) {
+  const { kind, color } = fileTile(name);
+  return (
+    <span
+      className="download-toast-icon"
+      data-kind={kind}
+      style={{ background: color }}
+      aria-hidden="true"
+    >
+      <FileGlyph kind={kind} size={18} />
+      <span className="download-toast-badge">
+        {state === 'done' ? (
+          <Check size={10} strokeWidth={3} />
+        ) : state === 'error' ? (
+          <TriangleAlert size={10} strokeWidth={2.5} />
+        ) : (
+          <span className="download-toast-spinner" />
+        )}
+      </span>
+    </span>
   );
 }

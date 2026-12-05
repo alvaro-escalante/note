@@ -9,25 +9,21 @@ import {
 import {
   CloudDownload,
   Download,
-  File as FileIcon,
-  FileArchive,
-  FileCode,
   Info,
   Loader2,
   MoreHorizontal,
-  Music,
   Pause,
   Play,
   Trash2,
   X,
 } from 'lucide-react';
 import { desktop } from '../desktop.js';
+import { FileGlyph } from './file-glyph.js';
 import {
   FILE_KIND_COLOR,
   fileKind as fileKind_,
   fileTypeLabel,
   formatFileSize,
-  type FileKind,
 } from './file-type.js';
 import { ProgressRing, type RingKind } from './progress-ring.js';
 import {
@@ -405,29 +401,6 @@ function PendingPreview({ blob }: { blob: Blob }) {
       className="attachment-image attachment-image-pending"
     />
   ) : null;
-}
-
-function FileGlyph({ kind }: { kind: FileKind }) {
-  switch (kind) {
-    case 'spreadsheet':
-      return <b className="file-card-letter">X</b>;
-    case 'document':
-      return <b className="file-card-letter">W</b>;
-    case 'presentation':
-      return <b className="file-card-letter">P</b>;
-    case 'pdf':
-      return <b className="file-card-letter file-card-letter-pdf">PDF</b>;
-    case 'archive':
-      return <FileArchive size={24} color="#fff" aria-hidden="true" />;
-    case 'audio':
-      return <Music size={24} color="#fff" aria-hidden="true" />;
-    case 'video':
-      return <Play size={24} color="#fff" aria-hidden="true" />;
-    case 'code':
-      return <FileCode size={24} color="#fff" aria-hidden="true" />;
-    default:
-      return <FileIcon size={24} color="#fff" aria-hidden="true" />;
-  }
 }
 
 function IconButton({

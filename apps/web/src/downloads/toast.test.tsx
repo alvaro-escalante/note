@@ -24,6 +24,10 @@ describe('download card', () => {
       );
     });
     expect(screen.getByText('Report.pdf')).toBeTruthy();
+    const tile = container.querySelector('.download-toast-icon');
+    expect(tile?.getAttribute('data-kind')).toBe('pdf');
+    expect(tile?.textContent).toBe('PDF');
+    expect(container.querySelector('.download-toast-spinner')).toBeTruthy();
     expect(container.textContent).toContain('Preparing download…');
     act(() => report(0.42));
     expect(container.textContent).toContain('Downloading… 42%');
@@ -32,6 +36,7 @@ describe('download card', () => {
       await done;
     });
     expect(container.textContent).toContain('Download ready');
+    expect(container.querySelector('.download-toast-spinner')).toBeNull();
     act(() => vi.advanceTimersByTime(3_600));
     expect(
       container.querySelector('.download-toast')?.getAttribute('data-leaving'),
