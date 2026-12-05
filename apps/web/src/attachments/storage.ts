@@ -27,6 +27,8 @@ export interface CachedAttachmentImage {
   noteId: string;
   size?: number;
   blob?: Blob;
+  /** The blob is a downscaled preview, not the original file. */
+  preview?: boolean;
   accessedAt: number;
 }
 
@@ -37,6 +39,8 @@ export type AttachmentDatabase = Dexie & {
 };
 
 export const MAX_CACHED_ATTACHMENT_BYTES = 2 * 1024 * 1024;
+/** Larger images are shown from a downscaled preview, up to this size. */
+export const MAX_IMAGE_PREVIEW_BYTES = 50 * 1024 * 1024;
 export const MAX_UPLOAD_BYTES = 500 * 1024 * 1024;
 
 export function oversizedFilesMessage(files: readonly File[]) {
@@ -83,19 +87,35 @@ export async function reconcileImageCache(db: AttachmentDatabase) {
   }
 }
 
+/**
+ * Whether the attachment still belongs to the note: its synced metadata, or,
+ * right after this device uploaded it, the finished pending upload.
+ */
+async function confirmed(db: AttachmentDatabase, item: AttachmentItem) {
+  const metadata = await db.attachments.get(item.id);
+  if (metadata) return metadata.noteId === item.noteId && !metadata.deletedAt;
+  const pending = await db.pendingAttachments.get(item.id);
+  return pending?.noteId === item.noteId && pending.state === 'uploaded';
+}
+
 export async function readCachedAttachment(
   db: AttachmentDatabase,
   item: AttachmentItem,
+  allowPreview = false,
 ) {
   const lookup = () =>
-    db.transaction('rw', [db.attachments, db.attachmentImages], async () => {
-      const metadata = await db.attachments.get(item.id);
-      if (metadata?.noteId !== item.noteId || metadata.deletedAt) return;
-      const row = await db.attachmentImages.get(item.id);
-      if (row?.noteId !== item.noteId) return;
-      await db.attachmentImages.update(item.id, { accessedAt: Date.now() });
-      return row;
-    });
+    db.transaction(
+      'rw',
+      [db.attachments, db.pendingAttachments, db.attachmentImages],
+      async () => {
+        if (!(await confirmed(db, item))) return;
+        const row = await db.attachmentImages.get(item.id);
+        if (row?.noteId !== item.noteId) return;
+        if (row.preview && !allowPreview) return;
+        await db.attachmentImages.update(item.id, { accessedAt: Date.now() });
+        return row;
+      },
+    );
   const row = await lookup();
   if (!row) return;
   if (row.blob) return row.blob;
@@ -109,21 +129,22 @@ export async function cacheAttachment(
   db: AttachmentDatabase,
   item: AttachmentItem,
   blob: Blob,
+  preview = false,
 ) {
   if (blob.size > MAX_CACHED_ATTACHMENT_BYTES) return;
   // Cache Storage cannot write responses keyed by Electron's app:// URLs.
   await db.transaction(
     'rw',
-    [db.attachments, db.attachmentImages],
+    [db.attachments, db.pendingAttachments, db.attachmentImages],
     async () => {
       // Metadata may have been purged while the attachment was downloading.
-      const confirmed = await db.attachments.get(item.id);
-      if (confirmed?.noteId !== item.noteId || confirmed.deletedAt) return;
+      if (!(await confirmed(db, item))) return;
       await db.attachmentImages.put({
         id: item.id,
         noteId: item.noteId,
         size: blob.size,
         blob,
+        ...(preview && { preview }),
         accessedAt: Date.now(),
       });
       const newest = await db.attachmentImages

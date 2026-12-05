@@ -40,6 +40,7 @@ import { type AttachmentEntry, type AttachmentService } from './service.js';
 import {
   isPreviewable,
   MAX_CACHED_ATTACHMENT_BYTES,
+  MAX_IMAGE_PREVIEW_BYTES,
   type AttachmentItem,
 } from './storage.js';
 import { attachmentHref } from './href.js';
@@ -84,7 +85,7 @@ export function AttachmentImage({
   useEffect(() => {
     const abort = new AbortController();
     let url: string | undefined;
-    if (size > MAX_CACHED_ATTACHMENT_BYTES) return;
+    if (size > MAX_IMAGE_PREVIEW_BYTES) return;
     void service
       .preview({ id, noteId, size, mime, originalName }, abort.signal)
       .then((blob) => {

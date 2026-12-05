@@ -288,7 +288,7 @@ describe('attachment controls', () => {
     }
   });
 
-  it('hides attachments outside the projected active notes and downloads large images only on demand', async () => {
+  it('hides attachments outside the projected active notes and previews images over 2 MB', async () => {
     db = open();
     const id = crypto.randomUUID();
     await db.attachments.put({
@@ -316,7 +316,11 @@ describe('attachment controls', () => {
     expect(
       await screen.findByRole('button', { name: 'Download large.png' }),
     ).toBeTruthy();
-    expect(screen.queryByAltText('')).toBeNull();
-    expect(preview).not.toHaveBeenCalled();
+    await vi.waitFor(() =>
+      expect(preview).toHaveBeenCalledWith(
+        expect.objectContaining({ id, size: 3 * 1024 * 1024 }),
+        expect.any(AbortSignal),
+      ),
+    );
   });
 });

@@ -5,6 +5,7 @@ import {
   cacheAttachment,
   isPreviewable,
   MAX_CACHED_ATTACHMENT_BYTES,
+  MAX_IMAGE_PREVIEW_BYTES,
   oversizedFilesMessage,
   readCachedAttachment,
   reconcileImageCache,
@@ -12,6 +13,7 @@ import {
   type AttachmentItem,
   type PendingAttachment,
 } from './storage.js';
+import { downscaleImage } from './preview-image.js';
 import { uploadProgress, type UploadProgressStore } from './progress.js';
 import {
   attachmentHref,
@@ -343,8 +345,10 @@ export class AttachmentService {
           ? { state: 'uploaded', blob: undefined, acceptedBytes: row.size }
           : undefined,
       );
-      if (!cancelled)
+      if (!cancelled) {
         this.progress.set(row.id, { status: 'done', sent: row.size });
+        await this.keepPreview(row, blob);
+      }
       this.options.onUploaded();
     } catch (error) {
       const status = httpStatus(error);
@@ -374,7 +378,7 @@ export class AttachmentService {
     item: AttachmentItem,
     signal: AbortSignal,
   ): Promise<Blob | undefined> {
-    if (!isPreviewable(item)) return;
+    if (!isPreviewable(item) || item.size > MAX_IMAGE_PREVIEW_BYTES) return;
     // An image not uploaded yet (or never, without a server) only exists as
     // its pending local blob; use it before the cache or the network.
     const pending = await this.db.pendingAttachments
@@ -382,7 +386,42 @@ export class AttachmentService {
       .catch(() => undefined);
     signal.throwIfAborted();
     if (pending?.blob) return pending.blob;
-    return this.openSmallAttachment(item, signal, true);
+    if (item.size <= MAX_CACHED_ATTACHMENT_BYTES)
+      return this.openSmallAttachment(item, signal, true);
+    // Photos are usually larger than the cache allows: show and keep a
+    // downscaled copy, so they load once and then work offline.
+    const cached = await readCachedAttachment(this.db, item, true).catch(
+      () => undefined,
+    );
+    signal.throwIfAborted();
+    if (cached && isPreviewable({ ...item, mime: cached.type })) return cached;
+    const blob = await this.download(
+      item,
+      signal,
+      MAX_IMAGE_PREVIEW_BYTES,
+      (mime) => isPreviewable({ ...item, mime }),
+    );
+    if (!blob) return;
+    const small = await downscaleImage(blob).catch(() => undefined);
+    signal.throwIfAborted();
+    if (!small) return blob;
+    void cacheAttachment(this.db, item, small, true).catch(() => undefined);
+    return small;
+  }
+
+  /** Keeps a just-uploaded image locally so it shows without a download. */
+  private async keepPreview(item: AttachmentItem, blob: Blob) {
+    if (!isPreviewable(item) || item.size > MAX_IMAGE_PREVIEW_BYTES) return;
+    try {
+      if (blob.size <= MAX_CACHED_ATTACHMENT_BYTES)
+        await cacheAttachment(this.db, item, blob);
+      else {
+        const small = await downscaleImage(blob);
+        if (small) await cacheAttachment(this.db, item, small, true);
+      }
+    } catch {
+      /* The image is downloaded when shown instead. */
+    }
   }
 
   async openSmallAttachment(
@@ -398,6 +437,22 @@ export class AttachmentService {
     );
     signal.throwIfAborted();
     if (cached && accepts(cached.type)) return cached;
+    const blob = await this.download(
+      item,
+      signal,
+      MAX_CACHED_ATTACHMENT_BYTES,
+      accepts,
+    );
+    if (blob) void cacheAttachment(this.db, item, blob).catch(() => undefined);
+    return blob;
+  }
+
+  private async download(
+    item: AttachmentItem,
+    signal: AbortSignal,
+    limit: number,
+    accepts: (mime: string) => boolean,
+  ): Promise<Blob | undefined> {
     const url = attachmentHref(item.id);
     if (!url) return;
     const response = await apiFetch(url, {
@@ -419,15 +474,13 @@ export class AttachmentService {
         const { value, done } = await reader.read();
         if (done) break;
         total += value.byteLength;
-        if (total > MAX_CACHED_ATTACHMENT_BYTES)
+        if (total > limit)
           throw new Error(
             `${item.originalName} exceeds the local attachment size limit.`,
           );
         parts.push(new Uint8Array(value));
       }
-      const blob = new Blob(parts, { type: mime });
-      void cacheAttachment(this.db, item, blob).catch(() => undefined);
-      return blob;
+      return new Blob(parts, { type: mime });
     } finally {
       await reader.cancel().catch(() => undefined);
       reader.releaseLock();
