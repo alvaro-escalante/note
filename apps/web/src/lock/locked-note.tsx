@@ -81,15 +81,25 @@ export function LockedNote({
       ),
   );
 
-  // Decrypt whenever the stored body changes, unless it is our own save.
+  // The ciphertext now on screen, decrypted.
+  const shown = useRef<string | undefined>(undefined);
+  // Decrypt when the stored ciphertext changes, unless it is our own save.
+  // Keyed on the ciphertext, not the decrypted body: depending on that
+  // re-ran this effect after every decrypt, in a loop that froze the app.
   useEffect(() => {
-    if (!key) return;
+    if (!key) {
+      shown.current = undefined;
+      return;
+    }
     const tag = lockedTag(note.body);
-    if (tag && own.current.has(tag) && plain) return;
+    if (tag && shown.current && (tag === shown.current || own.current.has(tag)))
+      return;
     let cancelled = false;
     unlockBody(key, note.id, note.body).then(
       (body) => {
-        if (!cancelled) setPlain(body);
+        if (cancelled) return;
+        shown.current = tag;
+        setPlain(body);
       },
       () => {
         // The key no longer opens this note (password changed elsewhere).
@@ -101,7 +111,7 @@ export function LockedNote({
     return () => {
       cancelled = true;
     };
-  }, [key, note.id, note.body, plain]);
+  }, [key, note.id, note.body]);
 
   // Lock again on leaving the note, hiding the app or closing the window:
   // save pending edits (encrypted), then drop the text and the key.

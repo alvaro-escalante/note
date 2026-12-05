@@ -23,6 +23,8 @@ const diary = (secret: string): NoteBody => ({
   ],
 });
 
+let renders = 0;
+
 async function setup() {
   const id = crypto.randomUUID();
   const { verifier, key } = await createVerifier('hunter22', 'pet', 1000);
@@ -60,7 +62,7 @@ async function setup() {
       onSaved={saved}
     >
       {(open, drafts) => (
-        <div>
+        <div ref={() => void renders++}>
           <p>{JSON.stringify(open.body)}</p>
           <button
             type="button"
@@ -83,6 +85,7 @@ async function unlock(password: string) {
 }
 
 afterEach(() => {
+  renders = 0;
   cleanup();
   lockSession.clear();
   localStorage.clear();
@@ -166,5 +169,17 @@ describe('LockedNote', () => {
     expect(screen.queryByText(/secret-sentinel/)).toBeNull();
     expect(screen.getByLabelText('Note password')).toBeTruthy();
     expect(lockSession.key()).toBeUndefined();
+  });
+
+  // Regression: decrypting set a new body object, which re-ran the decrypt
+  // effect, forever: the app froze after locking or unlocking a note.
+  it('decrypts once on unlock, then stays idle', async () => {
+    const { updateNote } = await setup();
+    await unlock('hunter22');
+    await screen.findByText(/secret-sentinel/);
+    const settled = renders;
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(renders).toBe(settled);
+    expect(updateNote).not.toHaveBeenCalled();
   });
 });
