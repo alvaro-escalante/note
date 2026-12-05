@@ -14,6 +14,7 @@ import {
   root,
 } from './desktop-common.mjs';
 import { sha256, universalDmg } from './desktop-dist.mjs';
+import { androidApk } from './android-dist.mjs';
 
 export function releaseOptions(args) {
   const options = { bump: undefined, push: false, dryRun: false };
@@ -142,12 +143,15 @@ function pushCommand(tag) {
 
 const checks = ['lint', 'test', 'build'];
 
-// One universal DMG runs on Intel and Apple Silicon. dist:desktop writes its
-// .sha256 and removes older builds once the new one succeeds.
+// One universal DMG runs on Intel and Apple Silicon, and one APK on Android,
+// both with the same version. dist:desktop and dist:android write each
+// .sha256 and remove older builds once the new one succeeds.
 export function releasePackages(version) {
   return {
     dmgs: [join(releaseDir, universalDmg(version))],
+    apks: [join(releaseDir, androidApk(version))],
     buildArgs: ['dist:desktop', '--publish', 'never'],
+    androidArgs: ['dist:android'],
   };
 }
 
@@ -157,8 +161,9 @@ async function release(args) {
   const version = bump === undefined ? current : nextVersion(current, bump);
   const tag = `v${version}`;
   const message = `chore(desktop): release ${tag}`;
-  const { dmgs, buildArgs } = releasePackages(version);
-  const assets = dmgs.flatMap((dmg) => [dmg, `${dmg}.sha256`]);
+  const { dmgs, apks, buildArgs, androidArgs } = releasePackages(version);
+  const packages = [...dmgs, ...apks];
+  const assets = packages.flatMap((file) => [file, `${file}.sha256`]);
   const commitArgs = ['commit', '--allow-empty', '-m', message];
   const repo = preflight(tag, push);
   const create = [
@@ -182,6 +187,8 @@ async function release(args) {
         `  git commit --allow-empty -m "${message}"\n` +
         `  pnpm ${buildArgs.join(' ')}\n` +
         `  Verify the universal DMG (x86_64 + arm64, ad-hoc signed) and its .sha256, keep only this build in ${releaseDir}, and print path, size, and SHA-256\n` +
+        `  pnpm ${androidArgs.join(' ')}\n` +
+        `  Copy the Android APK to ${apks.join(', ')} with its .sha256, keeping only this APK\n` +
         `  git tag -a ${tag} <release-commit> -m "${message}"\n` +
         `  Verify that the tag, committed version, and DMG filename match`,
     );
@@ -215,11 +222,12 @@ async function release(args) {
   git(commitArgs);
   const commit = git(['rev-parse', 'HEAD'], captured).out;
   command('pnpm', buildArgs);
-  const images = dmgs.map((dmg) => {
-    const path = join(root, dmg);
+  command('pnpm', androidArgs);
+  const images = packages.map((file) => {
+    const path = join(root, file);
     const info = lstatSync(path, { throwIfNoEntry: false });
     if (!info?.isFile() || !info.size)
-      throw new Error(`Packaging did not produce the expected DMG: ${path}`);
+      throw new Error(`Packaging did not produce the expected file: ${path}`);
     return { path, size: info.size };
   });
   for (const { path, size } of images) {
@@ -227,7 +235,7 @@ async function release(args) {
     const recorded = readFileSync(`${path}.sha256`, 'utf8');
     if (recorded !== `${checksum}  ${basename(path)}\n`)
       throw new Error(`The checksum file does not match ${path}.`);
-    console.log(`DMG: ${path}\nSize: ${size} bytes\nSHA-256: ${checksum}`);
+    console.log(`${path}\nSize: ${size} bytes\nSHA-256: ${checksum}`);
   }
 
   const committedVersion = readVersion(

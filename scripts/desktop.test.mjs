@@ -103,10 +103,12 @@ test('release opts in to pushing and rejects ambiguous options', () => {
   assert.throws(() => releaseOptions(['--push', '--push']), /repeated/);
 });
 
-test('release builds one universal DMG through dist:desktop', () => {
+test('release builds one universal DMG and one Android APK', () => {
   assert.deepEqual(releasePackages('1.2.3'), {
     dmgs: ['apps/desktop/dist/release/Note-1.2.3-universal.dmg'],
+    apks: ['apps/desktop/dist/release/Note-1.2.3-android.apk'],
     buildArgs: ['dist:desktop', '--publish', 'never'],
+    androidArgs: ['dist:android'],
   });
 });
 
