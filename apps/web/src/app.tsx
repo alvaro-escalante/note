@@ -10,6 +10,7 @@ import {
   Lock,
   LockOpen,
   LogOut,
+  Mail,
   PanelLeft,
   Paperclip,
   Pin,
@@ -141,7 +142,10 @@ export function App({ local }: { local?: LocalRepository } = {}) {
   );
   if ((!session.data || local) && unauthorized(session.error))
     return (
-      <LoginForm onLogin={(user) => client.setQueryData(['session'], user)} />
+      <LoginForm
+        full
+        onLogin={(user) => client.setQueryData(['session'], user)}
+      />
     );
   if (!session.data && session.isError)
     return (
@@ -177,10 +181,13 @@ export function App({ local }: { local?: LocalRepository } = {}) {
 
 function LoginForm({
   onLogin,
+  full = false,
 }: {
   onLogin: (
     user: Awaited<ReturnType<ReturnType<typeof useRepository>['me']>>,
   ) => void;
+  /** The sign-in screen; otherwise a compact form inside the workspace. */
+  full?: boolean;
 }) {
   const repo = useRepository();
   const login = useMutation({
@@ -188,10 +195,15 @@ function LoginForm({
     onSuccess: onLogin,
   });
   return (
-    <main className="login">
-      <DesktopPreferences />
-      {desktop && <DesktopUpdateBanner />}
+    <main className={full ? 'login login-screen' : 'login'}>
+      {full && (
+        <div className="login-tools">
+          <DesktopPreferences />
+        </div>
+      )}
+      {full && desktop && <DesktopUpdateBanner />}
       <form
+        className={full ? 'login-card' : undefined}
         onSubmit={(event) => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
@@ -201,25 +213,52 @@ function LoginForm({
           });
         }}
       >
-        <h1 className="app-brand">
-          <img src="/icon-192.png" alt="" width={56} height={56} />
-          {branding.APP_NAME}
-        </h1>
-        <label>
-          Email{' '}
-          <input required name="email" type="email" autoComplete="username" />
+        {full ? (
+          <>
+            <img
+              className="login-logo"
+              src="/icon-192.png"
+              alt=""
+              width={64}
+              height={64}
+            />
+            <h1>Sign in</h1>
+            <p className="login-lede">
+              Welcome back to {branding.APP_NAME}. Your notes are right where
+              you left them.
+            </p>
+          </>
+        ) : null}
+        <label className="login-field">
+          {full && <Mail aria-hidden="true" />}
+          <span className={full ? 'sr-only' : undefined}>Email</span>{' '}
+          <input
+            required
+            name="email"
+            type="email"
+            autoComplete="username"
+            placeholder={full ? 'Email address' : undefined}
+          />
         </label>
-        <label>
-          Password{' '}
+        <label className="login-field">
+          {full && <Lock aria-hidden="true" />}
+          <span className={full ? 'sr-only' : undefined}>Password</span>{' '}
           <input
             required
             name="password"
             type="password"
             autoComplete="current-password"
+            placeholder={full ? 'Password' : undefined}
           />
         </label>
-        <button disabled={login.isPending}>Sign in</button>
-        {login.isError && <p role="alert">{errorText(login.error)}</p>}
+        <button className="login-submit" disabled={login.isPending}>
+          {login.isPending && full ? 'Signing in…' : 'Sign in'}
+        </button>
+        {login.isError && (
+          <p className="login-error" role="alert">
+            {errorText(login.error)}
+          </p>
+        )}
       </form>
     </main>
   );

@@ -243,6 +243,158 @@ label {
   font-size: 2rem;
   font-weight: 750;
 }
+/* Sign-in screen: a dark glass card over a soft glow, in every theme. */
+.login-screen {
+  --login-glow: #4f7cff;
+  position: relative;
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 2rem 1.25rem;
+  overflow: hidden;
+  color-scheme: dark;
+  background:
+    radial-gradient(60rem 40rem at 50% 115%, #26272b 0%, transparent 70%),
+    radial-gradient(40rem 30rem at 20% 60%, #4f7cff14 0%, transparent 70%),
+    #0b0b0c;
+  color: #f2f2f3;
+}
+.login-tools {
+  position: absolute;
+  top: max(0.75rem, env(safe-area-inset-top));
+  right: 0.75rem;
+}
+.login-tools .menu-item {
+  width: auto;
+  padding: 0.35rem 0.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: #ffffff0f;
+  color: #c9c9ce;
+  font-size: var(--text-small);
+}
+.login-tools .menu-item:hover {
+  background: #ffffff1c;
+  color: #fff;
+}
+.login-tools .menu-item svg {
+  inline-size: 1em;
+  block-size: 1em;
+}
+.login-screen .login-card {
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, 26rem);
+  margin: 0;
+  gap: 0.85rem;
+  justify-items: stretch;
+  padding: 2.75rem 2rem 2.25rem;
+  border: 1px solid #ffffff14;
+  border-radius: 1.75rem;
+  background:
+    radial-gradient(20rem 9rem at 50% 0%, #ffffff12, transparent 70%),
+    linear-gradient(180deg, #232427 0%, #18191b 45%, #151617 100%);
+  box-shadow:
+    inset 0 1px 0 #ffffff14,
+    -1px 0 0 0 color-mix(in oklab, var(--login-glow) 55%, transparent),
+    -30px 10px 80px -20px
+      color-mix(in oklab, var(--login-glow) 28%, transparent),
+    0 30px 80px #00000080;
+  text-align: center;
+}
+.login-logo {
+  justify-self: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 0.25rem;
+  filter: drop-shadow(0 8px 18px #0008);
+}
+.login-screen h1 {
+  margin: 0;
+  font-size: 2.25rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.login-lede {
+  margin: 0 auto 1rem;
+  max-width: 21rem;
+  color: #a9a9b0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.login-screen .login-field {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0 1.1rem;
+  border: 1px solid #ffffff12;
+  border-radius: 999px;
+  background: #0f1011;
+  color: #7d7d85;
+  transition:
+    border-color var(--ease-ui),
+    box-shadow var(--ease-ui);
+}
+.login-screen .login-field:focus-within {
+  border-color: color-mix(in oklab, var(--login-glow) 70%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--login-glow) 22%, transparent);
+  color: #c9c9ce;
+}
+.login-screen .login-field svg {
+  flex: none;
+  inline-size: 1.05rem;
+  block-size: 1.05rem;
+  stroke-width: 1.5;
+}
+.login-screen .login-field input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.95rem 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #f2f2f3;
+  font-size: 1rem;
+  caret-color: #fff;
+}
+.login-screen .login-field input::placeholder {
+  color: #6e6e76;
+}
+.login-screen .login-submit {
+  margin-top: 1rem;
+  padding: 0.95rem 1rem;
+  border: 1px solid #ffffff10;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #2e2f33, #252629);
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background var(--ease-ui),
+    transform var(--ease-ui);
+}
+.login-screen .login-submit:hover:not(:disabled) {
+  background: linear-gradient(180deg, #36373c, #2b2c30);
+}
+.login-screen .login-submit:active:not(:disabled) {
+  transform: scale(0.99);
+}
+.login-screen .login-submit:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+.login-screen .login-error {
+  margin: 0.25rem 0 0;
+  color: #ff8a80;
+  font-size: var(--text-small);
+}
+@media (max-width: 30rem) {
+  .login-screen .login-card {
+    padding: 2.25rem 1.25rem 1.75rem;
+    border-radius: 1.5rem;
+  }
+}
 .app-brand {
   display: inline-flex;
   align-items: center;

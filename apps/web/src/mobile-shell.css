@@ -13,6 +13,14 @@
 .mobile-shell .login {
   padding-top: max(2rem, env(safe-area-inset-top));
 }
+.mobile-shell body:has(.login-screen) {
+  background: #0b0b0c;
+}
+.mobile-shell .login-screen {
+  min-height: calc(
+    100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+  );
+}
 .mobile-shell .workspace {
   height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
 }
