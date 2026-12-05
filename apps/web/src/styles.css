@@ -575,8 +575,10 @@ label {
 }
 .markdown-header-title {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 20px;
   font-weight: 500;
+  /* Shorter than the Back button beside it, so the bar keeps its height. */
+  line-height: 1;
 }
 .editor-toolbar .markdown-back {
   margin-inline-start: auto;
@@ -1767,7 +1769,7 @@ label.menu-item:hover {
   background: transparent;
   color: var(--ink);
   font-family: var(--font-mono);
-  font-size: 20px;
+  font-size: 0.9rem;
   line-height: 1.6;
   caret-color: var(--caret);
   tab-size: 2;
