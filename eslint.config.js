@@ -5,6 +5,8 @@ export default tseslint.config(
   {
     ignores: [
       '**/dist/**',
+      '**/dist-mobile/**',
+      'apps/mobile/android/**',
       '**/coverage/**',
       '**/drizzle/**',
       'eslint.config.js',
