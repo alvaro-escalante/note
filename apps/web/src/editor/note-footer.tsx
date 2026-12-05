@@ -9,15 +9,12 @@ import { UploadIndicator } from '../attachments/upload-indicator.js';
 import type { Note, NoteSummary } from '../data/repository.js';
 import type { Draft, Drafts } from './drafts.js';
 
-const date = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-});
-const time = new Intl.DateTimeFormat('en-GB', {
-  hour: '2-digit',
-  minute: '2-digit',
-});
+// Footer stamp, local time: "Edited 01/12/26 @20:25".
+const pad = (value: number) => String(value).padStart(2, '0');
+export const editedLabel = (when: Date) =>
+  `Edited ${pad(when.getDate())}/${pad(when.getMonth() + 1)}/${pad(
+    when.getFullYear() % 100,
+  )} @${pad(when.getHours())}:${pad(when.getMinutes())}`;
 
 export type SaveStatus = 'saved' | 'local' | 'offline' | 'saving' | 'error';
 const states = {
@@ -134,7 +131,7 @@ export function NoteFooter({
       )}
       <UploadIndicator />
       <time dateTime={note.editedAt}>
-        Edited {date.format(edited)} at {time.format(edited)}
+        {editedLabel(edited)}
       </time>
     </footer>
   );
