@@ -1,4 +1,4 @@
-// Android launcher icons from apps/desktop/icon/notebook.png, as is
+// Android launcher and splash icons from apps/desktop/icon/notebook.png, as is
 // (transparent, no background or plate). macOS only: uses sips.
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -21,4 +21,10 @@ for (const [name, scale] of Object.entries(densities)) {
   const inner = Math.round(70 * scale);
   sips('-z', `${inner}`, `${inner}`, source, '--out', out);
   sips('-p', `${canvas}`, `${canvas}`, out, '--out', out);
+  // Android 12+ splash: same 108dp canvas, but the splash masks it to a 72dp
+  // circle, so the notebook is ~46dp to keep its corners inside the circle.
+  const splash = join(dir, 'ic_splash.png');
+  const mark = Math.round(46 * scale);
+  sips('-z', `${mark}`, `${mark}`, source, '--out', splash);
+  sips('-p', `${canvas}`, `${canvas}`, splash, '--out', splash);
 }
