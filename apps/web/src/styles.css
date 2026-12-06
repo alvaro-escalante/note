@@ -2046,6 +2046,10 @@ label.menu-item:hover {
 .tiptap > * + * {
   margin-top: 0.55rem;
 }
+/* A heading straight after the title gets a little more room. */
+.tiptap > :first-child + :is(h2, h3, h4, h5, h6) {
+  margin-top: 1rem;
+}
 /* A blank line between blocks (an empty paragraph) adds just its own line:
    the block after it drops its spacing, so the gap reads as one line break.
    The empty line keeps its own spacing, so typing into it never moves it. */
