@@ -2046,8 +2046,11 @@ label.menu-item:hover {
 .tiptap > * + * {
   margin-top: 0.55rem;
 }
-/* A heading straight after the title gets a little more room. */
-.tiptap > :first-child + :is(h2, h3, h4, h5, h6) {
+/* A heading straight after the title, and every h2, gets a little more
+   room. Collapsed blocks have no size or margin, so two h2s with a
+   collapsed section between them keep the same gap. */
+.tiptap > :first-child + :is(h2, h3, h4, h5, h6),
+.tiptap > * + h2 {
   margin-top: 1rem;
 }
 /* A blank line between blocks (an empty paragraph) adds just its own line:
