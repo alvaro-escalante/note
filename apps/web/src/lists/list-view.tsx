@@ -14,7 +14,7 @@ import type { ListItem } from '../data/repository.js';
 import { MenuItem } from '../menu.js';
 import { NoteMenu, type NoteMenuTarget } from '../note-menu.js';
 import { t } from '../i18n.js';
-import { moveItem, nextPosition } from './order.js';
+import { nextPosition, placeItem } from './order.js';
 import './lists.css';
 
 /** Touch: hold this long, then drag, to reorder. */
@@ -24,6 +24,7 @@ const dragSlop = 5;
 /** Touch: moving this far before the hold ends is a scroll. */
 const scrollSlop = 8;
 
+type Box = { id: string; top: number; height: number };
 type Drag = {
   id: string;
   pointerId: number;
@@ -31,12 +32,19 @@ type Drag = {
   startY: number;
   active: boolean;
   timer?: ReturnType<typeof setTimeout>;
-  /** Items move within their own section: open or completed. */
-  done: boolean;
-  /** Row boxes in that section, measured when the drag starts. */
-  boxes: { id: string; top: number; height: number }[];
+  /** Open rows then completed rows, measured when the drag starts. */
+  boxes: Box[];
+  /** How many of the boxes are open items. */
+  openCount: number;
+  /** Middle of the Completed header: above it is open, below completed. */
+  header?: number;
+  /** Space a row takes in the list, gap included. */
+  room: number;
   dy: number;
+  /** Where the row lands, counted in the combined boxes. */
   to: number;
+  /** Lands among the completed items: ticks it (or unticks it, above). */
+  toDone: boolean;
 };
 
 export function ListView({
@@ -69,6 +77,7 @@ export function ListView({
   const [drag, setDrag] = useState<Drag>();
   const dragRef = useRef<Drag | undefined>(undefined);
   const root = useRef<HTMLDivElement>(null);
+  const doneHeader = useRef<HTMLButtonElement>(null);
   const sections = useRef<Record<'open' | 'done', HTMLUListElement | null>>({
     open: null,
     done: null,
@@ -142,17 +151,32 @@ export function ListView({
     setDrag(undefined);
     return current;
   };
-  const startDrag = (current: Drag) => {
-    const section = sections.current[current.done ? 'done' : 'open'];
-    const rows = section?.querySelectorAll<HTMLElement>(
-      ':scope > li[data-item-id]',
+  const measure = (section: HTMLUListElement | null) =>
+    Array.from(
+      section?.querySelectorAll<HTMLElement>(':scope > li[data-item-id]') ?? [],
+      (row): Box => {
+        const box = row.getBoundingClientRect();
+        return { id: row.dataset.itemId!, top: box.top, height: box.height };
+      },
     );
-    current.boxes = Array.from(rows ?? [], (row) => {
-      const box = row.getBoundingClientRect();
-      return { id: row.dataset.itemId!, top: box.top, height: box.height };
-    });
+  const startDrag = (current: Drag) => {
+    const openBoxes = measure(sections.current.open);
+    current.boxes = [...openBoxes, ...measure(sections.current.done)];
+    current.openCount = openBoxes.length;
+    const header = doneHeader.current?.getBoundingClientRect();
+    current.header = header ? header.top + header.height / 2 : undefined;
+    const from = current.boxes.findIndex((box) => box.id === current.id);
+    const self = current.boxes[from];
+    if (!self) return;
+    const [first, second] = current.boxes;
+    const gap =
+      first && second && current.openCount !== 1
+        ? Math.max(0, second.top - first.top - first.height)
+        : 8;
+    current.room = self.height + gap;
     current.active = true;
-    current.to = current.boxes.findIndex((box) => box.id === current.id);
+    current.to = from;
+    current.toDone = from >= current.openCount;
     if (current.touch) navigator.vibrate?.(8);
     setDrag({ ...current });
   };
@@ -163,14 +187,16 @@ export function ListView({
     if ((event.target as HTMLElement).closest('button, input')) return;
     const current: Drag = {
       id: item.id,
-      done: item.doneAt !== null,
       pointerId: event.pointerId,
       touch: event.pointerType !== 'mouse',
       startY: event.clientY,
       active: false,
       boxes: [],
+      openCount: 0,
+      room: 0,
       dy: 0,
       to: 0,
+      toDone: item.doneAt !== null,
     };
     if (current.touch)
       current.timer = setTimeout(() => {
@@ -199,8 +225,12 @@ export function ListView({
     current.boxes.forEach((box, index) => {
       if (index !== from && box.top + box.height / 2 < center) to += 1;
     });
+    const openOthers = current.openCount - (from < current.openCount ? 1 : 0);
     current.dy = dy;
     current.to = to;
+    current.toDone =
+      current.header !== undefined &&
+      (to > openOthers || (to === openOthers && center > current.header));
     setDrag({ ...current });
   };
   const pointerUp = (event: ReactPointerEvent) => {
@@ -210,28 +240,51 @@ export function ListView({
     if (!current.active) return;
     dragged.current = true;
     setTimeout(() => (dragged.current = false));
-    const section = current.done ? done : open;
-    const from = section.findIndex((item) => item.id === current.id);
-    const changes = moveItem(section, from, current.to);
-    if (changes.length)
-      void run(async () => {
-        for (const change of changes)
+    const moved = items.find((item) => item.id === current.id);
+    if (!moved) return;
+    const target = (current.toDone ? done : open).filter(
+      (item) => item.id !== moved.id,
+    );
+    const openOthers = open.filter((item) => item.id !== moved.id).length;
+    const index = current.toDone ? current.to - openOthers : current.to;
+    const changes = placeItem(target, moved, Math.max(0, index));
+    const wasDone = moved.doneAt !== null;
+    // Dragging across the Completed header ticks or unticks the item.
+    const doneAt =
+      wasDone === current.toDone
+        ? undefined
+        : current.toDone
+          ? new Date().toISOString()
+          : null;
+    const own = changes.find((change) => change.id === moved.id);
+    if (!changes.length && doneAt === undefined) return;
+    void run(async () => {
+      if (own || doneAt !== undefined)
+        await repo.updateListItem!(moved.id, {
+          ...(own && { position: own.position }),
+          ...(doneAt !== undefined && { doneAt }),
+        });
+      for (const change of changes)
+        if (change.id !== moved.id)
           await repo.updateListItem!(change.id, { position: change.position });
-      });
+    });
   };
-  // The others make room for the dragged row as it passes them.
+  // The others make room for the dragged row as it passes them, and the
+  // Completed header moves when the row changes section.
   const shift = (index: number, isDone: boolean) => {
-    if (!drag?.active || drag.done !== isDone) return 0;
+    if (!drag?.active) return 0;
+    const at = isDone ? drag.openCount + index : index;
     const from = drag.boxes.findIndex((box) => box.id === drag.id);
-    if (index === from) return drag.dy;
-    const room =
-      drag.boxes[from]!.height +
-      (drag.boxes[1]
-        ? drag.boxes[1].top - drag.boxes[0]!.top - drag.boxes[0]!.height
-        : 0);
-    if (from < index && index <= drag.to) return -room;
-    if (drag.to <= index && index < from) return room;
+    if (at === from) return drag.dy;
+    if (from < at && at <= drag.to) return -drag.room;
+    if (drag.to <= at && at < from) return drag.room;
     return 0;
+  };
+  const headerShift = () => {
+    if (!drag?.active) return 0;
+    const from = drag.boxes.findIndex((box) => box.id === drag.id);
+    const fromDone = from >= drag.openCount;
+    return fromDone === drag.toDone ? 0 : fromDone ? drag.room : -drag.room;
   };
 
   const row = (item: ListItem, index: number) => (
@@ -241,7 +294,7 @@ export function ListView({
       readOnly={readOnly}
       editing={editing === item.id}
       dragging={drag?.active === true && drag.id === item.id}
-      reordering={drag?.active === true && drag.done === (item.doneAt !== null)}
+      reordering={drag?.active === true}
       offset={shift(index, item.doneAt !== null)}
       edit={() => {
         if (!readOnly && !dragged.current) setEditing(item.id);
@@ -297,7 +350,7 @@ export function ListView({
             sections.current.open = element;
           }}
           className="list-items"
-          data-dragging={(drag?.active && !drag.done) || undefined}
+          data-dragging={drag?.active || undefined}
         >
           {open.map((item, index) => row(item, index))}
           {draft && (
@@ -313,8 +366,15 @@ export function ListView({
         {done.length > 0 && (
           <>
             <button
+              ref={doneHeader}
               type="button"
               className="list-done-toggle"
+              data-dragging={drag?.active || undefined}
+              style={
+                headerShift()
+                  ? { transform: `translateY(${headerShift()}px)` }
+                  : undefined
+              }
               aria-expanded={showDone}
               onClick={() => setShowDone(!showDone)}
             >
@@ -327,7 +387,7 @@ export function ListView({
                   sections.current.done = element;
                 }}
                 className="list-items list-items-done"
-                data-dragging={(drag?.active && drag.done) || undefined}
+                data-dragging={drag?.active || undefined}
               >
                 {done.map((item, index) => row(item, index))}
               </ul>

@@ -55,21 +55,20 @@ const settings = z.object({
   version: z.number().int(),
 });
 
-const list = sync.extend({
-  folderId: shared.id.nullable(),
-  title: z.string(),
-  pinned: z.boolean(),
-  createdAt: shared.instant,
-});
-const listItem = sync.extend({
-  listId: shared.id,
-  text: z.string(),
-  position: z.number(),
-  doneAt: shared.instant.nullable(),
-  createdAt: shared.instant,
-});
-export type List = z.output<typeof list>;
-export type ListItem = z.output<typeof listItem>;
+type Synced = z.output<typeof sync>;
+export type List = Synced & {
+  folderId: string | null;
+  title: string;
+  pinned: boolean;
+  createdAt: string;
+};
+export type ListItem = Synced & {
+  listId: string;
+  text: string;
+  position: number;
+  doneAt: string | null;
+  createdAt: string;
+};
 /** A list row in the folder column: the list plus its item counts. */
 export type ListSummary = List & { total: number; done: number };
 export type Section = z.output<typeof section>;

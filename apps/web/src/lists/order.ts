@@ -11,20 +11,19 @@ export function nextPosition(items: readonly Positioned[]) {
 }
 
 /**
- * The position changes that move `items[from]` to index `to` (both in the
- * order shown). One change when there is room between the new neighbours,
- * otherwise the whole list is spaced out again.
+ * The position changes that put `moved` at index `to` among `rest` (the
+ * section it lands in, in the order shown, without it). One change when
+ * there is room between the new neighbours, otherwise the whole section is
+ * spaced out again.
  */
-export function moveItem(
-  items: readonly Positioned[],
-  from: number,
+export function placeItem(
+  rest: readonly Positioned[],
+  moved: Positioned,
   to: number,
 ): Positioned[] {
-  const moved = items[from];
-  if (!moved || from === to) return [];
-  const rest = items.filter((_, index) => index !== from);
   const prev = rest[to - 1];
   const next = rest[to];
+  if (!prev && !next) return [];
   const candidate =
     prev && next
       ? Math.floor((prev.position + next.position) / 2)
@@ -37,10 +36,28 @@ export function moveItem(
     (!prev || candidate > prev.position) &&
     (!next || candidate < next.position)
   )
-    return [{ id: moved.id, position: candidate }];
-  rest.splice(to, 0, moved);
-  return rest.flatMap((item, index) => {
+    return candidate === moved.position
+      ? []
+      : [{ id: moved.id, position: candidate }];
+  const order = [...rest];
+  order.splice(to, 0, moved);
+  return order.flatMap((item, index) => {
     const position = (index + 1) * positionStep;
     return item.position === position ? [] : [{ id: item.id, position }];
   });
+}
+
+/** The position changes that move `items[from]` to index `to`. */
+export function moveItem(
+  items: readonly Positioned[],
+  from: number,
+  to: number,
+): Positioned[] {
+  const moved = items[from];
+  if (!moved || from === to) return [];
+  return placeItem(
+    items.filter((_, index) => index !== from),
+    moved,
+    to,
+  );
 }

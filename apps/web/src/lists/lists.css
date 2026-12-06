@@ -54,8 +54,14 @@
     transition: none;
   }
 }
-.list-tools:has(.column-tabs) {
+/* The switch takes its own full-width row under the title, also when the
+   folder has a cover (which otherwise keeps the header on one line). */
+.list-tools:has(.column-tabs),
+.list-tools:has(.column-tabs):has(.list-cover) {
   flex-wrap: wrap;
+}
+.list-tools:has(.column-tabs) > .list-heading {
+  flex: 1 1 0;
 }
 
 .list-row-progress {
@@ -344,4 +350,7 @@
 .list-view:has(.list-items[data-dragging]),
 .list-view:has(.list-items[data-dragging]) * {
   cursor: grabbing !important;
+}
+.list-done-toggle[data-dragging] {
+  transition: transform 140ms ease-out;
 }
