@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, rmdir, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import {
   syncPullResponse,
   syncPushResponse,
@@ -691,6 +692,7 @@ describe('Phase 1 API on PostgreSQL', () => {
     await mkdir(assets);
     await writeFile(index, html);
     await writeFile(script, 'console.log("notex");');
+    await writeFile(`${script}.gz`, gzipSync('console.log("notex");'));
     let web: FastifyInstance | undefined;
     try {
       web = await buildApp(db, {
@@ -699,9 +701,20 @@ describe('Phase 1 API on PostgreSQL', () => {
         webDistDir: root,
       });
       expect((await web.inject('/')).body).toBe(html);
-      expect((await web.inject('/assets/bundle.js')).body).toBe(
+      const asset = await web.inject('/assets/bundle.js');
+      expect(asset.body).toBe('console.log("notex");');
+      expect(asset.headers['cache-control']).toBe(
+        'public, max-age=31536000, immutable',
+      );
+      const compressed = await web.inject({
+        url: '/assets/bundle.js',
+        headers: { 'accept-encoding': 'gzip' },
+      });
+      expect(compressed.headers['content-encoding']).toBe('gzip');
+      expect(gunzipSync(compressed.rawPayload).toString()).toBe(
         'console.log("notex");',
       );
+      expect((await web.inject('/')).headers['cache-control']).toBe('no-cache');
       const headers = { accept: 'text/html' };
       expect(
         (await web.inject({ url: '/app/deep/link?tab=1', headers })).body,
@@ -721,7 +734,11 @@ describe('Phase 1 API on PostgreSQL', () => {
       expect((await web.inject('/health')).json()).toEqual({ status: 'ok' });
     } finally {
       await web?.close();
-      await Promise.all([unlink(index), unlink(script)]);
+      await Promise.all([
+        unlink(index),
+        unlink(script),
+        unlink(`${script}.gz`),
+      ]);
       await rmdir(assets);
       await rmdir(root);
     }

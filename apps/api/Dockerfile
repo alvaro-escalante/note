@@ -16,6 +16,7 @@ COPY apps/desktop/src/branding.json apps/desktop/src/branding.json
 COPY apps/api apps/api
 COPY apps/web apps/web
 RUN pnpm --filter @note/api... --filter @note/web... build
+RUN node apps/api/scripts/precompress.mjs apps/web/dist
 
 FROM base AS production-deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
