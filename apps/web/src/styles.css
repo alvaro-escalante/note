@@ -2492,6 +2492,13 @@ label.menu-item:hover {
   color: var(--muted);
   border-color: var(--line);
 }
+/* Faint, small line numbers, so the code stands out. The line height stays
+   the code's (0.9rem font, 1.4 lines), so each number sits on its line. */
+.code-block .cm-editor .cm-lineNumbers .cm-gutterElement {
+  font-size: 0.75rem;
+  line-height: calc(0.9rem * 1.4);
+  opacity: 0.35;
+}
 .code-block .cm-scroller {
   font-family: var(--font-mono);
 }
