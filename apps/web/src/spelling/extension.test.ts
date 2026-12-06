@@ -179,10 +179,12 @@ describe('spelling performance', () => {
     ),
   );
 
-  it('keeps keystrokes and background checking within budget', async () => {
-    vi.useRealTimers();
+  // One run: the longest stretch the main thread is busy while the whole note
+  // is checked, sampled from the event loop, then the mean keystroke time.
+  async function measure() {
+    // A fresh checker, so every run asks for and renders every word.
+    checker = new SpellChecker(() => backend);
     const editor = mount(big);
-    // Longest stretch the main thread is busy, sampled from the event loop.
     let longest = 0;
     let last = performance.now();
     let sampling = true;
@@ -199,11 +201,24 @@ describe('spelling performance', () => {
       interval: 20,
     });
     sampling = false;
-    expect(longest).toBeLessThan(50);
 
     editor.commands.setTextSelection(5);
     const started = performance.now();
     for (let i = 0; i < 20; i++) editor.commands.insertContent('a');
-    expect((performance.now() - started) / 20).toBeLessThan(16);
-  });
+    const keystroke = (performance.now() - started) / 20;
+    editor.destroy();
+    return { longest, keystroke };
+  }
+  const median = (values: number[]) =>
+    values.sort((a, b) => a - b)[Math.floor(values.length / 2)]!;
+
+  it('keeps keystrokes and background checking within budget', async () => {
+    vi.useRealTimers();
+    // A single sample also catches a GC pause or the OS preempting the test
+    // process. Warm up once, then hold the median of three runs to budget.
+    await measure();
+    const runs = [await measure(), await measure(), await measure()];
+    expect(median(runs.map(({ longest }) => longest))).toBeLessThan(50);
+    expect(median(runs.map(({ keystroke }) => keystroke))).toBeLessThan(16);
+  }, 30_000);
 });
