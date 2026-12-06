@@ -2055,9 +2055,12 @@ label.menu-item:hover {
 }
 /* A blank line between blocks (an empty paragraph) adds just its own line:
    the block after it drops its spacing, so the gap reads as one line break.
-   The empty line keeps its own spacing, so typing into it never moves it. */
+   The empty line keeps its own spacing, so typing into it never moves it.
+   A blank line inside a collapsed section is hidden, so it does not count. */
 .tiptap
-  > p:not([data-mono]):has(> br.ProseMirror-trailingBreak:only-child)
+  > p:not([data-mono], .heading-hidden):has(
+    > br.ProseMirror-trailingBreak:only-child
+  )
   + * {
   margin-top: 0;
 }
