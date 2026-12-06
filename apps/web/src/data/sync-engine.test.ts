@@ -198,3 +198,37 @@ it('atomically excludes a second fallback tab until the first finishes', async (
   expect(await second(work, signal)).toBe(true);
   expect(work).toHaveBeenCalledTimes(1);
 });
+
+it('holds list changes a server without lists rejects and keeps syncing notes', async () => {
+  const listOp = {
+    opId: '5e4a7c39-0d6b-4a46-9d4b-0b7d2b8a1f11',
+    kind: 'list',
+    action: 'delete',
+    id: '6f1d2c3b-4a5e-4f60-8a71-92b3c4d5e6f7',
+  } satisfies SyncOperation;
+  let queue: SyncOperation[] = [listOp, operation];
+  const store: SyncStore = {
+    getCursor: async () => '0',
+    lastPulledAt: async () => undefined,
+    takeBatch: async (_limit, hold) =>
+      queue.filter((op) => !hold?.has(op.kind)).slice(0, 1),
+    applyPush: async (result) => {
+      queue = queue.filter((op) => op.opId !== result.results[0]?.opId);
+    },
+    applyPull: async () => {},
+  };
+  const transport: SyncTransport = {
+    push: vi.fn(async (ops: SyncOperation[]) => {
+      if (ops[0]!.kind === 'list')
+        throw new ApiError(400, 'operations.0.kind: Invalid discriminator');
+      return { results: [{ opId: ops[0]!.opId, status: 'applied' as const }] };
+    }),
+    pull: async () => ({ changes: [], nextCursor: '1', hasMore: false }),
+  };
+  const engine = new SyncEngine(store, transport, lead, undefined, () => true);
+  const stop = engine.start();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(queue).toEqual([listOp]);
+  expect(engine.getSnapshot().status).toBe('synced');
+  stop();
+});

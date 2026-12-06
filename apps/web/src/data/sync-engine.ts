@@ -19,13 +19,24 @@ export type PullProgress = Pick<
 export type PushProgress = {
   results: Pick<PushResult['results'][number], 'opId' | 'status' | 'message'>[];
 };
+/** Kinds an older server may not know yet (lists came after v1.6). */
+const newerKinds: ReadonlySet<SyncOperation['kind']> = new Set([
+  'list',
+  'listItem',
+]);
+/** How long such changes wait before the server is asked again. */
+const holdMs = 10 * 60 * 1000;
+
 export interface SyncStore<
   Pull extends PullProgress = PullPage,
   Push extends PushProgress = PushResult,
 > {
   getCursor(): Promise<string>;
   lastPulledAt(): Promise<number | undefined>;
-  takeBatch(limit: number): Promise<SyncOperation[]>;
+  takeBatch(
+    limit: number,
+    hold?: ReadonlySet<SyncOperation['kind']>,
+  ): Promise<SyncOperation[]>;
   applyPush(result: Push): Promise<void>;
   applyPull(result: Pull): Promise<void>;
 }
@@ -63,6 +74,12 @@ export class SyncEngine<
   private again = false;
   private nextRetry = 0;
   private pushWindow?: { start: number; due: number };
+  // A server from before lists rejects list changes outright. They wait on
+  // this device (and are tried again now and then) while notes keep syncing.
+  private held: { kinds: ReadonlySet<SyncOperation['kind']>; until: number } = {
+    kinds: new Set(),
+    until: 0,
+  };
   private urgent = false;
   private lastEdit = -Infinity;
   private flushWaiters: (() => void)[] = [];
@@ -194,7 +211,9 @@ export class SyncEngine<
           if (!forced && this.pushIsDeferred()) break;
           this.pushWindow = undefined;
           // One operation per request keeps combined bodies below the API JSON envelope limit.
-          const operations = await this.store.takeBatch(1);
+          const hold =
+            Date.now() < this.held.until ? this.held.kinds : undefined;
+          const operations = await this.store.takeBatch(1, hold);
           if (!operations.length || (!forced && this.pushIsDeferred())) break;
           const operation = operations[0]!;
           this.publish({
@@ -203,6 +222,16 @@ export class SyncEngine<
           let result: Push;
           try {
             result = await this.transport.push(operations, signal);
+          } catch (error) {
+            if (
+              error instanceof ApiError &&
+              error.status === 400 &&
+              newerKinds.has(operation.kind)
+            ) {
+              this.held = { kinds: newerKinds, until: Date.now() + holdMs };
+              continue;
+            }
+            throw error;
           } finally {
             this.publish({ pushingNoteId: undefined });
           }

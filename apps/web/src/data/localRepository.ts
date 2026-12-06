@@ -774,13 +774,20 @@ export class LocalRepository implements NotesRepository {
     );
   }
 
-  async takeBatch(limit: number, revision?: string): Promise<SyncOperation[]> {
+  async takeBatch(
+    limit: number,
+    revision?: string,
+    hold?: ReadonlySet<SyncOperation['kind']>,
+  ): Promise<SyncOperation[]> {
     if (!Number.isSafeInteger(limit) || limit < 1)
       throw new RangeError('Expected positive batch limit');
     const { db } = await this.scope(revision);
     return db.transaction('rw', db.outbox, async () => {
+      // Held kinds (a server without lists yet) wait in the outbox while
+      // everything else goes ahead.
       const head = await db.outbox
         .orderBy('order')
+        .filter((entry) => !hold?.has(entry.operation.kind))
         .limit(Math.min(limit, shared.syncBatchLimit))
         .toArray();
       const batch = head[0]?.sealed
@@ -909,7 +916,8 @@ export class LocalRepository implements NotesRepository {
         account: profile.id,
         api: apiTarget(),
       },
-      takeBatch: (limit: number) => this.takeBatch(limit, revision),
+      takeBatch: (limit: number, hold?: ReadonlySet<SyncOperation['kind']>) =>
+        this.takeBatch(limit, revision, hold),
       applyPush: (response: SyncPushResponse) =>
         this.applyPush(response, revision),
       getCursor: () => this.getCursor(revision),
