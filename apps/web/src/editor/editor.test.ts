@@ -686,6 +686,43 @@ describe('editor Markdown input', () => {
   );
 });
 
+describe('lists typed on a later line', () => {
+  it.each([
+    ['- ', 'bulletList', { dashed: true }],
+    ['* ', 'bulletList', { dashed: false }],
+    ['1. ', 'orderedList', { start: 1 }],
+    ['[] ', 'taskList', undefined],
+  ])(
+    'turns %s after a line break into %s and Enter continues it',
+    (input, name, attrs) => {
+      const editor = mount('<p>Title</p><p>first</p>');
+      editor.view.focus();
+      editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+      expect(key(editor.view.dom, 'Enter')).toBe(true);
+      type(editor, `${input}one`);
+      const list = editor.state.doc.child(2);
+      expect(editor.state.doc.child(1).textContent).toBe('first');
+      expect(list.type.name).toBe(name);
+      if (attrs) expect({ ...list.attrs }).toMatchObject(attrs);
+      expect(list.textContent).toBe('one');
+      expect(key(editor.view.dom, 'Enter')).toBe(true);
+      type(editor, 'two');
+      expect(editor.state.doc.child(2).childCount).toBe(2);
+      expect(editor.state.doc.child(2).lastChild?.textContent).toBe('two');
+    },
+  );
+
+  it('leaves a dash inside a sentence alone', () => {
+    const editor = mount('<p>Title</p><p>first</p>');
+    editor.view.focus();
+    editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+    key(editor.view.dom, 'Enter');
+    type(editor, 'a - b');
+    expect(editor.state.doc.child(1).type.name).toBe('paragraph');
+    expect(editor.state.doc.childCount).toBe(2);
+  });
+});
+
 describe('checklists', () => {
   const taskList = `<ul data-type="taskList">
     <li data-type="taskItem" data-checked="false"><p>First task</p></li>

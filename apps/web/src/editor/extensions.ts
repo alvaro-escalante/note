@@ -1,4 +1,11 @@
-import { type Editor, Extension, Node, wrappingInputRule } from '@tiptap/core';
+import {
+  type ChainedCommands,
+  type Editor,
+  Extension,
+  InputRule,
+  Node,
+  wrappingInputRule,
+} from '@tiptap/core';
 import { BulletList, TaskItem, TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
 import type { Node as PMNode } from '@tiptap/pm/model';
@@ -60,6 +67,62 @@ const DashedList = BulletList.extend({
         getAttributes: { dashed: true },
       }),
       wrappingInputRule({ find: /^\s*([*+])\s$/, type: this.type }),
+    ];
+  },
+});
+
+// Enter adds a line inside the same paragraph, so a list marker typed on a
+// later line is not at the start of a block and the stock rules miss it.
+// These rules catch "- ", "* ", "1. " and "[] " at the start of any line:
+// that line becomes its own paragraph and then a list item, and Enter in the
+// list continues it.
+function lineListRule(
+  find: RegExp,
+  wrap: (chain: ChainedCommands, match: RegExpMatchArray) => ChainedCommands,
+) {
+  return new InputRule({
+    find,
+    handler: ({ state, range, match, chain }) => {
+      const $start = state.doc.resolve(range.from);
+      const paragraph = $start.parent;
+      if (paragraph.type.name !== 'paragraph') return null;
+      const container = $start.depth > 1 ? $start.node(-1).type.name : '';
+      if (container === 'listItem' || container === 'taskItem') return null;
+      const lineStart =
+        $start.parentOffset === 0 ||
+        $start.nodeBefore?.type.name === 'hardBreak';
+      let lines = false;
+      paragraph.forEach((child) => {
+        lines ||= child.type.name === 'hardBreak';
+      });
+      // A one-line paragraph is left to the stock rules.
+      if (!lineStart || !lines) return null;
+      wrap(
+        chain().deleteRange(range).setTextSelection(range.from).isolateLines(),
+        match,
+      ).run();
+    },
+  });
+}
+
+const LineLists = Extension.create({
+  name: 'lineLists',
+  // Ahead of the list extensions' own rules.
+  priority: 200,
+  addInputRules() {
+    return [
+      lineListRule(/[ \t]*-\s$/, (chain) =>
+        chain.wrapInList('bulletList', { dashed: true }),
+      ),
+      lineListRule(/[ \t]*[*+]\s$/, (chain) => chain.wrapInList('bulletList')),
+      lineListRule(/[ \t]*(\d+)\.\s$/, (chain, match) =>
+        chain.wrapInList('orderedList', { start: Number(match[1]) }),
+      ),
+      lineListRule(/[ \t]*\[([ x])?\]\s$/, (chain, match) =>
+        chain
+          .wrapInList('taskList')
+          .updateAttributes('taskItem', { checked: match[1] === 'x' }),
+      ),
     ];
   },
 });
@@ -705,6 +768,7 @@ export function extensions(sortTasks: () => boolean) {
     }),
     CodeBlock,
     DashedList,
+    LineLists,
     Monostyled,
     CollapsibleHeadings,
     DashListsUnderHeadings,
