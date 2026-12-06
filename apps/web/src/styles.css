@@ -2222,9 +2222,6 @@ label.menu-item:hover {
   border: 0;
   border-top: 1px solid var(--line);
 }
-.tiptap code {
-  font-family: var(--font-mono);
-}
 .tiptap p[data-mono] {
   font-family:
     'SF Mono', 'Notex SF Mono', SFMono-Regular, ui-monospace, Menlo, Monaco,
@@ -2246,10 +2243,18 @@ label.menu-item:hover {
   background-color: var(--monostyled-bg);
   pointer-events: none;
 }
-.tiptap code {
-  padding: 0.05rem 0.3rem;
-  border-radius: 0.25rem;
-  background: var(--code);
+/* Inline code: the Monostyled look, for a word or phrase inside a line.
+   Sized relative to its line, so it also fits headings. */
+.tiptap :not(pre) > code {
+  font-family:
+    'SF Mono', 'Notex SF Mono', SFMono-Regular, ui-monospace, Menlo, Monaco,
+    Consolas, monospace;
+  font-size: 0.875em;
+  padding: 0.1em 0.35em;
+  border-radius: var(--radius-sm);
+  background: var(--monostyled-bg);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 /* Note body with Anthropic Sans: weight 360, opsz 12, grade 0, 15px / 21px. */
 :root[data-note-font='anthropic-sans'] .tiptap {

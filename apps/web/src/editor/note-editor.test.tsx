@@ -705,7 +705,16 @@ it('runs rule and code commands from their own toolbar buttons', () => {
   expect(
     toolbar.queryByRole('button', { name: 'More editing options' }),
   ).toBeNull();
-  button('Table operations');
+  expect(toolbar.queryByRole('button', { name: 'Table' })).toBeNull();
+  expect(
+    toolbar.queryByRole('button', { name: 'Table operations' }),
+  ).toBeNull();
+
+  act(() => editor.commands.setTextSelection({ from: 1, to: 5 }));
+  fireEvent.click(button('Inline code'));
+  expect(element.querySelector('p code')?.textContent).toBe(text.slice(0, 4));
+  fireEvent.click(button('Inline code'));
+  expect(element.querySelector('code')).toBeNull();
 
   act(() => editor.commands.setTextSelection({ from: 1, to: 2 }));
   fireEvent.click(button('Monostyled paragraph'));
@@ -739,17 +748,19 @@ it.each(['cell cursor', 'whole table selection'] as const)(
       }));
     const drafts = new Drafts(repo, vi.fn());
     const { editor, element } = mount(original, repo, drafts);
-    const toolbar = within(
-      screen.getByRole('group', { name: 'Note editing tools' }),
-    );
+    // Table controls live in the text format popover.
+    const tables = () =>
+      within(screen.getByRole('group', { name: 'Table', hidden: true }));
     expect(
-      toolbar.queryByRole('button', { name: 'Remove current table' }),
+      tables().queryByRole('button', { name: 'Remove table', hidden: true }),
     ).toBeNull();
 
     act(() =>
       editor.commands.setTextSelection(editor.state.doc.content.size - 1),
     );
-    fireEvent.click(toolbar.getByRole('button', { name: 'Table' }));
+    fireEvent.click(
+      tables().getByRole('button', { name: 'Table', hidden: true }),
+    );
     act(() =>
       editor.commands.insertContentAt(
         editor.state.doc.content.size,
@@ -769,7 +780,7 @@ it.each(['cell cursor', 'whole table selection'] as const)(
       else editor.commands.setTextSelection(pos + 4);
     });
     fireEvent.click(
-      toolbar.getByRole('button', { name: 'Remove current table' }),
+      tables().getByRole('button', { name: 'Remove table', hidden: true }),
     );
     expect(element.querySelectorAll('table')).toHaveLength(1);
     expect(element.querySelector('table')?.textContent).toBe('Keep this table');

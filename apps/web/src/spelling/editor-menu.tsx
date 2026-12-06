@@ -2,7 +2,7 @@ import type { Editor } from '@tiptap/core';
 import {
   Bold,
   ChevronDown,
-  Code,
+  CodeXml,
   Italic,
   Link,
   Strikethrough,
@@ -207,7 +207,7 @@ export function EditorMenu({
                   Strikethrough,
                   format.run.strike,
                 ],
-                [t('Inline code'), 'code', Code, format.run.code],
+                [t('Inline code'), 'code', CodeXml, format.run.code],
                 [t('Link…'), 'link', Link, onLink],
               ] as const
             ).map(([label, key, Icon, run]) => (

@@ -17,9 +17,12 @@ import {
   Strikethrough,
   Underline,
   Code,
+  CodeXml,
+  Columns3,
+  Minus,
   Pencil,
+  Rows3,
   Table,
-  TableProperties,
   Trash2,
 } from 'lucide-react';
 import {
@@ -661,6 +664,30 @@ export function NoteEditor({
       </span>
     </button>
   );
+  // A table command closes the format popover: the table it changes is
+  // under the popover on small screens.
+  const tableItem = (
+    label: string,
+    marker: React.ReactNode,
+    run: () => boolean,
+  ) => (
+    <button
+      type="button"
+      key={label}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={(event) => {
+        event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover?.();
+        run();
+      }}
+    >
+      <span>
+        <span className="format-marker" aria-hidden="true">
+          {marker}
+        </span>
+        {label}
+      </span>
+    </button>
+  );
   const toolbar = !note.deletedAt && (
     <div
       className="editor-toolbar"
@@ -783,6 +810,49 @@ export function NoteEditor({
                   () => blockChain().toggleBlockquote().run(),
                 )}
               </div>
+              {/* Tables are used rarely, so their controls live here rather
+                  than in the toolbar. Row and column tools show inside one. */}
+              <div
+                className="format-lists format-table"
+                role="group"
+                aria-label={t('Table')}
+              >
+                {formatting?.canRemoveTable ? (
+                  <>
+                    {tableItem(t('Add row'), <Rows3 aria-hidden="true" />, () =>
+                      editor.chain().focus().addRowAfter().run(),
+                    )}
+                    {tableItem(
+                      t('Add column'),
+                      <Columns3 aria-hidden="true" />,
+                      () => editor.chain().focus().addColumnAfter().run(),
+                    )}
+                    {tableItem(
+                      t('Remove row'),
+                      <Minus aria-hidden="true" />,
+                      () => editor.chain().focus().deleteRow().run(),
+                    )}
+                    {tableItem(
+                      t('Remove column'),
+                      <Minus aria-hidden="true" />,
+                      () => editor.chain().focus().deleteColumn().run(),
+                    )}
+                    {tableItem(
+                      t('Remove table'),
+                      <Trash2 aria-hidden="true" />,
+                      removeTable,
+                    )}
+                  </>
+                ) : (
+                  tableItem(t('Table'), <Table aria-hidden="true" />, () =>
+                    editor
+                      .chain()
+                      .focus()
+                      .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+                      .run(),
+                  )
+                )}
+              </div>
             </ToolbarPopover>
             {command(
               t('Checklist'),
@@ -792,42 +862,6 @@ export function NoteEditor({
               },
               <ChecklistIcon />,
             )}
-            {command(
-              t('Table'),
-              () =>
-                editor
-                  .chain()
-                  .focus()
-                  .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
-                  .run(),
-              <Table aria-hidden="true" />,
-            )}
-            <ToolbarPopover
-              label={t('Table operations')}
-              icon={<TableProperties aria-hidden="true" />}
-              closeOnAction
-            >
-              {command(t('Add row'), () =>
-                editor.chain().focus().addRowAfter().run(),
-              )}
-              {command(t('Add column'), () =>
-                editor.chain().focus().addColumnAfter().run(),
-              )}
-              {command(t('Remove row'), () =>
-                editor.chain().focus().deleteRow().run(),
-              )}
-              {command(t('Remove column'), () =>
-                editor.chain().focus().deleteColumn().run(),
-              )}
-              {formatting?.canRemoveTable &&
-                command(t('Remove table'), removeTable)}
-            </ToolbarPopover>
-            {formatting?.canRemoveTable &&
-              command(
-                t('Remove current table'),
-                removeTable,
-                <Trash2 aria-hidden="true" />,
-              )}
           </div>
           <div
             className="toolbar-group"
@@ -842,6 +876,11 @@ export function NoteEditor({
               t('Monostyled paragraph'),
               () => setParagraphStyle(!formatting?.monostyled),
               <Code aria-hidden="true" />,
+            )}
+            {command(
+              t('Inline code'),
+              format.code,
+              <CodeXml aria-hidden="true" />,
             )}
             {command(
               t('Code block'),
