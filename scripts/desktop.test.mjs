@@ -7,6 +7,7 @@ import {
   readFile,
   rm,
   symlink,
+  utimes,
   writeFile,
 } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -256,7 +257,8 @@ test('keeps the transparent notebook as the app icon, open and closed', async ()
 });
 
 test('checks for an Android phone before installing', async () => {
-  const { adbPath, main, phoneConnected } = await import('./android.mjs');
+  const { adbPath, main, newestApk, phoneConnected } =
+    await import('./android.mjs');
   assert.equal(
     adbPath({ ANDROID_HOME: '/sdk' }, '/home'),
     join('/sdk', 'platform-tools', 'adb'),
@@ -272,19 +274,35 @@ test('checks for an Android phone before installing', async () => {
       ? { status: state ? 0 : 1, stdout: state ? 'device\n' : '' }
       : { status: 0 };
   };
+  const dir = await mkdtemp(join(tmpdir(), 'note-apk-'));
+  const debug = join(dir, 'app-debug.apk');
+  assert.equal(newestApk(dir, debug), undefined);
+  await writeFile(debug, 'debug');
+  await utimes(debug, 1, 1);
+  assert.equal(newestApk(dir, debug), debug);
+  const release = join(dir, 'Note-1.2.3-android.apk');
+  await writeFile(release, 'release');
+  assert.equal(newestApk(dir, debug), release);
+  await rm(dir, { recursive: true });
   assert.equal(phoneConnected(phone(true), 'adb'), true);
   assert.equal(phoneConnected(phone(false), 'adb'), false);
   calls.length = 0;
   const error = console.error;
   console.error = () => {};
   try {
-    assert.equal(main('install', phone(false), 'adb'), 1);
+    assert.equal(main('install', phone(false), 'adb', 'x.apk'), 1);
     assert.deepEqual(calls, ['-d get-state']);
   } finally {
     console.error = error;
   }
   assert.equal(main('check', phone(true), 'adb'), 0);
   calls.length = 0;
-  assert.equal(main('install', phone(true), 'adb'), 0);
-  assert.equal(calls[1]?.startsWith('-d install -r '), true);
+  const log = console.log;
+  console.log = () => {};
+  try {
+    assert.equal(main('install', phone(true), 'adb', 'x.apk'), 0);
+  } finally {
+    console.log = log;
+  }
+  assert.equal(calls[1], '-d install -r x.apk');
 });

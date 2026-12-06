@@ -159,11 +159,11 @@ export async function copyApp(source, directory, replacing, checkInterrupted) {
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url)
   await desktopMain(async (args) => {
-    if (args.length) throw new Error('Usage: pnpm desktop:install');
+    if (args.length) throw new Error('Usage: pnpm mac:install');
     const dir = join(root, releaseDir);
     if (!(await exists(dir)))
       throw new Error(
-        `No ${APP_NAME} DMG in ${releaseDir}. Run pnpm dist:desktop first.`,
+        `No ${APP_NAME} DMG in ${releaseDir}. Run pnpm mac:build first.`,
       );
     const dmg = await newestDmg(dir);
     const replacing = await candidates(applications);
