@@ -2467,11 +2467,17 @@ label.menu-item:hover {
 .code-block .cm-editor {
   min-height: 2.4rem;
 }
+/* Room between the language bar and the first line. CodeMirror reads this
+   padding, so the line numbers stay aligned. */
+.code-block .cm-editor .cm-content {
+  padding-top: 0.625rem;
+}
 .code-preview {
   min-height: 2.4rem;
   overflow: auto;
   margin: 0;
-  padding: 4px 8px 4px 2.5em;
+  /* The same first-line offset as the editor that replaces it. */
+  padding: 0.625rem 8px 4px 2.5em;
   font-family: var(--font-mono);
   line-height: 1.4;
   white-space: pre;
