@@ -18,11 +18,14 @@ import {
   mutateTag,
   updateSettings,
 } from './metadata.js';
+import { mutateList, mutateListItem } from './lists.js';
 import { hashJson } from './note-content.js';
 import { mutateNote, noteDetail, readNote } from './notes.js';
 import {
   attachments,
   folders,
+  listItems,
+  lists,
   notes,
   purgedNotes,
   sections,
@@ -42,6 +45,8 @@ const tables = {
   settings: userSettings,
   attachment: attachments,
   purgedNote: purgedNotes,
+  list: lists,
+  listItem: listItems,
 } as const;
 type Kind = keyof typeof tables;
 
@@ -102,6 +107,14 @@ async function readChanges(
     case 'attachment':
       return (
         await tx.select().from(attachments).where(inArray(attachments.id, ids))
+      ).map((row) => ({ kind, row: wire(synced(row)) }));
+    case 'list':
+      return (await tx.select().from(lists).where(inArray(lists.id, ids))).map(
+        (row) => ({ kind, row: wire(synced(row)) }),
+      );
+    case 'listItem':
+      return (
+        await tx.select().from(listItems).where(inArray(listItems.id, ids))
       ).map((row) => ({ kind, row: wire(synced(row)) }));
     case 'purgedNote':
       return (
@@ -209,6 +222,16 @@ async function apply(
       return {
         status: 'applied',
         current: { kind: op.kind, row: wire(await mutateSmartFolder(tx, op)) },
+      };
+    case 'list':
+      return {
+        status: 'applied',
+        current: { kind: op.kind, row: wire(await mutateList(tx, op)) },
+      };
+    case 'listItem':
+      return {
+        status: 'applied',
+        current: { kind: op.kind, row: wire(await mutateListItem(tx, op)) },
       };
     case 'settings':
       if (op.id !== userId)

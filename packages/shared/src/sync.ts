@@ -17,6 +17,12 @@ import {
   smartFolderUpdate,
   tagCreate,
 } from './rest.js';
+import {
+  listCreate,
+  listItemCreate,
+  listItemUpdate,
+  listUpdate,
+} from './lists.js';
 
 const operation = z.strictObject({ opId: id, id });
 const section = operation.extend({ kind: z.literal('section') });
@@ -25,6 +31,8 @@ const note = operation.extend({ kind: z.literal('note') });
 const tag = operation.extend({ kind: z.literal('tag') });
 const smartFolder = operation.extend({ kind: z.literal('smartFolder') });
 const settings = operation.extend({ kind: z.literal('settings') });
+const list = operation.extend({ kind: z.literal('list') });
+const listItem = operation.extend({ kind: z.literal('listItem') });
 
 export const syncOperation = z.discriminatedUnion('kind', [
   z.discriminatedUnion('action', [
@@ -86,6 +94,17 @@ export const syncOperation = z.discriminatedUnion('kind', [
     smartFolder.extend({ action: z.literal('delete') }),
   ]),
   settings.extend({ action: z.literal('update'), input: settingsUpdate }),
+  z.discriminatedUnion('action', [
+    list.extend({ action: z.literal('create'), input: listCreate }),
+    list.extend({ action: z.literal('update'), input: listUpdate }),
+    list.extend({ action: z.literal('delete') }),
+    list.extend({ action: z.literal('restore') }),
+  ]),
+  z.discriminatedUnion('action', [
+    listItem.extend({ action: z.literal('create'), input: listItemCreate }),
+    listItem.extend({ action: z.literal('update'), input: listItemUpdate }),
+    listItem.extend({ action: z.literal('delete') }),
+  ]),
 ]);
 export type SyncOperation = z.infer<typeof syncOperation>;
 
@@ -146,6 +165,21 @@ const attachmentRow = versioned.extend({
   mime: z.string(),
   createdAt: instant,
 });
+const listRow = versioned.extend({
+  id,
+  folderId: id.nullable(),
+  title: z.string(),
+  pinned: z.boolean(),
+  createdAt: instant,
+});
+const listItemRow = versioned.extend({
+  id,
+  listId: id,
+  text: z.string(),
+  position: z.int(),
+  doneAt: instant.nullable(),
+  createdAt: instant,
+});
 export const syncChange = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('section'), row: sectionRow }),
   z.strictObject({ kind: z.literal('folder'), row: folderRow }),
@@ -154,6 +188,8 @@ export const syncChange = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('smartFolder'), row: smartFolderRow }),
   z.strictObject({ kind: z.literal('settings'), row: settingsRow }),
   z.strictObject({ kind: z.literal('attachment'), row: attachmentRow }),
+  z.strictObject({ kind: z.literal('list'), row: listRow }),
+  z.strictObject({ kind: z.literal('listItem'), row: listItemRow }),
   z.strictObject({
     kind: z.literal('purgedNote'),
     row: z.strictObject({ id, serverSeq: syncCursor }),

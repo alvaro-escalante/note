@@ -1,0 +1,98 @@
+import type { SyncOperation } from '@note/shared';
+import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import type { Tx } from './db.js';
+import { first, synced } from './http.js';
+import { folders, listItems, lists } from './schema.js';
+
+type Mutation<T> = T extends SyncOperation ? Omit<T, 'kind' | 'opId'> : never;
+type ListOp = Mutation<Extract<SyncOperation, { kind: 'list' }>>;
+type ListItemOp = Mutation<Extract<SyncOperation, { kind: 'listItem' }>>;
+
+const activeList = (id: string) =>
+  and(eq(lists.id, id), isNull(lists.deletedAt));
+const activeItem = (id: string) =>
+  and(eq(listItems.id, id), isNull(listItems.deletedAt));
+const date = (value: string | null | undefined) =>
+  value === undefined ? undefined : value === null ? null : new Date(value);
+
+async function requireFolder(tx: Tx, id: string | null | undefined) {
+  if (!id) return;
+  first(
+    await tx
+      .select({ id: folders.id })
+      .from(folders)
+      .where(and(eq(folders.id, id), isNull(folders.deletedAt))),
+    'Folder',
+  );
+}
+
+export async function mutateList(tx: Tx, op: ListOp) {
+  const { id } = op;
+  if (op.action === 'create') {
+    await requireFolder(tx, op.input.folderId);
+    return synced(
+      first(
+        await tx
+          .insert(lists)
+          .values({ id, ...op.input })
+          .returning(),
+        'List',
+      ),
+    );
+  }
+  if (op.action === 'restore')
+    return synced(
+      first(
+        await tx
+          .update(lists)
+          .set({ deletedAt: null })
+          .where(and(eq(lists.id, id), isNotNull(lists.deletedAt)))
+          .returning(),
+        'List',
+      ),
+    );
+  if (op.action === 'update') await requireFolder(tx, op.input.folderId);
+  return synced(
+    first(
+      await tx
+        .update(lists)
+        .set(op.action === 'delete' ? { deletedAt: new Date() } : op.input)
+        .where(activeList(id))
+        .returning(),
+      'List',
+    ),
+  );
+}
+
+export async function mutateListItem(tx: Tx, op: ListItemOp) {
+  const { id } = op;
+  if (op.action === 'create') {
+    first(
+      await tx
+        .select({ id: lists.id })
+        .from(lists)
+        .where(activeList(op.input.listId)),
+      'List',
+    );
+    const { doneAt, ...input } = op.input;
+    return synced(
+      first(
+        await tx
+          .insert(listItems)
+          .values({ id, ...input, doneAt: date(doneAt) ?? null })
+          .returning(),
+        'List item',
+      ),
+    );
+  }
+  const changes =
+    op.action === 'delete'
+      ? { deletedAt: new Date() }
+      : { ...op.input, doneAt: date(op.input.doneAt) };
+  return synced(
+    first(
+      await tx.update(listItems).set(changes).where(activeItem(id)).returning(),
+      'List item',
+    ),
+  );
+}

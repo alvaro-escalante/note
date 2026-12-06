@@ -12,7 +12,7 @@ import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { write, type Db, type Tx } from './db.js';
 import { first, HttpError, parse, synced } from './http.js';
-import { folders, notes, sections, smartFolders } from './schema.js';
+import { folders, lists, notes, sections, smartFolders } from './schema.js';
 
 const activeSection = (id: string) =>
   and(eq(sections.id, id), isNull(sections.deletedAt));
@@ -167,6 +167,10 @@ export async function mutateFolder(tx: Tx, op: Mutation<'folder'>) {
       .update(notes)
       .set({ folderId: row.parentId })
       .where(eq(notes.folderId, id));
+    await tx
+      .update(lists)
+      .set({ folderId: row.parentId })
+      .where(eq(lists.folderId, id));
   }
   return synced(row);
 }

@@ -36,6 +36,13 @@
       "when": 1796079742474,
       "tag": "0004_folder_image",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796588400000,
+      "tag": "0005_lists",
+      "breakpoints": true
     }
   ]
 }

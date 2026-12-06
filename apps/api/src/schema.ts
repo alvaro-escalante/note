@@ -97,6 +97,41 @@ export const notes = pgTable(
   ],
 );
 
+export const lists = pgTable(
+  'lists',
+  {
+    id: uuid('id').primaryKey(),
+    folderId: uuid('folder_id').references(() => folders.id),
+    title: text('title').notNull(),
+    pinned: boolean('pinned').notNull().default(false),
+    createdAt: time('created_at').notNull().defaultNow(),
+    ...syncColumns(),
+  },
+  (t) => [
+    index('lists_seq_idx').on(t.serverSeq),
+    index('lists_folder_idx').on(t.folderId),
+  ],
+);
+
+export const listItems = pgTable(
+  'list_items',
+  {
+    id: uuid('id').primaryKey(),
+    listId: uuid('list_id')
+      .notNull()
+      .references(() => lists.id),
+    text: text('text').notNull(),
+    position: integer('position').notNull().default(0),
+    doneAt: time('done_at'),
+    createdAt: time('created_at').notNull().defaultNow(),
+    ...syncColumns(),
+  },
+  (t) => [
+    index('list_items_seq_idx').on(t.serverSeq),
+    index('list_items_list_idx').on(t.listId),
+  ],
+);
+
 export const tags = pgTable(
   'tags',
   {
