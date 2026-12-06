@@ -6,7 +6,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   flex: 1 0 100%;
-  margin-top: var(--space-3);
+  margin-top: var(--space-2);
   padding: 0;
   border-radius: var(--radius-md);
   /* Same fill as the sidebar column (dark: #181818, see styles.css). */
@@ -67,7 +67,7 @@
   flex-wrap: wrap;
 }
 .list-tools:has(.column-tabs) {
-  padding-inline: var(--space-2);
+  padding: var(--space-4) 6px var(--space-3);
 }
 .list-tools:has(.column-tabs) > .list-heading {
   flex: 1 1 0;
