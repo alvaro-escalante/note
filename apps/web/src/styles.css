@@ -603,6 +603,10 @@ label {
   color: var(--ink);
   font-weight: 400;
 }
+.editor-toolbar .focus-toggle {
+  /* Square, so its hover is an even circle. */
+  inline-size: 1.75rem;
+}
 .editor-toolbar .toolbar-icon svg {
   inline-size: 1.125rem;
   block-size: 1.125rem;
@@ -823,9 +827,8 @@ label.menu-item:hover {
 .app-settings {
   inline-size: min(24rem, 100%);
 }
-/* Full window height on every page; each page scrolls inside. */
+/* As tall as its page, up to the window; the page scrolls inside. */
 .spelling-settings.app-settings {
-  block-size: calc(100dvh - 32px);
   grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;
 }
@@ -1459,6 +1462,10 @@ label.menu-item:hover {
 .note-section h2 {
   padding-inline: var(--space-3);
 }
+/* The same space above and below a note list section's heading. */
+.note-section h2 {
+  margin-block: var(--space-3);
+}
 .sidebar-tree h2 {
   font-weight: 650;
   color: var(--muted);
@@ -1611,7 +1618,7 @@ label.menu-item:hover {
 .note-rows li[aria-current='false'] + li[aria-current='false']::before {
   content: '';
   position: absolute;
-  inset: 0 var(--space-3) auto;
+  inset: 0 0 auto;
   border-top: 1px solid var(--line);
   pointer-events: none;
 }
