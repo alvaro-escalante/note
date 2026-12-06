@@ -1,7 +1,6 @@
 /* Android app (Capacitor): a phone-first shell over the stacked panes.
    Folders, then notes, then the note, each full screen with a slim top bar. */
 .mobile-shell {
-  --mobile-bar: 3.5rem;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
 }
@@ -71,14 +70,16 @@
   height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
 }
 
-/* Top bar: back on the left, actions on the right, search on its own row. */
+/* Top bar: back on the left, actions on the right, search on its own row.
+   Slim: the controls overhang its padding (negative margins keep their
+   touch size), so the space below the text and icons matches the space
+   between the bar's border and the format tools under it. */
 .mobile-shell .app-bar {
   display: grid;
   grid-template-columns: 1fr auto auto;
   align-items: center;
   gap: var(--space-1);
-  min-height: var(--mobile-bar);
-  padding: 0 var(--space-2);
+  padding: var(--space-2);
   border-bottom: 1px solid var(--line);
   background: var(--paper);
 }
@@ -97,7 +98,9 @@
   font-weight: 700;
 }
 .mobile-shell .app-bar .app-brand img {
-  display: none;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  margin-block: -0.125rem;
 }
 .mobile-shell .workspace:not([data-mobile='sidebar']) .app-bar .app-brand {
   display: none;
@@ -110,17 +113,19 @@
   align-items: center;
   gap: 0.125rem;
   min-height: 2.75rem;
+  margin-block: -0.625rem;
   padding: 0 var(--space-3) 0 0;
   border: 0;
   background: none;
   box-shadow: none;
-  color: var(--accent);
+  color: var(--ink);
   font-size: 1.0625rem;
   font-weight: 500;
 }
 .mobile-shell .mobile-back svg {
-  inline-size: 1.75rem;
-  block-size: 1.75rem;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  margin-inline-start: -0.25rem;
   stroke-width: 2;
 }
 .mobile-shell .app-bar .toolbar-group {
@@ -131,7 +136,8 @@
 .mobile-shell .app-bar .toolbar-icon {
   inline-size: 2.75rem;
   block-size: 2.75rem;
-  color: var(--accent);
+  margin-block: -0.625rem;
+  color: var(--ink);
 }
 .mobile-shell .app-bar .toolbar-icon svg {
   inline-size: 1.5rem;
@@ -141,7 +147,7 @@
   grid-column: 1 / -1;
   display: flex;
   width: auto;
-  margin: 0 var(--space-2) var(--space-2);
+  margin: var(--space-2) var(--space-2) 0;
   padding: 0 var(--space-3);
   min-height: 2.5rem;
   border-radius: var(--radius-md);
