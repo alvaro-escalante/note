@@ -520,8 +520,8 @@ describe('LocalRepository', () => {
     const { items } = await repo.list(list);
     expect(items.map((item) => item.text)).toEqual([
       'free range eggs',
-      'bread',
       'milk',
+      'bread',
     ]);
     expect(await repo.lists(folder)).toMatchObject([
       { id: list, title: 'Groceries', total: 3, done: 2 },

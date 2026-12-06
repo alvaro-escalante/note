@@ -308,8 +308,8 @@
   background: transparent;
 }
 
-/* Reorder mode (long-press on a phone, drag on a Mac): ≡ in place of the
-   circle, in the notes accent. */
+/* Reorder mode (long-press on a phone, drag on a Mac): ≡ in place of every
+   circle in the section being reordered, in the notes accent. */
 .list-reorder {
   flex: none;
   display: grid;
@@ -329,4 +329,19 @@
     transform: scale(0.6);
     opacity: 0;
   }
+}
+
+/* Mac cursors: pointer on the row, a text cursor only over the words, and
+   grabbing for the whole view while an item is being dragged. */
+.list-item {
+  cursor: pointer;
+}
+.list-item .list-item-text {
+  flex: 0 1 auto;
+  margin-inline-end: auto;
+  cursor: text;
+}
+.list-view:has(.list-items[data-dragging]),
+.list-view:has(.list-items[data-dragging]) * {
+  cursor: grabbing !important;
 }

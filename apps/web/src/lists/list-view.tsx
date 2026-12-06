@@ -31,7 +31,9 @@ type Drag = {
   startY: number;
   active: boolean;
   timer?: ReturnType<typeof setTimeout>;
-  /** Row boxes in the open list, measured when the drag starts. */
+  /** Items move within their own section: open or completed. */
+  done: boolean;
+  /** Row boxes in that section, measured when the drag starts. */
   boxes: { id: string; top: number; height: number }[];
   dy: number;
   to: number;
@@ -66,7 +68,11 @@ export function ListView({
   const [menu, setMenu] = useState<NoteMenuTarget>();
   const [drag, setDrag] = useState<Drag>();
   const dragRef = useRef<Drag | undefined>(undefined);
-  const openList = useRef<HTMLUListElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const sections = useRef<Record<'open' | 'done', HTMLUListElement | null>>({
+    open: null,
+    done: null,
+  });
   const lastPointer = useRef<string>('mouse');
   // The click that ends a mouse drag must not start renaming.
   const dragged = useRef(false);
@@ -79,7 +85,7 @@ export function ListView({
 
   // While a touch drag is on, the page must not scroll under the finger.
   useEffect(() => {
-    const element = openList.current;
+    const element = root.current;
     if (!element) return;
     const block = (event: TouchEvent) => {
       if (dragRef.current?.active) event.preventDefault();
@@ -137,7 +143,8 @@ export function ListView({
     return current;
   };
   const startDrag = (current: Drag) => {
-    const rows = openList.current?.querySelectorAll<HTMLElement>(
+    const section = sections.current[current.done ? 'done' : 'open'];
+    const rows = section?.querySelectorAll<HTMLElement>(
       ':scope > li[data-item-id]',
     );
     current.boxes = Array.from(rows ?? [], (row) => {
@@ -151,11 +158,12 @@ export function ListView({
   };
   const pointerDown = (event: ReactPointerEvent, item: ListItem) => {
     lastPointer.current = event.pointerType;
-    if (readOnly || item.doneAt || editing === item.id || draft) return;
+    if (readOnly || editing === item.id || draft) return;
     if (event.button !== 0) return;
     if ((event.target as HTMLElement).closest('button, input')) return;
     const current: Drag = {
       id: item.id,
+      done: item.doneAt !== null,
       pointerId: event.pointerId,
       touch: event.pointerType !== 'mouse',
       startY: event.clientY,
@@ -202,8 +210,9 @@ export function ListView({
     if (!current.active) return;
     dragged.current = true;
     setTimeout(() => (dragged.current = false));
-    const from = open.findIndex((item) => item.id === current.id);
-    const changes = moveItem(open, from, current.to);
+    const section = current.done ? done : open;
+    const from = section.findIndex((item) => item.id === current.id);
+    const changes = moveItem(section, from, current.to);
     if (changes.length)
       void run(async () => {
         for (const change of changes)
@@ -211,8 +220,8 @@ export function ListView({
       });
   };
   // The others make room for the dragged row as it passes them.
-  const shift = (index: number) => {
-    if (!drag?.active) return 0;
+  const shift = (index: number, isDone: boolean) => {
+    if (!drag?.active || drag.done !== isDone) return 0;
     const from = drag.boxes.findIndex((box) => box.id === drag.id);
     if (index === from) return drag.dy;
     const room =
@@ -225,14 +234,15 @@ export function ListView({
     return 0;
   };
 
-  const row = (item: ListItem, index?: number) => (
+  const row = (item: ListItem, index: number) => (
     <ItemRow
       key={item.id}
       item={item}
       readOnly={readOnly}
       editing={editing === item.id}
       dragging={drag?.active === true && drag.id === item.id}
-      offset={index === undefined ? 0 : shift(index)}
+      reordering={drag?.active === true && drag.done === (item.doneAt !== null)}
+      offset={shift(index, item.doneAt !== null)}
       edit={() => {
         if (!readOnly && !dragged.current) setEditing(item.id);
       }}
@@ -264,7 +274,7 @@ export function ListView({
   const menuItem = menu && items.find((item) => item.id === menu.id);
 
   return (
-    <div className="list-view">
+    <div ref={root} className="list-view">
       <div className="list-view-scroll">
         <ListTitle
           key={list.id}
@@ -283,9 +293,11 @@ export function ListView({
             : t('{count} items', { count: items.length })}
         </p>
         <ul
-          ref={openList}
+          ref={(element) => {
+            sections.current.open = element;
+          }}
           className="list-items"
-          data-dragging={drag?.active || undefined}
+          data-dragging={(drag?.active && !drag.done) || undefined}
         >
           {open.map((item, index) => row(item, index))}
           {draft && (
@@ -310,8 +322,14 @@ export function ListView({
               <ChevronDown aria-hidden="true" />
             </button>
             {showDone && (
-              <ul className="list-items list-items-done">
-                {done.map((item) => row(item))}
+              <ul
+                ref={(element) => {
+                  sections.current.done = element;
+                }}
+                className="list-items list-items-done"
+                data-dragging={(drag?.active && drag.done) || undefined}
+              >
+                {done.map((item, index) => row(item, index))}
               </ul>
             )}
           </>
@@ -407,6 +425,7 @@ function ItemRow({
   readOnly,
   editing,
   dragging,
+  reordering,
   offset,
   edit,
   toggle,
@@ -421,6 +440,8 @@ function ItemRow({
   readOnly: boolean;
   editing: boolean;
   dragging: boolean;
+  /** Reorder mode is on: every open item shows the reorder handle. */
+  reordering: boolean;
   offset: number;
   edit: () => void;
   toggle: () => void;
@@ -439,14 +460,19 @@ function ItemRow({
   return (
     <li
       className="list-item"
-      data-item-id={checked ? undefined : item.id}
+      data-item-id={item.id}
       data-done={checked || undefined}
       data-dragging={dragging || undefined}
       style={offset ? { transform: `translateY(${offset}px)` } : undefined}
       onContextMenu={menu}
+      // A click on the row's empty space renames too, like a click on the
+      // text; the circle and the x handle their own clicks.
+      onClick={(event) => {
+        if (!editing && event.target === event.currentTarget) edit();
+      }}
       {...pointer}
     >
-      {dragging ? (
+      {reordering ? (
         // Reorder mode: the circle turns into the usual reorder handle.
         <span className="list-reorder" aria-hidden="true">
           <Menu />
