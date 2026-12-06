@@ -692,13 +692,13 @@ export function NoteEditor({
                   <Italic aria-hidden="true" />,
                 )}
                 {formatItem(
-                  'Underline',
+                  t('Underline'),
                   formatting?.active.underline,
                   () => focusChain().toggleUnderline().run(),
                   <Underline aria-hidden="true" />,
                 )}
                 {formatItem(
-                  'Strikethrough',
+                  t('Strikethrough'),
                   formatting?.active.strike,
                   () => focusChain().toggleStrike().run(),
                   <Strikethrough aria-hidden="true" />,
@@ -723,7 +723,7 @@ export function NoteEditor({
                     {formatting?.style === label && (
                       <Check aria-hidden="true" />
                     )}
-                    <span>{label}</span>
+                    <span>{t(label)}</span>
                   </button>
                 ))}
                 <button
@@ -734,7 +734,7 @@ export function NoteEditor({
                     editor.chain().focus().setHorizontalRule().run()
                   }
                 >
-                  <span>Rule</span>
+                  <span>{t('Rule')}</span>
                 </button>
               </div>
               <div className="format-lists" role="group" aria-label="Lists">
@@ -779,7 +779,7 @@ export function NoteEditor({
               </div>
             </ToolbarPopover>
             {command(
-              'Checklist',
+              t('Checklist'),
               () => {
                 editor.commands.isolateLines();
                 return editor.chain().focus().toggleTaskList().run();
@@ -787,7 +787,7 @@ export function NoteEditor({
               <ChecklistIcon />,
             )}
             {command(
-              'Table',
+              t('Table'),
               () =>
                 editor
                   .chain()

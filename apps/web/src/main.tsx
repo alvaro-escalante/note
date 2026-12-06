@@ -19,6 +19,7 @@ import './styles.css';
 import './mac-shell.css';
 import './mobile-shell.css';
 import { setSystemBarsStyle } from './system-bars.js';
+import { t } from './i18n.js';
 
 configureContentWorker(
   () =>
@@ -113,9 +114,9 @@ void mount().catch((error: unknown) =>
       <p role="alert">
         {error instanceof Error
           ? error.message
-          : `Could not open ${branding.APP_NAME}.`}
+          : t('Could not open {app}.', { app: branding.APP_NAME })}
       </p>
-      <button onClick={() => window.location.reload()}>Retry</button>
+      <button onClick={() => window.location.reload()}>{t('Retry')}</button>
     </main>,
   ),
 );

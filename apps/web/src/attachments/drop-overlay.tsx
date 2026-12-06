@@ -1,6 +1,7 @@
 import branding from '../../../desktop/src/branding.json' with { type: 'json' };
 import { useEffect, useRef, useState } from 'react';
 import { dropOutbound, outboundActive } from './drag-out.js';
+import { t } from '../i18n.js';
 
 export const ATTACH_FILES_EVENT = 'notex:attach-files';
 const pending: File[] = [];
@@ -31,12 +32,13 @@ export function overlayHeading(
 ): string {
   const target = title || branding.APP_NAME;
   return count > 1
-    ? `Upload ${count} files to ${target}`
-    : `Upload to ${target}`;
+    ? t('Upload {count} files to {target}', { count, target })
+    : t('Upload to {target}', { target });
 }
 
-export const OVERLAY_SUBTEXT =
-  'Drop to attach. Images appear inline, other files as cards. Up to 500 MB per file.';
+export const OVERLAY_SUBTEXT = t(
+  'Drop to attach. Images appear inline, other files as cards. Up to 500 MB per file.',
+);
 
 export function DropOverlay({
   title,

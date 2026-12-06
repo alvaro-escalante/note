@@ -6,6 +6,7 @@ import type {
 import type { output } from 'zod';
 import { ApiError } from './repository.js';
 import { saveTiming } from './save-config.js';
+import { t } from '../i18n.js';
 
 export type PullPage = output<typeof syncPullResponse>;
 export type PushResult = output<typeof syncPushResponse>;
@@ -283,7 +284,7 @@ export class SyncEngine<
       ) {
         this.publish({
           status: 'auth',
-          message: 'Sign in again to sync. Local changes are safe.',
+          message: t('Sign in again to sync. Local changes are safe.'),
         });
       } else {
         delay = Math.round(
@@ -293,7 +294,7 @@ export class SyncEngine<
         this.nextRetry = Date.now() + delay;
         this.publish({
           status: this.online() ? 'error' : 'offline',
-          message: error instanceof Error ? error.message : 'Sync failed.',
+          message: error instanceof Error ? error.message : t('Sync failed.'),
         });
       }
     } finally {

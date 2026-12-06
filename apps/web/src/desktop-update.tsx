@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { DesktopUpdate } from '../../desktop/src/contract.js';
 import { desktop } from './desktop.js';
 import type { Drafts } from './editor/drafts.js';
+import { t } from './i18n.js';
 
 export function DesktopUpdateBanner({ drafts }: { drafts?: Drafts }) {
   const [update, setUpdate] = useState<DesktopUpdate>({ status: 'idle' });
@@ -40,34 +41,46 @@ export function DesktopUpdateBanner({ drafts }: { drafts?: Drafts }) {
       await drafts?.flushAll();
       if (drafts?.hasPending()) {
         setError(
-          'Some edits have not saved to this Mac. Save them before restarting.',
+          t(
+            'Some edits have not saved to this Mac. Save them before restarting.',
+          ),
         );
         return;
       }
       await restart();
     } catch (error) {
       console.warn(
-        `Could not restart ${branding.APP_NAME} for the update.`,
+        t('Could not restart {app} for the update.', {
+          app: branding.APP_NAME,
+        }),
         error,
       );
-      setError('Could not restart to update. Try again.');
+      setError(t('Could not restart to update. Try again.'));
     } finally {
       setSaving(false);
       busy.current = false;
     }
   };
   return (
-    <aside className="desktop-update" aria-label="App update">
+    <aside className="desktop-update" aria-label={t('App update')}>
       <span role="status">
         {update.status === 'failed'
-          ? `Could not install the update. Quit and reopen ${branding.APP_NAME} to try again.`
+          ? t(
+              'Could not install the update. Quit and reopen {app} to try again.',
+              {
+                app: branding.APP_NAME,
+              },
+            )
           : update.status === 'restarting'
-            ? 'Installing the update and restarting…'
-            : `${branding.APP_NAME} ${update.version} is ready to install.`}
+            ? t('Installing the update and restarting…')
+            : t('{app} {version} is ready to install.', {
+                app: branding.APP_NAME,
+                version: update.version,
+              })}
       </span>
       {update.status === 'ready' && (
         <button type="button" disabled={saving} onClick={() => void apply()}>
-          {saving ? 'Saving edits…' : 'Restart to update'}
+          {saving ? t('Saving edits…') : t('Restart to update')}
         </button>
       )}
       {error && update.status === 'ready' && <span role="alert">{error}</span>}

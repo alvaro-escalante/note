@@ -55,7 +55,7 @@ export function MacSettingsSections() {
   return (
     <>
       <section className="spelling-section download-settings">
-        <h3>Downloads</h3>
+        <h3>{t('Downloads')}</h3>
         <div className="spelling-group">
           <div className="spelling-row download-folder">
             <span>

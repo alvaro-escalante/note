@@ -245,7 +245,9 @@ function LoginForm({
         ) : null}
         <label className="login-field">
           {full && <Mail aria-hidden="true" />}
-          <span className={full ? 'sr-only' : undefined}>Email</span>{' '}
+          <span className={full ? 'sr-only' : undefined}>
+            {t('Email')}
+          </span>{' '}
           <input
             required
             name="email"
@@ -1663,7 +1665,7 @@ function Workspace({
       {actionError && (
         <div role="alert" className="notice">
           {actionError}{' '}
-          <button onClick={() => setActionError('')}>Dismiss</button>
+          <button onClick={() => setActionError('')}>{t('Dismiss')}</button>
         </div>
       )}
       {provisional?.failed && (

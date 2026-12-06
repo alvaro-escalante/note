@@ -6,12 +6,13 @@ import {
   useUploadList,
   type UploadProgressStore,
 } from './progress.js';
+import { t } from '../i18n.js';
 
 const statusText = {
-  wait: 'Waiting for connection',
-  retry: 'Retrying',
-  err: 'Failed',
-  done: 'Done',
+  wait: t('Waiting for connection'),
+  retry: t('Retrying'),
+  err: t('Failed'),
+  done: t('Done'),
 } as const;
 
 export function UploadIndicator({
@@ -27,14 +28,19 @@ export function UploadIndicator({
   const sent = active.reduce((sum, u) => sum + Math.min(u.sent, u.size), 0);
   const total = percent({ sent, size });
   const { track, col, dash, off } = ringGeometry('uploading', total);
-  const text = `Uploading ${active.length} ${active.length === 1 ? 'file' : 'files'}, ${total}%`;
+  const text = t(
+    active.length === 1
+      ? 'Uploading {count} file, {percent}%'
+      : 'Uploading {count} files, {percent}%',
+    { count: active.length, percent: total },
+  );
   return (
     <>
       <button
         type="button"
         className="upload-indicator"
         popoverTarget={id}
-        aria-label={`${text}. Show uploads`}
+        aria-label={`${text}. ${t('Show uploads')}`}
         onClick={(event) => {
           const { left, top } = event.currentTarget.getBoundingClientRect();
           panel.current?.style.setProperty('--backlinks-left', `${left}px`);

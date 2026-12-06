@@ -5,6 +5,7 @@ import { SyncEngine, type SyncState, type SyncStore } from './sync-engine.js';
 import { syncTransport } from './sync-transport.js';
 import { backgroundSync } from './sync-worker.js';
 import type { WorkerBinding } from './sync-worker-contract.js';
+import { t } from '../i18n.js';
 
 export interface SyncRuntime extends SyncStore {
   account: string;
@@ -96,7 +97,9 @@ export function useSync(
         const capacity = await navigator.storage?.estimate?.();
         if (capacity?.quota && (capacity.usage ?? 0) >= capacity.quota * 0.8) {
           setStorageWarning(
-            'Device storage is nearly full. Sync pending work and free space before adding large attachments.',
+            t(
+              'Device storage is nearly full. Sync pending work and free space before adding large attachments.',
+            ),
           );
         } else setStorageWarning('');
       } catch {

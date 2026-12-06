@@ -13,6 +13,7 @@ import { AttachmentCard, useAttachmentEntries } from './view.js';
 import type { AttachmentService } from './service.js';
 import { isPreviewable, type AttachmentItem } from './storage.js';
 import { attachmentHref } from './href.js';
+import { t } from '../i18n.js';
 
 interface EditorAttachmentsOptions {
   service: AttachmentService;
@@ -52,8 +53,8 @@ function ResizeHandle({
       className="attachment-resize-handle"
       role="separator"
       aria-orientation="vertical"
-      aria-label="Resize image"
-      title="Drag to resize · double-click for full width"
+      aria-label={t('Resize image')}
+      title={t('Drag to resize · double-click for full width')}
       onDoubleClick={(event) =>
         onResize(null, event.currentTarget.parentElement)
       }
@@ -420,10 +421,10 @@ export function AttachmentPicker({
   editor: import('@tiptap/core').Editor | null;
 }) {
   return (
-    <label className="attachment-picker toolbar-icon" title="Attach files">
+    <label className="attachment-picker toolbar-icon" title={t('Attach files')}>
       <Paperclip aria-hidden="true" />
       <input
-        aria-label="Attach files"
+        aria-label={t('Attach files')}
         type="file"
         multiple
         disabled={!editor?.isEditable}

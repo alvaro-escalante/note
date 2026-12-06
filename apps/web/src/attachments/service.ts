@@ -25,6 +25,7 @@ import {
   terminateUpload,
   type UploadAttempt,
 } from './transport.js';
+import { t } from '../i18n.js';
 
 // Saving goes through memory; uploads are capped at the same size.
 const MAX_SAVED_DOWNLOAD_BYTES = MAX_UPLOAD_BYTES;
@@ -114,7 +115,10 @@ export class AttachmentService {
         file.size > this.maxUploadBytes
       ) {
         throw new Error(
-          `${file.name} exceeds the server's ${formatBytes(this.maxUploadBytes)} limit.`,
+          t('{name} exceeds the server limit of {limit}.', {
+            name: file.name,
+            limit: formatBytes(this.maxUploadBytes),
+          }),
         );
       }
       return {
@@ -189,7 +193,7 @@ export class AttachmentService {
 
   private unauthorized() {
     this.options.onUnauthorized?.();
-    return new ApiError(401, 'Sign in again to sync attachments.');
+    return new ApiError(401, t('Sign in again to sync attachments.'));
   }
 
   private async readConfig(signal: AbortSignal) {
@@ -361,8 +365,8 @@ export class AttachmentService {
       else if (!cancelled) {
         const message =
           status === 413
-            ? 'This file exceeds the server upload limit.'
-            : `Upload failed${status ? ` (HTTP ${status})` : ''}.`;
+            ? t('This file exceeds the server upload limit.')
+            : `${t('Upload failed')}${status ? ` (HTTP ${status})` : ''}.`;
         await this.mutate(row.id, (current) =>
           current.state === 'queued'
             ? { state: 'failed', error: message }
@@ -503,7 +507,10 @@ export class AttachmentService {
     if (response.status === 401) this.unauthorized();
     if (!response.ok || !response.body)
       throw new Error(
-        `Could not download ${item.originalName} (${response.status}).`,
+        t('Could not download {name} ({status}).', {
+          name: item.originalName,
+          status: response.status,
+        }),
       );
     const mime = response.headers.get('Content-Type')?.split(';')[0] ?? '';
     const length =

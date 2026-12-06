@@ -27,6 +27,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { CodeBlock } from './code-block.js';
 import { SelectionPaint } from './selection-paint.js';
 import { selectionToText } from './markdown-serialize.js';
+import { t } from '../i18n.js';
 
 function inlineOnly(tr: Transaction) {
   return tr.steps.every((step, index) => {
@@ -127,7 +128,10 @@ export const NoteLink = Node.create({
   group: 'inline',
   atom: true,
   addAttributes() {
-    return { noteId: { default: null }, label: { default: 'Untitled note' } };
+    return {
+      noteId: { default: null },
+      label: { default: t('Untitled note') },
+    };
   },
   parseHTML() {
     return [
@@ -520,7 +524,7 @@ const CollapsibleHeadings = Extension.create<
               button.setAttribute('aria-expanded', String(!closed));
               button.setAttribute(
                 'aria-label',
-                closed ? 'Expand heading' : 'Collapse heading',
+                closed ? t('Expand heading') : t('Collapse heading'),
               );
               const svg = document.createElementNS(
                 'http://www.w3.org/2000/svg',

@@ -2,6 +2,7 @@ import type { Editor } from '@tiptap/core';
 import { desktop } from '../desktop.js';
 import { saveBlob } from '../downloads/save.js';
 import { docToMarkdown } from './markdown-serialize.js';
+import { t } from '../i18n.js';
 
 // Download the open note as Markdown or PDF. Everything is built locally
 // from the editor state; nothing waits for the network.
@@ -13,7 +14,7 @@ export const exportFileName = (title: string, ext: string) => {
       .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')
       .replace(/\s+/g, ' ')
       .trim()
-      .slice(0, 120) || 'Untitled note';
+      .slice(0, 120) || t('Untitled note');
   return `${stem}.${ext}`;
 };
 
@@ -60,7 +61,7 @@ img { max-width: 100%; }
 
 export const noteHtmlDocument = (title: string, body: string) =>
   `<!doctype html><html><head><meta charset="utf-8"><title>${escape(
-    title || 'Untitled note',
+    title || t('Untitled note'),
   )}</title><style>${printStyles}</style></head><body>${body}</body></html>`;
 
 /** Returns the saved path on desktop, undefined when the browser handles it. */

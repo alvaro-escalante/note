@@ -203,7 +203,7 @@ function SmartFields({
       <label>
         Section
         <select name="section" defaultValue={sectionId ?? ''}>
-          <option value="">Unsectioned</option>
+          <option value="">{t('Unsectioned')}</option>
           {sections.map(({ id, name }) => (
             <option key={id} value={id}>
               {name}
@@ -223,7 +223,7 @@ function SmartFields({
             filter?.pinned === undefined ? '' : String(filter.pinned)
           }
         >
-          <option value="">Any</option>
+          <option value="">{t('Any')}</option>
           <option value="true">{t('Pinned only')}</option>
           <option value="false">{t('Unpinned only')}</option>
         </select>
@@ -414,7 +414,7 @@ export function Sidebar({
       }
     }
     for (const section of [
-      { id: null, name: 'Unsectioned' },
+      { id: null, name: t('Unsectioned') },
       ...sectionsInOrder,
     ]) {
       const placement = { sectionId: section.id, parentId: null };
@@ -868,7 +868,7 @@ export function Sidebar({
           ) : (
             <>
               <label>
-                <span className="sr-only">Name</span>
+                <span className="sr-only">{t('Name')}</span>
                 <input
                   name="name"
                   autoComplete="off"
@@ -974,7 +974,7 @@ export function Sidebar({
         {row({ kind: 'all' }, t('All Notes'))}
         {row({ kind: 'pinned' }, t('Pinned'))}
         {row({ kind: 'trash' }, t('Recently Deleted'))}
-        {row({ kind: 'unsectioned' }, 'Unsectioned', {
+        {row({ kind: 'unsectioned' }, t('Unsectioned'), {
           actions: [createAction('folder'), createAction('smart')],
         })}
         {renderFolders(siblings(unsectioned), 0)}

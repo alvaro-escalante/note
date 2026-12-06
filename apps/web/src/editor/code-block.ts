@@ -20,6 +20,7 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, Selection, TextSelection } from '@tiptap/pm/state';
 import { insertPoint } from '@tiptap/pm/transform';
 import { createCodeHeader } from './code-header.js';
+import { t } from '../i18n.js';
 
 const fence = /^```([\w+#.-]*)[ \t]$/;
 const languageFor = (value: string) =>
@@ -166,7 +167,7 @@ export const CodeBlock = Node.create<
       preview.className = 'code-preview';
       preview.textContent = current.textContent;
       preview.tabIndex = 0;
-      preview.setAttribute('aria-label', 'Code editor');
+      preview.setAttribute('aria-label', t('Code editor'));
       preview.addEventListener('focus', () => mount().focus());
       dom.append(preview);
       const syntax = new Compartment();
@@ -255,7 +256,7 @@ export const CodeBlock = Node.create<
             theme.of(dark.matches ? oneDark : []),
             editable.of(editability(view.editable)),
             EditorView.contentAttributes.of({
-              'aria-label': 'Code editor',
+              'aria-label': t('Code editor'),
               spellcheck: 'false',
             }),
             EditorView.domEventHandlers({
@@ -346,7 +347,7 @@ export const CodeBlock = Node.create<
             ? current.attrs.language
             : '';
         const entry = languageFor(value);
-        header.setLanguage(entry?.name ?? (value || 'Plain text'));
+        header.setLanguage(entry?.name ?? (value || t('Plain text')));
         if (!inner) return;
         const ticket = ++request;
         status.textContent = '';

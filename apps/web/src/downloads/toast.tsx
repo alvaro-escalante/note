@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { fileTile, FileGlyph } from '../attachments/file-glyph.js';
 import { downloadCancelled } from '../../../desktop/src/contract.js';
 import { desktop } from '../desktop.js';
+import { t } from '../i18n.js';
 
 /** The folder a saved file is in, by name: "Downloads", "Desktop". */
 export const folderName = (path: string) =>
@@ -94,7 +95,7 @@ export async function trackDownload<T extends string | undefined | void>(
         ? "Can't download while offline."
         : error instanceof Error
           ? error.message
-          : 'Download failed.',
+          : t('Download failed.'),
     });
     setTimeout(() => dismissDownload(id), ERROR_MS);
     throw error;
@@ -124,12 +125,14 @@ export function DownloadToasts() {
             <span className="download-toast-detail">
               {toast.state === 'running'
                 ? toast.progress === undefined
-                  ? 'Preparing download…'
-                  : `Downloading… ${Math.round(toast.progress * 100)}%`
+                  ? t('Preparing download…')
+                  : t('Downloading… {percent}%', {
+                      percent: Math.round(toast.progress * 100),
+                    })
                 : toast.state === 'done'
                   ? toast.path
-                    ? `Saved to ${folderName(toast.path)}`
-                    : 'Download ready'
+                    ? t('Saved to {folder}', { folder: folderName(toast.path) })
+                    : t('Download ready')
                   : toast.error}
               {toast.state === 'done' &&
                 toast.path &&
@@ -138,7 +141,7 @@ export function DownloadToasts() {
                     type="button"
                     onClick={() => void desktop?.showInFolder?.(toast.path!)}
                   >
-                    Show in Finder
+                    {t('Show in Finder')}
                   </button>
                 )}
             </span>
@@ -162,7 +165,7 @@ export function DownloadToasts() {
           <button
             type="button"
             className="download-toast-close"
-            aria-label={`Dismiss ${toast.name}`}
+            aria-label={t('Dismiss {name}', { name: toast.name })}
             onClick={() => dismissDownload(toast.id)}
           >
             <X size={14} aria-hidden="true" />

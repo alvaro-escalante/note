@@ -1,4 +1,5 @@
 import { Check, Pause, RefreshCw, X } from 'lucide-react';
+import { t } from '../i18n.js';
 
 export type RingKind = 'wait' | 'uploading' | 'retry' | 'err' | 'done';
 
@@ -96,7 +97,7 @@ export function ProgressRing({
         <button
           type="button"
           className="upload-ring-cancel"
-          aria-label={`Cancel upload: ${label}`}
+          aria-label={t('Cancel upload: {name}', { name: label })}
           onClick={(event) => {
             event.stopPropagation();
             onCancel();
@@ -112,7 +113,7 @@ export function ProgressRing({
       <button
         type="button"
         className="upload-ring-retry-button"
-        aria-label={`Retry upload: ${label}`}
+        aria-label={t('Retry upload: {name}', { name: label })}
         onClick={(event) => {
           event.stopPropagation();
           onRetry();

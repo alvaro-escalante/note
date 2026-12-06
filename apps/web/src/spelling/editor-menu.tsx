@@ -200,8 +200,13 @@ export function EditorMenu({
               [
                 [t('Bold'), 'bold', Bold, format.run.bold],
                 [t('Italic'), 'italic', Italic, format.run.italic],
-                ['Underline', 'underline', Underline, format.run.underline],
-                ['Strikethrough', 'strike', Strikethrough, format.run.strike],
+                [t('Underline'), 'underline', Underline, format.run.underline],
+                [
+                  t('Strikethrough'),
+                  'strike',
+                  Strikethrough,
+                  format.run.strike,
+                ],
                 [t('Inline code'), 'code', Code, format.run.code],
                 [t('Link…'), 'link', Link, onLink],
               ] as const
@@ -233,7 +238,7 @@ export function EditorMenu({
               shortcut={shortcutLabel(formatShortcuts[label])}
               onClick={act(() => format.run.style(level))}
             >
-              {label}
+              {t(label)}
             </MenuItem>
           ))}
           <MenuItem
@@ -242,7 +247,7 @@ export function EditorMenu({
             disabled={!format.available.blocks}
             onClick={act(() => format.run.monostyled(!format.state.monostyled))}
           >
-            Monostyled
+            {t('Monostyled')}
           </MenuItem>
           <MenuSeparator />
           {(
@@ -250,7 +255,7 @@ export function EditorMenu({
               [t('Bulleted list'), 'bulletList', 'bulletList'],
               [t('Dashed list'), 'dashedList', 'bulletList'],
               [t('Numbered list'), 'orderedList', 'orderedList'],
-              ['Checklist', 'taskList', 'taskList'],
+              [t('Checklist'), 'taskList', 'taskList'],
               [t('Block quote'), 'blockquote', 'blockquote'],
             ] as const
           ).map(([label, key, availability]) => (

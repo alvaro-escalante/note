@@ -1,4 +1,5 @@
 import { folderImageMaxLength } from '@note/shared';
+import { t } from './i18n.js';
 
 // Covers are shown at up to 56 CSS px; 2x keeps them sharp on Retina.
 const size = 112;
@@ -6,12 +7,12 @@ const size = 112;
 /** Crop an image file to a centred square thumbnail data URL. */
 export async function folderThumbnail(file: File): Promise<string> {
   if (!file.type.startsWith('image/'))
-    throw new Error('Choose an image file for the folder.');
+    throw new Error(t('Choose an image file for the folder.'));
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file);
   } catch {
-    throw new Error('This image could not be read.');
+    throw new Error(t('This image could not be read.'));
   }
   const side = Math.min(bitmap.width, bitmap.height);
   const canvas = document.createElement('canvas');
@@ -35,6 +36,6 @@ export async function folderThumbnail(file: File): Promise<string> {
   if (!url.startsWith('data:image/webp'))
     url = canvas.toDataURL('image/jpeg', 0.86);
   if (url.length > folderImageMaxLength)
-    throw new Error('This image is too large to use as a folder cover.');
+    throw new Error(t('This image is too large to use as a folder cover.'));
   return url;
 }

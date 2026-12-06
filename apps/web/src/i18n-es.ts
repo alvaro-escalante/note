@@ -281,4 +281,87 @@ export const es: Record<string, string> = {
     '{count} de estas notas está bloqueada. Escribe la contraseña de bloqueo para eliminarlas.',
   '{count} of these notes are locked. Enter the lock password to delete them.':
     '{count} de estas notas están bloqueadas. Escribe la contraseña de bloqueo para eliminarlas.',
+  Underline: 'Subrayado',
+  Strikethrough: 'Tachado',
+  Checklist: 'Lista de tareas',
+  Table: 'Tabla',
+  Rule: 'Línea',
+  Monostyled: 'Monoespaciado',
+  Downloads: 'Descargas',
+  Email: 'Correo',
+  Dismiss: 'Descartar',
+  Unsectioned: 'Sin sección',
+  Any: 'Cualquiera',
+  Name: 'Nombre',
+  'Show in Finder': 'Mostrar en Finder',
+  'Download failed.': 'Error en la descarga.',
+  'Preparing download…': 'Preparando descarga…',
+  'Download ready': 'Descarga lista',
+  'App update': 'Actualización de la app',
+  'Some edits have not saved to this Mac. Save them before restarting.':
+    'Algunas ediciones no se han guardado en este Mac. Guárdalas antes de reiniciar.',
+  'Could not restart to update. Try again.':
+    'No se pudo reiniciar para actualizar. Inténtalo de nuevo.',
+  'Installing the update and restarting…':
+    'Instalando la actualización y reiniciando…',
+  'Saving edits…': 'Guardando ediciones…',
+  'Restart to update': 'Reiniciar para actualizar',
+  Retrying: 'Reintentando',
+  Failed: 'Error',
+  Done: 'Listo',
+  'Drop to attach. Images appear inline, other files as cards. Up to 500 MB per file.':
+    'Suelta para adjuntar. Las imágenes aparecen en línea y los demás archivos como tarjetas. Hasta 500 MB por archivo.',
+  'Resize image': 'Cambiar tamaño de la imagen',
+  'Drag to resize · double-click for full width':
+    'Arrastra para cambiar el tamaño · doble clic para ancho completo',
+  'Attach files': 'Adjuntar archivos',
+  'Sign in again to sync attachments.':
+    'Vuelve a iniciar sesión para sincronizar los adjuntos.',
+  'This file exceeds the server upload limit.':
+    'Este archivo supera el límite de subida del servidor.',
+  'Code editor': 'Editor de código',
+  'Plain text': 'Texto sin formato',
+  'Choose code language': 'Elegir lenguaje',
+  'Search languages': 'Buscar lenguajes',
+  Languages: 'Lenguajes',
+  'Copy code': 'Copiar código',
+  'No matching languages': 'No hay lenguajes que coincidan',
+  Copied: 'Copiado',
+  'Expand heading': 'Desplegar encabezado',
+  'Collapse heading': 'Contraer encabezado',
+  'Choose an image file for the folder.':
+    'Elige un archivo de imagen para la carpeta.',
+  'This image could not be read.': 'No se pudo leer esta imagen.',
+  'This image is too large to use as a folder cover.':
+    'Esta imagen es demasiado grande para usarla como portada de carpeta.',
+  'Sign in again to sync. Local changes are safe.':
+    'Vuelve a iniciar sesión para sincronizar. Tus cambios locales están a salvo.',
+  'Sync failed.': 'Error de sincronización.',
+  'Device storage is nearly full. Sync pending work and free space before adding large attachments.':
+    'El almacenamiento del dispositivo está casi lleno. Sincroniza lo pendiente y libera espacio antes de añadir adjuntos grandes.',
+  Title: 'Título',
+  Heading: 'Encabezado',
+  Subheading: 'Subencabezado',
+  Body: 'Cuerpo',
+  'Uploading {count} file, {percent}%': 'Subiendo {count} archivo, {percent}%',
+  'Uploading {count} files, {percent}%':
+    'Subiendo {count} archivos, {percent}%',
+  'Show uploads': 'Mostrar subidas',
+  'Upload {count} files to {target}': 'Subir {count} archivos a {target}',
+  'Upload to {target}': 'Subir a {target}',
+  'Retry upload: {name}': 'Reintentar subida: {name}',
+  'Downloading… {percent}%': 'Descargando… {percent}%',
+  'Saved to {folder}': 'Guardado en {folder}',
+  'Dismiss {name}': 'Descartar {name}',
+  'Could not restart {app} for the update.':
+    'No se pudo reiniciar {app} para actualizar.',
+  'Could not install the update. Quit and reopen {app} to try again.':
+    'No se pudo instalar la actualización. Cierra y vuelve a abrir {app} para intentarlo de nuevo.',
+  '{app} {version} is ready to install.':
+    '{app} {version} está lista para instalar.',
+  'Could not open {app}.': 'No se pudo abrir {app}.',
+  '{name} exceeds the server limit of {limit}.':
+    '{name} supera el límite del servidor de {limit}.',
+  'Could not download {name} ({status}).':
+    'No se pudo descargar {name} ({status}).',
 };

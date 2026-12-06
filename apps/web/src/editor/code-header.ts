@@ -1,4 +1,5 @@
 import { languages } from '@codemirror/language-data';
+import { t } from '../i18n.js';
 
 const icons = import.meta.glob<string>('./language-icons/*.svg', {
   eager: true,
@@ -42,7 +43,11 @@ const clipboard = icon(
 );
 const check = icon('<path d="m5 12 4 4L19 6"/>');
 
-const plainText = { name: 'Plain text', value: null, terms: ['text', 'txt'] };
+const plainText = {
+  name: t('Plain text'),
+  value: null,
+  terms: ['text', 'txt'],
+};
 const options = [
   plainText,
   ...[...languages]
@@ -89,15 +94,15 @@ export function createCodeHeader({
   popup.id = `languages-${crypto.randomUUID()}`;
   popup.hidden = true;
   popup.setAttribute('role', 'dialog');
-  popup.setAttribute('aria-label', 'Choose code language');
+  popup.setAttribute('aria-label', t('Choose code language'));
   picker.setAttribute('aria-controls', popup.id);
 
   const search = document.createElement('input');
   search.type = 'text';
-  search.placeholder = 'Search languages';
+  search.placeholder = t('Search languages');
   search.autocomplete = 'off';
   search.spellcheck = false;
-  search.setAttribute('aria-label', 'Search languages');
+  search.setAttribute('aria-label', t('Search languages'));
   search.setAttribute('role', 'combobox');
   search.setAttribute('aria-autocomplete', 'list');
   search.setAttribute('aria-expanded', 'false');
@@ -105,7 +110,7 @@ export function createCodeHeader({
   const list = document.createElement('div');
   list.id = `${popup.id}-options`;
   list.setAttribute('role', 'listbox');
-  list.setAttribute('aria-label', 'Languages');
+  list.setAttribute('aria-label', t('Languages'));
   search.setAttribute('aria-controls', list.id);
   const empty = document.createElement('div');
   empty.className = 'code-language-empty';
@@ -115,8 +120,8 @@ export function createCodeHeader({
   const copy = document.createElement('button');
   copy.type = 'button';
   copy.className = 'code-copy';
-  copy.title = 'Copy code';
-  copy.setAttribute('aria-label', 'Copy code');
+  copy.title = t('Copy code');
+  copy.setAttribute('aria-label', t('Copy code'));
   copy.innerHTML = clipboard;
   const status = document.createElement('span');
   status.className = 'sr-only';
@@ -174,7 +179,7 @@ export function createCodeHeader({
       return row;
     });
     list.replaceChildren(...rows);
-    empty.textContent = rows.length ? '' : 'No matching languages';
+    empty.textContent = rows.length ? '' : t('No matching languages');
     active = -1;
     const current = matches.findIndex(({ name }) => name === selected);
     activate(rows.length ? (initial && current >= 0 ? current : 0) : -1);
@@ -249,7 +254,7 @@ export function createCodeHeader({
       if (ticket !== copyRequest) return;
       copy.innerHTML = check;
       copy.setAttribute('data-copied', '');
-      status.textContent = 'Copied';
+      status.textContent = t('Copied');
       copyTimer = setTimeout(resetCopy, 1500);
     } catch {
       if (ticket === copyRequest) status.textContent = 'Clipboard unavailable';
