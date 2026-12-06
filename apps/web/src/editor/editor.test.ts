@@ -1,5 +1,6 @@
 import { formatCommands } from './format-commands.js';
 import { language } from '@codemirror/language';
+import { languages } from '@codemirror/language-data';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { getByRole } from '@testing-library/dom';
@@ -7,7 +8,15 @@ import userEvent from '@testing-library/user-event';
 import { Editor } from '@tiptap/core';
 import type { Content } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { extensions } from './extensions.js';
 
 const mounted: { editor: Editor; element: HTMLElement }[] = [];
@@ -718,6 +727,18 @@ describe('checklists', () => {
 });
 
 describe('embedded CodeMirror', () => {
+  // Load the grammars these tests pick once, up front, so a cold load of a
+  // language chunk is never part of a test's own time.
+  beforeAll(
+    () =>
+      Promise.all(
+        languages
+          .filter(({ name }) => name === 'TypeScript' || name === 'Python')
+          .map((entry) => entry.load()),
+      ),
+    60_000,
+  );
+
   it('defers offscreen editors until intersection or selection enters the block', async () => {
     let notify!: IntersectionObserverCallback;
     const observer = {
@@ -766,6 +787,8 @@ describe('embedded CodeMirror', () => {
     expect(observer.disconnect).toHaveBeenCalledOnce();
   });
 
+  // Thirteen user steps over a list of every language: about 3.5 s of work
+  // on an idle machine, so the default 5 s is no margin under load.
   it('opens, filters and selects a language without changing stored aliases on open', async () => {
     const user = userEvent.setup();
     const editor = mount(
@@ -817,7 +840,7 @@ describe('embedded CodeMirror', () => {
     await user.click(getByRole(root, 'option', { name: 'Plain text' }));
     expect(editor.getJSON().content?.[0]?.attrs).toEqual({ language: null });
     expect(cm.state.facet(language)).toBeNull();
-  });
+  }, 20_000);
 
   it('copies the current code and swaps the icon for 1.5 seconds', async () => {
     const writeText = vi

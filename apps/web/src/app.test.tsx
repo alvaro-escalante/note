@@ -1,11 +1,18 @@
 import { noteBody } from '@notex/shared';
 import 'fake-indexeddb/auto';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import type { Editor } from '@tiptap/core';
 import { MemoryRouter } from 'react-router-dom';
 import { bodyJSON } from './spelling/extension.js';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app.js';
 import { RepositoryProvider } from './data/context.js';
 import { LocalRepository } from './data/localRepository.js';
@@ -119,13 +126,26 @@ function mount(
   );
 }
 
+// Load the lazy editor and attachments chunks once, up front, so a test's
+// wait covers rendering only and never a cold module load on a busy machine.
+beforeAll(async () => {
+  await Promise.all([
+    import('./editor/note-editor.js'),
+    import('./attachments/view.js'),
+  ]);
+}, 60_000);
+
 beforeEach(() => {
   localStorage.clear();
   usePanes.setState({ ...readPanes(), mobile: 'list' });
 });
 
-// The editor loads lazily; a busy machine needs more than the default 5 s.
-describe('workspace', { timeout: 20_000 }, () => {
+// These tests drive the whole app, and every step re-renders it and mounts the
+// editor: real CPU work that a busy machine slows down. A step waits up to
+// `settle`, find queries included; the test as a whole has its own timeout.
+const settle = { timeout: 15_000 };
+configure({ asyncUtilTimeout: settle.timeout });
+describe('workspace', { timeout: 30_000 }, () => {
   it('opens a new local note before its write completes', async () => {
     const repository = new LocalRepository(
       fake({ login: async () => user }),
@@ -146,12 +166,7 @@ describe('workspace', { timeout: 20_000 }, () => {
     const view = mount(repository, '/app', repository);
     try {
       fireEvent.click(await screen.findByRole('button', { name: 'New note' }));
-      // The first test loads the lazy editor chunk cold.
-      const editor = await screen.findByRole(
-        'textbox',
-        { name: 'Note body' },
-        { timeout: 5000 },
-      );
+      const editor = await screen.findByRole('textbox', { name: 'Note body' });
       expect(editor.isConnected).toBe(true);
       expect(document.activeElement).toBe(editor);
       expect(started).toHaveBeenCalledOnce();
@@ -307,11 +322,7 @@ describe('workspace', { timeout: 20_000 }, () => {
       }),
     );
     const expected = withPin ? older : newer;
-    await screen.findByRole(
-      'button',
-      { name: 'Text formatting' },
-      { timeout: 5000 },
-    );
+    await screen.findByRole('button', { name: 'Text formatting' });
     expect(
       within(screen.getByRole('article')).getByText(expected.title),
     ).toBeTruthy();
@@ -690,14 +701,13 @@ describe('workspace', { timeout: 20_000 }, () => {
     createdAt: section.updatedAt,
     editedAt: `2026-01-0${9 - index}T00:00:00.000Z`,
   });
-  // The editor loads lazily: allow for a busy machine.
   const shown = (text: string) =>
     vi.waitFor(
       () =>
         expect(
           screen.getByRole('textbox', { name: 'Note body' }).textContent,
         ).toBe(text),
-      { timeout: 5000 },
+      settle,
     );
 
   it('opens the next note after deleting, the previous for the last one, then none', async () => {
