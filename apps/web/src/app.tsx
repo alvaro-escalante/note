@@ -1591,7 +1591,7 @@ function Workspace({
             )}
           </button>
         </div>
-        <div className="toolbar-group">
+        <div className="toolbar-group workspace-more">
           <ToolbarPopover
             label={t('More workspace options')}
             icon={<MoreIcon />}
