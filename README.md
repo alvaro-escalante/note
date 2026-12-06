@@ -409,19 +409,33 @@ files download as attachments.
 ## Self-host on Coolify (fresh install)
 
 `docker-compose.selfhost.yml` deploys a brand-new, empty Note with its own
-Postgres. The image holds no notes or settings; the database and attachments
-live in that stack's own volumes.
+Postgres, from the private image `ghcr.io/alvaro-escalante/note`. The image
+holds no notes or settings; the database and attachments live in that stack's
+own volumes.
 
-1. Get read access to this repository (collaborator), then in Coolify add the
-   GitHub source and create a new resource from this repo, branch `main`.
-2. Build Pack: **Docker Compose**. Base Directory `/`, Docker Compose Location
-   `/docker-compose.selfhost.yml`.
+**Publishing (owner).** The [Server image workflow](.github/workflows/server-image.yml)
+builds the image for amd64 and arm64 on every `v*` release tag (or run it by
+hand from the Actions tab) and tags it with the version and `latest`. Pushes
+to `main` do not run it. Once, in the package's settings on GitHub
+(**Packages > note > Package settings > Manage access**), add the friend's
+GitHub account with **Read** access.
+
+**Installing (friend).**
+
+1. On GitHub, create a classic personal access token with only
+   `read:packages`. On the Coolify server, run
+   `docker login ghcr.io -u <github-user>` and paste the token.
+2. In Coolify: **New Resource > Docker Compose Empty**, paste
+   `docker-compose.selfhost.yml`.
 3. Environment: set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (12+ characters). They
    create the only account on first boot. Coolify generates the database
-   password and the session secret.
+   password and the session secret. Optionally pin `NOTE_VERSION` (for example
+   `1.5.0`); the default is `latest`.
 4. Give the `note` service a domain (HTTPS through Coolify's proxy) and deploy.
    Open the domain and sign in.
-5. Mac app: install the DMG from Releases. On the sign-in screen, click
+5. Updating: redeploy in Coolify; it pulls the newest image and migrations run
+   on start.
+6. Mac app: install the DMG the owner sends you (Releases are private). On the sign-in screen, click
    **Change…** next to the server, enter `https://your-domain`, save, then
    sign in. The app follows the macOS language (English or Spanish).
 
