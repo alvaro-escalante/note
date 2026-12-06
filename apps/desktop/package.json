@@ -2,7 +2,7 @@
   "name": "@note/desktop",
   "private": true,
   "type": "module",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "description": "Personal notes, offline on your Mac",
   "author": "Alvaro Naves",
   "main": "dist/main.js",
