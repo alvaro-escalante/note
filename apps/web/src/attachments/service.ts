@@ -3,6 +3,7 @@ import { apiFetch } from '../data/api.js';
 import { ApiError } from '../data/repository.js';
 import {
   cacheAttachment,
+  detachBlob,
   isPreviewable,
   MAX_CACHED_ATTACHMENT_BYTES,
   MAX_IMAGE_PREVIEW_BYTES,
@@ -389,7 +390,9 @@ export class AttachmentService {
       .get(item.id)
       .catch(() => undefined);
     signal.throwIfAborted();
-    if (pending?.blob) return pending.blob;
+    // The pending row is saved again as the upload progresses, which in
+    // Safari breaks a blob read from it; show an in-memory copy.
+    if (pending?.blob) return detachBlob(pending.blob);
     if (item.size <= MAX_CACHED_ATTACHMENT_BYTES)
       return this.openSmallAttachment(item, signal, true);
     // Photos are usually larger than the cache allows: show and keep a

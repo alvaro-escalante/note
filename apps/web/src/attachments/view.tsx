@@ -35,6 +35,7 @@ import {
 } from './progress.js';
 import { type AttachmentEntry, type AttachmentService } from './service.js';
 import {
+  detachBlob,
   isPreviewable,
   MAX_CACHED_ATTACHMENT_BYTES,
   MAX_IMAGE_PREVIEW_BYTES,
@@ -97,7 +98,11 @@ export function AttachmentImage({
       .catch(() => undefined);
     return () => {
       abort.abort();
-      if (url) URL.revokeObjectURL(url);
+      if (!url) return;
+      // Never leave the <img> pointing at a revoked URL while the next loads.
+      const revoked = url;
+      setImage((current) => (current?.url === revoked ? undefined : current));
+      URL.revokeObjectURL(revoked);
     };
   }, [service, id, noteId, size, mime, originalName]);
   const src =
@@ -405,9 +410,21 @@ export function AttachmentCard({
 function PendingPreview({ blob }: { blob: Blob }) {
   const [url, setUrl] = useState<string>();
   useEffect(() => {
-    const next = URL.createObjectURL(blob);
-    setUrl(next);
-    return () => URL.revokeObjectURL(next);
+    // The pending row is saved again as the upload progresses, which in
+    // Safari breaks this blob; show an in-memory copy instead.
+    let next: string | undefined;
+    let live = true;
+    void detachBlob(blob)
+      .then((copy) => {
+        if (!live) return;
+        next = URL.createObjectURL(copy);
+        setUrl(next);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+      if (next) URL.revokeObjectURL(next);
+    };
   }, [blob]);
   return url ? (
     <img

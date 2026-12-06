@@ -75,3 +75,40 @@ it('bounds the persistent cache, rejects purged entries, and downloads cached fi
     vi.unstubAllGlobals();
   }
 });
+
+// Safari deletes the file behind an IndexedDB blob when its row is saved
+// again, so a shown image must never share a blob with the cache.
+it('hands out copies of cached images and rarely rewrites their row', async () => {
+  const db = new LocalDatabase(`attachments-${crypto.randomUUID()}`);
+  try {
+    const image = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' });
+    const item = {
+      id: crypto.randomUUID(),
+      noteId: crypto.randomUUID(),
+      originalName: 'image.png',
+      mime: image.type,
+      size: image.size,
+      deletedAt: null,
+      version: 1,
+      serverSeq: '1',
+      sha256: '0'.repeat(64),
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+    await db.attachments.put(item);
+    await cacheAttachment(db, item, image);
+    const stored = await db.attachmentImages.get(item.id);
+    expect(stored?.blob).not.toBe(image);
+    const update = vi.spyOn(db.attachmentImages, 'update');
+    const first = await readCachedAttachment(db, item);
+    const second = await readCachedAttachment(db, item);
+    expect(first).not.toBe(second);
+    expect(first?.type).toBe('image/png');
+    expect(new Uint8Array(await second!.arrayBuffer())).toEqual(
+      new Uint8Array([1, 2, 3]),
+    );
+    expect(update).not.toHaveBeenCalled();
+  } finally {
+    await db.delete();
+  }
+});

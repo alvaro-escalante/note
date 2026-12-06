@@ -53,6 +53,18 @@ export function oversizedFilesMessage(files: readonly File[]) {
 }
 const CACHE_BYTES = 20 * 1024 * 1024;
 const CACHE_COUNT = 32;
+/** A cached image's last-used time is rewritten at most this often. */
+const ACCESS_BUMP_MS = 10 * 60 * 1000;
+
+/**
+ * An in-memory copy of a blob. Safari backs a blob read from IndexedDB (or
+ * just written to it) by a file it deletes when that record is saved again,
+ * so an <img> showing it breaks ("?"). Blobs shown in the UI and blobs stored
+ * are therefore never the same object.
+ */
+export async function detachBlob(blob: Blob) {
+  return new Blob([await blob.arrayBuffer()], { type: blob.type });
+}
 
 export function isPreviewable(item: AttachmentItem) {
   return /^image\/(?:png|jpeg|gif|webp|avif|bmp|x-icon)$/i.test(item.mime);
@@ -112,13 +124,17 @@ export async function readCachedAttachment(
         const row = await db.attachmentImages.get(item.id);
         if (row?.noteId !== item.noteId) return;
         if (row.preview && !allowPreview) return;
-        await db.attachmentImages.update(item.id, { accessedAt: Date.now() });
+        // Saving the row again re-stores its blob, which in Safari breaks
+        // every copy of it already on screen; keep such writes rare.
+        const now = Date.now();
+        if (now - row.accessedAt > ACCESS_BUMP_MS)
+          await db.attachmentImages.update(item.id, { accessedAt: now });
         return row;
       },
     );
   const row = await lookup();
   if (!row) return;
-  if (row.blob) return row.blob;
+  if (row.blob) return detachBlob(row.blob);
   const result = await (await imageCache(db))?.match(imageKey(item.id));
   const blob = await result?.blob();
   if (!blob || !(await lookup())) return;
@@ -132,6 +148,8 @@ export async function cacheAttachment(
   preview = false,
 ) {
   if (blob.size > MAX_CACHED_ATTACHMENT_BYTES) return;
+  // Store a copy: the caller may be showing this blob.
+  const stored = await detachBlob(blob);
   // Cache Storage cannot write responses keyed by Electron's app:// URLs.
   await db.transaction(
     'rw',
@@ -142,8 +160,8 @@ export async function cacheAttachment(
       await db.attachmentImages.put({
         id: item.id,
         noteId: item.noteId,
-        size: blob.size,
-        blob,
+        size: stored.size,
+        blob: stored,
         ...(preview && { preview }),
         accessedAt: Date.now(),
       });
