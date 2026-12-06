@@ -1,3 +1,4 @@
+import { availableParallelism } from 'node:os';
 import tailwind from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
@@ -110,5 +111,10 @@ export default defineConfig(({ mode }) => ({
     setupFiles: ['./test/setup.ts'],
     // Lets tests read the real stylesheet through `?raw`.
     css: { include: [/styles\.css/] },
+    // Every worker runs jsdom and mounts the editor, which is CPU bound. One
+    // worker per core starves them all and blows the timeouts of app tests;
+    // a quarter of the cores keeps each test near its solo time and the whole
+    // run is faster.
+    maxWorkers: Math.max(2, Math.ceil(availableParallelism() / 4)),
   },
 }));
