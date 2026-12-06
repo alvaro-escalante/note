@@ -14,7 +14,12 @@ export type Db = ReturnType<typeof connect>['db'];
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 export async function migrateDatabase(url: string) {
-  const client = postgres(url, { max: 1, connect_timeout: 5 });
+  // Migrations re-run CREATE ... IF NOT EXISTS, whose NOTICEs are noise.
+  const client = postgres(url, {
+    max: 1,
+    connect_timeout: 5,
+    onnotice: () => {},
+  });
   try {
     // A dedicated connection holds the lock across the migrator's transactions.
     await client`select pg_advisory_lock(230412, 1)`;
