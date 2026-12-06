@@ -78,7 +78,7 @@ const pickHeaders = (source: Headers, names: string[]) =>
   new Headers(
     names.flatMap((name) => {
       const value = source.get(name);
-      return value === null ? [] : [[name, value]];
+      return value === null ? [] : [[name, value] as [string, string]];
     }),
   );
 const errorResponse = (status: number, message: string) =>

@@ -1,4 +1,5 @@
 import { isId, isProfile, isToken, TokenStore } from './token-store.js';
+import { t } from './i18n.js';
 
 export class DesktopAuth {
   constructor(
@@ -15,7 +16,9 @@ export class DesktopAuth {
       signal: AbortSignal.timeout(15_000),
     }).catch(() => {
       throw new Error(
-        'Could not reach the notes server. Check your connection and server URL.',
+        t(
+          'Could not reach the notes server. Check your connection and server URL.',
+        ),
       );
     });
   }
@@ -51,9 +54,10 @@ export class DesktopAuth {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: input.email, password: input.password }),
     });
-    if (response.status === 401) throw new Error('Invalid email or password.');
+    if (response.status === 401)
+      throw new Error(t('Invalid email or password.'));
     if (response.status === 429)
-      throw new Error('Too many sign-in attempts. Try again in a minute.');
+      throw new Error(t('Too many sign-in attempts. Try again in a minute.'));
     if (!response.ok)
       throw new Error(`Sign-in failed (HTTP ${response.status}).`);
     const { id, token } = await response.json();

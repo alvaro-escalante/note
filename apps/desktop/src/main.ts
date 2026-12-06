@@ -44,6 +44,7 @@ import { loadPreferences, parsePreferences } from './settings.js';
 import { isMissing, TokenStore, writePrivate } from './token-store.js';
 import { desktopUpdates } from './updates.js';
 import { hideOnClose, quitWhenAllClosed } from './window-lifecycle.js';
+import { setLanguage, t } from './i18n.js';
 
 const safeFileName = (name: string) =>
   basename(name)
@@ -117,6 +118,7 @@ const preferencesPath = join(data, 'preferences.json');
 const windowPath = join(data, 'window.json');
 
 async function start() {
+  setLanguage(app.getPreferredSystemLanguages());
   if (app.isPackaged) await backupProfile(data, APP_NAME, app.getVersion());
   const preferences = { current: loadPreferences(preferencesPath) };
   let credential: { origin: string; store: TokenStore } | undefined;
@@ -180,12 +182,12 @@ async function start() {
   let shortcutWarning = '';
   let sync: DesktopSync = 'signed-out';
   const syncLabels: Record<DesktopSync, string> = {
-    'signed-out': 'Signed out',
-    synced: 'Up to date',
-    syncing: 'Syncing',
-    offline: 'Offline',
-    error: 'Sync error',
-    auth: 'Sign in again',
+    'signed-out': t('Signed out'),
+    synced: t('Up to date'),
+    syncing: t('Syncing'),
+    offline: t('Offline'),
+    error: t('Sync error'),
+    auth: t('Sign in again'),
   };
   // The chosen downloads folder, or Downloads if unset or since removed.
   const downloadPath = () => {
@@ -208,11 +210,14 @@ async function start() {
     tray?.setToolTip(`${APP_NAME}: ${syncLabels[sync]}`);
     tray?.setContextMenu(
       Menu.buildFromTemplate([
-        { label: 'New note', click: () => command('new-note') },
-        { label: `Open ${APP_NAME}`, click: () => show() },
-        { label: `Sync status: ${syncLabels[sync]}`, enabled: false },
+        { label: t('New note'), click: () => command('new-note') },
+        { label: t('Open {app}', { app: APP_NAME }), click: () => show() },
+        {
+          label: t('Sync status: {status}', { status: syncLabels[sync] }),
+          enabled: false,
+        },
         { type: 'separator' },
-        { role: 'quit' },
+        { role: 'quit', label: t('Quit {app}', { app: APP_NAME }) },
       ]),
     );
   };
@@ -371,7 +376,7 @@ async function start() {
         void shell
           .openExternal(target.href)
           .catch(() =>
-            dialog.showErrorBox(APP_NAME, 'Could not open the link.'),
+            dialog.showErrorBox(APP_NAME, t('Could not open the link.')),
           );
     };
     const allowed = (url: string) => {
@@ -401,10 +406,10 @@ async function start() {
     current.webContents.on('will-prevent-unload', (event) => {
       const choice = dialog.showMessageBoxSync(current, {
         type: 'warning',
-        buttons: ['Keep editing', 'Discard unsaved edits'],
+        buttons: [t('Keep editing'), t('Discard unsaved edits')],
         defaultId: 0,
         cancelId: 0,
-        message: 'A note edit has not saved to this Mac yet.',
+        message: t('A note edit has not saved to this Mac yet.'),
       });
       if (choice === 1) event.preventDefault();
       else {
@@ -413,7 +418,10 @@ async function start() {
       }
     });
     void current.loadURL(`${appOrigin}/`).catch(() => {
-      dialog.showErrorBox(APP_NAME, `Could not load ${APP_NAME}.`);
+      dialog.showErrorBox(
+        APP_NAME,
+        t('Could not load {app}.', { app: APP_NAME }),
+      );
     });
     return current;
   };
@@ -459,79 +467,83 @@ async function start() {
       {
         label: APP_NAME,
         submenu: [
-          { role: 'about' },
+          { role: 'about', label: t('About {app}', { app: APP_NAME }) },
           {
-            label: 'Settings…',
+            label: t('Settings…'),
             accelerator: 'Command+,',
             click: () => command('preferences'),
           },
           { type: 'separator' },
-          { role: 'hide' },
-          { role: 'hideOthers' },
-          { role: 'unhide' },
+          { role: 'hide', label: t('Hide {app}', { app: APP_NAME }) },
+          { role: 'hideOthers', label: t('Hide Others') },
+          { role: 'unhide', label: t('Show All') },
           { type: 'separator' },
-          { role: 'quit' },
+          { role: 'quit', label: t('Quit {app}', { app: APP_NAME }) },
         ],
       },
       {
-        label: 'File',
+        label: t('File'),
         submenu: [
           {
-            label: 'New Note',
+            label: t('New Note'),
             accelerator: 'Command+Shift+N',
             click: () => command('new-note'),
           },
-          { role: 'close' },
+          { role: 'close', label: t('Close Window') },
         ],
       },
       {
-        label: 'Edit',
+        label: t('Edit'),
         submenu: [
-          { role: 'undo' },
-          { role: 'redo' },
+          { role: 'undo', label: t('Undo') },
+          { role: 'redo', label: t('Redo') },
           { type: 'separator' },
-          { role: 'cut' },
-          { role: 'copy' },
-          { role: 'paste' },
-          { role: 'selectAll' },
+          { role: 'cut', label: t('Cut') },
+          { role: 'copy', label: t('Copy') },
+          { role: 'paste', label: t('Paste') },
+          { role: 'selectAll', label: t('Select All') },
           { type: 'separator' },
           {
-            label: 'Find Notes',
+            label: t('Find Notes'),
             accelerator: 'Command+K',
             click: () => command('find'),
           },
         ],
       },
       {
-        label: 'View',
+        label: t('View'),
         submenu: [
           {
-            label: 'Toggle Sidebar',
+            label: t('Toggle Sidebar'),
             accelerator: 'Command+Shift+B',
             click: () => command('sidebar'),
           },
           {
-            label: 'Toggle Note List',
+            label: t('Toggle Note List'),
             accelerator: 'Command+Shift+L',
             click: () => command('list'),
           },
           { type: 'separator' },
-          { role: 'reload' },
-          { role: 'togglefullscreen' },
+          { role: 'reload', label: t('Reload') },
+          { role: 'togglefullscreen', label: t('Toggle Full Screen') },
         ],
       },
-      { role: 'windowMenu' },
+      { role: 'windowMenu', label: t('Window') },
       {
         role: 'help',
+        label: t('Help'),
         submenu: [
           { label: `${APP_NAME} ${app.getVersion()}`, enabled: false },
           ...(!updatesEnabled
             ? [
                 {
-                  label: 'Manual Updates',
+                  label: t('Manual Updates'),
                   click: () =>
                     void dialog.showMessageBox({
-                      message: `Install a newer ${APP_NAME} DMG over /Applications/${APP_NAME}.app. Your local notes and settings are kept.`,
+                      message: t(
+                        'Install a newer {app} DMG over /Applications/{app}.app. Your local notes and settings are kept.',
+                        { app: APP_NAME },
+                      ),
                     }),
                 },
               ]
@@ -670,7 +682,7 @@ async function start() {
     const next = parsePreferences(input);
     const previous = preferences.current;
     if (next.apiOrigin !== previous.apiOrigin && auth.profile())
-      throw new Error('Sign out before changing the server URL.');
+      throw new Error(t('Sign out before changing the server URL.'));
     if (next.launchAtLogin !== previous.launchAtLogin && !app.isPackaged)
       throw new Error(
         'Launch at login is only available in the installed app.',
@@ -811,7 +823,10 @@ else
     .catch(() => {
       dialog.showErrorBox(
         APP_NAME,
-        `Could not start ${APP_NAME}. Check the desktop preferences and app files.`,
+        t(
+          'Could not start {app}. Check the desktop preferences and app files.',
+          { app: APP_NAME },
+        ),
       );
       app.quit();
     });

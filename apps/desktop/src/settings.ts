@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Preferences } from './contract.js';
 import { isMissing } from './token-store.js';
+import { t } from './i18n.js';
 
 export const defaults: Preferences = {
   apiOrigin: 'https://notes.alvaro-naves.net',
@@ -16,7 +17,7 @@ export function parseOrigin(value: string) {
   try {
     url = new URL(value.trim());
   } catch {
-    throw new Error('Enter a valid server URL.');
+    throw new Error(t('Enter a valid server URL.'));
   }
   const local = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
   if (
