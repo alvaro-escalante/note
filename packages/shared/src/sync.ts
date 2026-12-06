@@ -99,6 +99,8 @@ export const syncOperation = z.discriminatedUnion('kind', [
     list.extend({ action: z.literal('update'), input: listUpdate }),
     list.extend({ action: z.literal('delete') }),
     list.extend({ action: z.literal('restore') }),
+    // Delete Immediately: only for a list already in Recently Deleted.
+    list.extend({ action: z.literal('purge') }),
   ]),
   z.discriminatedUnion('action', [
     listItem.extend({ action: z.literal('create'), input: listItemCreate }),

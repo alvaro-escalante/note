@@ -145,6 +145,7 @@ export interface NotesRepository {
   updateList?(id: string, input: shared.ListUpdate): Promise<List>;
   deleteList?(id: string): Promise<void>;
   restoreList?(id: string): Promise<void>;
+  purgeList?(id: string): Promise<void>;
   createListItem?(
     input: { id: string } & shared.ListItemCreate,
   ): Promise<ListItem>;

@@ -383,7 +383,7 @@ export class LocalProjection {
         return;
       case 'list': {
         if (action === 'create') {
-          if (this.lists.has(id)) return;
+          if (this.lists.has(id) || this.purgedNotes.has(id)) return;
           const value = operation.input;
           if (value.folderId)
             requireRow(this.folders, value.folderId, 'Folder');
@@ -396,7 +396,24 @@ export class LocalProjection {
           });
           return;
         }
-        requireRow(this.lists, id, 'List', action === 'restore');
+        const list = requireRow(
+          this.lists,
+          id,
+          'List',
+          action === 'restore' || action === 'purge',
+        );
+        if (action === 'purge') {
+          if (!list.deletedAt)
+            throw new ApiError(
+              409,
+              'Only a deleted list can be deleted for good',
+            );
+          this.lists.delete(id);
+          for (const item of [...this.listItems.values()])
+            if (item.listId === id) this.listItems.delete(item.id);
+          this.purgedNotes.add(id);
+          return;
+        }
         if (action === 'update') {
           const value = operation.input;
           if (value.folderId)

@@ -353,7 +353,7 @@ export class LocalRepository implements NotesRepository {
                 : kind === 'tag'
                   ? view.tags.has(target)
                   : kind === 'list'
-                    ? view.lists.has(target)
+                    ? view.lists.has(target) || view.purgedNotes.has(target)
                     : kind === 'listItem'
                       ? view.listItems.has(target)
                       : view.smartFolders.has(target))
@@ -656,6 +656,9 @@ export class LocalRepository implements NotesRepository {
     this.write('list', 'delete', id, undefined, () => undefined);
   restoreList = (id: string) =>
     this.write('list', 'restore', id, undefined, () => undefined);
+  /** Delete Immediately, from Recently Deleted only. */
+  purgeList = (id: string) =>
+    this.write('list', 'purge', id, undefined, () => undefined);
   createListItem = ({ id, ...input }: { id: string } & shared.ListItemCreate) =>
     this.write('listItem', 'create', id, input, (view, key) =>
       view.listItems.get(key)!,
@@ -726,8 +729,13 @@ export class LocalRepository implements NotesRepository {
         : (await db.entities.get(key))?.change.row.serverSeq;
     if (existing !== undefined && !newer(seq, existing)) return;
     if (
-      change.kind === 'note' &&
+      (change.kind === 'note' || change.kind === 'list') &&
       (await db.entities.get(syncedKey('purgedNote', id)))
+    )
+      return;
+    if (
+      change.kind === 'listItem' &&
+      (await db.entities.get(syncedKey('purgedNote', change.row.listId)))
     )
       return;
     if (change.kind === 'note') {
@@ -739,6 +747,16 @@ export class LocalRepository implements NotesRepository {
       await db.entities.put({ key, change });
     }
     if (change.kind === 'purgedNote') {
+      // The same tombstone retires a list (Delete Immediately) and its items.
+      await db.entities.delete(syncedKey('list', id));
+      await db.entities
+        .where('key')
+        .startsWith('listItem:')
+        .filter(
+          ({ change: item }) =>
+            item.kind === 'listItem' && item.row.listId === id,
+        )
+        .delete();
       await db.noteSummaries.delete(id);
       await db.noteBodies.delete(id);
       await db.noteSearch.delete(id);
@@ -813,7 +831,10 @@ export class LocalRepository implements NotesRepository {
           if (
             rowId(result.current) !== id ||
             (result.current.kind !== kind &&
-              !(kind === 'note' && result.current.kind === 'purgedNote'))
+              !(
+                (kind === 'note' || kind === 'list') &&
+                result.current.kind === 'purgedNote'
+              ))
           )
             throw new ApiError(
               409,

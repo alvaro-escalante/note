@@ -542,6 +542,53 @@ describe('LocalRepository', () => {
     expect(await repo.lists(parent)).toEqual([]);
     await repo.restoreList(list);
     expect(await repo.lists(parent)).toHaveLength(1);
+    // Delete Immediately only works from Recently Deleted.
+    await expect(repo.purgeList(list)).rejects.toThrow();
+    await repo.deleteList(list);
+    expect(await repo.deletedLists()).toHaveLength(1);
+    await repo.purgeList(list);
+    expect(await repo.deletedLists()).toEqual([]);
+    await expect(repo.list(list)).rejects.toThrow();
+  });
+
+  it('drops a list and its items when another device deletes it for good', async () => {
+    const { repo } = open();
+    await repo.login(credentials);
+    const list = crypto.randomUUID();
+    const item = crypto.randomUUID();
+    await repo.applyPull({
+      changes: [
+        {
+          kind: 'list',
+          row: {
+            ...stamps('1'),
+            id: list,
+            folderId: null,
+            title: 'Old',
+            pinned: false,
+            createdAt: at,
+          },
+        },
+        {
+          kind: 'listItem',
+          row: {
+            ...stamps('2'),
+            id: item,
+            listId: list,
+            text: 'x',
+            position: 0,
+            doneAt: null,
+            createdAt: at,
+          },
+        },
+        { kind: 'purgedNote', row: { id: list, serverSeq: '3' } },
+      ],
+      nextCursor: '3',
+      hasMore: false,
+    });
+    expect(await repo.lists(null)).toEqual([]);
+    const db = await repo.database();
+    expect(await db.entities.get(`listItem:${item}`)).toBeUndefined();
   });
 
   it('looks up synced backlinks by index and overlays queued link removals', async () => {

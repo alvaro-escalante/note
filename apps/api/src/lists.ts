@@ -1,8 +1,8 @@
 import type { SyncOperation } from '@note/shared';
 import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import type { Tx } from './db.js';
-import { first, synced } from './http.js';
-import { folders, listItems, lists } from './schema.js';
+import { first, HttpError, synced } from './http.js';
+import { folders, listItems, lists, purgedNotes } from './schema.js';
 
 type Mutation<T> = T extends SyncOperation ? Omit<T, 'kind' | 'opId'> : never;
 type ListOp = Mutation<Extract<SyncOperation, { kind: 'list' }>>;
@@ -26,8 +26,30 @@ async function requireFolder(tx: Tx, id: string | null | undefined) {
   );
 }
 
+/**
+ * Removes a deleted list and its items for good. The tombstone shares the
+ * purged-notes table (ids are UUIDs), so every client version already knows
+ * how to read it.
+ */
+async function purgeList(tx: Tx, id: string) {
+  const [row] = await tx
+    .select({ deletedAt: lists.deletedAt })
+    .from(lists)
+    .where(eq(lists.id, id));
+  if (!row) throw new HttpError(404, 'List not found');
+  if (!row.deletedAt)
+    throw new HttpError(409, 'Only a deleted list can be deleted for good');
+  await tx.delete(listItems).where(eq(listItems.listId, id));
+  await tx.delete(lists).where(eq(lists.id, id));
+  await tx.insert(purgedNotes).values({ id });
+}
+
 export async function mutateList(tx: Tx, op: ListOp) {
   const { id } = op;
+  if (op.action === 'purge') {
+    await purgeList(tx, id);
+    return { purged: true as const };
+  }
   if (op.action === 'create') {
     await requireFolder(tx, op.input.folderId);
     return synced(

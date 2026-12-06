@@ -223,11 +223,16 @@ async function apply(
         status: 'applied',
         current: { kind: op.kind, row: wire(await mutateSmartFolder(tx, op)) },
       };
-    case 'list':
+    case 'list': {
+      const row = await mutateList(tx, op);
       return {
         status: 'applied',
-        current: { kind: op.kind, row: wire(await mutateList(tx, op)) },
+        current:
+          'purged' in row
+            ? await currentChange(tx, op, userId)
+            : { kind: op.kind, row: wire(row) },
       };
+    }
     case 'listItem':
       return {
         status: 'applied',
@@ -283,7 +288,7 @@ async function currentChange(tx: Tx, op: SyncOperation, userId: string) {
   const [current] = await readChanges(tx, op.kind, [
     op.kind === 'settings' ? userId : op.id,
   ]);
-  if (current || op.kind !== 'note') return current;
+  if (current || (op.kind !== 'note' && op.kind !== 'list')) return current;
   const [purged] = await readChanges(tx, 'purgedNote', [op.id]);
   return purged;
 }
