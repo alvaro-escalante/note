@@ -2588,10 +2588,6 @@ label.menu-item:hover {
   margin: 0;
   font-size: 1.2rem;
 }
-.attachments-count {
-  color: var(--muted);
-  font-size: var(--text-small);
-}
 .attachments-back {
   display: inline-flex;
   align-items: center;

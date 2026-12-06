@@ -763,9 +763,6 @@ export function AttachmentsView({
           </button>
         )}
         <h2 id="attachments-title">Attachments</h2>
-        {entries && entries.length > 0 && (
-          <span className="attachments-count">{entries.length}</span>
-        )}
       </header>
       {failure ? (
         <p role="alert">{failure}</p>
