@@ -124,6 +124,34 @@ it('keeps Enter and blank lines in one paragraph, plain or Monostyled', () => {
   expect(view.state.doc.childCount).toBe(3);
 });
 
+it('turns text typed between backticks into inline code', () => {
+  const editor = mount('<p>Title</p><p></p>');
+  editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+  type(editor, 'Run `pnpm test` now');
+  expect(editor.getHTML()).toBe(
+    '<p>Title</p><p>Run <code spellcheck="false">pnpm test</code> now</p>',
+  );
+});
+
+it('leaves no empty paragraph above a line made a heading', () => {
+  const editor = mount('<p>Title</p><p><br>Alvaro</p>');
+  editor.commands.setTextSelection(editor.state.doc.content.size - 2);
+  editor.commands.isolateLines();
+  editor.chain().setHeading({ level: 2 }).run();
+  // The editor keeps an empty line after a final heading to type into.
+  expect(editor.getHTML()).toBe('<p>Title</p><h2>Alvaro</h2><p></p>');
+  expect(editor.state.selection.$from.parent.textContent).toBe('Alvaro');
+
+  // Text above still stays a paragraph of its own.
+  const other = mount('<p>Title</p><p>Body<br><br>Alvaro</p>');
+  other.commands.setTextSelection(other.state.doc.content.size - 2);
+  other.commands.isolateLines();
+  other.chain().setHeading({ level: 2 }).run();
+  expect(other.getHTML()).toBe(
+    '<p>Title</p><p>Body<br></p><h2>Alvaro</h2><p></p>',
+  );
+});
+
 it('applies a block style only to the selected line of a paragraph', () => {
   const editor = mount('<p>Above<br>Line code<br>Below</p>');
   editor.commands.setTextSelection(10);

@@ -2046,6 +2046,14 @@ label.menu-item:hover {
 .tiptap > * + * {
   margin-top: 0.55rem;
 }
+/* A blank line between blocks (an empty paragraph) adds just its own line:
+   the block after it drops its spacing, so the gap reads as one line break.
+   The empty line keeps its own spacing, so typing into it never moves it. */
+.tiptap
+  > p:not([data-mono]):has(> br.ProseMirror-trailingBreak:only-child)
+  + * {
+  margin-top: 0;
+}
 .tiptap .heading-hidden {
   /* An empty invisible box rather than display: none: Firefox's spellchecker
      joins words across undisplayed elements, so the heading's last word was

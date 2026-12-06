@@ -189,11 +189,27 @@ const Monostyled = Extension.create({
             else if (pos >= to && after < 0) after = pos;
           });
           if (before < 0 && after < 0) return true;
+          // Blank lines above the styled lines are line breaks, not a
+          // paragraph: splitting them off would leave an empty paragraph
+          // above a heading. They are dropped; the block's own spacing
+          // keeps it apart from what is above.
+          let blankAbove = before >= 0;
+          if (blankAbove)
+            $from.parent.nodesBetween(0, before - start + 1, (child) => {
+              if (child.isInline && child.type.name !== 'hardBreak')
+                blankAbove = false;
+            });
           if (dispatch) {
             // The later break first, so the earlier position stays valid.
             if (after >= 0) tr.delete(after, after + 1).split(after);
-            if (before >= 0) tr.delete(before, before + 1).split(before);
-            const shift = before >= 0 ? 1 : 0;
+            let shift = 0;
+            if (blankAbove) {
+              tr.delete(start, before + 1);
+              shift = start - before - 1;
+            } else if (before >= 0) {
+              tr.delete(before, before + 1).split(before);
+              shift = 1;
+            }
             tr.setSelection(
               TextSelection.create(tr.doc, from + shift, to + shift),
             );
