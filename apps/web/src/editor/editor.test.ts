@@ -564,14 +564,14 @@ describe('Enter in titles and headings', () => {
 
 describe('dash lines under a new heading', () => {
   const list = (...items: string[]) =>
-    `<ul data-dashed="">${items.map((item) => `<li><p>${item}</p></li>`).join('')}</ul>`;
+    `<ul>${items.map((item) => `<li><p>${item}</p></li>`).join('')}</ul>`;
   const subheading = (html: string, at: number) => {
     const editor = mount(html);
     editor.commands.setTextSelection(at);
     formatCommands(editor).style(3);
     return editor;
   };
-  it('become a dashed list, in one block or several', () => {
+  it('become a bulleted list, in one block or several', () => {
     expect(
       subheading(
         '<p>T</p><p>Sub<br>- hello<br>- foo<br>- other</p>',
@@ -648,7 +648,7 @@ describe('editor Markdown input', () => {
 
   it.each([
     ['## ', 'heading', { level: 2 }],
-    ['- ', 'bulletList', { dashed: true }],
+    ['- ', 'bulletList', { dashed: false }],
     ['* ', 'bulletList', { dashed: false }],
     ['1. ', 'orderedList', { start: 1 }],
     ['> ', 'blockquote', undefined],
@@ -688,7 +688,7 @@ describe('editor Markdown input', () => {
 
 describe('lists typed on a later line', () => {
   it.each([
-    ['- ', 'bulletList', { dashed: true }],
+    ['- ', 'bulletList', { dashed: false }],
     ['* ', 'bulletList', { dashed: false }],
     ['1. ', 'orderedList', { start: 1 }],
     ['[] ', 'taskList', undefined],

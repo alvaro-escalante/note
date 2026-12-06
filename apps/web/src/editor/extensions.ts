@@ -61,12 +61,9 @@ const DashedList = BulletList.extend({
   },
   addInputRules() {
     return [
-      wrappingInputRule({
-        find: /^\s*([-])\s$/,
-        type: this.type,
-        getAttributes: { dashed: true },
-      }),
-      wrappingInputRule({ find: /^\s*([*+])\s$/, type: this.type }),
+      // "- ", "* " and "+ " all make a bulleted list; dashes are a menu
+      // choice (Format > Dashed list).
+      wrappingInputRule({ find: /^\s*([-*+])\s$/, type: this.type }),
     ];
   },
 });
@@ -111,10 +108,7 @@ const LineLists = Extension.create({
   priority: 200,
   addInputRules() {
     return [
-      lineListRule(/[ \t]*-\s$/, (chain) =>
-        chain.wrapInList('bulletList', { dashed: true }),
-      ),
-      lineListRule(/[ \t]*[*+]\s$/, (chain) => chain.wrapInList('bulletList')),
+      lineListRule(/[ \t]*[-*+]\s$/, (chain) => chain.wrapInList('bulletList')),
       lineListRule(/[ \t]*(\d+)\.\s$/, (chain, match) =>
         chain.wrapInList('orderedList', { start: Number(match[1]) }),
       ),
@@ -651,7 +645,7 @@ const SortTasks = Extension.create<{ enabled: () => boolean }>({
 // A typed "- text" line. "- [ ]" is a checklist, not a dash.
 const dashLine = /^\s*-\s+(?!\[[ xX]?\])(?=\S)/;
 
-// Turns the "- text" lines that start at `pos` into a dashed list. Lines are
+// Turns the "- text" lines that start at `pos` into a bulleted list. Lines are
 // split by hard breaks and may span several paragraphs; the first line that
 // is not a dash ends the list and stays as body.
 function dashLinesToList(tr: Transaction, pos: number): boolean {
@@ -698,7 +692,7 @@ function dashLinesToList(tr: Transaction, pos: number): boolean {
     }
   }
   if (!items.length) return false;
-  const list = bulletList.create({ dashed: true }, items);
+  const list = bulletList.create(null, items);
   if (!$pos.parent.canReplaceWith($pos.index(), $pos.index(), bulletList))
     return false;
   tr.replaceWith(pos, end, rest ? [list, rest] : list);
@@ -706,7 +700,7 @@ function dashLinesToList(tr: Transaction, pos: number): boolean {
 }
 
 // Giving a line a heading style makes the typed "- text" lines directly below
-// it a dashed list. Only restyling a block counts (a ReplaceAroundStep), never
+// it a bulleted list. Only restyling a block counts (a ReplaceAroundStep), never
 // typing, pasting, remote changes or undo.
 const DashListsUnderHeadings = Extension.create({
   name: 'dashListsUnderHeadings',
