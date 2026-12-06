@@ -5,7 +5,9 @@
   position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  flex: 1 0 100%;
+  /* Wider than the title row: 6px from the column edges, not 12px. */
+  flex: 1 0 calc(100% + 12px);
+  margin-inline: -6px;
   margin-top: var(--space-2);
   padding: 0;
   border-radius: var(--radius-md);
@@ -67,7 +69,7 @@
   flex-wrap: wrap;
 }
 .list-tools:has(.column-tabs) {
-  padding: var(--space-4) 6px var(--space-3);
+  padding-top: var(--space-4);
 }
 .list-tools:has(.column-tabs) > .list-heading {
   flex: 1 1 0;
@@ -362,8 +364,4 @@
 }
 .list-done-toggle[data-dragging] {
   transition: transform 140ms ease-out;
-}
-/* The cover sits a little in from the column's right edge. */
-.list-tools:has(.column-tabs) > .list-cover {
-  margin-inline-end: 6px;
 }
