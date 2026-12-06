@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import branding from '../../desktop/src/branding.json' with { type: 'json' };
 import { applyAccents } from './accent.js';
-import { App, WorkspaceSkeleton } from './app.js';
+import { App, preloadEditor, WorkspaceSkeleton } from './app.js';
 import { RepositoryProvider } from './data/context.js';
 import { LocalRepository } from './data/localRepository.js';
 import { configureContentWorker } from './data/localContent.js';
@@ -74,6 +74,8 @@ function mobileBack() {
 }
 
 async function mount() {
+  // Startup reopens the last viewed note: fetch the editor in parallel.
+  void preloadEditor().catch(() => undefined);
   const native = mobile
     ? await (
         await import('../../mobile/src/bridge.js')

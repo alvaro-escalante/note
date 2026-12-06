@@ -104,10 +104,15 @@ const emptyBody: NoteBody = {
   type: 'doc',
   content: [{ type: 'paragraph' }],
 };
+let editorModule: Promise<typeof import('./editor/note-editor.js')> | undefined;
+/**
+ * Starts loading the editor without waiting for a note to open, so its chunks
+ * download and parse while the shell opens IndexedDB and renders the list.
+ */
+export const preloadEditor = () =>
+  (editorModule ??= import('./editor/note-editor.js'));
 const NoteEditor = lazy(() =>
-  import('./editor/note-editor.js').then(({ NoteEditor }) => ({
-    default: NoteEditor,
-  })),
+  preloadEditor().then(({ NoteEditor }) => ({ default: NoteEditor })),
 );
 const AttachmentsView = lazy(() =>
   import('./attachments/view.js').then(({ AttachmentsView }) => ({

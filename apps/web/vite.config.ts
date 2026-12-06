@@ -34,6 +34,33 @@ const collectShellScripts: Plugin = {
   },
 };
 
+// Libraries go in their own chunks so an app update does not invalidate them in
+// the browser and PWA caches, and no chunk passes Vite's 500 kB warning. Only
+// list packages used by one side: a package shared by the shell and the editor
+// would make the shell load the editor's chunk at startup. CodeMirror's
+// language packs are left out so they keep loading on demand.
+const vendorChunks: [name: string, pattern: RegExp][] = [
+  [
+    'react',
+    /\/node_modules\/(?:react|react-dom|scheduler|react-router|react-router-dom)\//,
+  ],
+  ['data', /\/node_modules\/(?:dexie|zod|@tanstack\/[\w-]+)\//],
+  [
+    'tus',
+    /\/node_modules\/(?:tus-js-client|js-base64|url-parse|querystringify|requires-port)\//,
+  ],
+  [
+    'prosemirror',
+    /\/node_modules\/(?:prosemirror-[\w-]+|@tiptap\/[\w-]+|linkifyjs|orderedmap|rope-sequence)\//,
+  ],
+  [
+    'codemirror',
+    /\/node_modules\/(?:@codemirror\/(?:state|view|language|commands|autocomplete|lint|search|theme-one-dark)|@lezer\/(?:common|highlight|lr)|style-mod|@marijn\/[\w-]+)\//,
+  ],
+];
+const manualChunks = (id: string) =>
+  vendorChunks.find(([, pattern]) => pattern.test(id))?.[0];
+
 export default defineConfig(({ mode }) => ({
   plugins: [
     {
@@ -86,6 +113,8 @@ export default defineConfig(({ mode }) => ({
                   !url.endsWith('.js') ||
                   shellScripts.has(url) ||
                   /^assets\/(?:content|search|sync|spell)\.worker-/.test(url) ||
+                  // Uploads queued offline start without a round trip.
+                  /^assets\/tus-[\w-]+\.js$/.test(url) ||
                   // Spell checking offline: Hunspell and its dictionaries.
                   /^assets\/(?:hunspell|en|es)-[\w-]+\.js$/.test(url),
               ),
@@ -98,6 +127,7 @@ export default defineConfig(({ mode }) => ({
         },
       }),
   ],
+  build: { rollupOptions: { output: { manualChunks } } },
   // The spelling worker loads its dictionaries as separate chunks.
   worker: { format: 'es' },
   // Pre-bundling would break hunspell-wasm's URL to its .wasm file.
