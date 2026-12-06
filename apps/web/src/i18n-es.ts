@@ -394,5 +394,9 @@ export const es: Record<string, string> = {
   'Mark as not done': 'Marcar como no hecho',
   'This list is not available.': 'Esta lista no está disponible.',
   Restore: 'Restaurar',
+  'Delete {count} lists{forGood}?': '¿Eliminar {count} listas{forGood}?',
+  'Delete {count} lists': 'Eliminar {count} listas',
+  '1 list selected': '1 lista seleccionada',
+  '{count} lists selected': '{count} listas seleccionadas',
   Show: 'Mostrar',
 };

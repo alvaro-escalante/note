@@ -7,6 +7,8 @@ export type DeleteRequest = {
   titles: string[];
   /** Deleting from Recently Deleted removes the notes for good. */
   permanent?: boolean;
+  /** What is being deleted; notes unless said otherwise. */
+  noun?: 'note' | 'list';
   confirm: () => void;
   /** How many of the notes are locked; those need the lock password. */
   locked?: number;
@@ -17,15 +19,25 @@ export type DeleteRequest = {
 export function deleteDialogText({
   titles,
   permanent,
-}: Pick<DeleteRequest, 'titles' | 'permanent'>) {
+  noun = 'note',
+}: Pick<DeleteRequest, 'titles' | 'permanent' | 'noun'>) {
   const forGood = permanent ? t(' permanently') : '';
   const title =
     titles.length === 1
       ? t('Delete "{title}"{forGood}?', {
-          title: titles[0] || t('Untitled note'),
+          title:
+            titles[0] || (noun === 'list' ? t('New List') : t('Untitled note')),
           forGood,
         })
-      : t('Delete {count} notes{forGood}?', { count: titles.length, forGood });
+      : noun === 'list'
+        ? t('Delete {count} lists{forGood}?', {
+            count: titles.length,
+            forGood,
+          })
+        : t('Delete {count} notes{forGood}?', {
+            count: titles.length,
+            forGood,
+          });
   const text = permanent
     ? "This can't be undone."
     : titles.length === 1

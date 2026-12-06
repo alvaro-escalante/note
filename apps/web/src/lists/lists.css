@@ -365,3 +365,32 @@
 .list-done-toggle[data-dragging] {
   transition: transform 140ms ease-out;
 }
+
+/* Several lists picked: what to do with them, above the rows. */
+.list-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-small);
+}
+.list-selection > span {
+  margin-inline-end: auto;
+  color: var(--muted);
+}
+.list-selection button {
+  padding: 3px var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-small);
+}
+.list-rows li[data-picked] {
+  background: var(--note-row-selected);
+}
+.list-selection .destructive,
+.list-selection .destructive:hover:enabled {
+  border-color: transparent;
+  background: #d93a30;
+  color: #fff;
+}

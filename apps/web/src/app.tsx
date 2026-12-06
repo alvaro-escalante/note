@@ -1848,11 +1848,18 @@ function Workspace({
                     listChanged();
                   })
                 }
-                remove={(list) =>
-                  run(async () => {
-                    await repo.deleteList!(list.id);
-                    listChanged();
-                    if (listId === list.id) navigate('/app');
+                remove={(lists) =>
+                  setDeleteRequest({
+                    noun: 'list',
+                    titles: lists.map((list) => list.title),
+                    confirm: () =>
+                      run(async () => {
+                        for (const list of lists)
+                          await repo.deleteList!(list.id);
+                        listChanged();
+                        if (lists.some((list) => list.id === listId))
+                          navigate('/app');
+                      }),
                   })
                 }
               />
@@ -1896,10 +1903,25 @@ function Workspace({
                 rows={deletedLists.data}
                 selected={listId}
                 openList={openList}
-                restore={(list) =>
+                restore={(lists) =>
                   run(async () => {
-                    await repo.restoreList!(list.id);
+                    for (const list of lists) await repo.restoreList!(list.id);
                     listChanged();
+                  })
+                }
+                purge={(lists) =>
+                  setDeleteRequest({
+                    noun: 'list',
+                    permanent: true,
+                    titles: lists.map((list) => list.title),
+                    confirm: () =>
+                      run(async () => {
+                        for (const list of lists)
+                          await repo.purgeList!(list.id);
+                        listChanged();
+                        if (lists.some((list) => list.id === listId))
+                          navigate('/app');
+                      }),
                   })
                 }
               />
