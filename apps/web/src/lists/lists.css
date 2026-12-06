@@ -9,7 +9,14 @@
   margin-top: var(--space-2);
   padding: 3px;
   border-radius: var(--radius-pill);
+  /* Same fill as the sidebar column (dark: #181818, see styles.css). */
+  background: var(--sidebar);
   isolation: isolate;
+}
+@media (prefers-color-scheme: dark) {
+  .column-tabs {
+    background: #181818;
+  }
 }
 /* The highlight slides between the two options. */
 .column-tabs-thumb {
