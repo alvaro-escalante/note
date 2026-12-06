@@ -12,7 +12,6 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
-import { createInterface } from 'node:readline/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
@@ -66,22 +65,6 @@ async function newestDmg(dir) {
       `No ${APP_NAME} universal DMG in ${releaseDir}. Build it first.`,
     );
   return latest.path;
-}
-
-async function confirmReplacement() {
-  if (!process.stdin.isTTY || !process.stdout.isTTY)
-    throw new Error(`Use an interactive terminal to replace ${installed}.`);
-  const prompt = createInterface({
-    input: process.stdin,
-    output: process.stdout,
-  });
-  try {
-    return /^(y|yes)$/i.test(
-      (await prompt.question(`Replace ${installed}? [y/N] `)).trim(),
-    );
-  } finally {
-    prompt.close();
-  }
 }
 
 async function quitNotex(checkInterrupted) {
@@ -167,10 +150,6 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url)
       );
     const dmg = await newestDmg(dir);
     const replacing = await candidates(applications);
-    if (replacing.length && !(await confirmReplacement())) {
-      console.log('Installation cancelled.');
-      return;
-    }
     console.log(`Installing from ${dmg}`);
     const mount = await mkdtemp(join(tmpdir(), 'notex-dmg-'));
     let mounted = false;
