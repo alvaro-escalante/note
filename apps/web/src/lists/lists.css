@@ -66,6 +66,9 @@
 .list-tools:has(.column-tabs):has(.list-cover) {
   flex-wrap: wrap;
 }
+.list-tools:has(.column-tabs) {
+  padding-inline: var(--space-2);
+}
 .list-tools:has(.column-tabs) > .list-heading {
   flex: 1 1 0;
 }
