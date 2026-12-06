@@ -1,10 +1,10 @@
-import { LANGUAGES, type Language } from './engine.js';
+import { LANGUAGES, type Language, type SuggestionGroup } from './engine.js';
 import type { SpellRequest, SpellResponse } from './protocol.js';
 import { TECH_WORDS } from './words.js';
 
 export interface SpellBackend {
   check(words: string[], languages: Language[]): Promise<boolean[]>;
-  suggest(word: string, languages: Language[]): Promise<string[]>;
+  suggest(word: string, languages: Language[]): Promise<SuggestionGroup[]>;
 }
 
 /** The synced spelling preferences (user settings `spelling`). */

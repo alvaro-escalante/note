@@ -193,9 +193,9 @@ restart clears anything that remains.
    ```
 
 3. Open Note and sign in while online. The default server is
-   `https://notes.alvaro-naves.net`. Choose **Preferences…** on the sign-in
-   screen to point it at another server. Use HTTPS except for local development
-   (`http://127.0.0.1:3000` is allowed). Sign out before changing servers.
+   `https://notes.alvaro-naves.net`. **Note > Settings…** (⌘,) opens the
+   app's Settings, including the Mac app's shortcut, login item and menu bar
+   options.
 
 ### Releasing the desktop app (ad-hoc signed)
 

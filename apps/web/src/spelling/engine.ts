@@ -1,5 +1,11 @@
 export const LANGUAGES = ['en', 'es'] as const;
 export type Language = (typeof LANGUAGES)[number];
+export const LANGUAGE_NAMES: Record<Language, string> = {
+  en: 'English',
+  es: 'Spanish',
+};
+/** One language's guesses for a misspelt word. */
+export type SuggestionGroup = { language: Language; words: string[] };
 
 /** What the engine needs from a Hunspell instance. */
 export interface Dictionary {
@@ -9,7 +15,7 @@ export interface Dictionary {
 
 /**
  * Several dictionaries checked as one: a word is correct if any of them
- * accepts it, and suggestions come from all of them.
+ * accepts it, and suggestions come from each of them, grouped.
  */
 export class SpellEngine {
   constructor(
@@ -40,25 +46,27 @@ export class SpellEngine {
     );
   }
 
-  async suggest(word: string, languages: readonly Language[], limit = 6) {
-    const lists = (await this.dictionaries(languages)).map((dictionary) =>
-      dictionary.getSpellingSuggestions(word),
-    );
-    const seen = new Set<string>();
-    const merged: string[] = [];
-    // Alternate between languages so each one's best guesses come first.
-    for (let rank = 0; merged.length < limit; rank++) {
-      const row = lists.map((list) => list[rank]);
-      if (row.every((suggestion) => suggestion === undefined)) break;
-      for (const suggestion of row) {
-        if (suggestion === undefined) continue;
+  /** Each language's best guesses, in settings order; a word suggested by
+   * an earlier language is not repeated, and empty groups are left out. */
+  async suggest(
+    word: string,
+    languages: readonly Language[],
+    limit = 4,
+  ): Promise<SuggestionGroup[]> {
+    const dictionaries = await this.dictionaries(languages);
+    const seen = new Set([word.toLowerCase()]);
+    const groups: SuggestionGroup[] = [];
+    dictionaries.forEach((dictionary, index) => {
+      const words: string[] = [];
+      for (const suggestion of dictionary.getSpellingSuggestions(word)) {
         const key = suggestion.toLowerCase();
-        if (seen.has(key) || key === word.toLowerCase()) continue;
+        if (seen.has(key)) continue;
         seen.add(key);
-        merged.push(suggestion);
-        if (merged.length === limit) break;
+        words.push(suggestion);
+        if (words.length === limit) break;
       }
-    }
-    return merged;
+      if (words.length) groups.push({ language: languages[index]!, words });
+    });
+    return groups;
   }
 }

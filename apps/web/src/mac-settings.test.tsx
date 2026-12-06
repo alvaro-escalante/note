@@ -18,10 +18,10 @@ const settings = {
   downloadPath: '/Users/me/Downloads',
 };
 
-describe('Settings > Downloads', () => {
+describe('Settings > Downloads and Mac app', () => {
   it('is hidden in the browser and on Android', async () => {
-    const { DownloadSettingsSection } = await import('./download-settings.js');
-    const { container } = render(<DownloadSettingsSection />);
+    const { MacSettingsSections } = await import('./mac-settings.js');
+    const { container } = render(<MacSettingsSections />);
     expect(container.textContent).toBe('');
   });
 
@@ -38,8 +38,8 @@ describe('Settings > Downloads', () => {
       saveSettings,
       chooseDownloadFolder: vi.fn(async () => '/Users/me/Desktop'),
     } as unknown as NonNullable<typeof window.notexDesktop>;
-    const { DownloadSettingsSection } = await import('./download-settings.js');
-    render(<DownloadSettingsSection />);
+    const { MacSettingsSections } = await import('./mac-settings.js');
+    render(<MacSettingsSections />);
     expect(
       await screen.findByText('Downloads', { selector: 'b' }),
     ).toBeTruthy();
@@ -65,5 +65,28 @@ describe('Settings > Downloads', () => {
       }),
     );
     expect(saveSettings.mock.calls[0]![0]).not.toHaveProperty('signedIn');
+    // Mac app switches keep the download choice made above.
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('switch', { name: 'Keep running in the menu bar' }),
+      );
+    });
+    expect(saveSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        downloadFolder: '/Users/me/Desktop',
+        askWhereToSave: true,
+        runInMenuBar: true,
+      }),
+    );
+    const shortcut = screen.getByRole('textbox', {
+      name: 'Quick note shortcut',
+    });
+    await act(async () => {
+      fireEvent.change(shortcut, { target: { value: ' Command+Option+N ' } });
+      fireEvent.blur(shortcut);
+    });
+    expect(saveSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ shortcut: 'Command+Option+N' }),
+    );
   });
 });

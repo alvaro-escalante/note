@@ -1,9 +1,7 @@
 import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
 import { useDeferredValue, useEffect, useRef, useState, type Ref } from 'react';
 import type { SpellingSettings } from './checker.js';
-import { LANGUAGES, type Language } from './engine.js';
-
-const names: Record<Language, string> = { en: 'English', es: 'Spanish' };
+import { LANGUAGE_NAMES as names, LANGUAGES } from './engine.js';
 const wordCount = (count: number) =>
   `${count.toLocaleString()} ${count === 1 ? 'word' : 'words'}`;
 

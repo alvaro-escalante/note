@@ -461,7 +461,7 @@ async function start() {
         submenu: [
           { role: 'about' },
           {
-            label: 'Preferences…',
+            label: 'Settings…',
             accelerator: 'Command+,',
             click: () => command('preferences'),
           },

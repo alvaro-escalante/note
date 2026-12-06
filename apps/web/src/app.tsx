@@ -83,7 +83,7 @@ import {
   oversizedFilesMessage,
 } from './attachments/storage.js';
 import type { LocalRepository } from './data/localRepository.js';
-import { desktop, DesktopPreferences } from './desktop.js';
+import { desktop } from './desktop.js';
 import { useDarkSystemBars } from './system-bars.js';
 import { DesktopUpdateBanner } from './desktop-update.js';
 import { ToolbarPopover } from './toolbar.js';
@@ -210,8 +210,6 @@ function LoginForm({
   });
   return (
     <main className={full ? 'login login-screen' : 'login'}>
-      {/* No button here: the menu bar's Preferences… (⌘,) sets the server. */}
-      {full && <DesktopPreferences />}
       {full && desktop && <DesktopUpdateBanner />}
       <form
         className={full ? 'login-card' : undefined}
@@ -548,6 +546,17 @@ function Workspace({
     enabled: kind === 'attachments' && !!attachments,
     queryFn: () => repo.notes(),
   });
+  const attachmentTitles = useMemo(
+    () =>
+      new Map(
+        attachmentNotes.data?.map(({ id, title }) => [id, title] as const),
+      ),
+    [attachmentNotes.data],
+  );
+  const attachmentNoteBody = useCallback(
+    async (id: string) => (await repo.note(id)).body,
+    [repo],
+  );
   const hits = useQuery({
     queryKey: ['search', q, searchPage],
     enabled: !!q,
@@ -597,6 +606,8 @@ function Workspace({
   // The view whose first note should open once its list loads: "startup", a
   // scope picked in the sidebar, or nothing.
   const openFirstIn = useRef<Scope | 'startup' | undefined>('startup');
+  // The note open before Attachments, for its Back button.
+  const attachmentsReturn = useRef<string | undefined>(undefined);
   const openNote = useCallback(
     (id: string) => {
       openFirstIn.current = undefined;
@@ -779,7 +790,8 @@ function Workspace({
       };
       const remove = bridge.onCommand((command) => {
         if (command === 'new-note') consume();
-        else if (command !== 'preferences') perform(command);
+        else if (command === 'preferences') setSettingsOpen(true);
+        else perform(command);
       });
       consume();
       return () => {
@@ -1484,6 +1496,8 @@ function Workspace({
                 className="menu-item"
                 onClick={() => {
                   openFirstIn.current = undefined;
+                  if (kind !== 'attachments')
+                    attachmentsReturn.current = noteId;
                   navigate('/app/attachments');
                   panes.show('editor');
                 }}
@@ -1564,7 +1578,6 @@ function Workspace({
         </label>
       </header>
       {desktop && <DesktopUpdateBanner drafts={drafts} />}
-      {desktop && <DesktopPreferences />}
       {settingsOpen && (
         <SettingsDialog
           spelling={spelling}
@@ -1735,10 +1748,17 @@ function Workspace({
               <AttachmentsView
                 service={attachments}
                 openNote={openNote}
+                back={() => {
+                  const previous = attachmentsReturn.current;
+                  if (previous) openNote(previous);
+                  else {
+                    navigate('/app');
+                    panes.show('list');
+                  }
+                }}
                 loading={attachmentNotes.isPending}
-                allowedNoteIds={
-                  new Set(attachmentNotes.data?.map(({ id }) => id))
-                }
+                notes={attachmentTitles}
+                noteBody={attachmentNoteBody}
               />
             </Suspense>
           ) : rawId && !noteId ? (

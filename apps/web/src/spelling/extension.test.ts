@@ -18,7 +18,7 @@ const backend = {
   check: vi.fn(async (words: string[]) =>
     words.map((word) => !typos.has(word.toLowerCase())),
   ),
-  suggest: vi.fn(async () => ['world']),
+  suggest: vi.fn(async () => [{ language: 'en' as const, words: ['world'] }]),
 };
 let checker: SpellChecker;
 const mounted: Editor[] = [];

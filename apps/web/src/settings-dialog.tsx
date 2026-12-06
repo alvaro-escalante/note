@@ -2,7 +2,7 @@ import { X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AccentPicker } from './accent.js';
-import { DownloadSettingsSection } from './downloads/download-settings.js';
+import { MacSettingsSections } from './mac-settings.js';
 import { NoteFontOptions } from './note-font.js';
 import type { SpellingSettings } from './spelling/checker.js';
 import {
@@ -127,7 +127,7 @@ export function SettingsDialog({
                 </label>
               </div>
             </section>
-            <DownloadSettingsSection />
+            <MacSettingsSections />
             <SpellingSettingsSection
               spelling={spelling}
               onChange={onSpellingChange}

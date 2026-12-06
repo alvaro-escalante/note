@@ -823,9 +823,9 @@ label.menu-item:hover {
 .app-settings {
   inline-size: min(24rem, 100%);
 }
-/* One height whatever is on it: each page scrolls inside. */
+/* Full window height on every page; each page scrolls inside. */
 .spelling-settings.app-settings {
-  block-size: min(38rem, calc(100dvh - 32px));
+  block-size: calc(100dvh - 32px);
   grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;
 }
@@ -2570,6 +2570,136 @@ label.menu-item:hover {
     background: color-mix(in oklab, var(--gold) 88%, white);
   }
 }
+/* Attachments (attachments/view.tsx): one even row per file. */
+.attachments-view {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  max-inline-size: 48rem;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+.attachments-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 2.25rem;
+}
+.attachments-header h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+.attachments-count {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.attachments-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  margin-inline-start: calc(-1 * var(--space-2));
+  padding: 0.3rem 0.6rem 0.3rem 0.35rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.attachments-back:hover {
+  background: var(--hover);
+}
+.attachments-back svg {
+  inline-size: 1.1rem;
+  block-size: 1.1rem;
+}
+.attachments-empty {
+  color: var(--muted);
+}
+.attachment-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.attachment-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  block-size: 4rem;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-md);
+}
+.attachment-row + .attachment-row {
+  box-shadow: 0 -1px 0 var(--line);
+}
+.attachment-row:hover {
+  background: var(--hover);
+}
+.attachment-row-thumb {
+  display: grid;
+  flex: none;
+  inline-size: 3rem;
+  block-size: 3rem;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+}
+.attachment-row-image {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.attachment-row-tile {
+  display: grid;
+  place-items: center;
+  color: #fff;
+}
+.attachment-row-tile svg {
+  inline-size: 1.4rem;
+  block-size: 1.4rem;
+}
+.attachment-row-tile .file-card-letter {
+  font-size: 1.2rem;
+}
+.attachment-row-text {
+  display: grid;
+  flex: 1;
+  gap: 0.15rem;
+  min-inline-size: 0;
+}
+.attachment-row-name,
+.attachment-row-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attachment-row-meta {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.attachment-row-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+.attachment-row-open {
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-small);
+  cursor: pointer;
+}
+.attachment-row-open:hover {
+  background: var(--capsule);
+}
+.attachment-row .toolbar-icon svg {
+  inline-size: 1.1rem;
+  block-size: 1.1rem;
+}
 .empty-editor {
   padding: 0.65rem 1rem;
 }
@@ -2682,37 +2812,6 @@ label.menu-item:hover {
     display: block;
   }
 }
-.desktop-preferences {
-  display: grid;
-  gap: 1rem;
-  min-width: min(26rem, 75vw);
-  padding: 1rem;
-}
-
-.desktop-preferences fieldset {
-  display: grid;
-  gap: 0.6rem;
-}
-
-.desktop-preferences input:not([type='checkbox']) {
-  display: block;
-  width: 100%;
-}
-
-.desktop-preferences {
-  margin: auto;
-  max-width: calc(100vw - 2rem);
-  max-height: calc(100dvh - 2rem);
-  border: 0;
-  border-radius: var(--radius-lg);
-  background: var(--capsule);
-  color: var(--ink);
-  box-shadow: var(--shadow-panel);
-}
-.desktop-preferences:not([open]) {
-  display: none;
-}
-
 .sr-only {
   position: absolute;
   width: 1px;
@@ -3226,6 +3325,19 @@ button.upload-ring-retry-button {
   margin: 0;
   color: var(--muted);
 }
+.spelling-suggestions {
+  display: grid;
+}
+/* Spelling suggestions are grouped by language, each under a small label. */
+.spelling-language {
+  margin: 0;
+  padding: var(--space-1) var(--space-4) 0 var(--menu-inset);
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
 .spelling-submenu {
   display: grid;
 }
@@ -3348,7 +3460,22 @@ button.upload-ring-retry-button {
   inline-size: 0.85rem;
   block-size: 0.85rem;
 }
-/* Settings > Downloads (Mac app). */
+/* Settings > Downloads and Mac app (Mac app only). */
+.mac-shortcut input {
+  flex: 0 1 11rem;
+  min-inline-size: 0;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-small);
+}
+.mac-shortcut input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
 .download-settings .settings-button {
   flex: none;
   padding: 0.25rem 0.7rem;

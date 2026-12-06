@@ -32,12 +32,20 @@ describe('spell engine', () => {
     ]);
   });
 
-  it('merges suggestions from both dictionaries', async () => {
-    const suggestions = await engine.suggest('teh', both);
-    expect(suggestions.length).toBeLessThanOrEqual(6);
-    expect(suggestions).toContain('the');
-    expect(suggestions).toContain('te');
-    expect(await engine.suggest('escrbir', both)).toContain('escribir');
+  it('groups suggestions by language without repeating a word', async () => {
+    const groups = await engine.suggest('teh', both);
+    expect(groups[0]!.language).toBe('en');
+    expect(groups.every(({ words }) => words.length <= 4)).toBe(true);
+    expect(groups[0]!.words).toContain('the');
+    const all = groups.flatMap(({ words }) =>
+      words.map((w) => w.toLowerCase()),
+    );
+    expect(all).toContain('te');
+    expect(new Set(all).size).toBe(all.length);
+    const spanish = await engine.suggest('escrbir', both);
+    expect(spanish.find(({ language }) => language === 'es')?.words).toContain(
+      'escribir',
+    );
   });
 });
 

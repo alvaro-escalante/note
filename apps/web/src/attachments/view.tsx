@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  ChevronLeft,
   CloudDownload,
   Download,
   Info,
@@ -40,6 +41,7 @@ import {
   type AttachmentItem,
 } from './storage.js';
 import { attachmentHref } from './href.js';
+import { isLockedBody } from '../lock/crypto.js';
 import { saveBlob } from '../downloads/save.js';
 import { trackDownload } from '../downloads/toast.js';
 
@@ -103,28 +105,14 @@ export function AttachmentImage({
   return src ? <img src={src} alt="" className={className} /> : null;
 }
 
-export function AttachmentCard({
-  service,
-  entry,
-  controls = true,
-  onError,
-  onRemove,
-  noteTitle,
-}: {
-  service: AttachmentService;
-  entry: AttachmentEntry;
-  controls?: boolean;
-  onError?(error: unknown): void;
-  onRemove?(): void;
-  noteTitle?: () => string;
-}) {
-  const { item, pending, available } = entry;
-  const live = useUploadProgress(item.id, service.progress);
-  const ringShown = useRingVisible(live);
-  const href = available ? attachmentHref(item.id) : undefined;
+/** Starts a download on the shared download card; it carries on when the
+ * view closes. A browser streams a large file itself. */
+function useAttachmentDownload(
+  service: AttachmentService,
+  item: AttachmentItem,
+  href: string | undefined,
+) {
   const [downloading, setDownloading] = useState(false);
-  // Every download shows on the shared download card; it carries on when the
-  // note closes. A browser streams a large file itself.
   const startDownload = () => {
     if (!href || downloading) return;
     if (!desktop?.saveDownload && item.size > MAX_CACHED_ATTACHMENT_BYTES) {
@@ -148,6 +136,33 @@ export function AttachmentCard({
       .catch(() => undefined)
       .finally(() => setDownloading(false));
   };
+  return { downloading, startDownload };
+}
+
+export function AttachmentCard({
+  service,
+  entry,
+  controls = true,
+  onError,
+  onRemove,
+  noteTitle,
+}: {
+  service: AttachmentService;
+  entry: AttachmentEntry;
+  controls?: boolean;
+  onError?(error: unknown): void;
+  onRemove?(): void;
+  noteTitle?: () => string;
+}) {
+  const { item, pending, available } = entry;
+  const live = useUploadProgress(item.id, service.progress);
+  const ringShown = useRingVisible(live);
+  const href = available ? attachmentHref(item.id) : undefined;
+  const { downloading, startDownload } = useAttachmentDownload(
+    service,
+    item,
+    href,
+  );
   const invoke = (action: Promise<void>) => {
     void action.catch(onError ?? (() => undefined));
   };
@@ -568,19 +583,157 @@ function MoreButton({
   );
 }
 
+/**
+ * The attachments that a note still shows. A file removed from a note stays
+ * stored (an older revision can bring it back) but leaves this list. Uploads
+ * in progress and locked notes, whose text can't be read, keep theirs.
+ */
+function useStillAttached(
+  entries: AttachmentEntry[] | undefined,
+  noteBody?: (noteId: string) => Promise<unknown>,
+) {
+  const [bodies, setBodies] = useState<{
+    key: string;
+    text: Map<string, string | undefined>;
+  }>();
+  const noteIds = [...new Set(entries?.map(({ item }) => item.noteId))].sort();
+  const key = entries
+    ? `${noteIds.join()}|${entries.map(({ item }) => item.id).join()}`
+    : '';
+  useEffect(() => {
+    if (!noteBody || !entries) return;
+    let current = true;
+    void Promise.all(
+      noteIds.map(async (id) => {
+        try {
+          const body = await noteBody(id);
+          return [
+            id,
+            isLockedBody(body as never) ? undefined : JSON.stringify(body),
+          ] as const;
+        } catch {
+          return [id, undefined] as const;
+        }
+      }),
+    ).then((pairs) => {
+      if (current) setBodies({ key, text: new Map(pairs) });
+    });
+    return () => {
+      current = false;
+    };
+    // The key covers every note and attachment in the list.
+  }, [key, noteBody]);
+  if (!entries) return undefined;
+  if (!noteBody) return entries;
+  if (bodies?.key !== key) return undefined;
+  return entries.filter(({ item, available }) => {
+    const text = bodies.text.get(item.noteId);
+    return !available || text === undefined || text.includes(item.id);
+  });
+}
+
+function AttachmentRow({
+  service,
+  entry,
+  noteTitle,
+  openNote,
+}: {
+  service: AttachmentService;
+  entry: AttachmentEntry;
+  noteTitle?: string;
+  openNote?(id: string): void;
+}) {
+  const { item, available, pending } = entry;
+  const href = available ? attachmentHref(item.id) : undefined;
+  const { downloading, startDownload } = useAttachmentDownload(
+    service,
+    item,
+    href,
+  );
+  const name = item.originalName;
+  const kind = fileKind_(name, item.mime);
+  const sizeKnown = Number.isFinite(item.size) && item.size >= 0;
+  const meta = [
+    noteTitle || 'Untitled',
+    available
+      ? sizeKnown && formatFileSize(item.size)
+      : pending?.state === 'failed'
+        ? 'Upload failed'
+        : 'Uploading…',
+  ].filter(Boolean);
+  return (
+    <li className="attachment-row">
+      <span className="attachment-row-thumb">
+        {isPreviewable(item) && href ? (
+          <AttachmentImage
+            service={service}
+            item={item}
+            className="attachment-row-image"
+          />
+        ) : (
+          <span
+            className="attachment-row-tile"
+            style={{ background: FILE_KIND_COLOR[kind] }}
+          >
+            <FileGlyph kind={kind} />
+          </span>
+        )}
+      </span>
+      <span className="attachment-row-text">
+        <span className="attachment-row-name" title={name}>
+          {name}
+        </span>
+        <span className="attachment-row-meta">{meta.join(' · ')}</span>
+      </span>
+      <span className="attachment-row-actions">
+        {openNote && (
+          <button
+            type="button"
+            className="attachment-row-open"
+            onClick={() => openNote(item.noteId)}
+          >
+            Open note
+          </button>
+        )}
+        <button
+          type="button"
+          className="toolbar-icon"
+          aria-label={`Download ${name}`}
+          title="Download"
+          disabled={!href || downloading}
+          onClick={startDownload}
+        >
+          {downloading ? (
+            <Loader2 className="file-card-spinner" aria-hidden="true" />
+          ) : (
+            <Download aria-hidden="true" />
+          )}
+        </button>
+      </span>
+    </li>
+  );
+}
+
 export function AttachmentsView({
   service,
   noteId,
   openNote,
+  back,
   onError,
-  allowedNoteIds,
+  notes,
+  noteBody,
   loading,
 }: {
   service: AttachmentService;
   noteId?: string;
   openNote?(id: string): void;
+  /** Returns to the note open before Attachments, if any. */
+  back?(): void;
   onError?(error: unknown): void;
-  allowedNoteIds?: ReadonlySet<string>;
+  /** The active notes by id, with their titles. Others' files are hidden. */
+  notes?: ReadonlyMap<string, string>;
+  /** Reads a note's body, to hide files no longer in it. */
+  noteBody?(noteId: string): Promise<unknown>;
   loading?: boolean;
 }) {
   const [failure, setFailure] = useState<string>();
@@ -593,37 +746,45 @@ export function AttachmentsView({
     },
     [onError],
   );
-  const entries = useAttachmentEntries(service, noteId, handleError)?.filter(
-    ({ item }) => allowedNoteIds?.has(item.noteId) ?? true,
+  const all = useAttachmentEntries(service, noteId, handleError);
+  const entries = useStillAttached(
+    loading
+      ? undefined
+      : all?.filter(({ item }) => notes?.has(item.noteId) ?? true),
+    noteBody,
   );
   return (
-    <section aria-label="Attachments">
+    <section className="attachments-view" aria-labelledby="attachments-title">
+      <header className="attachments-header">
+        {back && (
+          <button type="button" className="attachments-back" onClick={back}>
+            <ChevronLeft aria-hidden="true" />
+            Back
+          </button>
+        )}
+        <h2 id="attachments-title">Attachments</h2>
+        {entries && entries.length > 0 && (
+          <span className="attachments-count">{entries.length}</span>
+        )}
+      </header>
       {failure ? (
         <p role="alert">{failure}</p>
-      ) : loading || !entries ? (
+      ) : !entries ? (
         <p role="status" className="attachment-loading">
           Loading attachments <progress aria-label="Loading attachments" />
         </p>
       ) : !entries.length ? (
-        <p>No attachments yet.</p>
+        <p className="attachments-empty">No attachments yet.</p>
       ) : (
         <ul className="attachment-list">
           {entries.map((entry) => (
-            <li key={entry.item.id}>
-              <AttachmentCard
-                entry={entry}
-                service={service}
-                onError={onError}
-              />
-              {openNote && (
-                <button
-                  type="button"
-                  onClick={() => openNote(entry.item.noteId)}
-                >
-                  Open note
-                </button>
-              )}
-            </li>
+            <AttachmentRow
+              key={entry.item.id}
+              entry={entry}
+              service={service}
+              noteTitle={notes?.get(entry.item.noteId)}
+              openNote={openNote}
+            />
           ))}
         </ul>
       )}

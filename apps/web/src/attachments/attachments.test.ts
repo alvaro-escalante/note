@@ -303,24 +303,62 @@ describe('attachment controls', () => {
     const screenView = render(
       createElement(AttachmentsView, {
         service,
-        allowedNoteIds: new Set<string>(),
+        notes: new Map<string, string>(),
       }),
     );
     expect(screen.queryByText('large.png')).toBeNull();
     screenView.rerender(
       createElement(AttachmentsView, {
         service,
-        allowedNoteIds: new Set([noteId]),
+        notes: new Map([[noteId, 'Trip']]),
       }),
     );
     expect(
       await screen.findByRole('button', { name: 'Download large.png' }),
     ).toBeTruthy();
+    expect(screen.getByText(/^Trip · /)).toBeTruthy();
     await vi.waitFor(() =>
       expect(preview).toHaveBeenCalledWith(
         expect.objectContaining({ id, size: 3 * 1024 * 1024 }),
         expect.any(AbortSignal),
       ),
     );
+  });
+
+  it('lists only files a note still shows, and goes back', async () => {
+    db = open();
+    const kept = crypto.randomUUID();
+    const removed = crypto.randomUUID();
+    for (const [id, originalName] of [
+      [kept, 'kept.pdf'],
+      [removed, 'removed.pdf'],
+    ] as const)
+      await db.attachments.put({
+        id,
+        noteId,
+        mime: 'application/pdf',
+        originalName,
+        size: 1024,
+      });
+    const back = vi.fn();
+    const openNote = vi.fn();
+    render(
+      createElement(AttachmentsView, {
+        service: setup(),
+        notes: new Map([[noteId, 'Trip']]),
+        noteBody: async () => ({
+          type: 'doc',
+          content: [{ type: 'attachment', attrs: { attachmentId: kept } }],
+        }),
+        openNote,
+        back,
+      }),
+    );
+    expect(await screen.findByText('kept.pdf')).toBeTruthy();
+    expect(screen.queryByText('removed.pdf')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Open note' }));
+    expect(openNote).toHaveBeenCalledWith(noteId);
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(back).toHaveBeenCalled();
   });
 });

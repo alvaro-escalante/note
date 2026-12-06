@@ -21,6 +21,7 @@ import {
   textStyles,
 } from '../editor/format-commands.js';
 import { spellChecker, type SpellingSettings } from './checker.js';
+import { LANGUAGE_NAMES, type SuggestionGroup } from './engine.js';
 import { noteChecksSpelling } from './extension.js';
 
 export type EditorMenuTarget = {
@@ -66,7 +67,7 @@ export function EditorMenu({
   close: () => void;
 }) {
   const { flag } = target;
-  const [suggestions, setSuggestions] = useState<string[]>();
+  const [suggestions, setSuggestions] = useState<SuggestionGroup[]>();
   const [spellingOpen, setSpellingOpen] = useState(false);
   // Read once per opening: availability dry-runs commands.
   const format = useMemo(
@@ -95,7 +96,7 @@ export function EditorMenu({
     let current = true;
     void spellChecker()
       .suggest(flag.word)
-      .then((found) => current && setSuggestions(found.slice(0, 6)));
+      .then((found) => current && setSuggestions(found));
     return () => {
       current = false;
     };
@@ -121,19 +122,38 @@ export function EditorMenu({
           {suggestions === undefined ? (
             <p className="menu-item spelling-pending">Checking…</p>
           ) : suggestions.length ? (
-            suggestions.map((suggestion) =>
-              item(
-                suggestion,
-                () => {
-                  if (!flagStillThere()) return;
-                  editor.view.dispatch(
-                    editor.state.tr.insertText(suggestion, flag.from, flag.to),
-                  );
-                  editor.view.focus();
-                },
-                !editable,
-              ),
-            )
+            suggestions.map(({ language, words }, index) => (
+              <div
+                key={language}
+                className="spelling-suggestions"
+                role="group"
+                aria-label={LANGUAGE_NAMES[language]}
+              >
+                {index > 0 && <MenuSeparator />}
+                {suggestions.length > 1 && (
+                  <p className="spelling-language" aria-hidden="true">
+                    {LANGUAGE_NAMES[language]}
+                  </p>
+                )}
+                {words.map((suggestion) =>
+                  item(
+                    suggestion,
+                    () => {
+                      if (!flagStillThere()) return;
+                      editor.view.dispatch(
+                        editor.state.tr.insertText(
+                          suggestion,
+                          flag.from,
+                          flag.to,
+                        ),
+                      );
+                      editor.view.focus();
+                    },
+                    !editable,
+                  ),
+                )}
+              </div>
+            ))
           ) : (
             <p className="menu-item spelling-pending">No Guesses Found</p>
           )}
