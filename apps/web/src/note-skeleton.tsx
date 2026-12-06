@@ -1,6 +1,8 @@
+import { t } from './i18n.js';
+
 export function NoteListSkeleton() {
   return (
-    <ul className="note-rows" aria-label="Loading notes" aria-busy="true">
+    <ul className="note-rows" aria-label={t('Loading notes')} aria-busy="true">
       {Array.from({ length: 7 }, (_, index) => (
         <li className="skeleton-row" key={index} aria-hidden="true">
           <i />
@@ -16,7 +18,7 @@ export function EditorSkeleton() {
   return (
     <article
       className="editor-skeleton"
-      aria-label="Loading note"
+      aria-label={t('Loading note')}
       aria-busy="true"
     >
       <div className="editor-toolbar" aria-hidden="true">

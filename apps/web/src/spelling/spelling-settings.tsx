@@ -2,8 +2,11 @@ import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
 import { useDeferredValue, useEffect, useRef, useState, type Ref } from 'react';
 import type { SpellingSettings } from './checker.js';
 import { LANGUAGE_NAMES as names, LANGUAGES } from './engine.js';
+import { t } from '../i18n.js';
 const wordCount = (count: number) =>
-  `${count.toLocaleString()} ${count === 1 ? 'word' : 'words'}`;
+  t(count === 1 ? '{count} word' : '{count} words', {
+    count: count.toLocaleString(),
+  });
 
 /** Settings > Spelling: the synced spelling preferences. */
 export function SpellingSettingsSection({
@@ -19,10 +22,10 @@ export function SpellingSettingsSection({
 }) {
   return (
     <section className="spelling-section" aria-labelledby="spelling-title">
-      <h3 id="spelling-title">Spelling</h3>
+      <h3 id="spelling-title">{t('Spelling')}</h3>
       <div className="spelling-group">
         <label className="menu-switch spelling-row">
-          <span>Check spelling while typing</span>
+          <span>{t('Check spelling while typing')}</span>
           <input
             type="checkbox"
             checked={spelling.enabled}
@@ -56,15 +59,16 @@ export function SpellingSettingsSection({
           ))}
         </div>
         <p className="spelling-hint">
-          To skip one note, right-click in it and choose Spelling › Don’t Check
-          This Note. Notes you skip say so at the top.
+          {t(
+            'To skip one note, right-click in it and choose Spelling › Don’t Check This Note. Notes you skip say so at the top.',
+          )}
         </p>
       </fieldset>
       <section
         className="spelling-section"
         aria-labelledby="spelling-dictionary-title"
       >
-        <h3 id="spelling-dictionary-title">Personal dictionary</h3>
+        <h3 id="spelling-dictionary-title">{t('Personal dictionary')}</h3>
         <div className="spelling-group">
           {/* The words have their own page, so Settings stays one height. */}
           <button
@@ -73,7 +77,7 @@ export function SpellingSettingsSection({
             className="spelling-row settings-link"
             onClick={onOpenDictionary}
           >
-            <span>Personal dictionary</span>
+            <span>{t('Personal dictionary')}</span>
             <span className="settings-link-count">
               {wordCount(spelling.words.length)}
             </span>
@@ -122,9 +126,9 @@ export function PersonalDictionary({
           onClick={back}
         >
           <ChevronLeft aria-hidden="true" />
-          Back
+          {t('Back')}
         </button>
-        <h3 id="personal-dictionary-title">Personal dictionary</h3>
+        <h3 id="personal-dictionary-title">{t('Personal dictionary')}</h3>
         <span className="settings-link-count">
           {wordCount(spelling.words.length)}
         </span>
@@ -135,8 +139,8 @@ export function PersonalDictionary({
             <Search aria-hidden="true" />
             <input
               type="search"
-              aria-label="Search the dictionary"
-              placeholder="Search"
+              aria-label={t('Search the dictionary')}
+              placeholder={t('Search')}
               autoComplete="off"
               spellCheck={false}
               value={query}
@@ -146,7 +150,7 @@ export function PersonalDictionary({
           {shown.length ? (
             <ul
               className="spelling-group spelling-words"
-              aria-label="Dictionary words"
+              aria-label={t('Dictionary words')}
             >
               {shown.map((word) => (
                 <li key={word} className="spelling-row">
@@ -154,7 +158,7 @@ export function PersonalDictionary({
                   <button
                     type="button"
                     className="spelling-remove"
-                    aria-label={`Remove ${word}`}
+                    aria-label={t('Remove {name}', { name: word })}
                     onClick={() =>
                       onChange({
                         ...spelling,
@@ -175,7 +179,9 @@ export function PersonalDictionary({
         </>
       ) : (
         <p className="spelling-group spelling-empty">
-          No words yet. Words you add with “Add to Dictionary” appear here.
+          {t(
+            'No words yet. Words you add with “Add to Dictionary” appear here.',
+          )}
         </p>
       )}
     </section>

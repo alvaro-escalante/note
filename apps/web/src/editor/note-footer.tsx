@@ -8,13 +8,14 @@ import {
 import { UploadIndicator } from '../attachments/upload-indicator.js';
 import type { Note, NoteSummary } from '../data/repository.js';
 import type { Draft, Drafts } from './drafts.js';
+import { locale, t } from '../i18n.js';
 
-const date = new Intl.DateTimeFormat('en-GB', {
+const date = new Intl.DateTimeFormat(locale === 'es' ? 'es-ES' : 'en-GB', {
   day: 'numeric',
   month: 'short',
   year: 'numeric',
 });
-const time = new Intl.DateTimeFormat('en-GB', {
+const time = new Intl.DateTimeFormat(locale === 'es' ? 'es-ES' : 'en-GB', {
   hour: '2-digit',
   minute: '2-digit',
 });
@@ -23,17 +24,20 @@ const compact = import.meta.env.MODE === 'mobile';
 // The Android app's shorter stamp, local time: "Edited 01/12/26 @20:25".
 const pad = (value: number) => String(value).padStart(2, '0');
 export const editedLabel = (when: Date) =>
-  `Edited ${pad(when.getDate())}/${pad(when.getMonth() + 1)}/${pad(
-    when.getFullYear() % 100,
-  )} @${pad(when.getHours())}:${pad(when.getMinutes())}`;
+  t('Edited {date} @{time}', {
+    date: `${pad(when.getDate())}/${pad(when.getMonth() + 1)}/${pad(
+      when.getFullYear() % 100,
+    )}`,
+    time: `${pad(when.getHours())}:${pad(when.getMinutes())}`,
+  });
 
 export type SaveStatus = 'saved' | 'local' | 'offline' | 'saving' | 'error';
 const states = {
   saved: [null, ''],
-  local: [Cloud, 'Sync pending'],
+  local: [Cloud, t('Sync pending')],
   offline: [CloudOff, 'Offline'],
   saving: [Cloud, 'Syncing'],
-  error: [CloudOff, 'Sync paused'],
+  error: [CloudOff, t('Sync paused')],
 } as const;
 
 export function DraftNoteFooter({
@@ -43,7 +47,7 @@ export function DraftNoteFooter({
   const error = useSyncExternalStore(drafts.subscribe, () => {
     const draft = drafts.get(props.note.id);
     return draft.status === 'error'
-      ? (draft.error ?? 'Save failed')
+      ? (draft.error ?? t('Save failed'))
       : undefined;
   });
   return (
@@ -75,12 +79,12 @@ export function NoteFooter({
   const panel = useRef<HTMLDivElement>(null);
   const [Icon, label] =
     draft.status === 'error'
-      ? ([TriangleAlert, 'Could not save on this device'] as const)
+      ? ([TriangleAlert, t('Could not save on this device')] as const)
       : states[status];
   const edited = new Date(note.editedAt);
   // A stalled sync is only a small cloud here; clicking it retries.
   const syncFailed = status === 'error' && draft.status !== 'error';
-  const syncTitle = `Sync paused${statusDetail ? `: ${statusDetail}` : ''}. Click to retry.`;
+  const syncTitle = `${t('Sync paused')}${statusDetail ? `: ${statusDetail}` : ''}. ${t('Click to retry.')}`;
   return (
     <footer className="editor-footer">
       <span className="editor-footer-status">
@@ -102,7 +106,7 @@ export function NoteFooter({
           >
             {Icon && <Icon aria-hidden="true" />}
             {note.deletedAt
-              ? 'Recently deleted'
+              ? t('Recently deleted')
               : draft.status === 'error'
                 ? label
                 : ''}
@@ -110,7 +114,7 @@ export function NoteFooter({
         )}
         {draft.status === 'error' && (
           <button type="button" onClick={retry}>
-            Retry
+            {t('Retry')}
           </button>
         )}
       </span>
@@ -148,7 +152,7 @@ export function NoteFooter({
                       openNote(link.id);
                     }}
                   >
-                    {link.title || 'Untitled note'}
+                    {link.title || t('Untitled note')}
                   </button>
                 </li>
               ))}
@@ -160,7 +164,10 @@ export function NoteFooter({
       <time dateTime={note.editedAt}>
         {compact
           ? editedLabel(edited)
-          : `Edited ${date.format(edited)} at ${time.format(edited)}`}
+          : t('Edited {date} at {time}', {
+              date: date.format(edited),
+              time: time.format(edited),
+            })}
       </time>
     </footer>
   );

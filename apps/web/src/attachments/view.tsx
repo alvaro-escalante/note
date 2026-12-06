@@ -45,6 +45,7 @@ import { attachmentHref } from './href.js';
 import { isLockedBody } from '../lock/crypto.js';
 import { saveBlob } from '../downloads/save.js';
 import { trackDownload } from '../downloads/toast.js';
+import { t } from '../i18n.js';
 
 export function useAttachmentEntries(
   service: AttachmentService,
@@ -135,7 +136,7 @@ function useAttachmentDownload(
         progress,
       );
       if (!blob)
-        throw new Error('This attachment is not available on this device.');
+        throw new Error(t('This attachment is not available on this device.'));
       return saveBlob(item.originalName, blob);
     })
       .catch(() => undefined)
@@ -191,7 +192,7 @@ export function AttachmentCard({
     (busy || kind === 'done');
   const sent = live ? live.sent : (pending?.acceptedBytes ?? 0);
   const pct = sizeKnown ? percent({ sent, size: item.size }) : 0;
-  const ringLabel = `Upload progress: ${name}`;
+  const ringLabel = t('Upload progress: {name}', { name });
   const ring = kind && (
     <ProgressRing
       kind={kind}
@@ -210,8 +211,8 @@ export function AttachmentCard({
     <button
       type="button"
       className="file-card-remove"
-      aria-label={`Remove ${name} from note`}
-      title="Remove from note"
+      aria-label={t('Remove {name} from note', { name })}
+      title={t('Remove from note')}
       onClick={(event) => {
         event.stopPropagation();
         onRemove();
@@ -234,8 +235,8 @@ export function AttachmentCard({
                 <button
                   type="button"
                   className="attachment-image-action"
-                  aria-label={`Download ${name}`}
-                  title="Download"
+                  aria-label={t('Download {name}', { name })}
+                  title={t('Download')}
                   disabled={downloading}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -257,8 +258,8 @@ export function AttachmentCard({
                 <button
                   type="button"
                   className="attachment-image-action"
-                  aria-label={`Remove ${name} from note`}
-                  title="Remove from note"
+                  aria-label={t('Remove {name} from note', { name })}
+                  title={t('Remove from note')}
                   onClick={(event) => {
                     event.stopPropagation();
                     onRemove();
@@ -296,8 +297,8 @@ export function AttachmentCard({
           data-hidden={showRing ? 'true' : undefined}
           role={href ? 'button' : undefined}
           tabIndex={href ? 0 : -1}
-          aria-label={href ? `Download ${name}` : undefined}
-          title={href ? `Download ${name}` : undefined}
+          aria-label={href ? t('Download {name}', { name }) : undefined}
+          title={href ? t('Download {name}', { name }) : undefined}
           onClick={startDownload}
           onKeyDown={onKey}
         >
@@ -319,15 +320,18 @@ export function AttachmentCard({
         <span className="file-card-meta">
           {busy ? (
             kind === 'wait' ? (
-              'Waiting for connection'
+              t('Waiting for connection')
             ) : pending?.state === 'failed' ? (
-              (pending.error ?? 'Upload failed')
+              (pending.error ?? t('Upload failed'))
             ) : (
-              `${formatMegabytes(sent)} of ${formatMegabytes(item.size)}`
+              t('{sent} of {total}', {
+                sent: formatMegabytes(sent),
+                total: formatMegabytes(item.size),
+              })
             )
           ) : (
             <>
-              Download <b>{type}</b>
+              {t('Download')} <b>{type}</b>
               {sizeKnown && (
                 <span className="file-card-size">
                   {'  '}
@@ -343,7 +347,7 @@ export function AttachmentCard({
           <span className="file-card-pill">
             {pending?.state === 'queued' && (
               <IconButton
-                label={`Pause upload: ${name}`}
+                label={t('Pause upload: {name}', { name })}
                 tip="Pause"
                 onClick={() => invoke(service.pause(item.id))}
               >
@@ -352,7 +356,7 @@ export function AttachmentCard({
             )}
             {pending?.state === 'paused' && (
               <IconButton
-                label={`Resume upload: ${name}`}
+                label={t('Resume upload: {name}', { name })}
                 tip="Resume"
                 onClick={() => invoke(service.resume(item.id))}
               >
@@ -361,7 +365,7 @@ export function AttachmentCard({
             )}
             {pending?.blob && (
               <IconButton
-                label={`Cancel upload: ${name}`}
+                label={t('Cancel upload: {name}', { name })}
                 tip="Cancel"
                 onClick={() => invoke(service.cancel(item.id))}
               >
@@ -373,8 +377,8 @@ export function AttachmentCard({
       ) : (
         <span className="file-card-pill">
           <IconButton
-            label={`Download ${name}`}
-            tip="Download"
+            label={t('Download {name}', { name })}
+            tip={t('Download')}
             disabled={!href}
             onClick={startDownload}
           >
@@ -507,7 +511,7 @@ function InfoButton({
   return (
     <span className="file-card-popover-root" ref={root}>
       <IconButton
-        label={`File info: ${item.originalName}`}
+        label={t('File info: {name}', { name: item.originalName })}
         tip="Info"
         aria-expanded={open}
         aria-haspopup="dialog"
@@ -519,7 +523,7 @@ function InfoButton({
         <span
           className="file-card-popover"
           role="dialog"
-          aria-label="File info"
+          aria-label={t('File info')}
         >
           <dl>
             <dt>Name</dt>
@@ -529,7 +533,7 @@ function InfoButton({
             <dt>Size</dt>
             <dd>
               {Number.isFinite(item.size)
-                ? `${item.size.toLocaleString()} bytes`
+                ? t('{count} bytes', { count: item.size.toLocaleString() })
                 : '—'}
             </dd>
             <dt>Uploaded</dt>
@@ -562,7 +566,7 @@ function MoreButton({
   return (
     <span className="file-card-popover-root" ref={root}>
       <IconButton
-        label={`More actions: ${name}`}
+        label={t('More actions: {name}', { name })}
         tip="More"
         aria-expanded={open}
         aria-haspopup="menu"
@@ -578,7 +582,7 @@ function MoreButton({
             disabled={!canDownload}
             onClick={run(onDownload)}
           >
-            Download
+            {t('Download')}
           </button>
           <button
             type="button"
@@ -587,11 +591,11 @@ function MoreButton({
               () => void navigator.clipboard?.writeText(name).catch(() => {}),
             )}
           >
-            Copy file name
+            {t('Copy file name')}
           </button>
           {onRemove && (
             <button type="button" role="menuitem" onClick={run(onRemove)}>
-              Remove from note
+              {t('Remove from note')}
             </button>
           )}
         </span>
@@ -675,8 +679,8 @@ function AttachmentRow({
     available
       ? sizeKnown && formatFileSize(item.size)
       : pending?.state === 'failed'
-        ? 'Upload failed'
-        : 'Uploading…',
+        ? t('Upload failed')
+        : t('Uploading…'),
   ].filter(Boolean);
   return (
     <li className="attachment-row">
@@ -709,14 +713,14 @@ function AttachmentRow({
             className="attachment-row-open"
             onClick={() => openNote(item.noteId)}
           >
-            Open note
+            {t('Open note')}
           </button>
         )}
         <button
           type="button"
           className="toolbar-icon"
-          aria-label={`Download ${name}`}
-          title="Download"
+          aria-label={t('Download {name}', { name })}
+          title={t('Download')}
           disabled={!href || downloading}
           onClick={startDownload}
         >
@@ -757,7 +761,9 @@ export function AttachmentsView({
   const handleError = useCallback(
     (error: unknown) => {
       setFailure(
-        error instanceof Error ? error.message : 'Could not load attachments.',
+        error instanceof Error
+          ? error.message
+          : t('Could not load attachments.'),
       );
       onError?.(error);
     },
@@ -777,23 +783,24 @@ export function AttachmentsView({
           <button
             type="button"
             className="attachments-back"
-            aria-label="Back"
-            title="Back"
+            aria-label={t('Back')}
+            title={t('Back')}
             onClick={back}
           >
             <ChevronLeft aria-hidden="true" />
           </button>
         )}
-        <h2 id="attachments-title">Attachments</h2>
+        <h2 id="attachments-title">{t('Attachments')}</h2>
       </header>
       {failure ? (
         <p role="alert">{failure}</p>
       ) : !entries ? (
         <p role="status" className="attachment-loading">
-          Loading attachments <progress aria-label="Loading attachments" />
+          {t('Loading attachments')}{' '}
+          <progress aria-label={t('Loading attachments')} />
         </p>
       ) : !entries.length ? (
-        <p className="attachments-empty">No attachments yet.</p>
+        <p className="attachments-empty">{t('No attachments yet.')}</p>
       ) : (
         <ul className="attachment-list">
           {entries.map((entry) => (

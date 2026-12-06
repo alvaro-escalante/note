@@ -23,6 +23,7 @@ import {
 import { spellChecker, type SpellingSettings } from './checker.js';
 import { LANGUAGE_NAMES, type SuggestionGroup } from './engine.js';
 import { noteChecksSpelling } from './extension.js';
+import { t } from '../i18n.js';
 
 export type EditorMenuTarget = {
   point: { x: number; y: number };
@@ -105,7 +106,7 @@ export function EditorMenu({
     close();
     void Promise.resolve()
       .then(action)
-      .catch((error: unknown) => console.warn('Menu action failed', error));
+      .catch((error: unknown) => console.warn(t('Menu action failed'), error));
   };
   const flagStillThere = () =>
     flag && editor.state.doc.textBetween(flag.from, flag.to, '￼') === flag.word;
@@ -116,11 +117,11 @@ export function EditorMenu({
     </MenuItem>
   );
   return (
-    <NoteMenu target={menuTarget} label="Editor actions" close={close}>
+    <NoteMenu target={menuTarget} label={t('Editor actions')} close={close}>
       {flag && (
         <>
           {suggestions === undefined ? (
-            <p className="menu-item spelling-pending">Checking…</p>
+            <p className="menu-item spelling-pending">{t('Checking…')}</p>
           ) : suggestions.length ? (
             suggestions.map(({ language, words }, index) => (
               <div
@@ -155,10 +156,12 @@ export function EditorMenu({
               </div>
             ))
           ) : (
-            <p className="menu-item spelling-pending">No Guesses Found</p>
+            <p className="menu-item spelling-pending">
+              {t('No Guesses Found')}
+            </p>
           )}
           <MenuSeparator />
-          {item('Add to Dictionary', () =>
+          {item(t('Add to Dictionary'), () =>
             onSpellingChange({
               ...spelling,
               words: [...new Set([...spelling.words, flag.word])],
@@ -171,7 +174,7 @@ export function EditorMenu({
       {!flag && (
         <>
           {item(
-            'Cut',
+            t('Cut'),
             () => {
               editor.view.focus();
               document.execCommand('cut');
@@ -179,28 +182,28 @@ export function EditorMenu({
             !editable || editor.state.selection.empty,
           )}
           {item(
-            'Copy',
+            t('Copy'),
             () => {
               editor.view.focus();
               document.execCommand('copy');
             },
             editor.state.selection.empty,
           )}
-          {item('Paste', () => paste(editor), !editable)}
+          {item(t('Paste'), () => paste(editor), !editable)}
           <MenuSeparator />
         </>
       )}
       {onLink && (
         <>
-          <div className="menu-icons" role="group" aria-label="Text marks">
+          <div className="menu-icons" role="group" aria-label={t('Text marks')}>
             {(
               [
-                ['Bold', 'bold', Bold, format.run.bold],
-                ['Italic', 'italic', Italic, format.run.italic],
+                [t('Bold'), 'bold', Bold, format.run.bold],
+                [t('Italic'), 'italic', Italic, format.run.italic],
                 ['Underline', 'underline', Underline, format.run.underline],
                 ['Strikethrough', 'strike', Strikethrough, format.run.strike],
-                ['Inline code', 'code', Code, format.run.code],
-                ['Link…', 'link', Link, onLink],
+                [t('Inline code'), 'code', Code, format.run.code],
+                [t('Link…'), 'link', Link, onLink],
               ] as const
             ).map(([label, key, Icon, run]) => (
               <button
@@ -244,11 +247,11 @@ export function EditorMenu({
           <MenuSeparator />
           {(
             [
-              ['Bulleted list', 'bulletList', 'bulletList'],
-              ['Dashed list', 'dashedList', 'bulletList'],
-              ['Numbered list', 'orderedList', 'orderedList'],
+              [t('Bulleted list'), 'bulletList', 'bulletList'],
+              [t('Dashed list'), 'dashedList', 'bulletList'],
+              [t('Numbered list'), 'orderedList', 'orderedList'],
               ['Checklist', 'taskList', 'taskList'],
-              ['Block quote', 'blockquote', 'blockquote'],
+              [t('Block quote'), 'blockquote', 'blockquote'],
             ] as const
           ).map(([label, key, availability]) => (
             <MenuItem
@@ -273,7 +276,7 @@ export function EditorMenu({
             disabled={!format.available.clear}
             onClick={act(format.run.clear)}
           >
-            Clear formatting
+            {t('Clear formatting')}
           </MenuItem>
           <MenuSeparator />
         </>
@@ -286,16 +289,22 @@ export function EditorMenu({
           <ChevronDown className="note-menu-chevron" aria-hidden="true" />
         }
       >
-        Spelling
+        {t('Spelling')}
       </MenuItem>
       {spellingOpen && (
-        <div className="spelling-submenu" role="group" aria-label="Spelling">
+        <div
+          className="spelling-submenu"
+          role="group"
+          aria-label={t('Spelling')}
+        >
           {item(
-            spelling.enabled ? 'Turn Off Spell Check' : 'Turn On Spell Check',
+            spelling.enabled
+              ? t('Turn Off Spell Check')
+              : t('Turn On Spell Check'),
             () => onSpellingChange({ ...spelling, enabled: !spelling.enabled }),
           )}
           {item(
-            noteChecked ? "Don't Check This Note" : 'Check This Note',
+            noteChecked ? "Don't Check This Note" : t('Check This Note'),
             () =>
               editor.view.dispatch(
                 editor.state.tr.setDocAttribute('spellcheck', !noteChecked),

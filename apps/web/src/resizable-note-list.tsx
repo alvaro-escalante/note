@@ -14,6 +14,7 @@ import {
   minListWidth,
   usePanes,
 } from './panes.js';
+import { t } from './i18n.js';
 
 export function ResizableNoteList({
   hidden,
@@ -103,7 +104,7 @@ export function ResizableNoteList({
         onTransitionCancel={(event) => {
           if (event.target === event.currentTarget) setOpening(false);
         }}
-        aria-label="Notes"
+        aria-label={t('Notes')}
         style={
           {
             '--note-list-min-width': `${minListWidth}px`,
@@ -118,7 +119,7 @@ export function ResizableNoteList({
           className="note-list-divider"
           role="separator"
           tabIndex={0}
-          aria-label="Resize note list"
+          aria-label={t('Resize note list')}
           aria-controls={id}
           aria-orientation="vertical"
           aria-valuemin={minListWidth}

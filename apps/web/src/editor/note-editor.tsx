@@ -79,6 +79,7 @@ import {
   attachmentExtension,
   type AttachmentService,
 } from '../attachments/index.js';
+import { t } from '../i18n.js';
 
 const SOURCE_EDIT = 'markdownSource';
 const SOURCE_APPLY_MS = 400;
@@ -151,7 +152,7 @@ export function NoteEditor({
     const pdf = run === downloadPdf;
     const fail = (error: unknown) =>
       setAttachmentError(
-        error instanceof Error ? error.message : 'Could not export note.',
+        error instanceof Error ? error.message : t('Could not export note.'),
       );
     // A browser prints the PDF through its own dialog: no card for that.
     if (pdf && !desktop?.printPdf) {
@@ -206,7 +207,7 @@ export function NoteEditor({
                 setAttachmentError(
                   error instanceof Error
                     ? error.message
-                    : 'Attachment could not be added.',
+                    : t('Attachment could not be added.'),
                 ),
             }
           : undefined,
@@ -216,7 +217,7 @@ export function NoteEditor({
     editable,
     editorProps: {
       attributes: {
-        'aria-label': 'Note body',
+        'aria-label': t('Note body'),
         role: 'textbox',
         'aria-multiline': 'true',
         'aria-readonly': String(!editable),
@@ -658,13 +659,13 @@ export function NoteEditor({
     <div
       className="editor-toolbar"
       role="group"
-      aria-label="Note editing tools"
+      aria-label={t('Note editing tools')}
     >
       {richTools && (
         <>
           <div className="toolbar-group" role="group" aria-label="Formatting">
             <ToolbarPopover
-              label="Text formatting"
+              label={t('Text formatting')}
               icon={
                 <span className="toolbar-aa" aria-hidden="true">
                   Aɑ
@@ -676,16 +677,16 @@ export function NoteEditor({
               <div
                 className="format-marks"
                 role="group"
-                aria-label="Text marks"
+                aria-label={t('Text marks')}
               >
                 {formatItem(
-                  'Bold',
+                  t('Bold'),
                   formatting?.active.bold,
                   () => focusChain().toggleBold().run(),
                   <Bold aria-hidden="true" />,
                 )}
                 {formatItem(
-                  'Italic',
+                  t('Italic'),
                   formatting?.active.italic,
                   () => focusChain().toggleItalic().run(),
                   <Italic aria-hidden="true" />,
@@ -706,7 +707,7 @@ export function NoteEditor({
               <div
                 className="format-styles"
                 role="group"
-                aria-label="Text style"
+                aria-label={t('Text style')}
               >
                 {textStyles.map(([label, level]) => (
                   <button
@@ -738,7 +739,7 @@ export function NoteEditor({
               </div>
               <div className="format-lists" role="group" aria-label="Lists">
                 {blockItem(
-                  'Bulleted List',
+                  t('Bulleted List'),
                   '•',
                   formatting?.active.bulletList,
                   () =>
@@ -748,7 +749,7 @@ export function NoteEditor({
                       .run(),
                 )}
                 {blockItem(
-                  'Dashed List',
+                  t('Dashed List'),
                   '–',
                   formatting?.active.dashedList,
                   () =>
@@ -758,7 +759,7 @@ export function NoteEditor({
                       .run(),
                 )}
                 {blockItem(
-                  'Numbered List',
+                  t('Numbered List'),
                   '1.',
                   formatting?.active.orderedList,
                   () => blockChain().toggleOrderedList().run(),
@@ -770,7 +771,7 @@ export function NoteEditor({
                 aria-label="Quote"
               >
                 {blockItem(
-                  'Block Quote',
+                  t('Block Quote'),
                   <span className="format-quote-bar" />,
                   formatting?.active.blockquote,
                   () => blockChain().toggleBlockquote().run(),
@@ -796,28 +797,28 @@ export function NoteEditor({
               <Table aria-hidden="true" />,
             )}
             <ToolbarPopover
-              label="Table operations"
+              label={t('Table operations')}
               icon={<TableProperties aria-hidden="true" />}
               closeOnAction
             >
-              {command('Add row', () =>
+              {command(t('Add row'), () =>
                 editor.chain().focus().addRowAfter().run(),
               )}
-              {command('Add column', () =>
+              {command(t('Add column'), () =>
                 editor.chain().focus().addColumnAfter().run(),
               )}
-              {command('Remove row', () =>
+              {command(t('Remove row'), () =>
                 editor.chain().focus().deleteRow().run(),
               )}
-              {command('Remove column', () =>
+              {command(t('Remove column'), () =>
                 editor.chain().focus().deleteColumn().run(),
               )}
               {formatting?.canRemoveTable &&
-                command('Remove table', removeTable)}
+                command(t('Remove table'), removeTable)}
             </ToolbarPopover>
             {formatting?.canRemoveTable &&
               command(
-                'Remove current table',
+                t('Remove current table'),
                 removeTable,
                 <Trash2 aria-hidden="true" />,
               )}
@@ -825,19 +826,19 @@ export function NoteEditor({
           <div
             className="toolbar-group"
             role="group"
-            aria-label="Links and attachments"
+            aria-label={t('Links and attachments')}
           >
-            {command('Add Link', openLink, <AddLinkIcon />)}
+            {command(t('Add Link'), openLink, <AddLinkIcon />)}
             {attachments && <AttachmentPicker editor={editor} />}
           </div>
           <div className="toolbar-group" role="group" aria-label="Code">
             {command(
-              'Monostyled paragraph',
+              t('Monostyled paragraph'),
               () => setParagraphStyle(!formatting?.monostyled),
               <Code aria-hidden="true" />,
             )}
             {command(
-              'Code block',
+              t('Code block'),
               () =>
                 editor
                   .chain()
@@ -847,14 +848,18 @@ export function NoteEditor({
               <CodeBlockIcon />,
             )}
           </div>
-          <div className="toolbar-group" role="group" aria-label="Download">
+          <div
+            className="toolbar-group"
+            role="group"
+            aria-label={t('Download')}
+          >
             {command(
-              'Download as PDF',
+              t('Download as PDF'),
               () => exportNote(downloadPdf),
               <PdfIcon />,
             )}
             {command(
-              'Download as Markdown',
+              t('Download as Markdown'),
               () => exportNote(downloadMarkdown),
               <MarkdownIcon />,
             )}
@@ -870,15 +875,15 @@ export function NoteEditor({
         <div
           className="markdown-header"
           role="group"
-          aria-label="Markdown editor"
+          aria-label={t('Markdown editor')}
         >
-          <span className="markdown-header-title">Markdown editor</span>
+          <span className="markdown-header-title">{t('Markdown editor')}</span>
           <button
             type="button"
             className="markdown-back"
             onClick={toggleSource}
           >
-            Back to note
+            {t('Back to note')}
           </button>
         </div>
       ) : (
@@ -886,8 +891,8 @@ export function NoteEditor({
           <button
             type="button"
             className="toolbar-icon note-view-toggle"
-            aria-label="Edit Markdown"
-            title="Edit Markdown"
+            aria-label={t('Edit Markdown')}
+            title={t('Edit Markdown')}
             aria-pressed={false}
             onClick={toggleSource}
           >
@@ -896,12 +901,12 @@ export function NoteEditor({
         )
       )}
       {locked && (
-        <span className="note-lock-label">Read only on this device</span>
+        <span className="note-lock-label">{t('Read only on this device')}</span>
       )}
       {onNoteActions && (
         <MoreButton
           className="editor-note-actions"
-          aria-label="Note actions"
+          aria-label={t('Note actions')}
           aria-haspopup="dialog"
           aria-expanded={menuOpen}
           onClick={(event) => onNoteActions(event.currentTarget)}
@@ -919,7 +924,7 @@ export function NoteEditor({
       )}
       {hasConflict && (
         <div className="notice" role="status">
-          A newer edit won. Your submitted text is in revision history.
+          {t('A newer edit won. Your submitted text is in revision history.')}
         </div>
       )}
       {linkSelection && richTools && (
@@ -972,7 +977,7 @@ export function NoteEditor({
                   )
                 }
               >
-                Check This Note
+                {t('Check This Note')}
               </button>
             )}
           </p>
@@ -981,7 +986,7 @@ export function NoteEditor({
           <textarea
             ref={sourceRef}
             className="markdown-source"
-            aria-label="Markdown source"
+            aria-label={t('Markdown source')}
             defaultValue={sourceBase.current}
             readOnly={!editable}
             spellCheck={false}
@@ -1024,7 +1029,7 @@ export function NoteEditor({
 function FocusButton() {
   const focused = usePanes((panes) => !panes.sidebar && !panes.list);
   const focus = usePanes((panes) => panes.focus);
-  const label = focused ? 'Exit focus' : 'Focus';
+  const label = focused ? t('Exit focus') : 'Focus';
   return (
     <button
       type="button"

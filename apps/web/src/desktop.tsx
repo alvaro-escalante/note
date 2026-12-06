@@ -1,4 +1,5 @@
 import { ApiError, type NotesRepository } from './data/repository.js';
+import { t } from './i18n.js';
 
 export const desktop = window.notexDesktop;
 
@@ -7,7 +8,7 @@ export const desktopAuth =
   ({
     async me() {
       const profile = await desktop!.profile();
-      if (!profile) throw new ApiError(401, 'Sign in to open local notes');
+      if (!profile) throw new ApiError(401, t('Sign in to open local notes'));
       return profile;
     },
     login: desktop.login,

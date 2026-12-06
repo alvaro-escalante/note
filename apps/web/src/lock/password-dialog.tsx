@@ -1,6 +1,7 @@
 import { Lock } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { LockPasswordInput } from './password-input.js';
+import { t } from '../i18n.js';
 
 export type LockPrompt = {
   /** create: set the lock password; enter: type it; confirm: just lock. */
@@ -44,10 +45,10 @@ export function LockPasswordDialog({ prompt }: { prompt: LockPrompt }) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     if (prompt.mode === 'create') {
-      if (password.length < 4) return setError('Use at least 4 characters.');
+      if (password.length < 4) return setError(t('Use at least 4 characters.'));
       if (password !== verify) return setError("The passwords don't match.");
     } else if (prompt.mode === 'enter' && !password)
-      return setError('Enter the password.');
+      return setError(t('Enter the password.'));
     setBusy(true);
     setError('');
     try {
@@ -62,7 +63,7 @@ export function LockPasswordDialog({ prompt }: { prompt: LockPrompt }) {
       }
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : 'Something went wrong.',
+        caught instanceof Error ? caught.message : t('Something went wrong.'),
       );
     } finally {
       setBusy(false);
@@ -88,8 +89,9 @@ export function LockPasswordDialog({ prompt }: { prompt: LockPrompt }) {
         <h2 id={heading}>{prompt.title}</h2>
         {prompt.mode === 'create' && (
           <p>
-            One password locks all your notes, on every device. If you forget
-            it, your locked notes can't be recovered.
+            {t(
+              "One password locks all your notes, on every device. If you forget it, your locked notes can't be recovered.",
+            )}
           </p>
         )}
         {prompt.attachments && <p>{ATTACHMENTS_NOTICE}</p>}
@@ -97,7 +99,7 @@ export function LockPasswordDialog({ prompt }: { prompt: LockPrompt }) {
           {prompt.mode !== 'confirm' && (
             <LockPasswordInput
               create={prompt.mode === 'create'}
-              label="Password"
+              label={t('Password')}
               value={password}
               onChange={setPassword}
             />
@@ -106,7 +108,7 @@ export function LockPasswordDialog({ prompt }: { prompt: LockPrompt }) {
             <>
               <LockPasswordInput
                 create
-                label="Verify password"
+                label={t('Verify password')}
                 placeholder="Verify"
                 value={verify}
                 onChange={setVerify}
@@ -116,8 +118,8 @@ export function LockPasswordDialog({ prompt }: { prompt: LockPrompt }) {
                 autoComplete="off"
                 data-1p-ignore=""
                 data-lpignore="true"
-                aria-label="Hint (optional)"
-                placeholder="Hint (optional)"
+                aria-label={t('Hint (optional)')}
+                placeholder={t('Hint (optional)')}
                 maxLength={200}
               />
             </>
@@ -132,7 +134,7 @@ export function LockPasswordDialog({ prompt }: { prompt: LockPrompt }) {
                 className="link-button"
                 onClick={() => setShowHint(true)}
               >
-                Show hint
+                {t('Show hint')}
               </button>
             ))}
           {error && (
@@ -142,10 +144,14 @@ export function LockPasswordDialog({ prompt }: { prompt: LockPrompt }) {
           )}
           <div className="confirm-dialog-actions">
             <button type="button" onClick={prompt.cancel}>
-              Cancel
+              {t('Cancel')}
             </button>
             <button type="submit" className="lock-primary">
-              {busy ? 'Working…' : prompt.mode === 'enter' ? 'OK' : 'Lock Note'}
+              {busy
+                ? t('Working…')
+                : prompt.mode === 'enter'
+                  ? 'OK'
+                  : t('Lock Note')}
             </button>
           </div>
         </fieldset>

@@ -19,6 +19,7 @@ import {
 } from './crypto.js';
 import { LockPasswordInput } from './password-input.js';
 import { lockSession } from './session.js';
+import { t } from '../i18n.js';
 
 /**
  * A locked note in the editor pane: a centred password field, then the
@@ -57,7 +58,7 @@ export function LockedNote({
           async updateNote(id, input, options) {
             const current = saveKey.current;
             if (!current || !input.body)
-              throw new Error('This note is locked.');
+              throw new Error(t('This note is locked.'));
             const body = input.body as NoteBody;
             const locked = await lockBody(current, id, body);
             own.current.add(lockedTag(locked)!);
@@ -188,7 +189,7 @@ function PasswordScreen({
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!verifier) return;
-    if (!password) return setError('Enter the password.');
+    if (!password) return setError(t('Enter the password.'));
     setBusy(true);
     setError('');
     const key = await unlockKey(verifier, password).catch(() => undefined);
@@ -196,26 +197,26 @@ function PasswordScreen({
     setPassword('');
     if (key) unlock(key);
     else {
-      setError('Wrong password. Try again.');
+      setError(t('Wrong password. Try again.'));
       input.current?.focus();
     }
   };
   return (
     <form
       className="locked-note"
-      aria-label="Locked note"
+      aria-label={t('Locked note')}
       autoComplete="off"
       data-form-type="other"
       onSubmit={(event) => void submit(event)}
     >
       <Lock className="locked-note-icon" aria-hidden="true" />
-      <h2>This note is locked.</h2>
+      <h2>{t('This note is locked.')}</h2>
       {verifier ? (
         <>
-          <p>Enter the note password to view this note.</p>
+          <p>{t('Enter the note password to view this note.')}</p>
           <LockPasswordInput
             inputRef={input}
-            label="Note password"
+            label={t('Note password')}
             value={password}
             onChange={setPassword}
             disabled={busy}
@@ -234,7 +235,7 @@ function PasswordScreen({
                 className="link-button"
                 onClick={() => setShowHint(true)}
               >
-                Show hint
+                {t('Show hint')}
               </button>
             ))}
           {/* Shown once a password is typed; its space is kept, so nothing
@@ -247,11 +248,11 @@ function PasswordScreen({
             tabIndex={password === '' && !busy ? -1 : undefined}
             disabled={busy}
           >
-            {busy ? 'Unlocking…' : 'View Note'}
+            {busy ? t('Unlocking…') : t('View Note')}
           </button>
         </>
       ) : (
-        <p>The lock password hasn't synced to this device yet.</p>
+        <p>{t("The lock password hasn't synced to this device yet.")}</p>
       )}
     </form>
   );

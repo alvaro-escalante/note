@@ -12,6 +12,7 @@ import { MoreButton } from './menu.js';
 import type { NoteMenuTarget } from './note-menu.js';
 import type { AttachmentService } from './attachments/service.js';
 import { AttachmentImage } from './attachments/view.js';
+import { t } from './i18n.js';
 
 type Row = NoteSummary | SearchHit;
 const baseRowHeight = 64;
@@ -101,7 +102,7 @@ const NoteRow = memo(function NoteRow({
   /** Set when the list reserves a pill line for every row. */
   pills?: RowPills;
 }) {
-  const title = note.title || 'Untitled note';
+  const title = note.title || t('Untitled note');
   const thumbnail = !locked && attachments ? note.thumbnail : undefined;
   // Long-press (touch) starts selecting; the click that follows is eaten.
   const press = useRef<{
@@ -170,10 +171,10 @@ const NoteRow = memo(function NoteRow({
           </span>
         )}
         <strong>
-          {note.pinned && <Pin aria-label="Pinned" />}
+          {note.pinned && <Pin aria-label={t('Pinned')} />}
           {note.locked && <Lock role="img" aria-label="Locked" />}
           {locked && (
-            <PencilOff role="img" aria-label="Read only on this device" />
+            <PencilOff role="img" aria-label={t('Read only on this device')} />
           )}
           {title}
         </strong>
@@ -185,7 +186,7 @@ const NoteRow = memo(function NoteRow({
             {'snippet' in note ? (
               <Snippet text={note.snippet} />
             ) : (
-              note.preview || (note.locked ? 'Locked' : 'No additional text')
+              note.preview || (note.locked ? 'Locked' : t('No additional text'))
             )}
           </span>
         </span>
@@ -208,7 +209,7 @@ const NoteRow = memo(function NoteRow({
       </button>
       <MoreButton
         className="note-row-actions"
-        aria-label={`Actions for ${title}`}
+        aria-label={t('Actions for {name}', { name: title })}
         aria-haspopup="dialog"
         aria-expanded={menuOpen}
         onClick={(event) =>

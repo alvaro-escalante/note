@@ -30,6 +30,7 @@ import { useRepository } from './data/context.js';
 import { folderThumbnail } from './folder-image.js';
 import { MenuItem, MoreButton } from './menu.js';
 import type { Folder, Section, SmartFolder, Tag } from './data/repository.js';
+import { t } from './i18n.js';
 
 type EntityKind = 'section' | 'folder' | 'tag' | 'smart';
 const createIcons = {
@@ -61,13 +62,15 @@ type Positioned = Pick<Folder, 'id' | 'position'>;
 type Action = { label: string; run: () => void; disabled?: boolean };
 
 function actionIcon(label: string) {
-  if (label === 'New folder') return FolderPlus;
-  if (label.startsWith('New ')) return Plus;
-  if (label === 'Rename' || label === 'Edit') return Pencil;
-  if (label.startsWith('Move to')) return FolderInput;
-  if (label.endsWith('image…')) return ImagePlus;
-  if (label === 'Remove image') return ImageMinus;
-  if (label === 'Delete') return Trash2;
+  if (label === t('New {kind}', { kind: labels.folder })) return FolderPlus;
+  if (Object.values(labels).some((kind) => label === t('New {kind}', { kind })))
+    return Plus;
+  if (label === t('Rename') || label === t('Edit')) return Pencil;
+  if (label.startsWith(t('Move to'))) return FolderInput;
+  if (label === t('Add image…') || label === t('Change image…'))
+    return ImagePlus;
+  if (label === t('Remove image')) return ImageMinus;
+  if (label === t('Delete')) return Trash2;
 }
 const scopeIcons = {
   all: Notebook,
@@ -99,10 +102,16 @@ type Mutation = {
 };
 
 const labels = {
-  section: 'section',
-  folder: 'folder',
-  tag: 'tag',
-  smart: 'smart folder',
+  section: t('section'),
+  folder: t('folder'),
+  tag: t('tag'),
+  smart: t('smart folder'),
+};
+const nameLabels = {
+  section: t('Section name'),
+  folder: t('Folder name'),
+  tag: t('Tag name'),
+  smart: t('Smart folder name'),
 };
 const maxPosition = reorder.shape.position.maxValue ?? 2_147_483_647;
 const step = 10;
@@ -207,7 +216,7 @@ function SmartFields({
         <input name="text" maxLength={500} defaultValue={filter?.text} />
       </label>
       <label>
-        Pinned state
+        {t('Pinned state')}
         <select
           name="pinned"
           defaultValue={
@@ -215,13 +224,13 @@ function SmartFields({
           }
         >
           <option value="">Any</option>
-          <option value="true">Pinned only</option>
-          <option value="false">Unpinned only</option>
+          <option value="true">{t('Pinned only')}</option>
+          <option value="false">{t('Unpinned only')}</option>
         </select>
       </label>
       <fieldset>
-        <legend>Require all selected tags</legend>
-        {!tags.length && !unavailable.length && <span>No tags yet</span>}
+        <legend>{t('Require all selected tags')}</legend>
+        {!tags.length && !unavailable.length && <span>{t('No tags yet')}</span>}
         {tags.map(({ id, name }) => (
           <label key={id}>
             <input
@@ -384,7 +393,7 @@ export function Sidebar({
     const rows = siblings(target);
     if (samePlacement(folder, target)) return;
     if (insideSubtree(folder.id, target.parentId))
-      throw new Error('Cannot move a folder into its own subtree.');
+      throw new Error(t('Cannot move a folder into its own subtree.'));
     const updates = positionUpdates(rows, folder, index ?? rows.length, true);
     await repo.moveFolder(folder.id, target);
     for (const { id, position } of updates)
@@ -446,7 +455,7 @@ export function Sidebar({
     }
     const nameResult = rename.safeParse({ name: data.get('name') });
     if (!nameResult.success) {
-      setFormError('Enter a name between 1 and 200 characters.');
+      setFormError(t('Enter a name between 1 and 200 characters.'));
       return;
     }
     const { name } = nameResult.data;
@@ -477,7 +486,9 @@ export function Sidebar({
         );
       } catch {
         setFormError(
-          'Use valid date ranges (From must not be after To), at most 50 tags, and at most 500 characters of text.',
+          t(
+            'Use valid date ranges (From must not be after To), at most 50 tags, and at most 500 characters of text.',
+          ),
         );
       }
       return;
@@ -672,7 +683,7 @@ export function Sidebar({
         {actions && (
           <MoreButton
             className="sidebar-row-actions"
-            aria-label={`Actions for ${name}`}
+            aria-label={t('Actions for {name}', { name })}
             aria-expanded={expanded}
             aria-controls={expanded ? actionId : undefined}
             disabled={pending || !!editor}
@@ -684,7 +695,7 @@ export function Sidebar({
             className="sidebar-menu"
             id={actionId}
             role="group"
-            aria-label={`Actions for ${name}`}
+            aria-label={t('Actions for {name}', { name })}
           >
             {actions.map(({ label, run, disabled }) => {
               const ActionIcon = actionIcon(label);
@@ -707,14 +718,14 @@ export function Sidebar({
 
   function createAction(kind: EntityKind, placement?: Placement): Action {
     return {
-      label: `New ${labels[kind]}`,
+      label: t('New {kind}', { kind: labels[kind] }),
       run: () => open({ mode: 'create', kind, placement }),
     };
   }
 
   function deleteAction(target: DeletableScope, name: string): Action {
     return {
-      label: 'Delete',
+      label: t('Delete'),
       run: () => open({ mode: 'delete', target, name }),
     };
   }
@@ -730,11 +741,11 @@ export function Sidebar({
             actions: [
               createAction('folder', { sectionId, parentId: id }),
               {
-                label: 'Rename',
+                label: t('Rename'),
                 run: () => open({ mode: 'edit', kind: 'folder', id, name }),
               },
               {
-                label: folder.image ? 'Change image…' : 'Add image…',
+                label: folder.image ? t('Change image…') : t('Add image…'),
                 run: () => {
                   setMenu(undefined);
                   imageTarget.current = id;
@@ -744,12 +755,15 @@ export function Sidebar({
               ...(folder.image
                 ? [
                     {
-                      label: 'Remove image',
+                      label: t('Remove image'),
                       run: () => run(() => repo.setFolderImage(id, null)),
                     },
                   ]
                 : []),
-              { label: 'Move to…', run: () => open({ mode: 'move', folder }) },
+              {
+                label: t('Move to…'),
+                run: () => open({ mode: 'move', folder }),
+              },
               deleteAction(target, name),
             ],
           })}
@@ -774,7 +788,7 @@ export function Sidebar({
               depth,
               actions: [
                 {
-                  label: 'Edit',
+                  label: t('Edit'),
                   run: () =>
                     open({
                       mode: 'edit',
@@ -803,10 +817,12 @@ export function Sidebar({
     if (!editor) return null;
     const title =
       editor.mode === 'delete'
-        ? `Delete ${labels[editor.target.kind]}`
+        ? t('Delete {kind}', { kind: labels[editor.target.kind] })
         : editor.mode === 'move'
-          ? `Move ${editor.folder.name}`
-          : `${editor.mode === 'create' ? 'New' : 'Edit'} ${labels[editor.kind]}`;
+          ? t('Move {name}', { name: editor.folder.name })
+          : t(editor.mode === 'create' ? 'New {kind}' : 'Edit {kind}', {
+              kind: labels[editor.kind],
+            });
     const destinations =
       editor.mode === 'move' ? moveDestinations(editor.folder) : [];
     return (
@@ -822,10 +838,14 @@ export function Sidebar({
             <>
               <p>Delete “{editor.name}”?</p>
               {editor.target.kind === 'section' && (
-                <p>Its folders and smart folders will become unsectioned.</p>
+                <p>
+                  {t('Its folders and smart folders will become unsectioned.')}
+                </p>
               )}
               {editor.target.kind === 'folder' && (
-                <p>Its notes and child folders will move up one level.</p>
+                <p>
+                  {t('Its notes and child folders will move up one level.')}
+                </p>
               )}
             </>
           ) : editor.mode === 'move' ? (
@@ -852,7 +872,7 @@ export function Sidebar({
                 <input
                   name="name"
                   autoComplete="off"
-                  placeholder={`${labels[editor.kind][0]!.toUpperCase()}${labels[editor.kind].slice(1)} name`}
+                  placeholder={nameLabels[editor.kind]}
                   required
                   maxLength={200}
                   defaultValue={editor.name}
@@ -872,13 +892,13 @@ export function Sidebar({
           <div className="sidebar-form-actions">
             <button type="submit">
               {editor.mode === 'delete'
-                ? 'Delete'
+                ? t('Delete')
                 : editor.mode === 'move'
-                  ? 'Move'
-                  : 'Save'}
+                  ? t('Move')
+                  : t('Save')}
             </button>
             <button type="button" onClick={closeEditor}>
-              Cancel
+              {t('Cancel')}
             </button>
           </div>
         </fieldset>
@@ -889,7 +909,7 @@ export function Sidebar({
   return (
     <nav
       className="sidebar"
-      aria-label="Notes sidebar"
+      aria-label={t('Notes sidebar')}
       aria-busy={pending}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
@@ -944,16 +964,16 @@ export function Sidebar({
         <p className="sidebar-error" role="alert">
           {mutation.error instanceof Error
             ? mutation.error.message
-            : 'The sidebar change failed.'}{' '}
+            : t('The sidebar change failed.')}{' '}
           <button type="button" onClick={() => mutation.reset()}>
             Dismiss
           </button>
         </p>
       )}
       <div className="sidebar-tree">
-        {row({ kind: 'all' }, 'All Notes')}
-        {row({ kind: 'pinned' }, 'Pinned')}
-        {row({ kind: 'trash' }, 'Recently Deleted')}
+        {row({ kind: 'all' }, t('All Notes'))}
+        {row({ kind: 'pinned' }, t('Pinned'))}
+        {row({ kind: 'trash' }, t('Recently Deleted'))}
         {row({ kind: 'unsectioned' }, 'Unsectioned', {
           actions: [createAction('folder'), createAction('smart')],
         })}
@@ -972,7 +992,10 @@ export function Sidebar({
                   <button
                     type="button"
                     className="sidebar-toggle"
-                    aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} ${name}`}
+                    aria-label={t(
+                      isCollapsed ? 'Expand {name}' : 'Collapse {name}',
+                      { name },
+                    )}
                     aria-expanded={!isCollapsed}
                     aria-controls={childrenId}
                     onClick={() => {
@@ -987,7 +1010,7 @@ export function Sidebar({
                   createAction('folder', placement),
                   createAction('smart', placement),
                   {
-                    label: 'Rename',
+                    label: t('Rename'),
                     run: () =>
                       open({ mode: 'edit', kind: 'section', id, name }),
                   },
@@ -1005,14 +1028,14 @@ export function Sidebar({
             </div>
           );
         })}
-        <div className="sidebar-tags" role="group" aria-label="Tags">
-          <div className="sidebar-heading">Tags</div>
+        <div className="sidebar-tags" role="group" aria-label={t('Tags')}>
+          <div className="sidebar-heading">{t('Tags')}</div>
           {tags.map(({ id, name }) => (
             <div key={id}>
               {row({ kind: 'tag', id }, name, {
                 actions: [
                   {
-                    label: 'Rename',
+                    label: t('Rename'),
                     run: () => open({ mode: 'edit', kind: 'tag', id, name }),
                   },
                 ],

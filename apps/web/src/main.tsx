@@ -11,6 +11,7 @@ import { configureSearchWorker } from './data/search-client.js';
 import { setApiTarget } from './data/api.js';
 import { ApiError } from './data/repository.js';
 import { desktop, desktopAuth } from './desktop.js';
+import { applyLanguage } from './i18n.js';
 import { applyNoteFont, readNoteFont } from './note-font.js';
 import { usePanes } from './panes.js';
 import { revealScrollbarsWhileScrolling } from './scrollbars.js';
@@ -35,6 +36,7 @@ configureSearchWorker(
 revealScrollbarsWhileScrolling();
 applyAccents();
 applyNoteFont(readNoteFont());
+applyLanguage();
 
 if (desktop && navigator.platform.startsWith('Mac'))
   document.documentElement.classList.add('mac-shell');

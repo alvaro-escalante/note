@@ -5,6 +5,7 @@ import type {
 } from '../../desktop/src/contract.js';
 import { desktop } from './desktop.js';
 import { folderName } from './downloads/toast.js';
+import { t } from './i18n.js';
 
 const preferences = (settings: DesktopSettings): Preferences => ({
   apiOrigin: settings.apiOrigin,
@@ -38,7 +39,9 @@ export function MacSettingsSections() {
       );
     } catch (reason) {
       setError(
-        reason instanceof Error ? reason.message : 'Could not save settings.',
+        reason instanceof Error
+          ? reason.message
+          : t('Could not save settings.'),
       );
     }
   };
@@ -69,11 +72,11 @@ export function MacSettingsSections() {
                 })
               }
             >
-              Change…
+              {t('Change…')}
             </button>
           </div>
           <label className="spelling-row">
-            <span>Always save to this folder</span>
+            <span>{t('Always save to this folder')}</span>
             <input
               type="radio"
               name="download-mode"
@@ -83,7 +86,7 @@ export function MacSettingsSections() {
             />
           </label>
           <label className="spelling-row">
-            <span>Ask where to save each time</span>
+            <span>{t('Ask where to save each time')}</span>
             <input
               type="radio"
               name="download-mode"
@@ -95,10 +98,10 @@ export function MacSettingsSections() {
         </div>
       </section>
       <section className="spelling-section download-settings mac-settings">
-        <h3>Mac app</h3>
+        <h3>{t('Mac app')}</h3>
         <div className="spelling-group">
           <label className="spelling-row mac-shortcut">
-            <span>Quick note shortcut</span>
+            <span>{t('Quick note shortcut')}</span>
             <input
               // Remounted after each save so it shows what was kept.
               key={settings?.shortcut ?? ''}
@@ -119,7 +122,7 @@ export function MacSettingsSections() {
             />
           </label>
           <label className="menu-switch spelling-row">
-            <span>Open at login</span>
+            <span>{t('Open at login')}</span>
             <input
               type="checkbox"
               role="switch"
@@ -131,7 +134,7 @@ export function MacSettingsSections() {
             />
           </label>
           <label className="menu-switch spelling-row">
-            <span>Keep running in the menu bar</span>
+            <span>{t('Keep running in the menu bar')}</span>
             <input
               type="checkbox"
               role="switch"
@@ -145,8 +148,9 @@ export function MacSettingsSections() {
           {errorText}
         </div>
         <p id="mac-shortcut-hint" className="spelling-hint">
-          The shortcut opens a new note from any app. Leave it blank to turn it
-          off.
+          {t(
+            'The shortcut opens a new note from any app. Leave it blank to turn it off.',
+          )}
         </p>
       </section>
     </>

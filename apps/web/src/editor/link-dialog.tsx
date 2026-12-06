@@ -4,6 +4,7 @@ import { CircleX } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useRepository } from '../data/context.js';
 import type { NoteSummary } from '../data/repository.js';
+import { t } from '../i18n.js';
 
 type NoteTarget = Pick<NoteSummary, 'id' | 'title'>;
 export type LinkTarget = { href: string } | { note: NoteTarget };
@@ -98,22 +99,22 @@ export function LinkDialog({
               ? { href }
               : undefined;
           if (!destination) {
-            setError('Enter a valid URL or choose a note from the results.');
+            setError(t('Enter a valid URL or choose a note from the results.'));
           } else if (onApply(destination, name.trim())) {
             dialog.current?.close();
             onDismiss();
           } else {
-            setError('Could not insert a link at this selection.');
+            setError(t('Could not insert a link at this selection.'));
           }
         }}
       >
-        <h2 id={heading}>{initialUrl ? 'Edit Link' : 'Add Link'}</h2>
+        <h2 id={heading}>{initialUrl ? t('Edit Link') : t('Add Link')}</h2>
         <div className="add-link-destination">
           <label>
-            Link To
+            {t('Link To')}
             <input
               ref={targetInput}
-              placeholder="Enter a URL or note title"
+              placeholder={t('Enter a URL or note title')}
               maxLength={2048}
               value={target}
               onChange={(event) => {
@@ -125,7 +126,9 @@ export function LinkDialog({
           </label>
           {!href && !selected && (
             <div className="add-link-results">
-              {results.isError && <p role="status">Could not load notes.</p>}
+              {results.isError && (
+                <p role="status">{t('Could not load notes.')}</p>
+              )}
               {choices?.map((note) => (
                 <MenuItem
                   key={note.id}
@@ -155,7 +158,7 @@ export function LinkDialog({
               <button
                 className="add-link-clear"
                 type="button"
-                aria-label="Clear name"
+                aria-label={t('Clear name')}
                 onClick={() => {
                   nameInput.current?.focus();
                   setName('');
@@ -176,10 +179,10 @@ export function LinkDialog({
                   dialog.current?.close();
                   onDismiss();
                 } else
-                  setError('Could not remove the link from this selection.');
+                  setError(t('Could not remove the link from this selection.'));
               }}
             >
-              Remove Link
+              {t('Remove Link')}
             </button>
           )}
           <button
@@ -189,7 +192,7 @@ export function LinkDialog({
               onDismiss();
             }}
           >
-            Cancel
+            {t('Cancel')}
           </button>
           <button type="submit" className="add-link-confirm">
             OK
@@ -200,4 +203,4 @@ export function LinkDialog({
   );
 }
 
-export const noteLabel = (note: NoteTarget) => note.title || 'Untitled note';
+export const noteLabel = (note: NoteTarget) => note.title || t('Untitled note');

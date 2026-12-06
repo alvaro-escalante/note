@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { defaultRowAccent, selectedRowColors } from './row-tint.js';
+import { t } from './i18n.js';
 
 /**
  * Accent colour preferences. Per device, applied before first render.
@@ -125,11 +126,11 @@ export function AccentPicker({
         ))}
         <label
           className="accent-swatch accent-custom"
-          title="Custom colour"
+          title={t('Custom colour')}
           data-checked={custom || undefined}
           style={custom ? { color: accent } : undefined}
         >
-          <span className="sr-only">Custom colour</span>
+          <span className="sr-only">{t('Custom colour')}</span>
           <input
             type="color"
             value={accent ?? '#a56d00'}

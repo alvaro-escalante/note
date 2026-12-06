@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AccentPicker } from './accent.js';
+import { t } from './i18n.js';
 import { MacSettingsSections } from './mac-settings.js';
 import { NoteFontOptions } from './note-font.js';
 import type { SpellingSettings } from './spelling/checker.js';
@@ -71,11 +72,11 @@ export function SettingsDialog({
         onPointerDown={(event) => event.stopPropagation()}
       >
         <header>
-          <h2 id="app-settings-title">Settings</h2>
+          <h2 id="app-settings-title">{t('Settings')}</h2>
           <button
             type="button"
             className="toolbar-icon"
-            aria-label="Close"
+            aria-label={t('Close')}
             onClick={close}
           >
             <X aria-hidden="true" />
@@ -90,31 +91,31 @@ export function SettingsDialog({
         ) : (
           <div className="settings-page">
             <section className="spelling-section">
-              <h3>Font</h3>
+              <h3>{t('Font')}</h3>
               <div className="settings-panel">
                 <NoteFontOptions />
               </div>
             </section>
             <section className="spelling-section">
-              <h3>Accent colour</h3>
+              <h3>{t('Accent colour')}</h3>
               <div className="settings-panel">
                 <AccentPicker
                   scope="notes"
-                  label="Notes"
-                  hint="Links and checked items"
+                  label={t('Notes')}
+                  hint={t('Links and checked items')}
                 />
                 <AccentPicker
                   scope="system"
-                  label="System"
-                  hint="Focus rings, selections and buttons"
+                  label={t('System')}
+                  hint={t('Focus rings, selections and buttons')}
                 />
               </div>
             </section>
             <section className="spelling-section">
-              <h3>Checklists</h3>
+              <h3>{t('Checklists')}</h3>
               <div className="spelling-group">
                 <label className="menu-switch spelling-row">
-                  <span>Move checked items down</span>
+                  <span>{t('Move checked items down')}</span>
                   <input
                     type="checkbox"
                     role="switch"

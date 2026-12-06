@@ -92,9 +92,10 @@ import {
   spellChecker,
   type SpellingSettings,
 } from './spelling/checker.js';
+import { t } from './i18n.js';
 
 const errorText = (error: unknown) =>
-  error instanceof Error ? error.message : 'Something went wrong.';
+  error instanceof Error ? error.message : t('Something went wrong.');
 const unauthorized = (error: unknown) =>
   error instanceof ApiError && error.status === 401;
 const isPhoneLayout = () => !!window.matchMedia?.('(max-width: 760px)').matches;
@@ -122,7 +123,7 @@ const AttachmentsView = lazy(() =>
 
 export function WorkspaceSkeleton() {
   return (
-    <div className="workspace" aria-busy="true" aria-label="Loading notes">
+    <div className="workspace" aria-busy="true" aria-label={t('Loading notes')}>
       <aside className="pane note-list">
         <NoteListSkeleton />
       </aside>
@@ -169,7 +170,7 @@ export function App({ local }: { local?: LocalRepository } = {}) {
     return (
       <main className="login">
         <p role="alert">{errorText(session.error)}</p>
-        <button onClick={() => void session.refetch()}>Retry</button>
+        <button onClick={() => void session.refetch()}>{t('Retry')}</button>
       </main>
     );
   if (!session.data) return <WorkspaceSkeleton />;
@@ -239,7 +240,7 @@ function LoginForm({
               />
               {branding.APP_NAME}
             </h1>
-            <p className="login-lede">Sign in to your notes</p>
+            <p className="login-lede">{t('Sign in to your notes')}</p>
           </>
         ) : null}
         <label className="login-field">
@@ -250,22 +251,24 @@ function LoginForm({
             name="email"
             type="email"
             autoComplete="username"
-            placeholder={full ? 'Email address' : undefined}
+            placeholder={full ? t('Email address') : undefined}
           />
         </label>
         <label className="login-field">
           {full && <Lock aria-hidden="true" />}
-          <span className={full ? 'sr-only' : undefined}>Password</span>{' '}
+          <span className={full ? 'sr-only' : undefined}>
+            {t('Password')}
+          </span>{' '}
           <input
             required
             name="password"
             type="password"
             autoComplete="current-password"
-            placeholder={full ? 'Password' : undefined}
+            placeholder={full ? t('Password') : undefined}
           />
         </label>
         <button className="login-submit" disabled={login.isPending}>
-          {login.isPending && full ? 'Signing in…' : 'Sign in'}
+          {login.isPending && full ? t('Signing in…') : t('Sign in')}
         </button>
         {login.isError && (
           <p className="login-error" role="alert">
@@ -349,7 +352,10 @@ function LocalWorkspace({
               authError = false;
               await attachments.drain(signal);
               if (authError)
-                throw new ApiError(401, 'Sign in again to upload attachments.');
+                throw new ApiError(
+                  401,
+                  t('Sign in again to upload attachments.'),
+                );
             },
           });
           setFailure(undefined);
@@ -369,7 +375,7 @@ function LocalWorkspace({
   if (!binding)
     return (
       <main className="login">
-        {failure ? <p role="alert">{failure}</p> : 'Opening local notes...'}
+        {failure ? <p role="alert">{failure}</p> : t('Opening local notes...')}
       </main>
     );
   return <Workspace {...binding} account={account} />;
@@ -839,7 +845,7 @@ function Workspace({
     run(async () => {
       await drafts.flush(note.id);
       if (drafts.get(note.id).pending)
-        throw new Error('Save the pending edit before changing this note.');
+        throw new Error(t('Save the pending edit before changing this note.'));
       await operation();
       void client.invalidateQueries({ queryKey: ['note', note.id] });
       updateLists();
@@ -986,7 +992,9 @@ function Workspace({
       closeMenu();
       if (next.has(id)) void drafts.flush(id);
     } catch (error) {
-      setActionError(`Could not change read only: ${errorText(error)}`);
+      setActionError(
+        t('Could not change read only: {error}', { error: errorText(error) }),
+      );
     }
   };
   // Locked notes (lock/): one password, asked for in a dialog.
@@ -1018,7 +1026,8 @@ function Workspace({
     return askLockKey(
       { mode: 'enter', title, hint: verifier.hint },
       async (password) =>
-        (await unlockKey(verifier, password)) ?? 'Wrong password. Try again.',
+        (await unlockKey(verifier, password)) ??
+        t('Wrong password. Try again.'),
     );
   };
   const lockNote = async (id: string) => {
@@ -1028,11 +1037,13 @@ function Workspace({
     const attachments = JSON.stringify(note.body).includes(
       '"type":"attachment"',
     );
-    const title = `Lock "${note.title || 'Untitled note'}"`;
+    const title = t('Lock "{title}"', {
+      title: note.title || t('Untitled note'),
+    });
     let key = lockSession.key();
     if (!lockVerifier)
       key = await askLockKey(
-        { mode: 'create', title: 'Create a lock password', attachments },
+        { mode: 'create', title: t('Create a lock password'), attachments },
         async (password, hint) => {
           const latest = await repo.settings();
           if (readVerifier(latest.data.noteLock))
@@ -1053,7 +1064,8 @@ function Workspace({
       key = await askLockKey(
         { mode: 'enter', title, hint: verifier.hint, attachments },
         async (password) =>
-          (await unlockKey(verifier, password)) ?? 'Wrong password. Try again.',
+          (await unlockKey(verifier, password)) ??
+          t('Wrong password. Try again.'),
       );
     } else if (attachments) {
       const ready = key;
@@ -1069,7 +1081,7 @@ function Workspace({
   };
   const removeLock = async (id: string) => {
     const key =
-      lockSession.key() ?? (await enterLockPassword('Remove the lock'));
+      lockSession.key() ?? (await enterLockPassword(t('Remove the lock')));
     if (!key) return;
     await lockSession.flush();
     const note = await repo.note(id);
@@ -1077,7 +1089,7 @@ function Workspace({
     try {
       body = await unlockBody(key, id, note.body);
     } catch {
-      throw new Error('That password does not open this note.');
+      throw new Error(t('That password does not open this note.'));
     }
     await drafts.flush(id);
     // The one save allowed to turn a locked note back into plain text.
@@ -1303,11 +1315,11 @@ function Workspace({
   activeNoteRef.current = activeNote;
   const scopeName =
     scope.kind === 'all'
-      ? 'All Notes'
+      ? t('All Notes')
       : scope.kind === 'pinned'
-        ? 'Pinned'
+        ? t('Pinned')
         : scope.kind === 'trash'
-          ? 'Recently Deleted'
+          ? t('Recently Deleted')
           : scope.kind === 'unsectioned'
             ? 'Unsectioned'
             : scope.kind === 'section'
@@ -1340,8 +1352,8 @@ function Workspace({
     const pinnedCount = q ? 0 : rows.filter((note) => note.pinned).length;
     return pinnedCount
       ? [
-          { label: 'Pinned', notes: rows.slice(0, pinnedCount) },
-          { label: 'Notes', notes: rows.slice(pinnedCount) },
+          { label: t('Pinned'), notes: rows.slice(0, pinnedCount) },
+          { label: t('Notes'), notes: rows.slice(pinnedCount) },
         ]
       : [{ label: undefined, notes: rows }];
   }, [q, rows]);
@@ -1460,8 +1472,8 @@ function Workspace({
           </button>
           <button
             className="toolbar-icon"
-            aria-label="Note list"
-            title="Note list"
+            aria-label={t('Note list')}
+            title={t('Note list')}
             aria-pressed={panes.list}
             onClick={() => panes.toggle('list')}
           >
@@ -1475,17 +1487,19 @@ function Workspace({
           }
           hidden={panes.mobile === 'sidebar'}
           aria-label={
-            panes.mobile === 'editor' ? 'Back to notes' : 'Back to folders'
+            panes.mobile === 'editor'
+              ? t('Back to notes')
+              : t('Back to folders')
           }
         >
           <ChevronLeft aria-hidden="true" />
-          {panes.mobile === 'editor' ? 'Notes' : 'Folders'}
+          {panes.mobile === 'editor' ? t('Notes') : t('Folders')}
         </button>
         <div className="toolbar-group">
           <button
             className="toolbar-icon"
-            aria-label="New note"
-            title="New note"
+            aria-label={t('New note')}
+            title={t('New note')}
             onClick={newNote}
             disabled={
               create.isPending || !!provisional || (!runtime && needsLogin)
@@ -1495,7 +1509,10 @@ function Workspace({
           </button>
         </div>
         <div className="toolbar-group">
-          <ToolbarPopover label="More workspace options" icon={<MoreIcon />}>
+          <ToolbarPopover
+            label={t('More workspace options')}
+            icon={<MoreIcon />}
+          >
             {attachments && (
               <button
                 className="menu-item"
@@ -1508,7 +1525,7 @@ function Workspace({
                 }}
               >
                 <Paperclip aria-hidden="true" />
-                Attachments
+                {t('Attachments')}
               </button>
             )}
             {engine && (
@@ -1518,7 +1535,7 @@ function Workspace({
                 disabled={sync.status === 'syncing' || sync.status === 'auth'}
               >
                 <RefreshCw aria-hidden="true" />
-                Sync now
+                {t('Sync now')}
               </button>
             )}
             <hr className="menu-separator" />
@@ -1532,7 +1549,7 @@ function Workspace({
               }}
             >
               <SlidersHorizontal aria-hidden="true" />
-              Settings
+              {t('Settings')}
             </button>
             <hr className="menu-separator" />
             <button
@@ -1545,7 +1562,9 @@ function Workspace({
                     runtime &&
                     (await runtime.pendingCount()) &&
                     !window.confirm(
-                      'There are unsynced changes on this device. Sign out and keep them for your next sign-in?',
+                      t(
+                        'There are unsynced changes on this device. Sign out and keep them for your next sign-in?',
+                      ),
                     )
                   )
                     return;
@@ -1562,7 +1581,7 @@ function Workspace({
               }
             >
               <LogOut aria-hidden="true" />
-              Sign out
+              {t('Sign out')}
             </button>
           </ToolbarPopover>
         </div>
@@ -1570,10 +1589,10 @@ function Workspace({
           <Search aria-hidden="true" />
           <input
             ref={searchInput}
-            aria-label="Search notes"
+            aria-label={t('Search notes')}
             type="search"
             maxLength={500}
-            placeholder="Search notes"
+            placeholder={t('Search notes')}
             value={search}
             onChange={(event) => {
               setSearch(event.target.value);
@@ -1626,8 +1645,9 @@ function Workspace({
       {needsLogin && (
         <div className="notice">
           <p>
-            Sign in again to sync. Your local notes and pending changes are
-            kept.
+            {t(
+              'Sign in again to sync. Your local notes and pending changes are kept.',
+            )}
           </p>
           <LoginForm
             onLogin={() => {
@@ -1648,13 +1668,14 @@ function Workspace({
       )}
       {provisional?.failed && (
         <div className="notice" role="status">
-          Could not create the new note on this device. Keep this window open to
-          retry.
+          {t(
+            'Could not create the new note on this device. Keep this window open to retry.',
+          )}
           <button
             disabled={create.isPending}
             onClick={() => persistNewNote(provisional.input, provisional.scope)}
           >
-            Retry note creation
+            {t('Retry note creation')}
           </button>
         </div>
       )}
@@ -1667,7 +1688,7 @@ function Workspace({
         <aside
           className="pane sidebar"
           data-hidden={!panes.sidebar}
-          aria-label="Folders and views"
+          aria-label={t('Folders and views')}
         >
           <Sidebar
             scope={scope}
@@ -1685,7 +1706,7 @@ function Workspace({
         <ResizableNoteList hidden={!panes.list} editorRef={editorPane}>
           <header className="list-tools">
             <div className="list-heading">
-              <h1>{q ? 'Search Results' : (scopeName ?? 'Notes')}</h1>
+              <h1>{q ? t('Search Results') : (scopeName ?? t('Notes'))}</h1>
               {(q ? hits.isSuccess : notes.isSuccess) && (
                 <p>
                   {rows.length} {rows.length === 1 ? 'note' : 'notes'}
@@ -1706,7 +1727,7 @@ function Workspace({
           ) : (
             rows.length === 0 && (
               <p className="list-empty">
-                {q ? 'No matching notes.' : 'No notes here.'}
+                {q ? t('No matching notes.') : t('No notes here.')}
               </p>
             )
           )}
@@ -1767,14 +1788,14 @@ function Workspace({
               />
             </Suspense>
           ) : rawId && !noteId ? (
-            <p role="alert">Invalid note link.</p>
+            <p role="alert">{t('Invalid note link.')}</p>
           ) : selected.isError && !activeNote ? (
             <p role="alert">{errorText(selected.error)}</p>
           ) : !activeNote ? (
             noteId ? (
               <EditorSkeleton />
             ) : (
-              <p className="empty-editor">Select or create a note.</p>
+              <p className="empty-editor">{t('Select or create a note.')}</p>
             )
           ) : (
             <article key={activeNote.id}>
@@ -1802,7 +1823,9 @@ function Workspace({
             </article>
           )}
           <DropOverlay
-            title={activeNote ? activeNote.title || 'Untitled note' : undefined}
+            title={
+              activeNote ? activeNote.title || t('Untitled note') : undefined
+            }
             onFiles={(files) => {
               const message = oversizedFilesMessage(files);
               const allowed = message
@@ -1832,7 +1855,9 @@ function Workspace({
           <NoteMenu
             key={menu.id}
             target={menu}
-            label={`Actions for ${menuNote.title || 'Untitled note'}`}
+            label={t('Actions for {name}', {
+              name: menuNote.title || t('Untitled note'),
+            })}
             close={closeMenu}
           >
             {noteActions(menuNote)}
@@ -1878,16 +1903,20 @@ function SelectionPanel({
   purge: () => void;
 }) {
   return (
-    <section className="selection-panel" aria-label="Selected notes">
+    <section className="selection-panel" aria-label={t('Selected notes')}>
       <div className="selection-panel-head">
         <h2>
           {count} {count === 1 ? 'note' : 'notes'} selected
         </h2>
         <button type="button" className="selection-cancel" onClick={cancel}>
-          Cancel
+          {t('Cancel')}
         </button>
       </div>
-      <div className="selection-actions" role="group" aria-label="Bulk actions">
+      <div
+        className="selection-actions"
+        role="group"
+        aria-label={t('Bulk actions')}
+      >
         {trash ? (
           <>
             <button type="button" disabled={disabled} onClick={restore}>
@@ -1899,13 +1928,13 @@ function SelectionPanel({
               disabled={disabled}
               onClick={purge}
             >
-              Delete Immediately
+              {t('Delete Immediately')}
             </button>
           </>
         ) : (
           <>
             <select
-              aria-label="Move to folder"
+              aria-label={t('Move to folder')}
               disabled={disabled}
               value=""
               onChange={(event) => {
@@ -1914,9 +1943,9 @@ function SelectionPanel({
               }}
             >
               <option value="" disabled>
-                Move to folder…
+                {t('Move to folder…')}
               </option>
-              <option value="none">No folder</option>
+              <option value="none">{t('No folder')}</option>
               {flattenFolders(folders).map(({ folder, depth }) => (
                 <option key={folder.id} value={folder.id}>
                   {'\u2003'.repeat(depth) + folder.name}
@@ -1924,7 +1953,7 @@ function SelectionPanel({
               ))}
             </select>
             <button type="button" disabled={disabled} onClick={pin}>
-              {allPinned ? 'Unpin' : 'Pin'}
+              {allPinned ? t('Unpin') : t('Pin')}
             </button>
             <button
               type="button"
@@ -1932,7 +1961,7 @@ function SelectionPanel({
               disabled={disabled}
               onClick={remove}
             >
-              Delete
+              {t('Delete')}
             </button>
           </>
         )}
@@ -1964,10 +1993,10 @@ function MoveToMenu({
 }) {
   const [open, setOpen] = useState(false);
   const currentName = current
-    ? (findFolder(folders, current)?.name ?? 'No folder')
-    : 'No folder';
+    ? (findFolder(folders, current)?.name ?? t('No folder'))
+    : t('No folder');
   const options = [
-    { id: null, name: 'No folder', depth: 0 },
+    { id: null, name: t('No folder'), depth: 0 },
     ...flattenFolders(folders).map(({ folder, depth }) => ({
       id: folder.id as string | null,
       name: folder.name,
@@ -1980,7 +2009,7 @@ function MoveToMenu({
         className="note-menu-tag-toggle"
         disabled={disabled}
         aria-expanded={open}
-        aria-label="Move to"
+        aria-label={t('Move to')}
         onClick={() => setOpen(!open)}
         icon={<FolderInput aria-hidden="true" />}
         trailing={
@@ -1990,13 +2019,13 @@ function MoveToMenu({
           </>
         }
       >
-        Move to
+        {t('Move to')}
       </MenuItem>
       {open && (
         <div
           className="note-menu-folders"
           role="group"
-          aria-label="Move note to folder"
+          aria-label={t('Move note to folder')}
         >
           {options.map((option) => {
             const selected = option.id === current;
@@ -2063,7 +2092,7 @@ function NoteActions({
           onClick={purge}
           icon={<Trash2 aria-hidden="true" />}
         >
-          Delete Immediately
+          {t('Delete Immediately')}
         </MenuItem>
       </>
     );
@@ -2074,7 +2103,7 @@ function NoteActions({
         onClick={pin}
         icon={<Pin aria-hidden="true" />}
       >
-        {note.pinned ? 'Unpin Note' : 'Pin Note'}
+        {note.pinned ? t('Unpin Note') : t('Pin Note')}
       </MenuItem>
       <MenuItem
         disabled={disabled}
@@ -2082,11 +2111,13 @@ function NoteActions({
         role="switch"
         aria-checked={locked}
         className="menu-switch"
-        title="Stops editing on this device; does not hide or encrypt the note"
+        title={t(
+          'Stops editing on this device; does not hide or encrypt the note',
+        )}
         icon={<PencilOff aria-hidden="true" />}
         trailing={<span className="switch-track" aria-hidden="true" />}
       >
-        Read only
+        {t('Read only')}
       </MenuItem>
       <MenuItem
         disabled={disabled}
@@ -2094,11 +2125,11 @@ function NoteActions({
         role="switch"
         aria-checked={encrypted}
         className="menu-switch menu-switch-danger"
-        title="Encrypts the note with your lock password"
+        title={t('Encrypts the note with your lock password')}
         icon={<Lock aria-hidden="true" />}
         trailing={<span className="switch-track" aria-hidden="true" />}
       >
-        Lock Note
+        {t('Lock Note')}
       </MenuItem>
       <MenuSeparator />
       <MenuItem
@@ -2106,14 +2137,14 @@ function NoteActions({
         onClick={newNote}
         icon={<SquarePen aria-hidden="true" />}
       >
-        New Note
+        {t('New Note')}
       </MenuItem>
       <MenuItem
         disabled={disabled}
         onClick={copyLink}
         icon={<Copy aria-hidden="true" />}
       >
-        Copy Note Link
+        {t('Copy Note Link')}
       </MenuItem>
       <MenuSeparator />
       <MoveToMenu
@@ -2127,7 +2158,7 @@ function NoteActions({
         onClick={remove}
         icon={<Trash2 aria-hidden="true" />}
       >
-        Delete
+        {t('Delete')}
       </MenuItem>
     </>
   );
@@ -2166,7 +2197,7 @@ function NoteTags({
           <ChevronDown aria-hidden="true" className="note-menu-chevron" />
         }
       >
-        Add tag
+        {t('Add tag')}
       </MenuItem>
       {attached.length > 0 && (
         <div className="note-tag-chips">
@@ -2174,7 +2205,7 @@ function NoteTags({
             <button
               key={tag.id}
               disabled={disabled}
-              aria-label={`Remove tag ${tag.name}`}
+              aria-label={t('Remove tag {name}', { name: tag.name })}
               onClick={() => change(tag.id, false)}
             >
               #{tag.name} ×
@@ -2185,8 +2216,8 @@ function NoteTags({
       {show && (
         <div className="tag-picker">
           <input
-            aria-label="Find or create tag"
-            placeholder="Find or create tag"
+            aria-label={t('Find or create tag')}
+            placeholder={t('Find or create tag')}
             value={text}
             maxLength={200}
             onChange={(event) => setText(event.target.value)}

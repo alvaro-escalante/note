@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { LockPasswordInput } from './lock/password-input.js';
+import { t } from './i18n.js';
 
 export type DeleteRequest = {
   /** Titles of the notes to delete; one entry per note. */
@@ -17,16 +18,19 @@ export function deleteDialogText({
   titles,
   permanent,
 }: Pick<DeleteRequest, 'titles' | 'permanent'>) {
-  const forGood = permanent ? ' permanently' : '';
+  const forGood = permanent ? t(' permanently') : '';
   const title =
     titles.length === 1
-      ? `Delete "${titles[0] || 'Untitled note'}"${forGood}?`
-      : `Delete ${titles.length} notes${forGood}?`;
+      ? t('Delete "{title}"{forGood}?', {
+          title: titles[0] || t('Untitled note'),
+          forGood,
+        })
+      : t('Delete {count} notes{forGood}?', { count: titles.length, forGood });
   const text = permanent
     ? "This can't be undone."
     : titles.length === 1
-      ? 'It will move to Recently Deleted for 30 days.'
-      : 'They will move to Recently Deleted for 30 days.';
+      ? t('It will move to Recently Deleted for 30 days.')
+      : t('They will move to Recently Deleted for 30 days.');
   return { title, text };
 }
 
@@ -66,13 +70,13 @@ export function ConfirmDeleteDialog({
   const confirm = async () => {
     if (busy) return;
     if (locked) {
-      if (!password) return setError('Enter the lock password.');
+      if (!password) return setError(t('Enter the lock password.'));
       setBusy(true);
       const right = await (request.verify?.(password) ??
         Promise.resolve(false));
       setBusy(false);
       setPassword('');
-      if (!right) return setError('Wrong password. Try again.');
+      if (!right) return setError(t('Wrong password. Try again.'));
     }
     close();
     request.confirm();
@@ -113,13 +117,16 @@ export function ConfirmDeleteDialog({
         <div className="confirm-dialog-lock">
           <p>
             {request.titles.length === 1
-              ? 'This note is locked. Enter the lock password to delete it.'
-              : `${request.locked} of these notes ${
-                  request.locked === 1 ? 'is' : 'are'
-                } locked. Enter the lock password to delete them.`}
+              ? t('This note is locked. Enter the lock password to delete it.')
+              : t(
+                  request.locked === 1
+                    ? '{count} of these notes is locked. Enter the lock password to delete them.'
+                    : '{count} of these notes are locked. Enter the lock password to delete them.',
+                  { count: request.locked ?? 0 },
+                )}
           </p>
           <LockPasswordInput
-            label="Lock password"
+            label={t('Lock password')}
             value={password}
             onChange={(value) => {
               setPassword(value);
@@ -136,7 +143,7 @@ export function ConfirmDeleteDialog({
       )}
       <div className="confirm-dialog-actions">
         <button ref={cancel} type="button" onClick={close}>
-          Cancel
+          {t('Cancel')}
         </button>
         <button
           type="button"
@@ -144,7 +151,7 @@ export function ConfirmDeleteDialog({
           disabled={busy}
           onClick={() => void confirm()}
         >
-          Delete
+          {t('Delete')}
         </button>
       </div>
     </dialog>
