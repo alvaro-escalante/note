@@ -363,3 +363,7 @@
 .list-done-toggle[data-dragging] {
   transition: transform 140ms ease-out;
 }
+/* The cover sits a little in from the column's right edge. */
+.list-tools:has(.column-tabs) > .list-cover {
+  margin-inline-end: 6px;
+}
