@@ -66,12 +66,17 @@
   /* The text cursor is always white, whatever the theme or accent. */
   --caret: #fff;
   --surface-2: #f5f4f2;
+  /* Note list section dividers (Pinned, Notes). */
+  --section-band: #f1efec;
+  --section-band-line: #e8e5e1;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --border-strong: #55514c;
     --surface-2: #2b2b2b;
+    --section-band: #292929;
+    --section-band-line: #302e2e;
     --paper: #202020;
     --sidebar: #2b2b2b;
     --list: #252525;
@@ -1462,9 +1467,17 @@ label.menu-item:hover {
 .note-section h2 {
   padding-inline: var(--space-3);
 }
-/* The same space above and below a note list section's heading. */
+/* A full-width band between note list sections. */
 .note-section h2 {
-  margin-block: var(--space-3);
+  margin-block: 0;
+  padding-block: 0.25rem 0.1875rem;
+  border-block: 1px solid var(--section-band-line);
+  background: var(--section-band);
+}
+/* The first band sits right under the folder header's own divider, so a
+   top border there would draw the line twice. */
+.note-section:not(.note-section ~ .note-section) h2 {
+  border-block-start: 0;
 }
 .sidebar-tree h2 {
   font-weight: 650;
@@ -1675,7 +1688,8 @@ label.menu-item:hover {
   margin-inline-end: var(--space-1);
   inline-size: 0.875rem;
   block-size: 0.875rem;
-  color: var(--gold);
+  /* The title colour, a touch softer: near-white on dark rows. */
+  color: color-mix(in oklab, currentColor 85%, transparent);
 }
 .note-preview {
   display: flex;
@@ -2598,14 +2612,17 @@ label.menu-item:hover {
   place-items: center;
   inline-size: 2rem;
   block-size: 2rem;
-  margin-inline-start: calc(-1 * var(--space-2));
+  /* The chevron's ink starts 12px into the 32px button (4px inset of the
+     24px icon + 8px blank in the glyph). With no start margin its point
+     lines up with the thumbnails, which sit 12px inside the list below. */
+  margin-block: var(--space-2);
+  margin-inline: 0 var(--space-2);
   padding: 0;
   border: 0;
   border-radius: 8px;
   background: transparent;
   color: #fff;
   cursor: pointer;
-  margin: 8px;
 }
 .attachments-back:hover {
   background: var(--hover);
@@ -2623,7 +2640,7 @@ label.menu-item:hover {
   padding: 0;
   overflow: hidden;
   border: 1px solid #333;
-  border-radius: 14px;
+  border-radius: 0.625rem;
   list-style: none;
 }
 .attachment-row {
@@ -2631,11 +2648,18 @@ label.menu-item:hover {
   align-items: center;
   gap: var(--space-3);
   block-size: 4rem;
+  /* Even air above and below every file (content-box: adds to the 4rem). */
+  padding-block: var(--space-1);
   padding-inline: var(--space-3);
   border-bottom: 1px solid #333;
 }
 .attachment-row:last-child {
   border-bottom: 0;
+}
+/* The rounded outer border reads heavier than a row divider, so the first
+   file looks cramped at an equal gap; 2px more makes it look even. */
+.attachment-row:first-child {
+  padding-block-start: calc(var(--space-1) + 2px);
 }
 .attachment-row-thumb {
   display: grid;
@@ -2643,7 +2667,7 @@ label.menu-item:hover {
   inline-size: 3rem;
   block-size: 3rem;
   overflow: hidden;
-  border-radius: var(--radius-sm);
+  border-radius: 0.25rem;
   background: var(--paper);
 }
 .attachment-row-image {
