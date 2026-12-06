@@ -9,7 +9,6 @@
   margin-top: var(--space-2);
   padding: 3px;
   border-radius: var(--radius-pill);
-  background: color-mix(in oklab, var(--ink) 7%, transparent);
   isolation: isolate;
 }
 /* The highlight slides between the two options. */
