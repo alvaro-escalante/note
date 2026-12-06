@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   Copy,
   FolderInput,
+  ListPlus,
   Lock,
   LogOut,
   Mail,
@@ -68,6 +69,7 @@ import { Sidebar, type Scope } from './sidebar.js';
 import { DownloadToasts } from './downloads/toast.js';
 import { lastViewKey, readLastView, writeLastView } from './last-view.js';
 import { NoteRows, type RowPills } from './note-rows.js';
+import { ColumnTabs, ListRows } from './lists/list-rows.js';
 import { SettingsDialog } from './settings-dialog.js';
 import { NoteMenu, type NoteMenuTarget } from './note-menu.js';
 import { MenuItem, MenuSeparator, MoreIcon } from './menu.js';
@@ -119,6 +121,12 @@ export const preloadEditor = () =>
 const NoteEditor = lazy(() =>
   preloadEditor().then(({ NoteEditor }) => ({ default: NoteEditor })),
 );
+const ListView = lazy(() =>
+  import('./lists/list-view.js').then(({ ListView }) => ({
+    default: ListView,
+  })),
+);
+const columnTabKey = 'notex:column-tab';
 const AttachmentsView = lazy(() =>
   import('./attachments/view.js').then(({ AttachmentsView }) => ({
     default: AttachmentsView,
@@ -401,6 +409,7 @@ function Workspace({
 }) {
   const { noteId: rawId, kind } = useParams();
   const noteId = kind === 'note' ? uuid.safeParse(rawId).data : undefined;
+  const listId = kind === 'list' ? uuid.safeParse(rawId).data : undefined;
   const navigate = useNavigate();
   const repo = useRepository();
   const client = useQueryClient();
@@ -537,6 +546,19 @@ function Workspace({
       };
   }, [flush, noteId]);
   const q = search.trim();
+  // A folder's column shows its notes or its lists (Notes | Lists).
+  const [columnTab, setColumnTab] = useState<'notes' | 'lists'>(() =>
+    localStorage.getItem(columnTabKey) === 'lists' ? 'lists' : 'notes',
+  );
+  const changeColumnTab = (tab: 'notes' | 'lists') => {
+    setColumnTab(tab);
+    localStorage.setItem(columnTabKey, tab);
+  };
+  const listsTab = !q && scope.kind === 'folder' && !!repo.lists;
+  const listsMode = listsTab && columnTab === 'lists';
+  const listsModeRef = useRef(listsMode);
+  listsModeRef.current = listsMode;
+  const [newListId, setNewListId] = useState<string>();
   const sections = useQuery({ queryKey: ['sections'], queryFn: repo.sections });
   const folders = useQuery({ queryKey: ['folders'], queryFn: repo.folders });
   const tags = useQuery({ queryKey: ['tags'], queryFn: repo.tags });
@@ -564,6 +586,43 @@ function Workspace({
         ? repo.smartNotes(scope.id)
         : repo.notes({ ...filters(scope), sort: 'edited' }),
   });
+  const listRows = useQuery({
+    queryKey: ['lists', scope.kind === 'folder' ? scope.id : null],
+    enabled: listsMode,
+    queryFn: () => repo.lists!(scope.kind === 'folder' ? scope.id : null),
+  });
+  const deletedLists = useQuery({
+    queryKey: ['lists', 'deleted'],
+    enabled: !q && scope.kind === 'trash' && !!repo.deletedLists,
+    queryFn: () => repo.deletedLists!(),
+  });
+  const openList = useCallback(
+    (id: string) => {
+      openFirstIn.current = undefined;
+      setMenu(undefined);
+      navigate(`/app/list/${id}`);
+      usePanes.getState().show('editor');
+    },
+    [navigate],
+  );
+  const listChanged = () => {
+    void client.invalidateQueries({ queryKey: ['lists'] });
+    void client.invalidateQueries({ queryKey: ['list'] });
+  };
+  const newList = () => {
+    if (scope.kind !== 'folder' || !repo.createList) return;
+    setActionError('');
+    const id = crypto.randomUUID();
+    const folderId = scope.id;
+    void repo.createList({ id, folderId, title: '' }).then(
+      () => {
+        listChanged();
+        setNewListId(id);
+        openList(id);
+      },
+      (error: unknown) => setActionError(errorText(error)),
+    );
+  };
   const attachmentNotes = useQuery({
     queryKey: ['notes', 'attachment-view'],
     enabled: kind === 'attachments' && !!attachments,
@@ -737,6 +796,7 @@ function Workspace({
     drafts.trackCreation(input.id, pending);
   };
   const newNote = () => {
+    if (listsModeRef.current) return newList();
     if (create.isPending || provisional || (!runtime && needsLogin)) return;
     setActionError('');
     const input = {
@@ -1217,6 +1277,8 @@ function Workspace({
     // Wait until a restored view is known to exist (or has fallen back).
     if (target === 'startup' && !scopeExists) return;
     openFirstIn.current = undefined;
+    // The Lists tab opens nothing by itself.
+    if (target !== 'startup' && listsModeRef.current) return;
     // Opening an empty folder starts its first note.
     if (target !== 'startup' && target.kind === 'folder' && !rows.length) {
       newNoteRef.current();
@@ -1505,19 +1567,28 @@ function Workspace({
           }
         >
           <ChevronLeft aria-hidden="true" />
-          {panes.mobile === 'editor' ? t('Notes') : t('Folders')}
+          {panes.mobile === 'editor'
+            ? kind === 'list'
+              ? t('Lists')
+              : t('Notes')
+            : t('Folders')}
         </button>
         <div className="toolbar-group">
           <button
             className="toolbar-icon"
-            aria-label={t('New note')}
-            title={t('New note')}
+            aria-label={listsMode ? t('New list') : t('New note')}
+            title={listsMode ? t('New list') : t('New note')}
             onClick={newNote}
             disabled={
-              create.isPending || !!provisional || (!runtime && needsLogin)
+              !listsMode &&
+              (create.isPending || !!provisional || (!runtime && needsLogin))
             }
           >
-            <SquarePen aria-hidden="true" />
+            {listsMode ? (
+              <ListPlus aria-hidden="true" />
+            ) : (
+              <SquarePen aria-hidden="true" />
+            )}
           </button>
         </div>
         <div className="toolbar-group">
@@ -1741,18 +1812,52 @@ function Workspace({
           <header className="list-tools">
             <div className="list-heading">
               <h1>{q ? t('Search Results') : (scopeName ?? t('Notes'))}</h1>
-              {(q ? hits.isSuccess : notes.isSuccess) && (
-                <p>
-                  {rows.length} {rows.length === 1 ? 'note' : 'notes'}
-                  {q ? ' on this page' : ''}
-                </p>
-              )}
+              {listsMode
+                ? listRows.isSuccess && (
+                    <p>
+                      {listRows.data.length}{' '}
+                      {listRows.data.length === 1 ? t('list') : t('lists')}
+                    </p>
+                  )
+                : (q ? hits.isSuccess : notes.isSuccess) && (
+                    <p>
+                      {rows.length} {rows.length === 1 ? 'note' : 'notes'}
+                      {q ? ' on this page' : ''}
+                    </p>
+                  )}
             </div>
             {scopeImage && (
               <img className="list-cover" src={scopeImage} alt="" />
             )}
+            {listsTab && (
+              <ColumnTabs value={columnTab} change={changeColumnTab} />
+            )}
           </header>
-          {listError ? (
+          {listsMode ? (
+            <>
+              {listRows.isSuccess && !listRows.data.length && (
+                <p className="list-empty">{t('No lists here.')}</p>
+              )}
+              <ListRows
+                rows={listRows.data ?? []}
+                selected={listId}
+                openList={openList}
+                pin={(list) =>
+                  run(async () => {
+                    await repo.updateList!(list.id, { pinned: !list.pinned });
+                    listChanged();
+                  })
+                }
+                remove={(list) =>
+                  run(async () => {
+                    await repo.deleteList!(list.id);
+                    listChanged();
+                    if (listId === list.id) navigate('/app');
+                  })
+                }
+              />
+            </>
+          ) : listError ? (
             <p className="list-empty" role="alert">
               {errorText(listError)}
             </p>
@@ -1765,24 +1870,41 @@ function Workspace({
               </p>
             )
           )}
-          {listGroups.map((group) => (
-            <NoteRows
-              key={group.label ?? 'all'}
-              label={group.label}
-              rows={group.notes}
-              virtual={rows.length > 100}
-              selected={noteId}
-              menu={menu?.source === 'list' ? menu.id : undefined}
-              openNote={openNote}
-              setMenu={setMenu}
-              lockedNotes={lockedNotes}
-              attachments={attachments}
-              pills={pills}
-              picked={picked}
-              selecting={picked.size > 0 && isPhoneLayout()}
-              pick={pick}
-            />
-          ))}
+          {!listsMode &&
+            listGroups.map((group) => (
+              <NoteRows
+                key={group.label ?? 'all'}
+                label={group.label}
+                rows={group.notes}
+                virtual={rows.length > 100}
+                selected={noteId}
+                menu={menu?.source === 'list' ? menu.id : undefined}
+                openNote={openNote}
+                setMenu={setMenu}
+                lockedNotes={lockedNotes}
+                attachments={attachments}
+                pills={pills}
+                picked={picked}
+                selecting={picked.size > 0 && isPhoneLayout()}
+                pick={pick}
+              />
+            ))}
+          {scope.kind === 'trash' && !q && !!deletedLists.data?.length && (
+            <>
+              <h2 className="list-rows-heading">{t('Lists')}</h2>
+              <ListRows
+                rows={deletedLists.data}
+                selected={listId}
+                openList={openList}
+                restore={(list) =>
+                  run(async () => {
+                    await repo.restoreList!(list.id);
+                    listChanged();
+                  })
+                }
+              />
+            </>
+          )}
           {q && (searchPage > 0 || rows.length === 50) && (
             <div className="inline-form">
               <button
@@ -1803,6 +1925,15 @@ function Workspace({
         <main ref={editorPane} className="pane editor-pane" aria-label="Editor">
           {selectionPanel && !isPhoneLayout() ? (
             selectionPanel
+          ) : kind === 'list' && listId ? (
+            <Suspense fallback={<EditorSkeleton />}>
+              <ListView
+                key={listId}
+                id={listId}
+                focusTitle={newListId === listId}
+                onError={(error) => setActionError(errorText(error))}
+              />
+            </Suspense>
           ) : kind === 'attachments' && attachments ? (
             <Suspense fallback={<EditorSkeleton />}>
               <AttachmentsView

@@ -139,6 +139,8 @@ export interface NotesRepository {
   updateSettings(data: shared.SettingsData): Promise<z.output<typeof settings>>;
   // Lists live only in the local-first store; they reach the server by sync.
   lists?(folderId: string | null): Promise<ListSummary[]>;
+  /** Lists in Recently Deleted. */
+  deletedLists?(): Promise<ListSummary[]>;
   list?(id: string): Promise<{ list: List; items: ListItem[] }>;
   createList?(input: { id: string } & shared.ListCreate): Promise<List>;
   updateList?(id: string, input: shared.ListUpdate): Promise<List>;

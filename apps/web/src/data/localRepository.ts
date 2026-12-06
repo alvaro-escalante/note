@@ -638,6 +638,7 @@ export class LocalRepository implements NotesRepository {
   }
   lists = (folderId: string | null) =>
     this.read((view) => view.listsIn(folderId));
+  deletedLists = () => this.read((view) => view.listsIn(null, true));
   list = (id: string) =>
     this.read((view) => {
       const list = requireRow(view.lists, shared.id.parse(id), 'List', true);

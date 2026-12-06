@@ -28,6 +28,8 @@ const localKeys = new Set([
   'settings',
   'notes',
   'note',
+  'lists',
+  'list',
   'search',
   'link-picker',
   'attachments',

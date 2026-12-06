@@ -1,0 +1,332 @@
+/* Lists (to-dos). Checked circles and the + use the notes accent, the same
+   colour as checked task circles inside notes. */
+
+.column-tabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  flex: 1 0 100%;
+  margin-top: var(--space-2);
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklab, var(--ink) 7%, transparent);
+  isolation: isolate;
+}
+/* The highlight slides between the two options. */
+.column-tabs-thumb {
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: calc(50% - 3px);
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklab, var(--task-checked) 30%, var(--paper));
+  box-shadow:
+    0 1px 2px #0003,
+    0 0 0 0.5px #0001;
+  transition: transform 260ms cubic-bezier(0.32, 0.72, 0, 1);
+  z-index: -1;
+}
+.column-tabs[data-value='lists'] .column-tabs-thumb {
+  transform: translateX(100%);
+}
+.column-tabs button {
+  border: 0;
+  border-radius: var(--radius-pill);
+  padding: 5px var(--space-3);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  transition: color 200ms ease;
+}
+.column-tabs button:hover:not([aria-selected='true']) {
+  color: var(--ink);
+}
+.column-tabs button[aria-selected='true'] {
+  color: var(--ink);
+}
+.column-tabs button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .column-tabs-thumb {
+    transition: none;
+  }
+}
+.list-tools:has(.column-tabs) {
+  flex-wrap: wrap;
+}
+
+.list-row-progress {
+  align-items: center;
+}
+.list-rows .list-row-progress svg {
+  flex: none;
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+  color: var(--task-checked);
+}
+
+.list-view {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.list-view-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-6) var(--space-6) 6rem;
+}
+.list-view-title {
+  display: block;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+  caret-color: var(--caret);
+  font: inherit;
+  font-size: var(--text-title);
+  font-weight: 760;
+  line-height: 1.2;
+  outline: none;
+}
+.list-view-title::placeholder {
+  color: var(--muted);
+}
+.list-view-count {
+  margin: var(--space-1) 0 var(--space-4);
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.list-view-empty {
+  margin: var(--space-4) 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.list-items {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.list-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 3.25rem;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+  /* Long-press reorders on phones: no text selection or callout. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.list-items[data-dragging] .list-item {
+  transition: transform 140ms ease-out;
+}
+.list-items[data-dragging] .list-item[data-dragging] {
+  position: relative;
+  z-index: 1;
+  transition: none;
+  box-shadow: var(--shadow-panel);
+  cursor: grabbing;
+}
+.list-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 1.375rem;
+  block-size: 1.375rem;
+  padding: 0;
+  border: 1.5px solid var(--task-ring);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--paper);
+}
+.list-check:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.list-check[aria-checked='true'] {
+  border-color: var(--task-checked);
+  background: var(--task-checked);
+}
+.list-check svg {
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+  stroke-width: 3;
+}
+.list-item-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-body);
+  cursor: text;
+}
+.list-item[data-done] .list-item-text {
+  color: var(--muted);
+}
+.list-item-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+  caret-color: var(--caret);
+  font: inherit;
+  font-size: var(--text-body);
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.list-item-remove {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  margin-inline-end: calc(-1 * var(--space-2));
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+}
+.list-item-remove:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.list-item-remove svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.list-done-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: var(--space-6) 0 var(--space-2);
+  padding: 0 var(--space-4);
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+.list-done-toggle svg {
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+  transition: transform var(--ease-ui);
+}
+.list-done-toggle[aria-expanded='false'] svg {
+  transform: rotate(-90deg);
+}
+
+.list-add {
+  position: absolute;
+  right: var(--space-6);
+  bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+  display: grid;
+  place-items: center;
+  inline-size: 3.25rem;
+  block-size: 3.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--task-checked);
+  color: #fff;
+  box-shadow: 0 4px 14px #0005;
+}
+.list-add:hover {
+  background: color-mix(in oklab, var(--task-checked) 88%, white);
+}
+.list-add svg {
+  inline-size: 1.625rem;
+  block-size: 1.625rem;
+  stroke-width: 2.25;
+}
+
+@media (max-width: 760px) {
+  .list-view-scroll {
+    padding: var(--space-4) var(--space-4) 6rem;
+  }
+  .list-add {
+    right: var(--space-4);
+    bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Recently Deleted: the deleted lists, under the deleted notes. */
+.list-rows-heading {
+  margin: 0;
+  padding: var(--space-3) var(--space-3) var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+/* The app-wide control styles (bordered inputs, grey button hover) don't
+   apply inside lists: one rounded row, no inner border or outline. */
+.list-view input.list-view-title,
+.list-view input.list-item-input,
+.list-view input.list-view-title:focus-visible,
+.list-view input.list-item-input:focus-visible {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+.list-view button.list-check:hover:enabled {
+  background: transparent;
+}
+.list-view button.list-check[aria-checked='true']:hover:enabled {
+  background: var(--task-checked);
+}
+.list-view button.list-done-toggle:hover:enabled {
+  background: transparent;
+  color: var(--ink);
+}
+.list-view button.list-item-remove:hover:enabled {
+  background: var(--hover);
+  color: var(--ink);
+}
+.list-view button.list-add:hover:enabled {
+  background: color-mix(in oklab, var(--task-checked) 88%, white);
+}
+.column-tabs button:hover:enabled {
+  background: transparent;
+}
+
+/* Reorder mode (long-press on a phone, drag on a Mac): ≡ in place of the
+   circle, in the notes accent. */
+.list-reorder {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 1.375rem;
+  block-size: 1.375rem;
+  color: var(--task-checked);
+  animation: list-reorder-in 140ms ease-out;
+}
+.list-reorder svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  stroke-width: 2;
+}
+@keyframes list-reorder-in {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
