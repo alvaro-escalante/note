@@ -1,3 +1,4 @@
+import { ServerResponse } from 'node:http';
 import { availableParallelism } from 'node:os';
 import tailwind from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
@@ -60,6 +61,31 @@ const vendorChunks: [name: string, pattern: RegExp][] = [
 ];
 const manualChunks = (id: string) =>
   vendorChunks.find(([, pattern]) => pattern.test(id))?.[0];
+
+// While the API is starting (or restarting under tsx watch) the proxy gets
+// ECONNREFUSED. Answer 503 quietly instead of a stack trace per request; the
+// app is local-first and retries sync on its own.
+const quietWhileApiStarts = (proxy: {
+  emit: (...args: never[]) => boolean;
+}) => {
+  const emit = proxy.emit.bind(proxy) as (
+    event: string,
+    ...args: unknown[]
+  ) => boolean;
+  (proxy as { emit: unknown }).emit = (event: string, ...args: unknown[]) => {
+    const [error, , response] = args;
+    if (
+      event === 'error' &&
+      (error as { code?: string } | undefined)?.code === 'ECONNREFUSED' &&
+      response instanceof ServerResponse
+    ) {
+      if (!response.headersSent)
+        response.writeHead(503, { 'retry-after': '1' }).end();
+      return true;
+    }
+    return emit(event, ...args);
+  };
+};
 
 export default defineConfig(({ mode }) => ({
   plugins: [
@@ -135,7 +161,15 @@ export default defineConfig(({ mode }) => ({
   server:
     mode === 'desktop'
       ? { hmr: false }
-      : { proxy: { [api]: 'http://127.0.0.1:3000' } },
+      : {
+          proxy: {
+            [api]: {
+              target: 'http://127.0.0.1:3000',
+              changeOrigin: true,
+              configure: quietWhileApiStarts,
+            },
+          },
+        },
   test: {
     environment: 'jsdom',
     setupFiles: ['./test/setup.ts'],
