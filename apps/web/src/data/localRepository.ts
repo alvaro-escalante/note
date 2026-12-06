@@ -1,11 +1,11 @@
 import { liveQuery } from 'dexie';
-import * as shared from '@notex/shared';
+import * as shared from '@note/shared';
 import type {
   SyncChange,
   SyncOperation,
   SyncPullResponse,
   SyncPushResponse,
-} from '@notex/shared';
+} from '@note/shared';
 import {
   LocalDatabase,
   LocalSessionDatabase,

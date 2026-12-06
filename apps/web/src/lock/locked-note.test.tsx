@@ -1,4 +1,4 @@
-import type { NoteBody } from '@notex/shared';
+import type { NoteBody } from '@note/shared';
 import {
   act,
   cleanup,

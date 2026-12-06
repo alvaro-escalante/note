@@ -1,4 +1,4 @@
-import { syncPullResponse, syncPushResponse } from '@notex/shared';
+import { syncPullResponse, syncPushResponse } from '@note/shared';
 import type { ZodType } from 'zod';
 import { apiFetch } from './api.js';
 import { ApiError } from './repository.js';

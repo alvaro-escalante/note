@@ -7,7 +7,7 @@ import {
   type SyncPullResponse,
   type SyncPushResponse,
   type SyncPushResult,
-} from '@notex/shared';
+} from '@note/shared';
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { write, type Db, type Tx } from './db.js';

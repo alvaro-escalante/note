@@ -7,7 +7,7 @@ import {
   reorder,
   sectionCreate,
   type SyncOperation,
-} from '@notex/shared';
+} from '@note/shared';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { write, type Db, type Tx } from './db.js';

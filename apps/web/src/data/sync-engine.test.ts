@@ -8,7 +8,7 @@ import {
   type SyncStore,
   type SyncTransport,
 } from './sync-engine.js';
-import type { SyncOperation } from '@notex/shared';
+import type { SyncOperation } from '@note/shared';
 
 const id = '97cb9ca6-9791-4934-9555-36b169e8cad8';
 const operation = {

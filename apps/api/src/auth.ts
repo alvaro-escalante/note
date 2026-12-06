@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import argon2 from 'argon2';
 import { and, desc, eq, gt } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { idParams, login } from '@notex/shared';
+import { idParams, login } from '@note/shared';
 import { write, type Db } from './db.js';
 import { first, HttpError, parse } from './http.js';
 import { authTokens, sessions, users } from './schema.js';

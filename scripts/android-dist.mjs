@@ -45,7 +45,7 @@ export async function distAndroid() {
   const source = join(root, builtApk);
   // Stale output must not pass for this build.
   await rm(source, { force: true });
-  command('pnpm', ['--filter', '@notex/mobile', 'apk']);
+  command('pnpm', ['--filter', '@note/mobile', 'apk']);
   if (!lstatSync(source, { throwIfNoEntry: false })?.size)
     throw new Error(`The Android build did not produce ${source}`);
   mkdirSync(dir, { recursive: true });

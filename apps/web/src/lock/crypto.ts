@@ -1,4 +1,4 @@
-import type { Json, NoteBody } from '@notex/shared';
+import type { Json, NoteBody } from '@note/shared';
 import { readContent } from '../data/localContent.js';
 
 /**

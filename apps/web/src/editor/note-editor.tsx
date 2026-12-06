@@ -1,4 +1,4 @@
-import { noteBody, type NoteBody } from '@notex/shared';
+import { noteBody, type NoteBody } from '@note/shared';
 import { getMarkRange } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';

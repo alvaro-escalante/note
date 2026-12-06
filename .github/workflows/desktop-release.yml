@@ -69,7 +69,7 @@ jobs:
         run: |
           : "${CSC_LINK:?Set CSC_LINK in desktop-production}"
           : "${CSC_KEY_PASSWORD:?Set CSC_KEY_PASSWORD in desktop-production}"
-          pnpm --filter @notex/desktop dist:release
+          pnpm --filter @note/desktop dist:release
           app=apps/desktop/dist/release/mac/notex.app
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")" = "$NOTEX_RELEASE_VERSION"
           test -f "$app/Contents/Resources/app-update.yml"

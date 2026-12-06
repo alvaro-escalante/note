@@ -1,4 +1,4 @@
-import { id as uuid, type NoteBody } from '@notex/shared';
+import { id as uuid, type NoteBody } from '@note/shared';
 import branding from '../../desktop/src/branding.json' with { type: 'json' };
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {

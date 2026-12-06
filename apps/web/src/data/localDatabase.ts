@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import type { SyncChange, SyncOperation } from '@notex/shared';
+import type { SyncChange, SyncOperation } from '@note/shared';
 import { deriveContent, type NoteThumbnail } from './localContent.js';
 import type {
   CachedAttachmentImage,

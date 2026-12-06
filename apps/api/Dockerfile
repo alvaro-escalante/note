@@ -8,20 +8,20 @@ COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY packages/shared/package.json packages/shared/
 COPY apps/mobile/package.json apps/mobile/
-RUN pnpm --filter @notex/api... --filter @notex/web... --filter @notex/mobile install --frozen-lockfile
+RUN pnpm --filter @note/api... --filter @note/web... --filter @note/mobile install --frozen-lockfile
 COPY packages/shared packages/shared
 COPY apps/mobile/src apps/mobile/src
 COPY apps/desktop/src/contract.ts apps/desktop/src/contract.ts
 COPY apps/desktop/src/branding.json apps/desktop/src/branding.json
 COPY apps/api apps/api
 COPY apps/web apps/web
-RUN pnpm --filter @notex/api... --filter @notex/web... build
+RUN pnpm --filter @note/api... --filter @note/web... build
 
 FROM base AS production-deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
 COPY packages/shared/package.json packages/shared/
-RUN pnpm --filter @notex/api... install --frozen-lockfile --prod
+RUN pnpm --filter @note/api... install --frozen-lockfile --prod
 
 FROM node:22-bookworm-slim AS runtime
 WORKDIR /app

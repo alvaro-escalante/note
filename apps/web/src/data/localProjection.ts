@@ -1,4 +1,4 @@
-import * as shared from '@notex/shared';
+import * as shared from '@note/shared';
 import type { LocalEntity, OutboxEntry, Profile } from './localDatabase.js';
 import { deriveContent, readContent } from './localContent.js';
 import {

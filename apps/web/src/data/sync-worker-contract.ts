@@ -1,4 +1,4 @@
-import type { SyncOperation } from '@notex/shared';
+import type { SyncOperation } from '@note/shared';
 import type { ApiTarget } from './api.js';
 import type { PullProgress, PushProgress } from './sync-engine.js';
 

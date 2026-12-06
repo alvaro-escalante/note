@@ -38,7 +38,7 @@ importers:
       '@fastify/static':
         specifier: ^8.3.0
         version: 8.3.0
-      '@notex/shared':
+      '@note/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@tus/server':
@@ -128,7 +128,7 @@ importers:
       '@codemirror/view':
         specifier: 6.43.15
         version: 6.43.15
-      '@notex/shared':
+      '@note/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@tanstack/react-query':

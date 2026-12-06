@@ -1,4 +1,4 @@
-import { rename, reorder, smartFilter, type SmartFilter } from '@notex/shared';
+import { rename, reorder, smartFilter, type SmartFilter } from '@note/shared';
 import { useMutation } from '@tanstack/react-query';
 import {
   ChevronRight,

@@ -4,7 +4,7 @@ import {
   type Json,
   type NoteBody,
   type TipTapNode,
-} from '@notex/shared';
+} from '@note/shared';
 import { saveTiming } from './save-config.js';
 
 function canonical(value: Json): string {

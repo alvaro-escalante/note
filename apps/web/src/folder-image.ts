@@ -1,4 +1,4 @@
-import { folderImageMaxLength } from '@notex/shared';
+import { folderImageMaxLength } from '@note/shared';
 
 // Covers are shown at up to 56 CSS px; 2x keeps them sharp on Retina.
 const size = 112;

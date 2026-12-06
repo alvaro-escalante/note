@@ -1,4 +1,4 @@
-import type { NoteBody, TipTapNode } from '@notex/shared';
+import type { NoteBody, TipTapNode } from '@note/shared';
 import { expect, it } from 'vitest';
 import { deriveContent } from './localContent.js';
 

@@ -72,7 +72,7 @@ export async function distDesktop(args = []) {
   const version = readVersion();
   const dir = join(root, releaseDir);
   command('pnpm', ['build:desktop']);
-  command('pnpm', ['--filter', '@notex/desktop', 'dist', ...args]);
+  command('pnpm', ['--filter', '@note/desktop', 'dist', ...args]);
   const dmg = join(dir, universalDmg(version));
   const info = lstatSync(dmg, { throwIfNoEntry: false });
   if (!info?.isFile() || !info.size)

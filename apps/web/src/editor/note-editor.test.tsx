@@ -1,4 +1,4 @@
-import { noteBody } from '@notex/shared';
+import { noteBody } from '@note/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,

@@ -1,4 +1,4 @@
-import type { NoteBody } from '@notex/shared';
+import type { NoteBody } from '@note/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, ApiRepository, type Note } from '../data/repository.js';
 import { Drafts, settleDraftsForSignOut } from './drafts.js';

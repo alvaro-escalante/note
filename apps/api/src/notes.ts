@@ -10,7 +10,7 @@ import {
   type NoteList,
   type SmartFilter,
   type SyncOperation,
-} from '@notex/shared';
+} from '@note/shared';
 import {
   and,
   desc,

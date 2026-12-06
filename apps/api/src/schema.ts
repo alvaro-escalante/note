@@ -1,4 +1,4 @@
-import type { NoteBody, SettingsData, SmartFilter } from '@notex/shared';
+import type { NoteBody, SettingsData, SmartFilter } from '@note/shared';
 import { sql } from 'drizzle-orm';
 import {
   bigint,

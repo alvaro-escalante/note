@@ -2,7 +2,7 @@ import type {
   SyncOperation,
   syncPullResponse,
   syncPushResponse,
-} from '@notex/shared';
+} from '@note/shared';
 import type { output } from 'zod';
 import { ApiError } from './repository.js';
 import { saveTiming } from './save-config.js';

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { id, type Json, type NoteBody, type TipTapNode } from '@notex/shared';
+import { id, type Json, type NoteBody, type TipTapNode } from '@note/shared';
 
 function canonical(value: Json): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;

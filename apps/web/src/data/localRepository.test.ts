@@ -1,7 +1,7 @@
 // @vitest-environment node
 import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
-import type { NoteBody, SyncChange } from '@notex/shared';
+import type { NoteBody, SyncChange } from '@note/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LocalRepository } from './localRepository.js';
 import { ApiError } from './repository.js';

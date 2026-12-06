@@ -1,4 +1,4 @@
-import * as shared from '@notex/shared';
+import * as shared from '@note/shared';
 import { z } from 'zod';
 
 const sync = z.object({

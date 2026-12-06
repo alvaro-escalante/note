@@ -1,11 +1,11 @@
-import { noteBody, type NoteBody } from '@notex/shared';
+import { noteBody, type NoteBody } from '@note/shared';
 import {
   ApiError,
   type Note,
   type NotesRepository,
 } from '../data/repository.js';
 import { saveTiming } from '../data/save-config.js';
-import { id as noteId, instant } from '@notex/shared';
+import { id as noteId, instant } from '@note/shared';
 
 type Edit = { body: NoteBody | (() => unknown); editedAt: string };
 export type Draft = {

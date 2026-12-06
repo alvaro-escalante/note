@@ -6,7 +6,7 @@ import {
   syncPullResponse,
   syncPushResponse,
   type SyncOperation,
-} from '@notex/shared';
+} from '@note/shared';
 import { desc, eq, sql } from 'drizzle-orm';
 import type { FastifyInstance, HTTPMethods } from 'fastify';
 import postgres from 'postgres';
