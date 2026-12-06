@@ -757,9 +757,14 @@ export function AttachmentsView({
     <section className="attachments-view" aria-labelledby="attachments-title">
       <header className="attachments-header">
         {back && (
-          <button type="button" className="attachments-back" onClick={back}>
+          <button
+            type="button"
+            className="attachments-back"
+            aria-label="Back"
+            title="Back"
+            onClick={back}
+          >
             <ChevronLeft aria-hidden="true" />
-            Back
           </button>
         )}
         <h2 id="attachments-title">Attachments</h2>

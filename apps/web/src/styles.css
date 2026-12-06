@@ -2589,24 +2589,24 @@ label.menu-item:hover {
   font-size: 1.2rem;
 }
 .attachments-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.15rem;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
   margin-inline-start: calc(-1 * var(--space-2));
-  padding: 0.3rem 0.6rem 0.3rem 0.35rem;
+  padding: 0;
   border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--accent);
-  font: inherit;
+  color: #fff;
   cursor: pointer;
 }
 .attachments-back:hover {
   background: var(--hover);
 }
 .attachments-back svg {
-  inline-size: 1.1rem;
-  block-size: 1.1rem;
+  inline-size: 24px;
+  block-size: 24px;
 }
 .attachments-empty {
   color: var(--muted);
