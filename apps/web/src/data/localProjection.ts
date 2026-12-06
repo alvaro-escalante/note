@@ -4,6 +4,9 @@ import { deriveContent, readContent } from './localContent.js';
 import {
   ApiError,
   type Folder,
+  type List,
+  type ListItem,
+  type ListSummary,
   type Note,
   type NoteFilters,
   type NoteSummary,
@@ -73,6 +76,8 @@ export class LocalProjection {
   private pendingLinks: Map<string, string[]>;
   tags = new Map<string, Tag>();
   smartFolders = new Map<string, SmartFolder>();
+  lists = new Map<string, List>();
+  listItems = new Map<string, ListItem>();
   purgedNotes = new Set<string>();
   settings: Settings;
 
@@ -113,6 +118,12 @@ export class LocalProjection {
           break;
         case 'purgedNote':
           this.purgedNotes.add(change.row.id);
+          break;
+        case 'list':
+          this.lists.set(change.row.id, change.row);
+          break;
+        case 'listItem':
+          this.listItems.set(change.row.id, change.row);
           break;
       }
     }
@@ -240,6 +251,9 @@ export class LocalProjection {
           for (const note of this.notes.values())
             if (note.folderId === id)
               assign(this.notes, note.id, { ...touch, folderId: row.parentId });
+          for (const list of this.lists.values())
+            if (list.folderId === id)
+              assign(this.lists, list.id, { ...touch, folderId: row.parentId });
         }
         return;
       }
@@ -366,7 +380,109 @@ export class LocalProjection {
         return;
       case 'settings':
         this.settings = { ...this.settings, ...operation.input };
+        return;
+      case 'list': {
+        if (action === 'create') {
+          if (this.lists.has(id)) return;
+          const value = operation.input;
+          if (value.folderId)
+            requireRow(this.folders, value.folderId, 'Folder');
+          this.lists.set(id, {
+            ...stamp,
+            folderId: value.folderId,
+            title: value.title,
+            pinned: value.pinned ?? false,
+            createdAt: at,
+          });
+          return;
+        }
+        requireRow(this.lists, id, 'List', action === 'restore');
+        if (action === 'update') {
+          const value = operation.input;
+          if (value.folderId)
+            requireRow(this.folders, value.folderId, 'Folder');
+          assign(this.lists, id, { ...touch, ...value });
+        }
+        if (action === 'delete') assign(this.lists, id, remove);
+        if (action === 'restore')
+          assign(this.lists, id, { ...touch, deletedAt: null });
+        return;
+      }
+      case 'listItem': {
+        if (action === 'create') {
+          if (this.listItems.has(id)) return;
+          const value = operation.input;
+          requireRow(this.lists, value.listId, 'List');
+          this.listItems.set(id, {
+            ...stamp,
+            listId: value.listId,
+            text: value.text,
+            position: value.position,
+            doneAt: value.doneAt ?? null,
+            createdAt: at,
+          });
+          return;
+        }
+        requireRow(this.listItems, id, 'List item');
+        if (action === 'update')
+          assign(this.listItems, id, { ...touch, ...operation.input });
+        if (action === 'delete') assign(this.listItems, id, remove);
+        return;
+      }
     }
+  }
+
+  /** Open items by position, then ticked items, most recently ticked first. */
+  itemsOf(listId: string) {
+    return live(this.listItems)
+      .filter((item) => item.listId === listId)
+      .sort((a, b) =>
+        a.doneAt === null && b.doneAt === null
+          ? a.position - b.position || byId(a, b)
+          : a.doneAt === null
+            ? -1
+            : b.doneAt === null
+              ? 1
+              : Date.parse(b.doneAt) - Date.parse(a.doneAt) || byId(a, b),
+      );
+  }
+
+  listsIn(folderId: string | null, deleted = false): ListSummary[] {
+    const counts = new Map<
+      string,
+      { total: number; done: number; touched: number }
+    >();
+    for (const item of live(this.listItems)) {
+      const count = counts.get(item.listId) ?? {
+        total: 0,
+        done: 0,
+        touched: 0,
+      };
+      count.total += 1;
+      if (item.doneAt !== null) count.done += 1;
+      count.touched = Math.max(count.touched, Date.parse(item.updatedAt));
+      counts.set(item.listId, count);
+    }
+    // Most recently used first: a ticked item counts as using the list.
+    const touched = (list: List) =>
+      Math.max(Date.parse(list.updatedAt), counts.get(list.id)?.touched ?? 0);
+    return [...this.lists.values()]
+      .filter(
+        (list) =>
+          (list.deletedAt !== null) === deleted &&
+          (deleted || list.folderId === folderId),
+      )
+      .sort(
+        (a, b) =>
+          Number(b.pinned) - Number(a.pinned) ||
+          touched(b) - touched(a) ||
+          byId(a, b),
+      )
+      .map((list) => ({
+        ...list,
+        total: counts.get(list.id)?.total ?? 0,
+        done: counts.get(list.id)?.done ?? 0,
+      }));
   }
 
   listNotes(filters: NoteFilters = {}) {

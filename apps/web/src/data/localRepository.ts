@@ -352,7 +352,11 @@ export class LocalRepository implements NotesRepository {
                 ? view.folders.has(target)
                 : kind === 'tag'
                   ? view.tags.has(target)
-                  : view.smartFolders.has(target))
+                  : kind === 'list'
+                    ? view.lists.has(target)
+                    : kind === 'listItem'
+                      ? view.listItems.has(target)
+                      : view.smartFolders.has(target))
         )
           throw new ApiError(409, 'This ID is already in use');
         // A locked note only turns back into plain text through Remove Lock.
@@ -632,6 +636,36 @@ export class LocalRepository implements NotesRepository {
     if (revision) await this.scope(revision);
     return hits;
   }
+  lists = (folderId: string | null) =>
+    this.read((view) => view.listsIn(folderId));
+  list = (id: string) =>
+    this.read((view) => {
+      const list = requireRow(view.lists, shared.id.parse(id), 'List', true);
+      return { list, items: view.itemsOf(list.id) };
+    });
+  createList = ({ id, ...input }: { id: string } & shared.ListCreate) =>
+    this.write('list', 'create', id, input, (view, key) =>
+      view.lists.get(key)!,
+    );
+  updateList = (id: string, input: shared.ListUpdate) =>
+    this.write('list', 'update', id, input, (view, key) =>
+      view.lists.get(key)!,
+    );
+  deleteList = (id: string) =>
+    this.write('list', 'delete', id, undefined, () => undefined);
+  restoreList = (id: string) =>
+    this.write('list', 'restore', id, undefined, () => undefined);
+  createListItem = ({ id, ...input }: { id: string } & shared.ListItemCreate) =>
+    this.write('listItem', 'create', id, input, (view, key) =>
+      view.listItems.get(key)!,
+    );
+  updateListItem = (id: string, input: shared.ListItemUpdate) =>
+    this.write('listItem', 'update', id, input, (view, key) =>
+      view.listItems.get(key)!,
+    );
+  deleteListItem = (id: string) =>
+    this.write('listItem', 'delete', id, undefined, () => undefined);
+
   settings = () => this.read((view) => view.settings);
   updateSettings = async (data: shared.SettingsData) => {
     const { session } = await this.scope();

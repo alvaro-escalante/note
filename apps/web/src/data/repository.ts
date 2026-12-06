@@ -55,6 +55,23 @@ const settings = z.object({
   version: z.number().int(),
 });
 
+const list = sync.extend({
+  folderId: shared.id.nullable(),
+  title: z.string(),
+  pinned: z.boolean(),
+  createdAt: shared.instant,
+});
+const listItem = sync.extend({
+  listId: shared.id,
+  text: z.string(),
+  position: z.number(),
+  doneAt: shared.instant.nullable(),
+  createdAt: shared.instant,
+});
+export type List = z.output<typeof list>;
+export type ListItem = z.output<typeof listItem>;
+/** A list row in the folder column: the list plus its item counts. */
+export type ListSummary = List & { total: number; done: number };
 export type Section = z.output<typeof section>;
 export type Tag = z.output<typeof named>;
 export type SmartFolder = z.output<typeof smart>;
@@ -120,6 +137,18 @@ export interface NotesRepository {
   search(q: string, offset?: number): Promise<SearchHit[]>;
   settings(): Promise<z.output<typeof settings>>;
   updateSettings(data: shared.SettingsData): Promise<z.output<typeof settings>>;
+  // Lists live only in the local-first store; they reach the server by sync.
+  lists?(folderId: string | null): Promise<ListSummary[]>;
+  list?(id: string): Promise<{ list: List; items: ListItem[] }>;
+  createList?(input: { id: string } & shared.ListCreate): Promise<List>;
+  updateList?(id: string, input: shared.ListUpdate): Promise<List>;
+  deleteList?(id: string): Promise<void>;
+  restoreList?(id: string): Promise<void>;
+  createListItem?(
+    input: { id: string } & shared.ListItemCreate,
+  ): Promise<ListItem>;
+  updateListItem?(id: string, input: shared.ListItemUpdate): Promise<ListItem>;
+  deleteListItem?(id: string): Promise<void>;
 }
 
 export class ApiError extends Error {

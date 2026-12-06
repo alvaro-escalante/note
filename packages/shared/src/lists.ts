@@ -27,3 +27,8 @@ export const listItemUpdate = listItemCreate
   .omit({ listId: true })
   .partial()
   .refine(atLeastOne, 'Supply at least one change');
+
+export type ListCreate = z.input<typeof listCreate>;
+export type ListUpdate = z.input<typeof listUpdate>;
+export type ListItemCreate = z.input<typeof listItemCreate>;
+export type ListItemUpdate = z.input<typeof listItemUpdate>;

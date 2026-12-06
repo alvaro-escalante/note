@@ -486,6 +486,64 @@ describe('LocalRepository', () => {
     ).rejects.toThrow();
   });
 
+  it('keeps lists per folder, orders items and syncs each item on its own', async () => {
+    const { repo } = open();
+    await repo.login(credentials);
+    const folder = crypto.randomUUID();
+    const parent = crypto.randomUUID();
+    await repo.createFolder({ id: parent, name: 'Home' });
+    await repo.createFolder({ id: folder, name: 'Shop', parentId: parent });
+    const list = crypto.randomUUID();
+    await repo.createList({ id: list, folderId: folder, title: 'Groceries' });
+    const [milk, eggs, bread] = [1, 2, 3].map(() => crypto.randomUUID());
+    await repo.createListItem({
+      id: milk!,
+      listId: list,
+      text: 'milk',
+      position: 0,
+    });
+    await repo.createListItem({
+      id: eggs!,
+      listId: list,
+      text: 'eggs',
+      position: 1,
+    });
+    await repo.createListItem({
+      id: bread!,
+      listId: list,
+      text: 'bread',
+      position: 2,
+    });
+    await repo.updateListItem(milk!, { doneAt: '2025-01-01T10:00:00.000Z' });
+    await repo.updateListItem(bread!, { doneAt: '2025-01-01T11:00:00.000Z' });
+    await repo.updateListItem(eggs!, { text: 'free range eggs' });
+    const { items } = await repo.list(list);
+    expect(items.map((item) => item.text)).toEqual([
+      'free range eggs',
+      'bread',
+      'milk',
+    ]);
+    expect(await repo.lists(folder)).toMatchObject([
+      { id: list, title: 'Groceries', total: 3, done: 2 },
+    ]);
+    expect(await repo.lists(null)).toEqual([]);
+    // Each item keeps its own operation, so one tick never carries another
+    // item's edit with it.
+    const batch = await repo.takeBatch(50);
+    expect(
+      batch.filter((op) => op.kind === 'listItem').map((op) => op.id),
+    ).toEqual([milk, eggs, bread, milk, bread, eggs]);
+    await repo.deleteListItem(eggs!);
+    expect((await repo.list(list)).items).toHaveLength(2);
+    // Deleting the folder moves its lists up to the parent, like notes.
+    await repo.deleteFolder(folder);
+    expect((await repo.lists(parent)).map((row) => row.id)).toEqual([list]);
+    await repo.deleteList(list);
+    expect(await repo.lists(parent)).toEqual([]);
+    await repo.restoreList(list);
+    expect(await repo.lists(parent)).toHaveLength(1);
+  });
+
   it('looks up synced backlinks by index and overlays queued link removals', async () => {
     const { repo } = open();
     await repo.login(credentials);
