@@ -2009,18 +2009,17 @@ label.menu-item:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  inline-size: var(--editor-inset);
+  inline-size: 1.25rem;
   block-size: 1.15em;
+  /* Inline right after the heading's last word. */
+  margin-inline-start: 0.25em;
+  vertical-align: middle;
   padding: 0;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
   transition: color var(--ease-ui);
-  position: absolute;
-  inset-inline-end: 100%;
-  inset-block-start: 0.5lh;
-  translate: 0 -50%;
 }
 /* No fill or pill on hover or focus: only the icon colour changes. The
    focus ring is an outline, so it never shifts layout. */

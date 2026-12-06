@@ -499,15 +499,24 @@ const CollapsibleHeadings = Extension.create<
           hiddenLevel = level;
         }
         decorations.push(
+          // At the end of the heading's text, so the chevron sits next to the
+          // last word; positive side keeps the caret before it there and
+          // carries it along as text is typed at the end.
           Decoration.widget(
-            pos + 1,
+            pos + node.nodeSize - 1,
             (view, getPos) => {
               const button = document.createElement('button');
               button.type = 'button';
               button.className = 'heading-toggle';
               button.contentEditable = 'false';
-              const at = getPos();
-              const closed = typeof at === 'number' && collapsed.has(at - 1);
+              const headingAt = () => {
+                const at = getPos();
+                return typeof at === 'number'
+                  ? view.state.doc.resolve(at).before()
+                  : undefined;
+              };
+              const start = headingAt();
+              const closed = start !== undefined && collapsed.has(start);
               button.setAttribute('aria-expanded', String(!closed));
               button.setAttribute(
                 'aria-label',
@@ -523,24 +532,54 @@ const CollapsibleHeadings = Extension.create<
               path.setAttribute('d', 'M9 6l6 6-6 6');
               svg.append(path);
               button.append(svg);
-              button.addEventListener('mousedown', (event) =>
-                event.preventDefault(),
-              );
-              button.addEventListener('click', () => {
-                const at = getPos();
-                if (typeof at !== 'number') return;
-                const heading = at - 1;
+              const toggle = () => {
+                const heading = headingAt();
+                if (heading === undefined) return;
                 if (!collapsed.delete(heading))
                   collapsed.set(heading, sectionEnd(view.state.doc, heading));
                 view.dispatch(view.state.tr.setMeta(collapseKey, true));
+              };
+              button.addEventListener('mousedown', (event) =>
+                event.preventDefault(),
+              );
+              // A tap inside the editor focuses it and raises the on-screen
+              // keyboard. Cancelling touchend stops that focus (and the click
+              // that would follow), so a tap toggles here instead; a touch
+              // that moved was a scroll and does nothing.
+              let touchX = 0;
+              let touchY = 0;
+              button.addEventListener(
+                'touchstart',
+                (event) => {
+                  const touch = event.changedTouches[0];
+                  if (!touch) return;
+                  touchX = touch.clientX;
+                  touchY = touch.clientY;
+                },
+                { passive: true },
+              );
+              button.addEventListener('touchend', (event) => {
+                const touch = event.changedTouches[0];
+                if (
+                  !touch ||
+                  Math.hypot(touch.clientX - touchX, touch.clientY - touchY) >
+                    10
+                )
+                  return;
+                event.preventDefault();
+                toggle();
               });
+              button.addEventListener('click', toggle);
               return button;
             },
             {
               // Not position-based, so structural edits reuse the button.
               key: `heading-toggle:${end !== undefined}`,
-              side: -1,
+              side: 1,
               ignoreSelection: true,
+              // The button handles its own events; ProseMirror must not turn
+              // a tap on it into a caret placement in the heading.
+              stopEvent: () => true,
             },
           ),
         );

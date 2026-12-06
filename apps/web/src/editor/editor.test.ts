@@ -185,6 +185,35 @@ it('toggles heading content without hiding the next title', () => {
   expect(view.dom.querySelector('.heading-hidden')).toBeNull();
 });
 
+function touch(target: Element, type: string, x: number, y: number) {
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'changedTouches', {
+    value: [{ clientX: x, clientY: y }],
+  });
+  target.dispatchEvent(event);
+  return event;
+}
+
+it('toggles a heading on tap without focusing the editor', () => {
+  const editor = mount('<p>Note title</p><h2>Heading</h2><p>Section text</p>');
+  const toggle = () => toggleOf(editor, 'Heading')!;
+  editor.commands.blur();
+
+  touch(toggle(), 'touchstart', 10, 10);
+  const tap = touch(toggle(), 'touchend', 12, 11);
+  // Cancelled, so the browser neither focuses the editor (raising the
+  // on-screen keyboard) nor sends the click that would toggle twice.
+  expect(tap.defaultPrevented).toBe(true);
+  expect(toggle().getAttribute('aria-expanded')).toBe('false');
+  expect(editor.view.hasFocus()).toBe(false);
+
+  // A touch that moved was a scroll: no toggle, the browser keeps it.
+  touch(toggle(), 'touchstart', 10, 10);
+  const scroll = touch(toggle(), 'touchend', 10, 80);
+  expect(scroll.defaultPrevented).toBe(false);
+  expect(toggle().getAttribute('aria-expanded')).toBe('false');
+});
+
 function headingElement(editor: Editor, text: string) {
   const heading = Array.from(
     editor.view.dom.querySelectorAll<HTMLElement>('h1, h2, h3'),
