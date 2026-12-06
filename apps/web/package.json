@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && tsc -p tsconfig.node.json && vite build",
     "test": "vitest run --exclude src/spelling/extension.test.ts && vitest run src/spelling/extension.test.ts",
     "test:perf": "NOTE_PERF=1 vitest run src/spelling/extension.test.ts -t \"spelling performance\""
   },
