@@ -2619,6 +2619,9 @@ label.menu-item:hover {
   display: grid;
   margin: 0;
   padding: 0;
+  overflow: hidden;
+  border: 1px solid #333;
+  border-radius: 14px;
   list-style: none;
 }
 .attachment-row {
@@ -2626,14 +2629,11 @@ label.menu-item:hover {
   align-items: center;
   gap: var(--space-3);
   block-size: 4rem;
-  padding-inline: var(--space-2);
-  border-radius: var(--radius-md);
+  padding-inline: var(--space-3);
+  border-bottom: 1px solid #333;
 }
-.attachment-row + .attachment-row {
-  box-shadow: 0 -1px 0 var(--line);
-}
-.attachment-row:hover {
-  background: var(--hover);
+.attachment-row:last-child {
+  border-bottom: 0;
 }
 .attachment-row-thumb {
   display: grid;
