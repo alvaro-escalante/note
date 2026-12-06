@@ -126,6 +126,12 @@ export class SpellChecker {
 }
 
 function workerBackend(): SpellBackend {
+  // No Web Workers (tests, very old webviews): every word passes, quietly.
+  if (typeof Worker === 'undefined')
+    return {
+      check: async (words) => words.map(() => true),
+      suggest: async () => [],
+    };
   const worker = new Worker(new URL('./spell.worker.ts', import.meta.url), {
     type: 'module',
     name: 'spelling',
