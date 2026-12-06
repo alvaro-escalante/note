@@ -19,7 +19,7 @@ import { Node, textblockTypeInputRule } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, Selection, TextSelection } from '@tiptap/pm/state';
 import { insertPoint } from '@tiptap/pm/transform';
-import { createCodeHeader } from './code-header.js';
+import { chevron, createCodeHeader } from './code-header.js';
 import { t } from '../i18n.js';
 
 const fence = /^```([\w+#.-]*)[ \t]$/;
@@ -248,7 +248,17 @@ export const CodeBlock = Node.create<
               text.replace(/\r\n?/g, '\n'),
             ),
             lineNumbers(),
-            foldGutter(),
+            foldGutter({
+              // The language picker's chevron, pointing right when folded.
+              markerDOM: (open) => {
+                const marker = document.createElement('span');
+                marker.className = 'code-fold-marker';
+                marker.dataset.open = String(open);
+                marker.title = open ? t('Fold lines') : t('Unfold lines');
+                marker.innerHTML = chevron;
+                return marker;
+              },
+            }),
             indentOnInput(),
             bracketMatching(),
             syntaxHighlighting(defaultHighlightStyle, { fallback: true }),

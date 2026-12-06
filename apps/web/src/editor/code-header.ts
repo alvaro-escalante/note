@@ -37,7 +37,7 @@ const icon = (shape: string) =>
   `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${shape}</svg>`;
 const brackets = icon('<path d="m8 6-6 6 6 6m8-12 6 6-6 6"/>');
 const text = icon('<path d="M5 5h14M5 10h14M5 15h14M5 20h8"/>');
-const chevron = icon('<path d="m6 9 6 6 6-6"/>');
+export const chevron = icon('<path d="m6 9 6 6 6-6"/>');
 const clipboard = icon(
   '<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>',
 );

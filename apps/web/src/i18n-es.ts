@@ -175,6 +175,8 @@ export const es: Record<string, string> = {
   'Block Quote': 'Cita',
   'Add row': 'Añadir fila',
   Undo: 'Deshacer',
+  'Fold lines': 'Plegar líneas',
+  'Unfold lines': 'Desplegar líneas',
   Redo: 'Rehacer',
   'Add column': 'Añadir columna',
   'Remove row': 'Quitar fila',
