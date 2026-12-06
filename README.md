@@ -136,7 +136,7 @@ processing, 120 ms for plain paste, and 200 ms for rich paste.
 | `SESSION_SECRET`    | Yes        | At least 32 characters. Generate with `openssl rand -hex 32`; rotating it invalidates existing cookies.                                                                     |
 | `ADMIN_EMAIL`       | First boot | Email for the only account; normalized to lowercase.                                                                                                                        |
 | `ADMIN_PASSWORD`    | First boot | Password of 12–1024 characters; stored as an Argon2id hash.                                                                                                                 |
-| `ATTACHMENTS_DIR`   | No         | `.notex-attachments` in local development; `/data/attachments` in production. Holds completed content and in-progress uploads.                                              |
+| `ATTACHMENTS_DIR`   | No         | `.note-attachments` in local development; `/data/attachments` in production. Holds completed content and in-progress uploads.                                               |
 | `MAX_UPLOAD_BYTES`  | No         | `524288000` (500 MiB). Maximum file size; JSON requests have a separate 5 MiB limit.                                                                                        |
 | `PORT`              | No         | `3000`. If overridden, update the proxy's upstream port.                                                                                                                    |
 | `WEB_DIST_DIR`      | No         | Built web directory containing `index.html`. Absolute or relative to the repo root. Unset or empty disables web serving. The Docker image defaults to `/app/apps/web/dist`. |

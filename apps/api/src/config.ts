@@ -49,7 +49,7 @@ export function loadConfig() {
       ATTACHMENTS_DIR ??
         (env.NODE_ENV === 'production'
           ? '/data/attachments'
-          : '.notex-attachments'),
+          : '.note-attachments'),
     ),
     WEB_DIST_DIR: WEB_DIST_DIR ? resolve(root, WEB_DIST_DIR) : undefined,
   };
