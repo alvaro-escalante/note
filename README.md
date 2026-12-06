@@ -406,6 +406,27 @@ uploads after 24 hours of inactivity. Attachment downloads support byte ranges.
 Validated raster images and PDFs can be viewed inline; SVG, HTML, and other
 files download as attachments.
 
+## Self-host on Coolify (fresh install)
+
+`docker-compose.selfhost.yml` deploys a brand-new, empty Note with its own
+Postgres. The image holds no notes or settings; the database and attachments
+live in that stack's own volumes.
+
+1. Get read access to this repository (collaborator), then in Coolify add the
+   GitHub source and create a new resource from this repo, branch `main`.
+2. Build Pack: **Docker Compose**. Base Directory `/`, Docker Compose Location
+   `/docker-compose.selfhost.yml`.
+3. Environment: set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (12+ characters). They
+   create the only account on first boot. Coolify generates the database
+   password and the session secret.
+4. Give the `note` service a domain (HTTPS through Coolify's proxy) and deploy.
+   Open the domain and sign in.
+5. Mac app: install the DMG from Releases, open **Note > Settings…** (⌘,)
+   while signed out, set the server URL to your domain, then sign in.
+
+Back up both volumes (`note_postgres`, `note_attachments`). The proxy notes
+for uploads in the checklist below apply here too.
+
 ## Coolify deploy checklist
 
 - [ ] Create a **PostgreSQL 16** resource on the private network; provision an
