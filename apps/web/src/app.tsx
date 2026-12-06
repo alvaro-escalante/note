@@ -14,6 +14,7 @@ import {
   Paperclip,
   PencilOff,
   Pin,
+  Redo2,
   RefreshCw,
   Rows3,
   Search,
@@ -21,6 +22,7 @@ import {
   SquarePen,
   Tag as TagIcon,
   Trash2,
+  Undo2,
 } from 'lucide-react';
 import {
   lazy,
@@ -87,6 +89,7 @@ import { desktop } from './desktop.js';
 import { useDarkSystemBars } from './system-bars.js';
 import { DesktopUpdateBanner } from './desktop-update.js';
 import { ToolbarPopover } from './toolbar.js';
+import { useEditorHistory } from './editor/active-editor.js';
 import {
   readSpelling,
   spellChecker,
@@ -548,6 +551,11 @@ function Workspace({
     spellChecker().configure(JSON.parse(spellingKey) as SpellingSettings);
   }, [spellingKey]);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // Undo and Redo in the workspace menu, for phones without a keyboard.
+  const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
+  const history = useEditorHistory(
+    workspaceMenuOpen && panes.mobile === 'editor',
+  );
   const notes = useQuery({
     queryKey: ['notes', scope],
     enabled: !q,
@@ -1516,7 +1524,29 @@ function Workspace({
           <ToolbarPopover
             label={t('More workspace options')}
             icon={<MoreIcon />}
+            onOpenChange={setWorkspaceMenuOpen}
           >
+            {history.available && (
+              <>
+                <button
+                  className="menu-item phone-only"
+                  onClick={history.undo}
+                  disabled={!history.canUndo}
+                >
+                  <Undo2 aria-hidden="true" />
+                  {t('Undo')}
+                </button>
+                <button
+                  className="menu-item phone-only"
+                  onClick={history.redo}
+                  disabled={!history.canRedo}
+                >
+                  <Redo2 aria-hidden="true" />
+                  {t('Redo')}
+                </button>
+                <hr className="menu-separator phone-only" />
+              </>
+            )}
             {attachments && (
               <button
                 className="menu-item"

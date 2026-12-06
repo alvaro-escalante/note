@@ -794,6 +794,25 @@ label.menu-item:hover {
   border: 0;
   border-top: 1px solid var(--line);
 }
+/* Menu entries for phone layouts only, such as Undo and Redo. */
+.menu-item.phone-only,
+.menu-separator.phone-only {
+  display: none;
+}
+@media (max-width: 760px) {
+  .menu-item.phone-only {
+    display: flex;
+  }
+  .menu-separator.phone-only {
+    display: block;
+  }
+}
+.mobile-shell .menu-item.phone-only {
+  display: flex;
+}
+.mobile-shell .menu-separator.phone-only {
+  display: block;
+}
 /* Every "..." trigger: the thin workspace-options icon and round button. */
 .more-trigger {
   color: var(--ink);

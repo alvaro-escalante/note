@@ -51,6 +51,7 @@ import { hashBody } from '../data/localContent.js';
 import type { Note, NoteSummary } from '../data/repository.js';
 import { Drafts, sameBody } from './drafts.js';
 import { extensions } from './extensions.js';
+import { clearActiveEditor, setActiveEditor } from './active-editor.js';
 import { formatCommands, formatState, textStyles } from './format-commands.js';
 import { LinkDialog, noteLabel, type LinkTarget } from './link-dialog.js';
 import { markdownToDoc, pasteMarkdown } from './markdown-paste.js';
@@ -302,6 +303,11 @@ export function NoteEditor({
       attach((event as CustomEvent<File[]>).detail ?? []);
     window.addEventListener(ATTACH_FILES_EVENT, listener);
     return () => window.removeEventListener(ATTACH_FILES_EVENT, listener);
+  }, [editor]);
+  useEffect(() => {
+    if (!editor) return;
+    setActiveEditor(editor);
+    return () => clearActiveEditor(editor);
   }, [editor]);
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;

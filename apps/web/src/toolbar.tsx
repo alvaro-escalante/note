@@ -8,6 +8,7 @@ export function ToolbarPopover({
   closeOnAction,
   persistent,
   onDismiss,
+  onOpenChange,
   children,
 }: {
   label: string;
@@ -21,6 +22,8 @@ export function ToolbarPopover({
   persistent?: boolean;
   /** Called after Escape closes a persistent popover, to restore focus. */
   onDismiss?: () => void;
+  /** Called when the popover opens or closes. */
+  onOpenChange?: (open: boolean) => void;
   children: ReactNode;
 }) {
   const id = useId();
@@ -28,6 +31,17 @@ export function ToolbarPopover({
   const trigger = useRef<HTMLButtonElement>(null);
   const dismiss = useRef(onDismiss);
   dismiss.current = onDismiss;
+  const openChange = useRef(onOpenChange);
+  openChange.current = onOpenChange;
+
+  useEffect(() => {
+    const element = panel.current;
+    if (!element) return;
+    const toggle = (event: Event) =>
+      openChange.current?.((event as ToggleEvent).newState === 'open');
+    element.addEventListener('toggle', toggle);
+    return () => element.removeEventListener('toggle', toggle);
+  }, []);
 
   useEffect(() => {
     const element = panel.current;
