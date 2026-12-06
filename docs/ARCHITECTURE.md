@@ -135,7 +135,7 @@ run `docker build -f apps/api/Dockerfile .` locally.
 - `pnpm test`: script checks, then each package's tests (Vitest for web and
   API, `node --test` for desktop). The API tests need PostgreSQL.
 - `pnpm test:perf`: spell-check performance test.
-- `pnpm lint`, and `tsc --noEmit` per package.
+- `pnpm lint`, and `tsc --noEmit` per package (the web one also checks `vite.config.ts`).
 - `node apps/desktop/scripts/smoke.mjs <Note.app binary> --profile`: packaged
   smoke and typing/open timings (see `local-first-performance.md`).
 
