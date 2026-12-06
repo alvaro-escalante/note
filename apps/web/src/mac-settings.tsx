@@ -7,7 +7,7 @@ import { desktop } from './desktop.js';
 import { folderName } from './downloads/toast.js';
 import { t } from './i18n.js';
 
-const preferences = (settings: DesktopSettings): Preferences => ({
+export const preferences = (settings: DesktopSettings): Preferences => ({
   apiOrigin: settings.apiOrigin,
   shortcut: settings.shortcut,
   launchAtLogin: settings.launchAtLogin,
@@ -154,5 +154,71 @@ export function MacSettingsSections() {
         </p>
       </section>
     </>
+  );
+}
+
+/**
+ * Mac sign-in screen: which notes server this app uses. Changing it saves the
+ * desktop preferences and reloads, so the local copy opens for that server.
+ */
+export function DesktopServerField() {
+  const [settings, setSettings] = useState<DesktopSettings>();
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    void desktop?.settings().then(setSettings, () => undefined);
+  }, []);
+  if (!desktop?.chooseDownloadFolder || !settings) return null;
+  const host = new URL(settings.apiOrigin).host;
+  if (!editing)
+    return (
+      <p className="login-server">
+        {t('Server: {host}', { host })}{' '}
+        <button type="button" onClick={() => setEditing(true)}>
+          {t('Change…')}
+        </button>
+      </p>
+    );
+  return (
+    <form
+      className="login-server"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const value = String(new FormData(event.currentTarget).get('server'));
+        setError('');
+        desktop!
+          .saveSettings({ ...preferences(settings), apiOrigin: value })
+          .then(
+            () => location.reload(),
+            (reason: unknown) =>
+              setError(
+                reason instanceof Error
+                  ? reason.message
+                  : t('Could not save settings.'),
+              ),
+          );
+      }}
+    >
+      <label>
+        <span className="sr-only">{t('Server URL')}</span>
+        <input
+          required
+          name="server"
+          type="url"
+          defaultValue={settings.apiOrigin}
+          placeholder="https://notes.example.com"
+          autoFocus
+        />
+      </label>{' '}
+      <button type="submit">{t('Save')}</button>{' '}
+      <button type="button" onClick={() => setEditing(false)}>
+        {t('Cancel')}
+      </button>
+      {error && (
+        <p className="login-error" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
   );
 }

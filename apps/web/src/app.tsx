@@ -93,6 +93,7 @@ import {
   type SpellingSettings,
 } from './spelling/checker.js';
 import { t } from './i18n.js';
+import { DesktopServerField } from './mac-settings.js';
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : t('Something went wrong.');
@@ -278,6 +279,7 @@ function LoginForm({
           </p>
         )}
       </form>
+      {full && desktop && <DesktopServerField />}
     </main>
   );
 }

@@ -364,4 +364,6 @@ export const es: Record<string, string> = {
     '{name} supera el límite del servidor de {limit}.',
   'Could not download {name} ({status}).':
     'No se pudo descargar {name} ({status}).',
+  'Server: {host}': 'Servidor: {host}',
+  'Server URL': 'URL del servidor',
 };

@@ -448,6 +448,30 @@ label {
   opacity: 0.5;
   cursor: default;
 }
+.login-screen .login-server {
+  margin: 1rem 0 0;
+  color: #8e8e96;
+  font-size: var(--text-small);
+  text-align: center;
+}
+.login-screen .login-server button {
+  border: 0;
+  background: none;
+  color: #c9c9cf;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.login-screen .login-server input {
+  width: 16rem;
+  max-width: 100%;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid #ffffff1f;
+  border-radius: 8px;
+  background: #131416;
+  color: #f2f2f3;
+  font: inherit;
+}
 .login-screen .login-error {
   margin: 0.25rem 0 0;
   color: #ff8a80;

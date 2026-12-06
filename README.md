@@ -421,8 +421,9 @@ live in that stack's own volumes.
    password and the session secret.
 4. Give the `note` service a domain (HTTPS through Coolify's proxy) and deploy.
    Open the domain and sign in.
-5. Mac app: install the DMG from Releases, open **Note > Settings…** (⌘,)
-   while signed out, set the server URL to your domain, then sign in.
+5. Mac app: install the DMG from Releases. On the sign-in screen, click
+   **Change…** next to the server, enter `https://your-domain`, save, then
+   sign in. The app follows the macOS language (English or Spanish).
 
 Back up both volumes (`note_postgres`, `note_attachments`). The proxy notes
 for uploads in the checklist below apply here too.
