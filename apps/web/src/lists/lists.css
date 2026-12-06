@@ -7,8 +7,8 @@
   grid-template-columns: 1fr 1fr;
   flex: 1 0 100%;
   margin-top: var(--space-2);
-  padding: 3px;
-  border-radius: var(--radius-pill);
+  padding: 0;
+  border-radius: var(--radius-md);
   /* Same fill as the sidebar column (dark: #181818, see styles.css). */
   background: var(--sidebar);
   isolation: isolate;
@@ -21,9 +21,9 @@
 /* The highlight slides between the two options. */
 .column-tabs-thumb {
   position: absolute;
-  inset: 3px auto 3px 3px;
-  width: calc(50% - 3px);
-  border-radius: var(--radius-pill);
+  inset: 0 auto 0 0;
+  width: 50%;
+  border-radius: var(--radius-md);
   background: color-mix(in oklab, var(--task-checked) 30%, var(--paper));
   box-shadow:
     0 1px 2px #0003,
@@ -36,8 +36,8 @@
 }
 .column-tabs button {
   border: 0;
-  border-radius: var(--radius-pill);
-  padding: 5px var(--space-3);
+  border-radius: var(--radius-md);
+  padding: 6px var(--space-3);
   background: transparent;
   color: var(--muted);
   font-size: var(--text-small);
