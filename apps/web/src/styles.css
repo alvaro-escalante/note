@@ -2490,12 +2490,17 @@ label.menu-item:hover {
 .code-block .cm-editor .cm-content {
   padding-top: 0.625rem;
 }
+/* A small gap between the line numbers and the code (CodeMirror's default
+   is 6px plus the fold markers' own padding). */
+.code-block .cm-editor .cm-line {
+  padding-left: 3px;
+}
 .code-preview {
   min-height: 2.4rem;
   overflow: auto;
   margin: 0;
   /* The same first-line offset as the editor that replaces it. */
-  padding: 0.625rem 8px 4px 2.5em;
+  padding: 0.625rem 8px 4px calc(2.5em - 9px);
   font-family: var(--font-mono);
   line-height: 1.4;
   white-space: pre;
@@ -2518,7 +2523,7 @@ label.menu-item:hover {
 }
 .code-fold-marker {
   display: block;
-  padding: 0 0.25rem;
+  padding: 0 1px;
   cursor: pointer;
 }
 .code-fold-marker svg {
