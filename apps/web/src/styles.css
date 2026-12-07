@@ -905,8 +905,18 @@ label.menu-item:hover {
 .lock-icon[data-open] .lock-shackle {
   d: path('M14 10.5V7a4 4 0 0 1 8 0v1.5');
 }
-/* Pin Note: the pin leans over once the note is pinned. */
+/* Read only's solid pencil: the slash draws across it when on. */
+.pencil-slash {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.25s ease;
+}
+.pencil-icon[data-off] .pencil-slash {
+  stroke-dashoffset: 0;
+}
+/* Solid pin, matching the padlock; it leans over once the note is pinned. */
 .pin-icon {
+  fill: currentColor;
   transition: transform 0.22s ease;
 }
 .pin-icon[data-pinned] {
@@ -914,6 +924,7 @@ label.menu-item:hover {
 }
 @media (prefers-reduced-motion: reduce) {
   .lock-icon .lock-shackle,
+  .pencil-slash,
   .pin-icon {
     transition: none;
   }

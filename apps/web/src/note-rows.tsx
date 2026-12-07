@@ -1,4 +1,4 @@
-import { Check, Folder as FolderIcon, PencilOff, Pin } from 'lucide-react';
+import { Check, Folder as FolderIcon, Pin } from 'lucide-react';
 import {
   memo,
   useLayoutEffect,
@@ -15,6 +15,7 @@ import type { AttachmentService } from './attachments/service.js';
 import { AttachmentImage } from './attachments/view.js';
 import { t } from './i18n.js';
 import { LockIcon } from './lock/lock-icon.js';
+import { PencilIcon } from './pencil-icon.js';
 import { lockSession } from './lock/session.js';
 
 /** A locked note's padlock: open while its text is showing. */
@@ -183,11 +184,11 @@ const NoteRow = memo(function NoteRow({
           </span>
         )}
         <strong>
-          {note.pinned && <Pin aria-label={t('Pinned')} />}
-          {note.locked && <RowLock id={note.id} />}
-          {locked && (
-            <PencilOff role="img" aria-label={t('Read only on this device')} />
+          {note.pinned && (
+            <Pin className="pin-icon" data-pinned aria-label={t('Pinned')} />
           )}
+          {note.locked && <RowLock id={note.id} />}
+          {locked && <PencilIcon off label={t('Read only on this device')} />}
           {title}
         </strong>
         <span className="note-preview">

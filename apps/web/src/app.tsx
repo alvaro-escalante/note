@@ -13,8 +13,6 @@ import {
   Mail,
   PanelLeft,
   Paperclip,
-  Pencil,
-  PencilOff,
   Pin,
   Redo2,
   RefreshCw,
@@ -103,6 +101,7 @@ import { isBlankBody, isBlankList } from './blank.js';
 import { DesktopServerField } from './mac-settings.js';
 import { copyToClipboard } from './clipboard.js';
 import { LockIcon } from './lock/lock-icon.js';
+import { PencilIcon } from './pencil-icon.js';
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : t('Something went wrong.');
@@ -2400,13 +2399,7 @@ function NoteActions({
         title={t(
           'Stops editing on this device; does not hide or encrypt the note',
         )}
-        icon={
-          locked ? (
-            <PencilOff aria-hidden="true" />
-          ) : (
-            <Pencil aria-hidden="true" />
-          )
-        }
+        icon={<PencilIcon off={locked} />}
         trailing={<span className="switch-track" aria-hidden="true" />}
       >
         {t('Read only')}

@@ -201,7 +201,13 @@ export function ListRows({
                   </span>
                 )}
                 <strong>
-                  {list.pinned && <Pin aria-label={t('Pinned')} />}
+                  {list.pinned && (
+                    <Pin
+                      className="pin-icon"
+                      data-pinned
+                      aria-label={t('Pinned')}
+                    />
+                  )}
                   {title}
                 </strong>
                 <span className="note-preview list-row-progress">
@@ -260,7 +266,13 @@ export function ListRows({
           )}
           {pin && (
             <MenuItem
-              icon={<Pin aria-hidden="true" />}
+              icon={
+                <Pin
+                  aria-hidden="true"
+                  className="pin-icon"
+                  data-pinned={target.pinned || undefined}
+                />
+              }
               onClick={() => {
                 setMenu(undefined);
                 pin(target);
