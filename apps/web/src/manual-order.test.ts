@@ -3,7 +3,6 @@ import {
   applyPositions,
   moveRow,
   orderStep,
-  placeInOrder,
   sortManually,
 } from './manual-order.js';
 
