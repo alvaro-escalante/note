@@ -60,6 +60,8 @@ const requestHeaders = [
   'upload-defer-length',
   'x-notex-account',
   'x-notex-sync-progress',
+  // Without it the server leaves out manual-order positions (old apps).
+  'x-notex-manual-order',
 ];
 const responseHeaders = [
   'content-type',

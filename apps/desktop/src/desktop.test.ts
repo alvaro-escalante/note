@@ -149,13 +149,15 @@ test('proxy authenticates sync, tus and attachments without forwarding redirects
     (
       await handle(
         new Request('app://notex/sync/pull?since=0', {
-          headers: { 'X-Notex-Account': id },
+          headers: { 'X-Notex-Account': id, 'X-Notex-Manual-Order': '1' },
         }),
       )
     ).status,
     200,
   );
   assert.equal(calls[2]?.headers.get('x-notex-account'), id);
+  // Without it the server leaves out positions and drags snap back.
+  assert.equal(calls[2]?.headers.get('x-notex-manual-order'), '1');
   upstream = new Response('file', { headers: { 'Content-Type': 'text/html' } });
   const file = await handle(
     new Request(`app://notex/attachments/${id}`, {
