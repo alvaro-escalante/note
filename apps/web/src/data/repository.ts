@@ -30,6 +30,8 @@ const summary = sync.extend({
   title: z.string(),
   bodyHash: z.string(),
   pinned: z.boolean(),
+  /** Manual order; null or missing until the note is dragged. */
+  position: z.number().nullable().optional(),
   createdAt: shared.instant,
   editedAt: shared.instant,
   tagIds: z.array(shared.id),
@@ -60,6 +62,8 @@ export type List = Synced & {
   folderId: string | null;
   title: string;
   pinned: boolean;
+  /** Manual order; null or missing until the list is dragged. */
+  position?: number | null;
   createdAt: string;
 };
 export type ListItem = Synced & {
@@ -82,7 +86,8 @@ export type NoteSort = shared.NoteList['sort'];
 export type BulkNoteOperation =
   | { id: string; action: 'delete' | 'restore' | 'purge' }
   | { id: string; action: 'move'; folderId: string | null }
-  | { id: string; action: 'pin'; pinned: boolean };
+  | { id: string; action: 'pin'; pinned: boolean }
+  | { id: string; action: 'position'; position: number | null };
 export type NoteFilters = Partial<Omit<shared.NoteList, 'limit' | 'offset'>>;
 
 export interface NotesRepository {

@@ -272,6 +272,7 @@ export class LocalProjection {
             bodyHash: bodyHash!,
             folderId: value.folderId ?? null,
             pinned: value.pinned ?? false,
+            position: value.position ?? null,
             tagIds: [],
             createdAt: at,
             editedAt: new Date(
@@ -309,6 +310,7 @@ export class LocalProjection {
           const changes: Partial<Note> = { ...touch };
           if (value.folderId !== undefined) changes.folderId = value.folderId;
           if (value.pinned !== undefined) changes.pinned = value.pinned;
+          if (value.position !== undefined) changes.position = value.position;
           let dropThumbnail = false;
           let dropLocked = false;
           if (value.body && bodyHash !== row.bodyHash) {
@@ -392,6 +394,7 @@ export class LocalProjection {
             folderId: value.folderId,
             title: value.title,
             pinned: value.pinned ?? false,
+            position: value.position ?? null,
             createdAt: at,
           });
           return;

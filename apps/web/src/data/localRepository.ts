@@ -478,7 +478,9 @@ export class LocalRepository implements NotesRepository {
           ? { action: 'move', input: { folderId: change.folderId } }
           : change.action === 'pin'
             ? { action: 'update', input: { pinned: change.pinned } }
-            : { action: change.action }),
+            : change.action === 'position'
+              ? { action: 'update', input: { position: change.position } }
+              : { action: change.action }),
       }),
     );
     await db.transaction(
