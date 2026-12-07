@@ -932,9 +932,57 @@ describe('embedded CodeMirror', () => {
 
     await user.click(picker);
     await user.click(getByRole(root, 'option', { name: 'Plain text' }));
-    expect(editor.getJSON().content?.[0]?.attrs).toEqual({ language: null });
+    // Picked Plain text is stored, so detection never colours it again.
+    expect(editor.getJSON().content?.[0]?.attrs).toEqual({
+      language: 'plaintext',
+    });
     expect(cm.state.facet(language)).toBeNull();
   }, 20_000);
+
+  it('guesses the language as soon as code is pasted, then again as it is typed', async () => {
+    const editor = mount('<p>Title</p><pre><code></code></pre>');
+    const cm = codeView(editor);
+    const picker = editor.view.dom.querySelector('.code-language')!;
+    expect(picker.getAttribute('aria-label')).toBe('Code language: Plain text');
+    cm.dispatch({
+      changes: { from: 0, insert: 'sudo apt update\nsudo apt install -y git' },
+    });
+    expect(picker.getAttribute('aria-label')).toBe('Code language: Shell');
+    await vi.waitFor(() =>
+      expect(cm.state.facet(language)?.name).toBe('shell'),
+    );
+    cm.dispatch({
+      changes: { from: 0, to: cm.state.doc.length, insert: 'import os' },
+    });
+    cm.dispatch({
+      changes: { from: cm.state.doc.length, insert: '\n\ndef main():' },
+    });
+    await vi.waitFor(() =>
+      expect(picker.getAttribute('aria-label')).toBe('Code language: Python'),
+    );
+    expect(editor.getJSON().content?.[1]?.attrs).toEqual({ language: null });
+  });
+
+  it('colours a block with no language by guessing it, without storing it', async () => {
+    const editor = mount(
+      '<pre><code>sudo apt update\nsudo apt install -y git</code></pre>',
+    );
+    const cm = codeView(editor);
+    const picker = editor.view.dom.querySelector('.code-language')!;
+    expect(picker.getAttribute('aria-label')).toBe('Code language: Shell');
+    await vi.waitFor(() =>
+      expect(cm.state.facet(language)?.name).toBe('shell'),
+    );
+    expect(editor.getJSON().content?.[0]?.attrs).toEqual({ language: null });
+    const plain = mount(
+      '<pre data-language="plaintext"><code>sudo apt update</code></pre>',
+    );
+    expect(
+      plain.view.dom
+        .querySelector('.code-language')!
+        .getAttribute('aria-label'),
+    ).toBe('Code language: Plain text');
+  });
 
   it('copies the current code and swaps the icon for 1.5 seconds', async () => {
     const writeText = vi

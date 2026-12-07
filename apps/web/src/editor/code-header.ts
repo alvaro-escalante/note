@@ -44,9 +44,11 @@ const clipboard = icon(
 );
 const check = icon('<path d="m5 12 4 4L19 6"/>');
 
+// Picking Plain text stores it, so automatic detection leaves the block alone.
+export const PLAIN_TEXT = 'plaintext';
 const plainText = {
   name: t('Plain text'),
-  value: null,
+  value: PLAIN_TEXT,
   terms: ['text', 'txt'],
 };
 const options = [

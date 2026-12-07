@@ -19,7 +19,8 @@ import { Node, textblockTypeInputRule } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, Selection, TextSelection } from '@tiptap/pm/state';
 import { insertPoint } from '@tiptap/pm/transform';
-import { chevron, createCodeHeader } from './code-header.js';
+import { chevron, createCodeHeader, PLAIN_TEXT } from './code-header.js';
+import { detectLanguage } from './detect-language.js';
 import { t } from '../i18n.js';
 
 const fence = /^```([\w+#.-]*)[ \t]$/;
@@ -144,6 +145,10 @@ export const CodeBlock = Node.create<
       let applying = false;
       let disposed = false;
       let request = 0;
+      // The language guessed for a block with none stored; see
+      // detect-language.ts. Guessed again a moment after typing stops.
+      let detected: string | null = null;
+      let detectTimer: ReturnType<typeof setTimeout> | undefined;
       let cm: EditorView | undefined;
       let headerEditable = view.editable;
       const dom = document.createElement('div');
@@ -401,12 +406,17 @@ export const CodeBlock = Node.create<
         return inner;
       }
       function refreshLanguage(inner?: EditorView) {
-        const value =
+        const stored =
           typeof current.attrs.language === 'string'
             ? current.attrs.language
             : '';
-        const entry = languageFor(value);
-        header.setLanguage(entry?.name ?? (value || t('Plain text')));
+        detected = stored ? null : detectLanguage(current.textContent);
+        const value = stored || detected || '';
+        const entry = value === PLAIN_TEXT ? undefined : languageFor(value);
+        header.setLanguage(
+          entry?.name ??
+            (value && value !== PLAIN_TEXT ? value : t('Plain text')),
+        );
         if (!inner) return;
         const ticket = ++request;
         status.textContent = '';
@@ -422,6 +432,17 @@ export const CodeBlock = Node.create<
                 status.textContent = 'Language could not be loaded';
             },
           );
+      }
+      // A paste is guessed at once; typing, a moment after it stops.
+      function redetect(now: boolean) {
+        clearTimeout(detectTimer);
+        const run = () => {
+          if (disposed || current.attrs.language) return;
+          if (detectLanguage(current.textContent) !== detected)
+            refreshLanguage(cm);
+        };
+        if (now) run();
+        else detectTimer = setTimeout(run, 500);
       }
       function syncView() {
         if (disposed || applying) return;
@@ -499,7 +520,13 @@ export const CodeBlock = Node.create<
           if (next === current) return true;
           const changedLanguage =
             next.attrs.language !== current.attrs.language;
+          const grew = next.content.size - current.content.size;
+          const changedText = !next.content.eq(current.content);
           current = next;
+          // Edits made in CodeMirror arrive here with its text already
+          // updated, so detection keys off the node's text, not CodeMirror's.
+          if (changedText && !changedLanguage && !next.attrs.language)
+            redetect(Math.abs(grew) > 20);
           if (!cm) {
             preview.textContent = next.textContent;
             if (changedLanguage) refreshLanguage();
@@ -546,6 +573,7 @@ export const CodeBlock = Node.create<
         ignoreMutation: () => true,
         destroy() {
           disposed = true;
+          clearTimeout(detectTimer);
           unobserve();
           syncViews.delete(syncView);
           dark.removeEventListener('change', refreshTheme);
