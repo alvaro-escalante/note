@@ -1,7 +1,12 @@
 import { noteBody, type NoteBody } from '@note/shared';
 import { getMarkRange } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
-import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
+import {
+  EditorContent,
+  useEditor,
+  useEditorState,
+  type Editor,
+} from '@tiptap/react';
 import {
   NodeSelection,
   TextSelection,
@@ -11,6 +16,7 @@ import {
 import {
   Bold,
   Check,
+  Copy,
   Italic,
   Maximize2,
   Minimize2,
@@ -44,6 +50,7 @@ import {
   PdfIcon,
 } from './toolbar-icons.js';
 import {
+  copyNote,
   downloadMarkdown,
   downloadPdf,
   exportFileName,
@@ -932,21 +939,26 @@ export function NoteEditor({
           </button>
         </div>
       ) : (
-        !locked && (
-          <button
-            type="button"
-            className="toolbar-icon note-view-toggle"
-            aria-label={t('Edit Markdown')}
-            title={t('Edit Markdown')}
-            aria-pressed={false}
-            onClick={toggleSource}
-          >
-            <Pencil aria-hidden="true" />
-          </button>
-        )
-      )}
-      {locked && (
-        <span className="note-lock-label">{t('Read only on this device')}</span>
+        <>
+          {locked && (
+            <span className="note-lock-label">
+              {t('Read only on this device')}
+            </span>
+          )}
+          <CopyNoteButton editor={editor} />
+          {!locked && (
+            <button
+              type="button"
+              className="toolbar-icon note-view-toggle"
+              aria-label={t('Edit Markdown')}
+              title={t('Edit Markdown')}
+              aria-pressed={false}
+              onClick={toggleSource}
+            >
+              <Pencil aria-hidden="true" />
+            </button>
+          )}
+        </>
       )}
       {onNoteActions && (
         <MoreButton
@@ -1067,6 +1079,44 @@ export function NoteEditor({
         retry={retry ?? (() => void drafts.flush(note.id))}
       />
     </div>
+  );
+}
+
+// Copies the whole note; the icon turns into a check for a moment.
+function CopyNoteButton({ editor }: { editor: Editor }) {
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const label =
+    state === 'copied'
+      ? t('Copied')
+      : state === 'failed'
+        ? t('Clipboard unavailable')
+        : t('Copy Note');
+  const copy = () => {
+    clearTimeout(timer.current);
+    void copyNote(editor).then(
+      () => setState('copied'),
+      () => setState('failed'),
+    );
+    timer.current = setTimeout(() => setState('idle'), 1500);
+  };
+  return (
+    <button
+      type="button"
+      className="toolbar-icon note-copy"
+      aria-label={label}
+      title={label}
+      data-copied={state === 'copied' ? '' : undefined}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={copy}
+    >
+      {state === 'copied' ? (
+        <Check aria-hidden="true" />
+      ) : (
+        <Copy aria-hidden="true" />
+      )}
+    </button>
   );
 }
 

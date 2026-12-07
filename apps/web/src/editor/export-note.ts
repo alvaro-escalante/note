@@ -64,6 +64,29 @@ export const noteHtmlDocument = (title: string, body: string) =>
     title || t('Untitled note'),
   )}</title><style>${printStyles}</style></head><body>${body}</body></html>`;
 
+/**
+ * Copies the whole note: Markdown as plain text, so code blocks and lists
+ * survive a plain paste, and the editor's HTML for rich text targets.
+ */
+export async function copyNote(editor: Editor) {
+  const markdown = docToMarkdown(editor.state.doc);
+  const clipboard = navigator.clipboard;
+  if (typeof ClipboardItem !== 'undefined' && clipboard?.write) {
+    try {
+      await clipboard.write([
+        new ClipboardItem({
+          'text/plain': new Blob([markdown], { type: 'text/plain' }),
+          'text/html': new Blob([editor.getHTML()], { type: 'text/html' }),
+        }),
+      ]);
+      return;
+    } catch {
+      // Some WebViews refuse HTML; plain text still works there.
+    }
+  }
+  await clipboard.writeText(markdown);
+}
+
 /** Returns the saved path on desktop, undefined when the browser handles it. */
 export function downloadMarkdown(editor: Editor, title: string) {
   const markdown = docToMarkdown(editor.state.doc);

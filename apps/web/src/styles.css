@@ -645,8 +645,14 @@ label {
   letter-spacing: 0.01em;
   line-height: 1;
 }
-.note-view-toggle {
+.note-copy {
   margin-inline-start: auto;
+}
+.note-lock-label + .note-copy {
+  margin-inline-start: var(--space-2);
+}
+.note-copy[data-copied] {
+  color: var(--accent);
 }
 .toolbar-icon {
   display: inline-grid;

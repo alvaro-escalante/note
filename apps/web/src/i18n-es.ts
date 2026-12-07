@@ -44,6 +44,8 @@ export const es: Record<string, string> = {
   'Lock Note': 'Bloquear nota',
   'New Note': 'Nueva nota',
   'Copy Note Link': 'Copiar enlace de la nota',
+  'Copy Note': 'Copiar nota',
+  'Clipboard unavailable': 'Portapapeles no disponible',
   'Add tag': 'Añadir etiqueta',
   'Sign in again to sync. Your local notes and pending changes are kept.':
     'Vuelve a iniciar sesión para sincronizar. Tus notas locales y cambios pendientes se conservan.',
