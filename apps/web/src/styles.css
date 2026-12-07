@@ -3019,8 +3019,15 @@ label.menu-item:hover {
     view-transition-name: panes;
   }
 }
+/* The screens only move sideways. The search row shows on the notes screen
+   only, so the panes start a little lower there; without this the browser
+   also glides them up or down between the two, which reads as diagonal. */
 ::view-transition-group(panes) {
   overflow: clip;
+  animation: none;
+}
+::view-transition-image-pair(panes) {
+  isolation: isolate;
 }
 :root[data-slide]::view-transition-old(panes),
 :root[data-slide]::view-transition-new(panes) {
