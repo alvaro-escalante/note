@@ -2121,7 +2121,7 @@ label.menu-item:hover {
    already add room, so the margin gives that back. */
 .tiptap
   > :is(h2, h3, h4, h5, h6, .heading-hidden):not(:first-child)
-  + :is(h2, h3, h4, h5, h6) {
+  + :is(h2, h3, h4, h5, h6):not(.heading-hidden) {
   margin-top: max(0.5rem, 0.8rem - (1lh - 1.2em));
 }
 /* A blank line between blocks (an empty paragraph) adds just its own line:
@@ -2138,12 +2138,15 @@ label.menu-item:hover {
 .tiptap .heading-hidden {
   /* An empty invisible box rather than display: none: Firefox's spellchecker
      joins words across undisplayed elements, so the heading's last word was
-     checked together with the first hidden word. */
+     checked together with the first hidden word. The box must stay empty
+     whatever block it is (mono lines have padding, headings margins), so
+     these win over every block's own spacing. */
   display: block;
-  block-size: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
+  block-size: 0 !important;
+  min-block-size: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
   overflow: clip;
   visibility: hidden;
   content-visibility: hidden;

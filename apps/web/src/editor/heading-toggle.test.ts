@@ -29,4 +29,12 @@ describe('heading collapse chevron', () => {
     const focus = rules(/^\s*\.heading-toggle:focus-visible\s*$/)[0]!;
     expect(focus.body).toMatch(/outline: 2px solid/);
   });
+
+  it('keeps hidden blocks empty whatever their own spacing (mono lines, subheadings)', () => {
+    const hidden = rules(/\.tiptap \.heading-hidden\s*$/)[0]!;
+    for (const property of ['block-size', 'margin', 'padding', 'border'])
+      expect(hidden.body).toMatch(new RegExp(`${property}: 0 !important`));
+    const tight = rules(/\.heading-hidden\):not\(:first-child\)/)[0]!;
+    expect(tight.head).toContain(':not(.heading-hidden)');
+  });
 });
