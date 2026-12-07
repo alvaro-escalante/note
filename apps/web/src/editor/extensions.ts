@@ -298,18 +298,20 @@ const Monostyled = Extension.create({
       return false;
     };
     // The desktop app's own Cmd+number style keys, as the menus apply them.
-    const style = (level: 1 | 2 | 3 | null) => () =>
+    const style = (level: 1 | 2 | 3 | 4 | null) => () =>
       formatCommands(this.editor, () => this.editor.chain()).style(level);
     return {
       ...(appStyleKeys && {
         'Mod-1': style(1),
         'Mod-2': style(2),
         'Mod-3': style(3),
+        'Mod-4': style(4),
         'Mod-0': style(null),
       }),
       'Mod-Alt-1': isolate,
       'Mod-Alt-2': isolate,
       'Mod-Alt-3': isolate,
+      'Mod-Alt-4': isolate,
       Enter: () =>
         leaveTitleLine() ||
         (inParagraph() && this.editor.commands.setHardBreak()),

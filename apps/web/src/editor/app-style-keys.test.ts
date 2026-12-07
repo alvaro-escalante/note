@@ -40,6 +40,8 @@ describe('text style keys', () => {
     editor.commands.setTextSelection(12);
     press('2');
     expect(editor.getHTML()).toContain('<p>Title</p><p>One</p><h2>Two</h2>');
+    press('4');
+    expect(editor.getHTML()).toContain('<p>One</p><h4>Two</h4>');
     press('0');
     expect(editor.getHTML()).toContain('<p>Title</p><p>One</p><p>Two</p>');
     editor.destroy();

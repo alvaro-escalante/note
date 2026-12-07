@@ -9,6 +9,7 @@ export const textStyles = [
   ['Title', 1],
   ['Heading', 2],
   ['Subheading', 3],
+  ['Small heading', 4],
   ['Body', null],
 ] as const;
 export type TextStyle = (typeof textStyles)[number][0];
@@ -56,6 +57,7 @@ export const formatShortcuts = {
   Title: appStyleKeys ? 'Mod-1' : 'Mod-Alt-1',
   Heading: appStyleKeys ? 'Mod-2' : 'Mod-Alt-2',
   Subheading: appStyleKeys ? 'Mod-3' : 'Mod-Alt-3',
+  'Small heading': appStyleKeys ? 'Mod-4' : 'Mod-Alt-4',
   Body: appStyleKeys ? 'Mod-0' : 'Mod-Alt-0',
   bulletList: 'Mod-Shift-8',
   orderedList: 'Mod-Shift-7',
@@ -145,7 +147,7 @@ export function formatCommands(
     underline: () => chain().toggleUnderline().run(),
     strike: () => chain().toggleStrike().run(),
     code: () => chain().toggleCode().run(),
-    style: (level: 1 | 2 | 3 | null) =>
+    style: (level: 1 | 2 | 3 | 4 | null) =>
       level ? blockChain().setHeading({ level }).run() : paragraph(false),
     monostyled: (on: boolean) => paragraph(on),
     bulletList: () =>

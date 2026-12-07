@@ -72,6 +72,7 @@ describe('editor context menu formatting', () => {
       'Title',
       'Heading',
       'Subheading',
+      'Small heading',
       'Body',
       'Monostyled',
       'Bulleted list',

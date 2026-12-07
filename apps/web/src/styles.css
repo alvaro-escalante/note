@@ -1209,6 +1209,11 @@ label.menu-item:hover {
 .format-styles button:nth-child(3) {
   font-weight: 650;
 }
+/* Small heading: below Subheading (the menu's own size, 650), above Body. */
+.format-styles button:nth-child(4) {
+  font-size: 0.94em;
+  font-weight: 600;
+}
 .format-lists {
   border-top: 1px solid var(--line);
   padding-top: var(--space-1);
@@ -2106,12 +2111,10 @@ label.menu-item:hover {
   font-size: 1.15rem;
   font-weight: 650;
 }
-.tiptap h4 {
+/* No menu item makes an h5 (imported ##### lines do): it looks like the
+   small heading, so the two read as one level. */
+.tiptap :is(h4, h5) {
   font-size: 1.05rem;
-  font-weight: 650;
-}
-.tiptap h5 {
-  font-size: 1rem;
   font-weight: 650;
 }
 .tiptap h6 {

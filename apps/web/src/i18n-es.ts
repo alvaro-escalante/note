@@ -365,6 +365,7 @@ export const es: Record<string, string> = {
   Title: 'Título',
   Heading: 'Encabezado',
   Subheading: 'Subencabezado',
+  'Small heading': 'Encabezado pequeño',
   Body: 'Cuerpo',
   'Uploading {count} file, {percent}%': 'Subiendo {count} archivo, {percent}%',
   'Uploading {count} files, {percent}%':
