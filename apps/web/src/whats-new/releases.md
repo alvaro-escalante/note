@@ -14,6 +14,8 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+## 1.8.0 · 2026-12-07
+
 Tidier folders, Small headings and smarter code blocks
 
 - A "What's new" window shows what changed after each update. Settings > What's new opens it again
