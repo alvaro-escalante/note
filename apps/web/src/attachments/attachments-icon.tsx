@@ -1,7 +1,7 @@
 /**
- * A plain page with a paperclip on its top edge: the Attachments view. Its own
- * glyph, so it never looks like the editor's add-attachment paperclip.
- * Drawn on lucide's 24px grid and line weight, so it sits with them.
+ * The Attachments view: the paperclip leaning the other way, so it never
+ * reads as the editor's add-attachment paperclip. Lucide's paperclip path,
+ * mirrored, so the line weight matches the other icons.
  */
 export function AttachmentsIcon() {
   return (
@@ -17,8 +17,10 @@ export function AttachmentsIcon() {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <path d="M14.5 5H17a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2.5" />
-      <path d="M9.5 12V4.5a2.5 2.5 0 0 1 5 0V10a1.25 1.25 0 0 1-2.5 0V6.5" />
+      <path
+        transform="matrix(-1 0 0 1 24 0)"
+        d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"
+      />
     </svg>
   );
 }
