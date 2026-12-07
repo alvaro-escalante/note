@@ -135,18 +135,34 @@ export function formatCommands(
     editor.commands.isolateLines();
     return chain();
   };
+  // Monostyled lines and inline code are one or the other: a Monostyled
+  // line drops its inline code, and inline code first makes the line plain.
   const paragraph = (monostyled: boolean) =>
     blockChain()
       .setParagraph()
       .updateAttributes('paragraph', { monostyled })
+      .command(({ tr }) => {
+        const code = tr.doc.type.schema.marks.code;
+        const { $from, $to } = tr.selection;
+        if (monostyled && code && $from.sameParent($to))
+          tr.removeMark($from.start(), $from.end(), code);
+        return true;
+      })
       .run();
+  const code = () =>
+    editor.isActive('paragraph', { monostyled: true })
+      ? blockChain()
+          .updateAttributes('paragraph', { monostyled: false })
+          .toggleCode()
+          .run()
+      : chain().toggleCode().run();
   return {
     blockChain,
     bold: () => chain().toggleBold().run(),
     italic: () => chain().toggleItalic().run(),
     underline: () => chain().toggleUnderline().run(),
     strike: () => chain().toggleStrike().run(),
-    code: () => chain().toggleCode().run(),
+    code,
     style: (level: 1 | 2 | 3 | 4 | null) =>
       level ? blockChain().setHeading({ level }).run() : paragraph(false),
     monostyled: (on: boolean) => paragraph(on),

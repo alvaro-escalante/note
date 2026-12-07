@@ -1292,3 +1292,28 @@ describe('copying code into another note', () => {
     expect(data.get('text/html')).toBeUndefined();
   });
 });
+
+describe('Monostyled and inline code', () => {
+  it('are one or the other on a line', () => {
+    const editor = mount('<p>Title</p><p>run <code>ls</code> now</p>');
+    editor.commands.setTextSelection(9);
+    formatCommands(editor).monostyled(true);
+    expect(editor.getHTML()).toContain(
+      '<p data-mono="" spellcheck="false">run ls now</p>',
+    );
+    editor.commands.setTextSelection({ from: 12, to: 18 });
+    formatCommands(editor).code();
+    expect(editor.getHTML()).toContain(
+      '<p>run <code spellcheck="false">ls now</code></p>',
+    );
+  });
+
+  it('Mod-e in a Monostyled line makes it plain before adding code', () => {
+    const editor = mount('<p>Title</p><p data-mono>run ls</p>');
+    editor.commands.setTextSelection({ from: 12, to: 14 });
+    key(editor.view.dom, 'e', { ctrlKey: true });
+    expect(editor.getHTML()).toContain(
+      '<p>run <code spellcheck="false">ls</code></p>',
+    );
+  });
+});

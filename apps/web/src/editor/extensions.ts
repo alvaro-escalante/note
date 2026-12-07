@@ -301,6 +301,10 @@ const Monostyled = Extension.create({
     const style = (level: 1 | 2 | 3 | 4 | null) => () =>
       formatCommands(this.editor, () => this.editor.chain()).style(level);
     return {
+      // Inline code in a Monostyled line makes the line plain first.
+      'Mod-e': () =>
+        this.editor.isActive('paragraph', { monostyled: true }) &&
+        formatCommands(this.editor, () => this.editor.chain()).code(),
       ...(appStyleKeys && {
         'Mod-1': style(1),
         'Mod-2': style(2),
