@@ -6,7 +6,6 @@ import {
   ChevronDown,
   ChevronLeft,
   Copy,
-  FileStack,
   FolderInput,
   ListPlus,
   Lock,
@@ -82,6 +81,7 @@ import { MenuItem, MenuSeparator, MoreIcon } from './menu.js';
 import { ConfirmDeleteDialog, type DeleteRequest } from './confirm-delete.js';
 import { EditorSkeleton, NoteListSkeleton } from './note-skeleton.js';
 import { useSync, type SyncRuntime } from './data/use-sync.js';
+import { AttachmentsIcon } from './attachments/attachments-icon.js';
 import { AttachmentService } from './attachments/service.js';
 import {
   DropOverlay,
@@ -1826,7 +1826,7 @@ function Workspace({
               aria-pressed={kind === 'attachments'}
               onClick={openAttachments}
             >
-              <FileStack aria-hidden="true" />
+              <AttachmentsIcon />
             </button>
           </div>
         )}
