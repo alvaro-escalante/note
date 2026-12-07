@@ -2490,17 +2490,17 @@ label.menu-item:hover {
 .code-block .cm-editor .cm-content {
   padding-top: 0.625rem;
 }
-/* The code sits a few px from the line numbers (the fold markers are to the
-   numbers' left). */
+/* About 9px between a line number and its code (the fold markers are to
+   the numbers' left). */
 .code-block .cm-editor .cm-line {
-  padding-left: 2px;
+  padding-left: 6px;
 }
 .code-preview {
   min-height: 2.4rem;
   overflow: auto;
   margin: 0;
   /* The same first-line offset as the editor that replaces it. */
-  padding: 0.625rem 8px 4px calc(2.5em - 11px);
+  padding: 0.625rem 8px 4px calc(2.5em - 6px);
   font-family: var(--font-mono);
   line-height: 1.4;
   white-space: pre;
@@ -2537,7 +2537,7 @@ label.menu-item:hover {
 /* Faint, small line numbers, so the code stands out. The line height stays
    the code's (0.9rem font, 1.4 lines), so each number sits on its line. */
 .code-block .cm-editor .cm-lineNumbers .cm-gutterElement {
-  padding: 0 2px 0 3px;
+  padding: 0 3px;
   font-size: 0.75rem;
   line-height: calc(0.9rem * 1.4);
   opacity: 0.35;
