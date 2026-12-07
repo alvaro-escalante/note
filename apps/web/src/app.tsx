@@ -665,6 +665,26 @@ function Workspace({
       ),
     [attachmentNotes.data],
   );
+  // Opening a note from Attachments moves the notes column to that note's
+  // folder (All Notes when it has none), so its card shows highlighted.
+  const openAttachmentNote = (id: string) => {
+    const listed = attachmentNotes.data?.find((note) => note.id === id);
+    void (listed ? Promise.resolve(listed) : repo.note(id)).then(
+      (note) => {
+        setSearch('');
+        setSearchPage(0);
+        setColumnTab('notes');
+        setScope(
+          note.folderId
+            ? { kind: 'folder', id: note.folderId }
+            : { kind: 'all' },
+        );
+        setReveal(id);
+        openNote(id);
+      },
+      () => openNote(id),
+    );
+  };
   const attachmentNoteBody = useCallback(
     async (id: string) => (await repo.note(id)).body,
     [repo],
@@ -720,6 +740,11 @@ function Workspace({
   const openFirstIn = useRef<Scope | 'startup' | undefined>('startup');
   // The note open before Attachments, for its Back button.
   const attachmentsReturn = useRef<string | undefined>(undefined);
+  // A note to scroll to in the notes column (opened from Attachments).
+  const [reveal, setReveal] = useState<string>();
+  useEffect(() => {
+    if (reveal && noteId && noteId !== reveal) setReveal(undefined);
+  }, [noteId, reveal]);
   const openNote = useCallback(
     (id: string) => {
       openFirstIn.current = undefined;
@@ -2005,6 +2030,7 @@ function Workspace({
                 picked={picked}
                 selecting={picked.size > 0 && isPhoneLayout()}
                 pick={pick}
+                reveal={reveal}
               />
             ))}
           {scope.kind === 'trash' && !q && !!deletedLists.data?.length && (
@@ -2071,7 +2097,7 @@ function Workspace({
             <Suspense fallback={<EditorSkeleton />}>
               <AttachmentsView
                 service={attachments}
-                openNote={openNote}
+                openNote={openAttachmentNote}
                 back={() => {
                   const previous = attachmentsReturn.current;
                   if (previous) openNote(previous);

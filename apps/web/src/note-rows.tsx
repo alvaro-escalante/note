@@ -251,6 +251,7 @@ export const NoteRows = memo(function NoteRows({
   picked,
   selecting,
   pick,
+  reveal,
 }: {
   rows: Row[];
   label?: string;
@@ -265,6 +266,8 @@ export const NoteRows = memo(function NoteRows({
   picked?: ReadonlySet<string>;
   selecting?: boolean;
   pick?: (id: string, mode: 'toggle' | 'range') => void;
+  /** A note to scroll into view once it is among these rows. */
+  reveal?: string;
 }) {
   const list = useRef<HTMLUListElement>(null);
   // Every row reserves the pill line when any row has a pill, so heights
@@ -312,6 +315,24 @@ export const NoteRows = memo(function NoteRows({
       resize?.disconnect();
     };
   }, [virtual, rows.length, rowHeight]);
+  // Scroll the column to a note opened from elsewhere (Attachments). Rows
+  // have one height, so this works for virtual rows not rendered yet.
+  useLayoutEffect(() => {
+    const element = list.current;
+    const pane = element?.closest('.note-list');
+    const index = reveal ? rows.findIndex((note) => note.id === reveal) : -1;
+    if (!element || !pane || index < 0) return;
+    const top =
+      element.getBoundingClientRect().top -
+      pane.getBoundingClientRect().top +
+      pane.scrollTop +
+      index * rowHeight;
+    if (
+      top < pane.scrollTop ||
+      top + rowHeight > pane.scrollTop + pane.clientHeight
+    )
+      pane.scrollTop = top - (pane.clientHeight - rowHeight) / 2;
+  }, [reveal, rows, rowHeight]);
   if (!rows.length) return null;
   const spacer = (height: number) =>
     height > 0 && (
