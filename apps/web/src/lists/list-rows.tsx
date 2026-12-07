@@ -4,6 +4,7 @@ import type { ListSummary } from '../data/repository.js';
 import { MenuItem, MoreButton } from '../menu.js';
 import { NoteMenu, type NoteMenuTarget } from '../note-menu.js';
 import { t } from '../i18n.js';
+import { dragOffset, useRowReorder } from '../row-reorder.js';
 import './lists.css';
 
 export function listProgress(list: Pick<ListSummary, 'total' | 'done'>) {
@@ -27,6 +28,7 @@ export function ListRows({
   remove,
   restore,
   purge,
+  reorder,
 }: {
   rows: ListSummary[];
   selected?: string;
@@ -36,14 +38,26 @@ export function ListRows({
   /** Recently Deleted: Restore and Delete Immediately instead. */
   restore?: (lists: ListSummary[]) => void;
   purge?: (lists: ListSummary[]) => void;
+  /** Set where dragging reorders the lists (manual order). */
+  reorder?: (id: string, from: number, to: number) => void;
 }) {
   const [menu, setMenu] = useState<NoteMenuTarget>();
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const anchor = useRef<string | undefined>(undefined);
-  const press = useRef<{
-    timer?: ReturnType<typeof setTimeout>;
-    fired?: boolean;
-  }>({});
+  const list = useRef<HTMLUListElement>(null);
+  const pinnedCount = rows.filter((row) => row.pinned).length;
+  const { drag, pointerDown, swallowClick, touchPress } = useRowReorder({
+    list,
+    count: rows.length,
+    enabled: !!reorder && !(picked.size > 0 && isPhone()),
+    // Pinned lists stay above the others: a drag stays in its block.
+    bounds: (from) =>
+      from < pinnedCount
+        ? [0, pinnedCount - 1]
+        : [pinnedCount, rows.length - 1],
+    move: (id, from, to) => reorder?.(id, from, to),
+    hold: (id) => toggle(id),
+  });
   const ids = rows.map((row) => row.id).join();
   // Picks of lists that left the view (deleted, restored, moved) drop out.
   useEffect(() => {
@@ -129,21 +143,30 @@ export function ListRows({
           </button>
         </div>
       )}
-      <ul className="note-rows list-rows" aria-label={t('Lists')}>
-        {rows.map((list) => {
+      <ul
+        ref={list}
+        className="note-rows list-rows"
+        aria-label={t('Lists')}
+        data-reordering={drag ? true : undefined}
+      >
+        {rows.map((list, index) => {
           const title = list.title || t('New List');
           const open = menu?.id === list.id;
           const isPicked = picked.has(list.id);
-          const endPress = () => clearTimeout(press.current.timer);
+          const offset = dragOffset(drag, index);
           return (
             <li
               key={list.id}
               data-list-id={list.id}
               data-picked={isPicked || undefined}
+              data-dragging={drag?.id === list.id || undefined}
               aria-current={!selecting && selected === list.id}
+              style={
+                offset ? { transform: `translateY(${offset}px)` } : undefined
+              }
               onContextMenu={(event) => {
                 event.preventDefault();
-                if (press.current.fired) return;
+                if (touchPress()) return;
                 const anchor =
                   event.currentTarget.querySelector<HTMLButtonElement>(
                     '.note-row-actions',
@@ -164,23 +187,9 @@ export function ListRows({
                 type="button"
                 className="note-row"
                 aria-pressed={selecting ? isPicked : undefined}
-                onPointerDown={(event) => {
-                  press.current.fired = false;
-                  if (event.pointerType !== 'touch') return;
-                  endPress();
-                  press.current.timer = setTimeout(() => {
-                    press.current.fired = true;
-                    toggle(list.id);
-                  }, 500);
-                }}
-                onPointerUp={endPress}
-                onPointerLeave={endPress}
-                onPointerCancel={endPress}
+                onPointerDown={(event) => pointerDown(event, list.id, index)}
                 onClick={(event) => {
-                  if (press.current.fired) {
-                    press.current.fired = false;
-                    return;
-                  }
+                  if (swallowClick()) return;
                   if (event.metaKey || event.ctrlKey) toggle(list.id);
                   else if (event.shiftKey) range(list.id);
                   else if (selecting && isPhone()) toggle(list.id);

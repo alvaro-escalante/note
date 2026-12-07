@@ -1806,6 +1806,33 @@ label.menu-item:hover {
 .note-rows li[aria-current='true'] {
   background: var(--note-row-selected);
 }
+/* Drag to reorder (manual order): the lifted row follows the pointer and
+   the others slide to make room. No text selection or callout on a hold. */
+.note-rows .note-row {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.note-rows[data-reordering] li {
+  transition: transform 140ms ease-out;
+}
+.note-rows[data-reordering] li::before {
+  display: none;
+}
+.note-rows li[data-dragging] {
+  z-index: 2;
+  transition: none;
+  box-shadow: var(--shadow-panel);
+  border-radius: var(--radius-md);
+  cursor: grabbing;
+}
+.note-rows li[data-dragging]:not([aria-current='true']) {
+  background: var(--list);
+}
+.note-rows[data-reordering],
+.note-rows[data-reordering] * {
+  cursor: grabbing;
+}
 /* Dark mode marks the focused selected row with top and bottom borders
    instead of a fill. Drawn inset so the pane edges cannot clip it. */
 @media (prefers-color-scheme: dark) {

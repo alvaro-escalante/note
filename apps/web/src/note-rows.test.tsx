@@ -1,5 +1,5 @@
-import { render } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, fireEvent, render } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import styles from './styles.css?raw';
 import type { NoteSummary } from './data/repository.js';
 import { NoteRows, rowPills, type RowPills } from './note-rows.js';
@@ -105,5 +105,107 @@ describe('note list pills', () => {
       'max-inline-size',
     ])
       expect(pill).toContain(declaration);
+  });
+});
+
+describe('dragging note rows', () => {
+  const rows = ['1', '2', '3'].map((id) => summary(id));
+  const boxes = () =>
+    vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        const id = this.dataset.noteId;
+        const index = rows.findIndex((row) => row.id === id);
+        // The column: tall enough that no drag here scrolls it.
+        if (index < 0) return { top: 0, height: 600, bottom: 600 } as DOMRect;
+        return {
+          top: index * 64,
+          height: 64,
+          bottom: index * 64 + 64,
+          left: 0,
+          right: 300,
+          width: 300,
+          x: 0,
+          y: index * 64,
+          toJSON: () => ({}),
+        } as DOMRect;
+      });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+  const mountDraggable = () => {
+    const reorder = vi.fn();
+    const openNote = vi.fn();
+    const pick = vi.fn();
+    const view = render(
+      <div className="note-list">
+        <NoteRows
+          rows={rows}
+          virtual={false}
+          openNote={openNote}
+          setMenu={() => {}}
+          lockedNotes={new Set()}
+          pick={pick}
+          reorder={reorder}
+        />
+      </div>,
+    );
+    const button = (index: number) =>
+      view.container.querySelectorAll<HTMLButtonElement>('.note-row')[index]!;
+    return { reorder, openNote, pick, button, view };
+  };
+
+  it('moves a row with the mouse and does not open it', () => {
+    boxes();
+    const { reorder, openNote, button, view } = mountDraggable();
+    fireEvent.pointerDown(button(0), {
+      button: 0,
+      pointerId: 1,
+      pointerType: 'mouse',
+      clientY: 10,
+    });
+    fireEvent.pointerMove(window, { pointerId: 1, clientY: 30 });
+    fireEvent.pointerMove(window, { pointerId: 1, clientY: 150 });
+    const lifted = view.container.querySelector('li[data-dragging]');
+    expect(lifted?.getAttribute('data-note-id')).toBe(rows[0]!.id);
+    fireEvent.pointerUp(window, { pointerId: 1, clientY: 150 });
+    fireEvent.click(button(0));
+    expect(reorder).toHaveBeenCalledWith(rows[0]!.id, 0, 2);
+    expect(openNote).not.toHaveBeenCalled();
+    expect(view.container.querySelector('li[data-dragging]')).toBeNull();
+  });
+
+  it('a touch hold without moving picks the row, as before', () => {
+    vi.useFakeTimers();
+    boxes();
+    const { reorder, pick, button } = mountDraggable();
+    fireEvent.pointerDown(button(1), {
+      button: 0,
+      pointerId: 2,
+      pointerType: 'touch',
+      clientY: 80,
+    });
+    act(() => vi.advanceTimersByTime(500));
+    fireEvent.pointerUp(window, { pointerId: 2, clientY: 80 });
+    expect(pick).toHaveBeenCalledWith(rows[1]!.id, 'toggle');
+    expect(reorder).not.toHaveBeenCalled();
+  });
+
+  it('a touch hold then a drag reorders', () => {
+    vi.useFakeTimers();
+    boxes();
+    const { reorder, pick, button } = mountDraggable();
+    fireEvent.pointerDown(button(2), {
+      button: 0,
+      pointerId: 3,
+      pointerType: 'touch',
+      clientY: 150,
+    });
+    act(() => vi.advanceTimersByTime(500));
+    fireEvent.pointerMove(window, { pointerId: 3, clientY: 20 });
+    fireEvent.pointerUp(window, { pointerId: 3, clientY: 20 });
+    expect(reorder).toHaveBeenCalledWith(rows[2]!.id, 2, 0);
+    expect(pick).not.toHaveBeenCalled();
   });
 });

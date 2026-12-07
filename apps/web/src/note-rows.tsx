@@ -17,6 +17,7 @@ import { t } from './i18n.js';
 import { LockIcon } from './lock/lock-icon.js';
 import { PencilIcon } from './pencil-icon.js';
 import { lockSession } from './lock/session.js';
+import { dragOffset, useRowReorder } from './row-reorder.js';
 
 /** A locked note's padlock: open while its text is showing. */
 function RowLock({ id }: { id: string }) {
@@ -99,6 +100,12 @@ const NoteRow = memo(function NoteRow({
   picked = false,
   selecting = false,
   pick,
+  index,
+  offset = 0,
+  dragging = false,
+  press,
+  swallowClick,
+  touchPress,
 }: {
   note: Row;
   selected: boolean;
@@ -114,22 +121,30 @@ const NoteRow = memo(function NoteRow({
   attachments?: AttachmentService;
   /** Set when the list reserves a pill line for every row. */
   pills?: RowPills;
+  /** Place in its section, for dragging. */
+  index: number;
+  /** Shift while a row is dragged. */
+  offset?: number;
+  dragging?: boolean;
+  /** Mouse drag or touch hold: reorders, or (touch) picks. */
+  press: (event: React.PointerEvent, id: string, index: number) => void;
+  swallowClick: () => boolean;
+  touchPress: () => boolean;
 }) {
   const title = note.title || t('Untitled note');
   const thumbnail = !locked && attachments ? note.thumbnail : undefined;
-  // Long-press (touch) starts selecting; the click that follows is eaten.
-  const press = useRef<{
-    timer?: ReturnType<typeof setTimeout>;
-    fired?: boolean;
-  }>({});
-  const endPress = () => clearTimeout(press.current.timer);
   return (
     <li
       data-note-id={note.id}
       data-picked={picked}
+      data-dragging={dragging || undefined}
       aria-current={selected}
+      style={offset ? { transform: `translateY(${offset}px)` } : undefined}
       onContextMenu={(event) => {
         event.preventDefault();
+        // A touch hold lifts or picks the row; only a real right-click
+        // (or a hold where neither applies) opens the menu.
+        if (touchPress()) return;
         const anchor =
           event.currentTarget.querySelector<HTMLButtonElement>(
             '.note-row-actions',
@@ -150,23 +165,9 @@ const NoteRow = memo(function NoteRow({
         type="button"
         className="note-row"
         aria-pressed={selecting || picked ? picked : undefined}
-        onPointerDown={(event) => {
-          press.current.fired = false;
-          if (event.pointerType !== 'touch' || !pick) return;
-          endPress();
-          press.current.timer = setTimeout(() => {
-            press.current.fired = true;
-            pick(note.id, 'toggle');
-          }, 500);
-        }}
-        onPointerUp={endPress}
-        onPointerLeave={endPress}
-        onPointerCancel={endPress}
+        onPointerDown={(event) => press(event, note.id, index)}
         onClick={(event) => {
-          if (press.current.fired) {
-            press.current.fired = false;
-            return;
-          }
+          if (swallowClick()) return;
           event.currentTarget.focus({ preventScroll: true });
           if (pick && (event.metaKey || event.ctrlKey || selecting))
             pick(note.id, 'toggle');
@@ -252,6 +253,7 @@ export const NoteRows = memo(function NoteRows({
   selecting,
   pick,
   reveal,
+  reorder,
 }: {
   rows: Row[];
   label?: string;
@@ -268,8 +270,17 @@ export const NoteRows = memo(function NoteRows({
   pick?: (id: string, mode: 'toggle' | 'range') => void;
   /** A note to scroll into view once it is among these rows. */
   reveal?: string;
+  /** Set where dragging reorders these rows (manual order). */
+  reorder?: (id: string, from: number, to: number) => void;
 }) {
   const list = useRef<HTMLUListElement>(null);
+  const { drag, pointerDown, swallowClick, touchPress } = useRowReorder({
+    list,
+    count: rows.length,
+    enabled: !!reorder && !selecting,
+    move: (id, from, to) => reorder?.(id, from, to),
+    hold: pick && ((id) => pick(id, 'toggle')),
+  });
   // Every row reserves the pill line when any row has a pill, so heights
   // stay equal and stable while tags or folders change.
   const shownPills = useMemo(
@@ -347,12 +358,19 @@ export const NoteRows = memo(function NoteRows({
         aria-label={label}
         data-virtual={virtual}
         data-pills={!!shownPills}
+        data-reordering={drag ? true : undefined}
         style={{ '--note-row-height': `${rowHeight}px` } as React.CSSProperties}
       >
         {virtual && spacer(first * rowHeight)}
-        {(virtual ? rows.slice(first, last) : rows).map((note) => (
+        {(virtual ? rows.slice(first, last) : rows).map((note, at) => (
           <NoteRow
             key={note.id}
+            index={virtual ? first + at : at}
+            offset={dragOffset(drag, virtual ? first + at : at)}
+            dragging={drag?.id === note.id}
+            press={pointerDown}
+            swallowClick={swallowClick}
+            touchPress={touchPress}
             note={note}
             selected={selected === note.id}
             menuOpen={menu === note.id}
