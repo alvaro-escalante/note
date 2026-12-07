@@ -9,11 +9,11 @@ import {
   FolderInput,
   ListPlus,
   Lock,
-  LockOpen,
   LogOut,
   Mail,
   PanelLeft,
   Paperclip,
+  Pencil,
   PencilOff,
   Pin,
   Redo2,
@@ -102,6 +102,7 @@ import { t } from './i18n.js';
 import { isBlankBody, isBlankList } from './blank.js';
 import { DesktopServerField } from './mac-settings.js';
 import { copyToClipboard } from './clipboard.js';
+import { LockIcon } from './lock/lock-icon.js';
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : t('Something went wrong.');
@@ -1140,8 +1141,8 @@ function Workspace({
       const next = readNoteLocks(lockKey);
       if (!next.delete(id)) next.add(id);
       localStorage.setItem(lockKey, JSON.stringify([...next]));
+      // The menu stays open so the switch can be seen to flip.
       setLockedNotes(next);
-      closeMenu();
       if (next.has(id)) void drafts.flush(id);
     } catch (error) {
       setActionError(
@@ -1156,7 +1157,8 @@ function Workspace({
     prompt: Omit<LockPrompt, 'submit' | 'cancel'>,
     submit: (password: string, hint: string) => Promise<CryptoKey | string>,
   ) =>
-    new Promise<CryptoKey | undefined>((resolve) =>
+    new Promise<CryptoKey | undefined>((resolve) => {
+      closeMenu();
       setLockPrompt({
         ...prompt,
         cancel: () => {
@@ -1169,8 +1171,8 @@ function Workspace({
           setLockPrompt(undefined);
           resolve(result);
         },
-      }),
-    );
+      });
+    });
   const lockVerifier = readVerifier(settings.data?.data.noteLock);
   const enterLockPassword = (title: string) => {
     const verifier = lockVerifier;
@@ -1267,7 +1269,6 @@ function Workspace({
             isLockedBody(activeNoteRef.current.body))
         }
         toggleEncryption={(encrypted) => {
-          closeMenu();
           run(() => (encrypted ? removeLock(note.id) : lockNote(note.id)));
         }}
         newNote={() => {
@@ -1283,7 +1284,7 @@ function Workspace({
           });
         }}
         pin={() => {
-          closeMenu();
+          // Stays open, like the switches, so the new state shows.
           mutateNote(note, () =>
             repo.updateNote(note.id, { pinned: !note.pinned }),
           );
@@ -2380,7 +2381,13 @@ function NoteActions({
       <MenuItem
         disabled={disabled}
         onClick={pin}
-        icon={<Pin aria-hidden="true" />}
+        icon={
+          <Pin
+            aria-hidden="true"
+            className="pin-icon"
+            data-pinned={note.pinned || undefined}
+          />
+        }
       >
         {note.pinned ? t('Unpin Note') : t('Pin Note')}
       </MenuItem>
@@ -2393,7 +2400,13 @@ function NoteActions({
         title={t(
           'Stops editing on this device; does not hide or encrypt the note',
         )}
-        icon={<PencilOff aria-hidden="true" />}
+        icon={
+          locked ? (
+            <PencilOff aria-hidden="true" />
+          ) : (
+            <Pencil aria-hidden="true" />
+          )
+        }
         trailing={<span className="switch-track" aria-hidden="true" />}
       >
         {t('Read only')}
@@ -2405,13 +2418,7 @@ function NoteActions({
         aria-checked={encrypted}
         className="menu-switch menu-switch-danger"
         title={t('Encrypts the note with your lock password')}
-        icon={
-          encrypted ? (
-            <Lock aria-hidden="true" />
-          ) : (
-            <LockOpen aria-hidden="true" />
-          )
-        }
+        icon={<LockIcon open={!encrypted} />}
         trailing={<span className="switch-track" aria-hidden="true" />}
       >
         {t('Lock Note')}
