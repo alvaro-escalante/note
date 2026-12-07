@@ -891,16 +891,7 @@ export function NoteEditor({
               format.code,
               <CodeXml aria-hidden="true" />,
             )}
-            {command(
-              t('Code block'),
-              () =>
-                editor
-                  .chain()
-                  .focus()
-                  .toggleNode('codeBlock', 'paragraph')
-                  .run(),
-              <CodeBlockIcon />,
-            )}
+            {command(t('Code block'), format.codeBlock, <CodeBlockIcon />)}
           </div>
           <div
             className="toolbar-group"

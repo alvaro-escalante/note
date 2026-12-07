@@ -1143,3 +1143,51 @@ it('round-trips JSON with inline code, fenced code and an atomic note link', () 
   expect(link?.textContent).toBe('Target & note');
   expect(editor.state.doc.firstChild?.lastChild?.isAtom).toBe(true);
 });
+
+describe('code block button', () => {
+  const blocks = (editor: Editor) =>
+    editor.state.doc.children.map((block) => ({
+      type: block.type.name,
+      text: block.children
+        .map((child) => (child.type.name === 'hardBreak' ? '\n' : child.text))
+        .join(''),
+    }));
+
+  it('starts an empty code block on a blank line below text, leaving the text', () => {
+    const editor = mount('<p>T</p><p>Para<br><br><br></p>');
+    editor.commands.setTextSelection(11);
+    formatCommands(editor).codeBlock();
+    expect(blocks(editor)).toEqual([
+      { type: 'paragraph', text: 'T' },
+      { type: 'paragraph', text: 'Para\n\n' },
+      { type: 'codeBlock', text: '' },
+      // A code block at the end keeps a line below it to type on.
+      { type: 'paragraph', text: '' },
+    ]);
+    expect(editor.isActive('codeBlock')).toBe(true);
+  });
+
+  it('starts it on a blank line between lines', () => {
+    const editor = mount('<p>T</p><p>One<br><br>Two</p>');
+    editor.commands.setTextSelection(8);
+    formatCommands(editor).codeBlock();
+    expect(blocks(editor)).toEqual([
+      { type: 'paragraph', text: 'T' },
+      { type: 'paragraph', text: 'One' },
+      { type: 'codeBlock', text: '' },
+      { type: 'paragraph', text: 'Two' },
+    ]);
+  });
+
+  it('turns only the caret line into code', () => {
+    const editor = mount('<p>T</p><p>One<br>Two</p>');
+    editor.commands.setTextSelection(9);
+    formatCommands(editor).codeBlock();
+    expect(blocks(editor)).toEqual([
+      { type: 'paragraph', text: 'T' },
+      { type: 'paragraph', text: 'One' },
+      { type: 'codeBlock', text: 'Two' },
+      { type: 'paragraph', text: '' },
+    ]);
+  });
+});

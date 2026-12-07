@@ -153,6 +153,12 @@ export function formatCommands(
     orderedList: () => blockChain().toggleOrderedList().run(),
     taskList: () => blockChain().toggleTaskList().run(),
     blockquote: () => blockChain().toggleBlockquote().run(),
+    // Only the caret's line (or the selected lines) becomes code. On a blank
+    // line that is a new, empty code block there; the lines above stay text.
+    codeBlock: () =>
+      editor.isActive('codeBlock')
+        ? chain().toggleNode('codeBlock', 'paragraph').run()
+        : blockChain().toggleNode('codeBlock', 'paragraph').run(),
     clear: () =>
       blockChain()
         .unsetAllMarks()
