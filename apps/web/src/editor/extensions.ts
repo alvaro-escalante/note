@@ -27,6 +27,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { CodeBlock } from './code-block.js';
 import { SelectionPaint } from './selection-paint.js';
 import { selectionToText } from './markdown-serialize.js';
+import { readCollapsed, saveCollapsed } from './collapsed-store.js';
 import { t } from '../i18n.js';
 
 function inlineOnly(tr: Transaction) {
@@ -401,13 +402,95 @@ function dropEmptyHeading(editor: Editor): boolean {
 
 const collapseKey = new PluginKey<DecorationSet>('collapsibleHeadings');
 
+// Top-level blocks hidden inside collapsed sections, by position.
+function hiddenBlocks(doc: PMNode, collapsed: Map<number, number>) {
+  const hidden = new Set<number>();
+  let hiddenUntil = -1;
+  let hiddenLevel = Infinity;
+  doc.forEach((node, pos) => {
+    const level =
+      node.type.name === 'heading' ? Number(node.attrs.level) : Infinity;
+    if (pos < hiddenUntil && level > hiddenLevel) {
+      hidden.add(pos);
+      return;
+    }
+    hiddenUntil = -1;
+    hiddenLevel = Infinity;
+    const end = isCollapsibleHeading(node, pos)
+      ? collapsed.get(pos)
+      : undefined;
+    if (end !== undefined) {
+      hiddenUntil = end;
+      hiddenLevel = level;
+    }
+  });
+  return hidden;
+}
+
+// Backspace at the start of a block never reaches into a collapsed section
+// above it, and never merges a collapsed heading into the line above.
+// While a blank line sits above a collapsed heading, Backspace removes it, so
+// the heading moves up with its hidden section; once the heading is at the
+// normal spacing, Backspace does nothing. An empty line just below a collapsed
+// section is removed and the caret goes to the end of that heading.
+function backspaceAroundCollapsed(
+  editor: Editor,
+  collapsed: Map<number, number>,
+): boolean {
+  const { state, view } = editor;
+  const { $from, empty } = state.selection;
+  if (!empty || $from.depth < 1 || $from.parentOffset > 0) return false;
+  for (let depth = $from.depth; depth > 1; depth--)
+    if ($from.index(depth - 1) !== 0) return false;
+  const index = $from.index(0);
+  if (index === 0) return false;
+  const pos = $from.before(1);
+  const node = state.doc.child(index);
+  const previous = state.doc.child(index - 1);
+  const previousPos = pos - previous.nodeSize;
+  const hidden = hiddenBlocks(state.doc, collapsed);
+  if (hidden.has(previousPos)) {
+    if (node.type.name === 'paragraph' && node.content.size === 0) {
+      let heading = index - 1;
+      let headingPos = previousPos;
+      while (heading > 0 && hidden.has(headingPos)) {
+        heading--;
+        headingPos -= state.doc.child(heading).nodeSize;
+      }
+      const tr = state.tr.delete(pos, pos + node.nodeSize);
+      const at = headingPos + state.doc.child(heading).nodeSize - 1;
+      view.dispatch(
+        tr.setSelection(TextSelection.create(tr.doc, at)).scrollIntoView(),
+      );
+    }
+    return true;
+  }
+  if (!collapsed.has(pos)) return false;
+  if (previous.type.name === 'paragraph' && previous.content.size === 0) {
+    view.dispatch(state.tr.delete(previousPos, pos).scrollIntoView());
+    return true;
+  }
+  if (
+    previous.type.name === 'paragraph' &&
+    previous.lastChild?.type.name === 'hardBreak'
+  ) {
+    const end = pos - 1;
+    view.dispatch(
+      state.tr.delete(end - previous.lastChild.nodeSize, end).scrollIntoView(),
+    );
+    return true;
+  }
+  return true;
+}
+
 const CollapsibleHeadings = Extension.create<
-  Record<string, never>,
+  { noteId: string | undefined },
   { collapsed: Map<number, number> }
 >({
   name: 'collapsibleHeadings',
   // Runs before the default Enter handling.
   priority: 105,
+  addOptions: () => ({ noteId: undefined }),
   addStorage: () => ({ collapsed: new Map() }),
   addGlobalAttributes() {
     return [
@@ -460,18 +543,44 @@ const CollapsibleHeadings = Extension.create<
       breakToBody(props.editor);
     return {
       Enter: lineBreak,
+      Backspace: ({ editor }) =>
+        backspaceAroundCollapsed(editor, this.storage.collapsed),
+      // Delete at the end of a collapsed heading would pull its first
+      // hidden line up into the heading.
+      Delete: ({ editor }) => {
+        const { $from, empty } = editor.state.selection;
+        return (
+          empty &&
+          $from.depth === 1 &&
+          $from.parentOffset === $from.parent.content.size &&
+          this.storage.collapsed.has($from.before(1))
+        );
+      },
     };
   },
   addProseMirrorPlugins() {
     // Collapsed heading positions mapped to the end of their hidden blocks.
     // Blocks inserted at that end (such as the line Enter adds) stay visible.
     const { collapsed } = this.storage;
+    const { noteId } = this.options;
+    // Collapsed headings are remembered per note on this device; see
+    // collapsed-store.ts. Saved after toggles and structural edits.
+    let unsaved = false;
+    const restore = (doc: PMNode) => {
+      if (!noteId) return;
+      for (const pos of readCollapsed(noteId, doc))
+        if (!collapsed.has(pos)) collapsed.set(pos, sectionEnd(doc, pos));
+    };
     const plugin: Plugin<DecorationSet> = new Plugin({
       key: collapseKey,
       state: {
-        init: (_config, state) => decorate(state.doc),
+        init: (_config, state) => {
+          restore(state.doc);
+          return decorate(state.doc);
+        },
         apply(tr, previous) {
           if (!tr.docChanged && !tr.getMeta(collapseKey)) return previous;
+          if (tr.getMeta(collapseKey) || !inlineOnly(tr)) unsaved = true;
           if (tr.docChanged) {
             const entries = [...collapsed];
             collapsed.clear();
@@ -483,6 +592,9 @@ const CollapsibleHeadings = Extension.create<
               )
                 collapsed.set(mapped.pos, tr.mapping.map(end, -1));
             }
+            // A change from another device can replace whole blocks; the
+            // headings remembered before it are found again in the new doc.
+            if (tr.getMeta('preventUpdate') && !inlineOnly(tr)) restore(tr.doc);
             // Text edits cannot change which blocks are hidden.
             if (!tr.getMeta(collapseKey) && inlineOnly(tr))
               return previous.map(tr.mapping, tr.doc);
@@ -491,6 +603,13 @@ const CollapsibleHeadings = Extension.create<
         },
       },
       props: { decorations: (state) => plugin.getState(state) },
+      view: () => ({
+        update(view) {
+          if (!unsaved || !noteId) return;
+          unsaved = false;
+          saveCollapsed(noteId, view.state.doc, collapsed.keys());
+        },
+      }),
     });
     function decorate(doc: PMNode) {
       const decorations: Decoration[] = [];
@@ -810,7 +929,7 @@ const KeyboardTaskItem = TaskItem.extend({
   },
 });
 
-export function extensions(sortTasks: () => boolean) {
+export function extensions(sortTasks: () => boolean, noteId?: string) {
   return [
     StarterKit.configure({
       codeBlock: false,
@@ -823,7 +942,7 @@ export function extensions(sortTasks: () => boolean) {
     DashedList,
     LineLists,
     Monostyled,
-    CollapsibleHeadings,
+    CollapsibleHeadings.configure({ noteId }),
     DashListsUnderHeadings,
     SortTasks.configure({ enabled: sortTasks }),
     TaskList,

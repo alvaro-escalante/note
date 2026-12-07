@@ -209,7 +209,7 @@ export function NoteEditor({
     enablePasteRules: false,
     extensions: [
       cleanClipboard,
-      ...extensions(() => sorted.current),
+      ...extensions(() => sorted.current, note.id),
       Spelling.configure({ checker: spellChecker() }),
       attachmentExtension(
         attachments
