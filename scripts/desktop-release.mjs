@@ -15,6 +15,7 @@ import {
 } from './desktop-common.mjs';
 import { sha256, universalDmg } from './desktop-dist.mjs';
 import { androidApk } from './android-dist.mjs';
+import { releaseNotes, stampReleaseNotesFile } from './release-notes.mjs';
 
 export function releaseOptions(args) {
   const options = { bump: undefined, push: false, dryRun: false };
@@ -183,7 +184,8 @@ async function release(args) {
     if (bump !== undefined)
       console.log(`  Bump ${manifest}: ${current} -> ${version}`);
     console.log(
-      `  git add -- ${manifest}\n` +
+      `  Rename "## Next" in ${releaseNotes} to "## ${version} · <today>"\n` +
+        `  git add -- ${manifest} ${releaseNotes}\n` +
         `  git commit --allow-empty -m "${message}"\n` +
         `  pnpm ${buildArgs.join(' ')}\n` +
         `  Verify the universal DMG (x86_64 + arm64, ad-hoc signed) and its .sha256, keep only this build in ${releaseDir}, and print path, size, and SHA-256\n` +
@@ -218,7 +220,12 @@ async function release(args) {
       'Release checks changed the working tree; review before rerunning.',
     );
   if (bump !== undefined) bumpVersion(bump);
-  git(['add', '--', manifest]);
+  // What's new: the notes under "## Next" become this release's.
+  if (!stampReleaseNotesFile(version))
+    console.warn(
+      `No notes under "## Next" in ${releaseNotes}; What's new will not show this release.`,
+    );
+  git(['add', '--', manifest, releaseNotes]);
   git(commitArgs);
   const commit = git(['rev-parse', 'HEAD'], captured).out;
   command('pnpm', buildArgs);

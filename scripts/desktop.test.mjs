@@ -23,6 +23,7 @@ import {
   releaseOptions,
   releasePackages,
 } from './desktop-release.mjs';
+import { stampReleaseNotes } from './release-notes.mjs';
 
 test(
   'replaces a lowercase Mac bundle, restoring it on interruption',
@@ -305,4 +306,25 @@ test('checks for an Android phone before installing', async () => {
     console.log = log;
   }
   assert.equal(calls[1], '-d install -r x.apk');
+});
+
+test('release stamps the Next notes with the version and date', () => {
+  const text =
+    "# What's new\n\n<!-- how to -->\n\n## Next\n\nHeadline\n\n- One\n\n## 1.0.0 · 2026-01-01\n\nOld\n\n- Zero\n";
+  assert.equal(
+    stampReleaseNotes(text, '1.1.0', '2026-02-02'),
+    "# What's new\n\n<!-- how to -->\n\n## Next\n\n## 1.1.0 · 2026-02-02\n\nHeadline\n\n- One\n\n## 1.0.0 · 2026-01-01\n\nOld\n\n- Zero\n",
+  );
+  assert.equal(
+    stampReleaseNotes(
+      '## Next\n\n## 1.0.0 · 2026-01-01\n\n- Zero\n',
+      '1.1.0',
+      'x',
+    ),
+    undefined,
+  );
+  assert.equal(
+    stampReleaseNotes('## Next\n\nLast\n- Only\n', '2.0.0', '2026-03-03'),
+    '## Next\n\n## 2.0.0 · 2026-03-03\n\nLast\n- Only\n',
+  );
 });
