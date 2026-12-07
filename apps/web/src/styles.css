@@ -891,11 +891,12 @@ label.menu-item:hover {
 }
 /* Settings dialog (settings-dialog.tsx), built on the spelling dialog shell. */
 .app-settings {
-  inline-size: min(24rem, 100%);
+  inline-size: min(32rem, 100%);
 }
-/* As tall as its page, up to the window; the page scrolls inside. */
+/* As tall as its page, up to 40rem or the window; the page scrolls inside. */
 .spelling-settings.app-settings {
   grid-template-rows: auto minmax(0, 1fr);
+  max-block-size: min(40rem, calc(100dvh - 32px));
   overflow: hidden;
 }
 .settings-page {
