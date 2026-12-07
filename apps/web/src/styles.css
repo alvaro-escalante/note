@@ -2116,6 +2116,14 @@ label.menu-item:hover {
 .tiptap > * + h2 {
   margin-top: 1rem;
 }
+/* Two headings in a row (or one after a collapsed section) sit a little
+   closer than the title and the first heading: their taller line boxes
+   already add room, so the margin gives that back. */
+.tiptap
+  > :is(h2, h3, h4, h5, h6, .heading-hidden):not(:first-child)
+  + :is(h2, h3, h4, h5, h6) {
+  margin-top: max(0.5rem, 0.8rem - (1lh - 1.2em));
+}
 /* A blank line between blocks (an empty paragraph) adds just its own line:
    the block after it drops its spacing, so the gap reads as one line break.
    The empty line keeps its own spacing, so typing into it never moves it.
