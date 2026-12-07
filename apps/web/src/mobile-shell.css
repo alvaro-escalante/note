@@ -202,3 +202,16 @@
 .mobile-shell .list-view .list-view-title {
   font-size: var(--text-title);
 }
+
+/* New note / New list at the right of the folder header: touch size, with
+   the glyph lined up with the column's right padding. */
+.mobile-shell .list-new {
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  margin-block: -0.625rem;
+  margin-inline-end: -0.625rem;
+}
+.mobile-shell .list-new svg {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+}

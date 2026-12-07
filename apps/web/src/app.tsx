@@ -877,6 +877,12 @@ function Workspace({
   };
   const newNoteRef = useRef(newNote);
   newNoteRef.current = newNote;
+  const openAttachments = () => {
+    openFirstIn.current = undefined;
+    if (kind !== 'attachments') attachmentsReturn.current = noteId;
+    navigate('/app/attachments');
+    panes.show('editor');
+  };
   // A note or list made here and left without anything in it is not kept:
   // once it is no longer on screen it is deleted for good (Recently Deleted
   // stays clean too). Only ones this device made in this session qualify,
@@ -1664,24 +1670,19 @@ function Workspace({
               : t('Notes')
             : t('Folders')}
         </button>
-        <div className="toolbar-group">
-          <button
-            className="toolbar-icon"
-            aria-label={listsMode ? t('New list') : t('New note')}
-            title={listsMode ? t('New list') : t('New note')}
-            onClick={newNote}
-            disabled={
-              !listsMode &&
-              (create.isPending || !!provisional || (!runtime && needsLogin))
-            }
-          >
-            {listsMode ? (
-              <ListPlus aria-hidden="true" />
-            ) : (
-              <SquarePen aria-hidden="true" />
-            )}
-          </button>
-        </div>
+        {attachments && (
+          <div className="toolbar-group">
+            <button
+              className="toolbar-icon"
+              aria-label={t('Attachments')}
+              title={t('Attachments')}
+              aria-pressed={kind === 'attachments'}
+              onClick={openAttachments}
+            >
+              <Paperclip aria-hidden="true" />
+            </button>
+          </div>
+        )}
         <div className="toolbar-group workspace-more">
           <ToolbarPopover
             label={t('More workspace options')}
@@ -1708,21 +1709,6 @@ function Workspace({
                 </button>
                 <hr className="menu-separator phone-only" />
               </>
-            )}
-            {attachments && (
-              <button
-                className="menu-item"
-                onClick={() => {
-                  openFirstIn.current = undefined;
-                  if (kind !== 'attachments')
-                    attachmentsReturn.current = noteId;
-                  navigate('/app/attachments');
-                  panes.show('editor');
-                }}
-              >
-                <Paperclip aria-hidden="true" />
-                {t('Attachments')}
-              </button>
             )}
             {engine && (
               <button
@@ -1913,6 +1899,9 @@ function Workspace({
         </aside>
         <ResizableNoteList hidden={!panes.list} editorRef={editorPane}>
           <header className="list-tools">
+            {scopeImage && (
+              <img className="list-cover" src={scopeImage} alt="" />
+            )}
             <div className="list-heading">
               <h1>{q ? t('Search Results') : (scopeName ?? t('Notes'))}</h1>
               {listsMode
@@ -1929,9 +1918,22 @@ function Workspace({
                     </p>
                   )}
             </div>
-            {scopeImage && (
-              <img className="list-cover" src={scopeImage} alt="" />
-            )}
+            <button
+              className="toolbar-icon list-new"
+              aria-label={listsMode ? t('New list') : t('New note')}
+              title={listsMode ? t('New list') : t('New note')}
+              onClick={newNote}
+              disabled={
+                !listsMode &&
+                (create.isPending || !!provisional || (!runtime && needsLogin))
+              }
+            >
+              {listsMode ? (
+                <ListPlus aria-hidden="true" />
+              ) : (
+                <SquarePen aria-hidden="true" />
+              )}
+            </button>
             {listsTab && (
               <ColumnTabs value={columnTab} change={changeColumnTab} />
             )}
