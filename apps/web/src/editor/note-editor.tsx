@@ -918,8 +918,8 @@ export function NoteEditor({
               <MarkdownIcon />,
             )}
           </div>
+          <RelockButton noteId={note.id} />
           <div className="toolbar-group" role="group" aria-label="View">
-            <RelockButton noteId={note.id} />
             <FocusButton />
           </div>
         </>
@@ -1132,16 +1132,19 @@ function RelockButton({ noteId }: { noteId: string }) {
   if (!open) return null;
   const label = t('Lock again');
   return (
-    <button
-      type="button"
-      className="toolbar-icon relock-button"
-      title={label}
-      aria-label={label}
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={() => lockSession.relock()}
-    >
-      <LockIcon open />
-    </button>
+    // A group of its own, apart from Focus.
+    <div className="toolbar-group" role="group" aria-label={label}>
+      <button
+        type="button"
+        className="toolbar-icon relock-button"
+        title={label}
+        aria-label={label}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => lockSession.relock()}
+      >
+        <LockIcon open />
+      </button>
+    </div>
   );
 }
 
