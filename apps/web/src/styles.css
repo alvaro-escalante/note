@@ -885,24 +885,25 @@ label.menu-item:hover {
   opacity: 0.55;
   cursor: default;
 }
-/* Lock Note's padlock: open, the shackle slides out to the right of the
-   body, which moves left to keep the icon in its box. */
+/* Solid padlock (lock/lock-icon.tsx): open, the shackle swings out to the
+   right; the body never moves. */
 .lock-icon {
   overflow: visible;
 }
-.lock-shackle {
-  d: path('M8 11V7a4 4 0 0 1 8 0v4');
+.lock-icon .lock-body {
+  fill: currentColor;
+  stroke: none;
+}
+.lock-icon .lock-shackle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  d: path('M6 10.5V7a4 4 0 0 1 8 0v3.5');
   transition: d 0.28s ease;
 }
 .lock-icon[data-open] .lock-shackle {
-  d: path('M14 11V7a4 4 0 0 1 8 0v2');
-}
-.lock-body {
-  transform-box: view-box;
-  transition: transform 0.28s ease;
-}
-.lock-icon[data-open] .lock-body {
-  transform: translateX(-2px);
+  d: path('M14 10.5V7a4 4 0 0 1 8 0v1.5');
 }
 /* Pin Note: the pin leans over once the note is pinned. */
 .pin-icon {
@@ -912,8 +913,7 @@ label.menu-item:hover {
   transform: rotate(40deg);
 }
 @media (prefers-reduced-motion: reduce) {
-  .lock-shackle,
-  .lock-body,
+  .lock-icon .lock-shackle,
   .pin-icon {
     transition: none;
   }

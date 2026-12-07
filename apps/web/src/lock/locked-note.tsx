@@ -138,11 +138,13 @@ export function LockedNote({
       event.returnValue = true;
     };
     const unregister = lockSession.register(drafts.flushAll);
+    const unrelock = lockSession.onRelock(relock);
     document.addEventListener('visibilitychange', hidden);
     window.addEventListener('pagehide', relock);
     window.addEventListener('beforeunload', unload);
     return () => {
       unregister();
+      unrelock();
       document.removeEventListener('visibilitychange', hidden);
       window.removeEventListener('pagehide', relock);
       window.removeEventListener('beforeunload', unload);

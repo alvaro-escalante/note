@@ -91,6 +91,8 @@ import {
   type AttachmentService,
 } from '../attachments/index.js';
 import { t } from '../i18n.js';
+import { LockIcon } from '../lock/lock-icon.js';
+import { lockSession } from '../lock/session.js';
 
 const SOURCE_EDIT = 'markdownSource';
 const SOURCE_APPLY_MS = 400;
@@ -917,6 +919,7 @@ export function NoteEditor({
             )}
           </div>
           <div className="toolbar-group" role="group" aria-label="View">
+            <RelockButton noteId={note.id} />
             <FocusButton />
           </div>
         </>
@@ -1116,6 +1119,28 @@ function CopyNoteButton({ editor }: { editor: Editor }) {
       ) : (
         <Copy aria-hidden="true" />
       )}
+    </button>
+  );
+}
+
+// While a locked note's text is showing: an open padlock that locks it again.
+function RelockButton({ noteId }: { noteId: string }) {
+  const open = useSyncExternalStore(
+    lockSession.subscribe,
+    () => lockSession.shown() === noteId,
+  );
+  if (!open) return null;
+  const label = t('Lock again');
+  return (
+    <button
+      type="button"
+      className="toolbar-icon relock-button"
+      title={label}
+      aria-label={label}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => lockSession.relock()}
+    >
+      <LockIcon open />
     </button>
   );
 }

@@ -296,6 +296,7 @@ export const es: Record<string, string> = {
   Downloads: 'Descargas',
   Locked: 'Bloqueada',
   Unlocked: 'Desbloqueada',
+  'Lock again': 'Volver a bloquear',
   Import: 'Importar',
   'Importing…': 'Importando…',
   'Imported {notes} notes and {attachments} attachments.':

@@ -1,10 +1,11 @@
-const closed = 'M8 11V7a4 4 0 0 1 8 0v4';
-const open = 'M14 11V7a4 4 0 0 1 8 0v2';
+// Solid padlock. Both states share the same body; only the shackle moves,
+// from over the body (locked) to swung out on the right (unlocked).
+const closed = 'M6 10.5V7a4 4 0 0 1 8 0v3.5';
+const open = 'M14 10.5V7a4 4 0 0 1 8 0v1.5';
 
 /**
- * Padlock for the Lock Note switch. Unlocked, the shackle swings out to the
- * right of the body, as on a standard open padlock. The d attribute draws
- * each state; styles.css animates between them where CSS d is supported.
+ * Padlock for locked notes. The d attribute draws each state; styles.css
+ * animates between them where CSS d is supported.
  */
 export function LockIcon({
   open: isOpen,
@@ -22,11 +23,6 @@ export function LockIcon({
       width="24"
       height="24"
       viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
       {...(label
         ? { role: 'img', 'aria-label': label }
         : { 'aria-hidden': true })}
@@ -35,11 +31,10 @@ export function LockIcon({
       <rect
         className="lock-body"
         width="16"
-        height="11"
-        x="4"
-        y="11"
-        rx="2"
-        ry="2"
+        height="12"
+        x="2"
+        y="10"
+        rx="2.5"
       />
     </svg>
   );
