@@ -1,5 +1,5 @@
 import type { NoteBody } from '@note/shared';
-import { Lock } from 'lucide-react';
+import { LockIcon } from './lock-icon.js';
 import {
   useEffect,
   useMemo,
@@ -217,7 +217,7 @@ function PasswordScreen({
       data-form-type="other"
       onSubmit={(event) => void submit(event)}
     >
-      <Lock className="locked-note-icon" aria-hidden="true" />
+      <LockIcon open={false} centered className="locked-note-icon" />
       <h2>{t('This note is locked.')}</h2>
       {verifier ? (
         <>

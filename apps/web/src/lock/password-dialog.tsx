@@ -1,4 +1,4 @@
-import { Lock } from 'lucide-react';
+import { LockIcon } from './lock-icon.js';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { LockPasswordInput } from './password-input.js';
 import { t } from '../i18n.js';
@@ -85,7 +85,7 @@ export function LockPasswordDialog({ prompt }: { prompt: LockPrompt }) {
         data-form-type="other"
         onSubmit={(event) => void submit(event)}
       >
-        <Lock className="lock-dialog-icon" aria-hidden="true" />
+        <LockIcon open={false} centered className="lock-dialog-icon" />
         <h2 id={heading}>{prompt.title}</h2>
         {prompt.mode === 'create' && (
           <p>
