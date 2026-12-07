@@ -78,6 +78,8 @@ export const notes = pgTable(
     bodyText: text('body_text').notNull(),
     bodyHash: text('body_hash').notNull(),
     pinned: boolean('pinned').notNull().default(false),
+    // Manual order (smaller first); null until the note is dragged.
+    position: integer('position'),
     createdAt: time('created_at').notNull().defaultNow(),
     editedAt: time('edited_at').notNull(),
     ...syncColumns(),
@@ -104,6 +106,7 @@ export const lists = pgTable(
     folderId: uuid('folder_id').references(() => folders.id),
     title: text('title').notNull(),
     pinned: boolean('pinned').notNull().default(false),
+    position: integer('position'),
     createdAt: time('created_at').notNull().defaultNow(),
     ...syncColumns(),
   },

@@ -935,6 +935,19 @@ describe('Phase 1 API on PostgreSQL', () => {
       pinned: false,
       version: 3,
     });
+    // Dragging a note sets its manual position without touching editedAt.
+    const placed = (
+      await request('PATCH', `/notes/${id}`, { position: -2048 })
+    ).json();
+    expect(placed).toMatchObject({
+      editedAt: editTime(50),
+      position: -2048,
+      version: 4,
+    });
+    const unplaced = (
+      await request('PATCH', `/notes/${id}`, { position: null })
+    ).json();
+    expect(unplaced).toMatchObject({ position: null, version: 5 });
     await request('PATCH', `/notes/${id}`, { body: original }, 400);
     const future = (
       await request('PATCH', `/notes/${id}`, {

@@ -144,6 +144,8 @@ const noteRow = versioned.extend({
   preview: z.string(),
   bodyHash: z.string(),
   pinned: z.boolean(),
+  // Optional so a client still reads a server from before manual order.
+  position: z.int().nullable().optional(),
   createdAt: instant,
   editedAt: instant,
   tagIds: z.array(id),
@@ -172,6 +174,7 @@ const listRow = versioned.extend({
   folderId: id.nullable(),
   title: z.string(),
   pinned: z.boolean(),
+  position: z.int().nullable().optional(),
   createdAt: instant,
 });
 const listItemRow = versioned.extend({

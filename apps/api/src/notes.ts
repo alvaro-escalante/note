@@ -51,6 +51,7 @@ const noteSummary = {
   preview: sql<string>`left(${notes.bodyText}, 160)`,
   bodyHash: notes.bodyHash,
   pinned: notes.pinned,
+  position: notes.position,
   createdAt: notes.createdAt,
   editedAt: notes.editedAt,
   updatedAt: notes.updatedAt,
@@ -245,7 +246,7 @@ export async function mutateNote(
 ) {
   const { id } = op;
   if (op.action === 'create') {
-    const { editedAt, body, folderId, pinned } = op.input;
+    const { editedAt, body, folderId, pinned, position } = op.input;
     const { links, ...derived } = derive(body);
     if (
       (
@@ -265,6 +266,7 @@ export async function mutateNote(
       body,
       folderId,
       pinned,
+      position,
       editedAt: editTime,
       ...derived,
     });
@@ -307,7 +309,14 @@ export async function mutateNote(
     const folderId =
       input.folderId === undefined ? current.folderId : input.folderId;
     const pinned = input.pinned ?? current.pinned;
-    if (!changed && folderId === current.folderId && pinned === current.pinned)
+    const position =
+      input.position === undefined ? current.position : input.position;
+    if (
+      !changed &&
+      folderId === current.folderId &&
+      pinned === current.pinned &&
+      position === current.position
+    )
       return { row: synced(current) };
     await requireFolder(tx, folderId);
     const editedAt = changed ? incomingTime : current.editedAt;
@@ -318,6 +327,7 @@ export async function mutateNote(
         ...derived,
         folderId,
         pinned,
+        position,
         editedAt,
       })
       .where(eq(notes.id, id));
@@ -325,7 +335,9 @@ export async function mutateNote(
     // of the ordinary burst revision, which could be overwritten by this save.
     if (changed && preserveDisplaced)
       await insertRevision(tx, id, current.body, current.editedAt, true);
-    await recordSave(tx, id, body, links, editedAt, now);
+    // A drag only moves the note: no revision for an unchanged body.
+    if (changed || folderId !== current.folderId || pinned !== current.pinned)
+      await recordSave(tx, id, body, links, editedAt, now);
     if (isLocked(body)) await purgePlainRevisions(tx, id);
     return { row: await readNote(tx, id) };
   }

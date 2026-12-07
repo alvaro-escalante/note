@@ -81,12 +81,22 @@ export const isLockedNoteBody = (body: NoteBody) =>
   !!body.attrs?.locked &&
   typeof body.attrs.locked === 'object' &&
   !Array.isArray(body.attrs.locked);
+/**
+ * A note's or list's place in the manual order (smaller first). Null until
+ * it is dragged; unplaced rows show above placed ones, newest first.
+ */
+export const manualPosition = z
+  .int()
+  .min(-2147483648)
+  .max(2147483647)
+  .nullable();
 export const noteCreate = z.strictObject({
   id,
   folderId: id.nullable().optional(),
   body: noteBody,
   editedAt: instant,
   pinned: z.boolean().optional(),
+  position: manualPosition.optional(),
 });
 export const noteUpdate = noteCreate
   .omit({ id: true })

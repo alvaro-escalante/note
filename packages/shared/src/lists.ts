@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { id, instant, reorder } from './rest.js';
+import { id, instant, manualPosition, reorder } from './rest.js';
 
 // Lists (to-dos): a titled list in a folder, and its items. Each item syncs on
 // its own, so ticking one on a phone never overwrites an edit to another.
@@ -10,6 +10,7 @@ export const listCreate = z.strictObject({
   folderId: id.nullable(),
   title: listTitle,
   pinned: z.boolean().optional(),
+  position: manualPosition.optional(),
 });
 export const listUpdate = listCreate
   .partial()
