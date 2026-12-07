@@ -49,6 +49,7 @@ import {
   type NoteSummary,
   type Tag,
   type BulkNoteOperation,
+  type ListSummary,
 } from './data/repository.js';
 import { Drafts, settleDraftsForSignOut } from './editor/drafts.js';
 import {
@@ -68,6 +69,12 @@ import { Sidebar, type Scope } from './sidebar.js';
 import { DownloadToasts } from './downloads/toast.js';
 import { lastViewKey, readLastView, writeLastView } from './last-view.js';
 import { NoteRows, type RowPills } from './note-rows.js';
+import {
+  applyPositions,
+  moveRow,
+  sortManually,
+  type PositionChange,
+} from './manual-order.js';
 import { ColumnTabs, ListRows } from './lists/list-rows.js';
 import { SettingsDialog } from './settings-dialog.js';
 import { NoteMenu, type NoteMenuTarget } from './note-menu.js';
@@ -607,6 +614,8 @@ function Workspace({
     queryFn: repo.smartFolders,
   });
   const settings = useQuery({ queryKey: ['settings'], queryFn: repo.settings });
+  // Notes column and Lists tab: dragged order instead of newest first.
+  const manualOrder = settings.data?.data.manualOrder === true;
   const spelling = readSpelling(settings.data?.data);
   const spellingKey = JSON.stringify(spelling);
   useEffect(() => {
@@ -1106,6 +1115,10 @@ function Workspace({
           await repo.updateNote(operation.id, { folderId: operation.folderId });
         else if (operation.action === 'pin')
           await repo.updateNote(operation.id, { pinned: operation.pinned });
+        else if (operation.action === 'position')
+          await repo.updateNote(operation.id, {
+            position: operation.position,
+          });
         else if (operation.action === 'delete')
           await repo.deleteNote(operation.id);
         else if (operation.action === 'restore')
@@ -1394,23 +1407,27 @@ function Workspace({
       )}
     </>
   );
-  const rows = useMemo(
-    () =>
-      q
-        ? (hits.data ?? [])
-        : [
-            ...(provisional?.scope === scope &&
-            !notes.data?.some((note) => note.id === provisional.note.id)
-              ? [provisional.note]
-              : []),
-            ...(notes.data ?? []),
-          ].sort(
-            (a, b) =>
-              Number(b.pinned) - Number(a.pinned) ||
-              Date.parse(b.editedAt) - Date.parse(a.editedAt),
-          ),
-    [q, hits.data, notes.data, provisional, scope],
-  );
+  const rows = useMemo(() => {
+    if (q) return hits.data ?? [];
+    const sorted = [
+      ...(provisional?.scope === scope &&
+      !notes.data?.some((note) => note.id === provisional.note.id)
+        ? [provisional.note]
+        : []),
+      ...(notes.data ?? []),
+    ].sort(
+      (a, b) =>
+        Number(b.pinned) - Number(a.pinned) ||
+        Date.parse(b.editedAt) - Date.parse(a.editedAt),
+    );
+    // Manual order: dragged positions, within Pinned and within Notes.
+    return manualOrder
+      ? [
+          ...sortManually(sorted.filter((note) => note.pinned)),
+          ...sortManually(sorted.filter((note) => !note.pinned)),
+        ]
+      : sorted;
+  }, [q, hits.data, notes.data, provisional, scope, manualOrder]);
   // On startup and when a sidebar view is picked, open the first pinned note,
   // or else the first note. Phone layouts keep starting on the list.
   useEffect(() => {
@@ -1582,6 +1599,83 @@ function Workspace({
       : [{ label: undefined, notes: rows }];
   }, [q, rows]);
   const pickedNotes = rows.filter((note) => picked.has(note.id));
+  // Dragging a row turns on manual order (synced) and saves its new place.
+  // The column shows the new order at once; the store catches up after.
+  const turnOnManualOrder = async () => {
+    if (manualOrder) return;
+    const latest = await repo.settings();
+    client.setQueryData(
+      ['settings'],
+      await repo.updateSettings({ ...latest.data, manualOrder: true }),
+    );
+  };
+  const showManualOrder = () => {
+    if (manualOrder || !settings.data) return;
+    client.setQueryData(['settings'], {
+      ...settings.data,
+      data: { ...settings.data.data, manualOrder: true },
+    });
+  };
+  const shownLists = useMemo(() => {
+    const all = listRows.data ?? [];
+    return manualOrder
+      ? [
+          ...sortManually(all.filter((list) => list.pinned)),
+          ...sortManually(all.filter((list) => !list.pinned)),
+        ]
+      : all;
+  }, [listRows.data, manualOrder]);
+  const reorderLists = (id: string, from: number, to: number) => {
+    if (shownLists[from]?.id !== id) return;
+    // Within its block: pinned lists stay above the others.
+    const pinned = shownLists.filter((list) => list.pinned).length;
+    const start = shownLists[from]!.pinned ? 0 : pinned;
+    const block = shownLists[from]!.pinned
+      ? shownLists.slice(0, pinned)
+      : shownLists.slice(pinned);
+    const changes = moveRow(block, from - start, to - start);
+    if (!changes.length) return;
+    showManualOrder();
+    client.setQueryData<ListSummary[]>(
+      ['lists', scope.kind === 'folder' ? scope.id : null],
+      (old) => (old ? applyPositions(old, changes) : old),
+    );
+    run(async () => {
+      await turnOnManualOrder();
+      for (const { id, position } of changes)
+        await repo.updateList!(id, { position });
+      listChanged();
+    });
+  };
+  const canReorder =
+    !q &&
+    scope.kind !== 'trash' &&
+    !provisional &&
+    !(picked.size > 0 && isPhoneLayout());
+  const reorderNotes = (
+    group: readonly NoteSummary[],
+    id: string,
+    from: number,
+    to: number,
+  ) => {
+    if (group[from]?.id !== id) return;
+    const changes = moveRow(group, from, to);
+    if (!changes.length) return;
+    showManualOrder();
+    client.setQueryData<NoteSummary[]>(['notes', scope], (old) =>
+      old ? applyPositions(old, changes) : old,
+    );
+    run(async () => {
+      await turnOnManualOrder();
+      await bulkNotes(
+        changes.map(({ id, position }: PositionChange) => ({
+          id,
+          action: 'position' as const,
+          position,
+        })),
+      );
+    });
+  };
   const selectionPanel =
     pickedNotes.length >= 2 || (pickedNotes.length && isPhoneLayout()) ? (
       <SelectionPanel
@@ -1854,6 +1948,19 @@ function Workspace({
               );
             })
           }
+          manualOrder={manualOrder}
+          onManualOrderChange={(checked) =>
+            run(async () => {
+              const latest = await repo.settings();
+              client.setQueryData(
+                ['settings'],
+                await repo.updateSettings({
+                  ...latest.data,
+                  manualOrder: checked,
+                }),
+              );
+            })
+          }
           onImport={async (files) => {
             // Loaded on use: it pulls in the editor schema.
             const { importMarkdownNotes } =
@@ -2006,9 +2113,10 @@ function Workspace({
                 <p className="list-empty">{t('No lists here.')}</p>
               )}
               <ListRows
-                rows={listRows.data ?? []}
+                rows={shownLists}
                 selected={listId}
                 openList={openList}
+                reorder={reorderLists}
                 pin={(list) =>
                   run(async () => {
                     await repo.updateList!(list.id, { pinned: !list.pinned });
@@ -2068,6 +2176,11 @@ function Workspace({
                 selecting={picked.size > 0 && isPhoneLayout()}
                 pick={pick}
                 reveal={reveal}
+                reorder={
+                  canReorder
+                    ? (id, from, to) => reorderNotes(group.notes, id, from, to)
+                    : undefined
+                }
               />
             ))}
           {scope.kind === 'trash' && !q && !!deletedLists.data?.length && (
