@@ -188,6 +188,10 @@
   inline-size: 2.5rem;
   block-size: 2.25rem;
 }
+/* Phone keeps its roomier gap under the tool row. */
+.mobile-shell :is(.editor-content, .markdown-source) {
+  padding-block-start: var(--space-4);
+}
 .mobile-shell .editor-content {
   padding-inline: var(--space-4);
   font-size: 1.0625rem;
