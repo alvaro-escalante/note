@@ -196,3 +196,9 @@
 .mobile-shell :is(input, select, textarea) {
   font-size: max(1rem, 1em);
 }
+
+/* The list's name stays a title on a phone (the 16px input rule above would
+   otherwise shrink it). */
+.mobile-shell .list-view .list-view-title {
+  font-size: var(--text-title);
+}
