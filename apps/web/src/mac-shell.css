@@ -25,12 +25,3 @@
     background: transparent;
   }
 }
-/* Chromium on macOS swaps the native overlay scrollbars for classic ones that
-   take up room as soon as an element sets scrollbar-color or -width, which
-   left an empty strip down the right of the note list. The Mac app keeps the
-   system's own scrollbars, which already show only while scrolling. */
-.mac-shell *,
-.mac-shell [data-scrolling] {
-  scrollbar-width: auto;
-  scrollbar-color: auto;
-}

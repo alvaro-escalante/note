@@ -230,13 +230,62 @@ select:disabled {
   outline: 1px solid var(--focus-ring);
   outline-offset: 1px;
 }
-/* Scrollbars appear only while their element scrolls (scrollbars.ts). */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
+/* Native scrollbars are hidden and take no room, whatever the system's
+   "Show scroll bars" setting: scrollbars.ts draws a slim overlay thumb while
+   an element scrolls. The phone app keeps its own overlay scrollbars. */
+:root:not(.mobile-shell) * {
+  scrollbar-width: none;
 }
-[data-scrolling] {
-  scrollbar-color: var(--control-line) transparent;
+:root:not(.mobile-shell) ::-webkit-scrollbar {
+  display: none;
+}
+.scroll-thumbs {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 240ms ease-out;
+}
+.scroll-thumbs[data-visible] {
+  opacity: 1;
+  transition-duration: 80ms;
+}
+.scroll-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: none;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--ink) 32%, transparent);
+  transition:
+    background-color var(--ease-ui),
+    width var(--ease-ui),
+    height var(--ease-ui);
+}
+.scroll-thumb[data-shown] {
+  display: block;
+}
+.scroll-thumbs[data-visible] .scroll-thumb {
+  pointer-events: auto;
+}
+.scroll-thumb-y {
+  width: 6px;
+}
+.scroll-thumb-x {
+  height: 6px;
+}
+.scroll-thumb-y:hover,
+[data-dragging] .scroll-thumb-y {
+  width: 9px;
+}
+.scroll-thumb-x:hover,
+[data-dragging] .scroll-thumb-x {
+  height: 9px;
+}
+.scroll-thumb:hover,
+[data-dragging] .scroll-thumb {
+  background: color-mix(in oklab, var(--ink) 50%, transparent);
 }
 a {
   color: var(--accent);

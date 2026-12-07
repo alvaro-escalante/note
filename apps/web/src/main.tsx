@@ -34,7 +34,6 @@ configureSearchWorker(
     }),
 );
 
-revealScrollbarsWhileScrolling();
 applyAccents();
 applyNoteFont(readNoteFont());
 applyLanguage();
@@ -43,6 +42,8 @@ if (desktop && navigator.platform.startsWith('Mac'))
   document.documentElement.classList.add('mac-shell');
 const mobile = import.meta.env.MODE === 'mobile';
 if (mobile) document.documentElement.classList.add('mobile-shell');
+// The phone app keeps the system's overlay scrollbars.
+else revealScrollbarsWhileScrolling();
 
 const client = new QueryClient({
   defaultOptions: {
