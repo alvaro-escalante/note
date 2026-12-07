@@ -238,7 +238,8 @@
   align-items: center;
   gap: var(--space-1);
   margin: var(--space-6) 0 var(--space-2);
-  padding: 0 var(--space-4);
+  /* Level with the rows' left edge, like the item count above. */
+  padding: 0;
   border: 0;
   background: transparent;
   color: var(--muted);
