@@ -1,4 +1,4 @@
-import { Check, Folder as FolderIcon, Pin } from 'lucide-react';
+import { Check, Folder as FolderIcon, Menu, Pin } from 'lucide-react';
 import {
   memo,
   useLayoutEffect,
@@ -221,19 +221,29 @@ const NoteRow = memo(function NoteRow({
           </span>
         )}
       </button>
-      <MoreButton
-        className="note-row-actions"
-        aria-label={t('Actions for {name}', { name: title })}
-        aria-haspopup="dialog"
-        aria-expanded={menuOpen}
-        onClick={(event) =>
-          setMenu(
-            menuOpen
-              ? undefined
-              : { id: note.id, anchor: event.currentTarget, source: 'list' },
-          )
-        }
-      />
+      {dragging ? (
+        // Held or dragged: the reorder handle in place of the ••• button.
+        <span
+          className="toolbar-icon note-row-actions note-row-reorder"
+          aria-hidden="true"
+        >
+          <Menu />
+        </span>
+      ) : (
+        <MoreButton
+          className="note-row-actions"
+          aria-label={t('Actions for {name}', { name: title })}
+          aria-haspopup="dialog"
+          aria-expanded={menuOpen}
+          onClick={(event) =>
+            setMenu(
+              menuOpen
+                ? undefined
+                : { id: note.id, anchor: event.currentTarget, source: 'list' },
+            )
+          }
+        />
+      )}
     </li>
   );
 });

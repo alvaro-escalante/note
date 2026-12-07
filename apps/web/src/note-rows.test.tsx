@@ -169,6 +169,9 @@ describe('dragging note rows', () => {
     fireEvent.pointerMove(window, { pointerId: 1, clientY: 150 });
     const lifted = view.container.querySelector('li[data-dragging]');
     expect(lifted?.getAttribute('data-note-id')).toBe(rows[0]!.id);
+    // The held row shows the reorder handle instead of its ••• button.
+    expect(lifted?.querySelector('.note-row-reorder')).not.toBeNull();
+    expect(lifted?.querySelector('button.note-row-actions')).toBeNull();
     fireEvent.pointerUp(window, { pointerId: 1, clientY: 150 });
     fireEvent.click(button(0));
     expect(reorder).toHaveBeenCalledWith(rows[0]!.id, 0, 2);

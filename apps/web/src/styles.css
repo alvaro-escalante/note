@@ -1922,6 +1922,19 @@ label.menu-item:hover {
 .note-rows .note-row-actions {
   margin: var(--space-2) var(--space-1) 0 0;
 }
+/* A held or dragged row shows the reorder handle (≡) instead of •••. */
+.note-rows .note-row-reorder {
+  display: grid;
+  place-items: center;
+  color: var(--task-checked);
+  animation: note-row-reorder-in 140ms ease-out;
+}
+@keyframes note-row-reorder-in {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
 .note-rows .note-row-actions:hover:enabled,
 .sidebar-row > .sidebar-row-actions:hover:enabled {
   background: var(--selected);

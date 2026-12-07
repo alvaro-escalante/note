@@ -1,4 +1,4 @@
-import { Check, ListChecks, Pin, Trash2 } from 'lucide-react';
+import { Check, ListChecks, Menu, Pin, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ListSummary } from '../data/repository.js';
 import { MenuItem, MoreButton } from '../menu.js';
@@ -224,23 +224,32 @@ export function ListRows({
                   <span>{listProgress(list)}</span>
                 </span>
               </button>
-              <MoreButton
-                className="note-row-actions"
-                aria-label={t('Actions for {name}', { name: title })}
-                aria-haspopup="dialog"
-                aria-expanded={open}
-                onClick={(event) =>
-                  setMenu(
-                    open
-                      ? undefined
-                      : {
-                          id: list.id,
-                          anchor: event.currentTarget,
-                          source: 'list',
-                        },
-                  )
-                }
-              />
+              {drag?.id === list.id ? (
+                <span
+                  className="toolbar-icon note-row-actions note-row-reorder"
+                  aria-hidden="true"
+                >
+                  <Menu />
+                </span>
+              ) : (
+                <MoreButton
+                  className="note-row-actions"
+                  aria-label={t('Actions for {name}', { name: title })}
+                  aria-haspopup="dialog"
+                  aria-expanded={open}
+                  onClick={(event) =>
+                    setMenu(
+                      open
+                        ? undefined
+                        : {
+                            id: list.id,
+                            anchor: event.currentTarget,
+                            source: 'list',
+                          },
+                    )
+                  }
+                />
+              )}
             </li>
           );
         })}
