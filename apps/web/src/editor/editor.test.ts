@@ -945,6 +945,10 @@ describe('embedded CodeMirror', () => {
       configurable: true,
       value: { writeText },
     });
+    // The copy goes through a few awaits before the icon swaps.
+    const flush = async () => {
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+    };
     try {
       const editor = mount('<pre><code>const n: number = 1;</code></pre>');
       const cm = codeView(editor);
@@ -955,7 +959,7 @@ describe('embedded CodeMirror', () => {
       const normalIcon = copy.innerHTML;
       vi.useFakeTimers();
       copy.click();
-      await Promise.resolve();
+      await flush();
       expect(copy.hasAttribute('data-copied')).toBe(true);
       expect(copy.innerHTML).not.toBe(normalIcon);
       expect(writeText).toHaveBeenCalledWith(
@@ -967,7 +971,7 @@ describe('embedded CodeMirror', () => {
       expect(copy.innerHTML).toBe(normalIcon);
       writeText.mockRejectedValueOnce(new Error('Permission denied'));
       copy.click();
-      await Promise.resolve();
+      await flush();
       expect(editor.view.dom.querySelector('.code-bar')?.textContent).toContain(
         'Clipboard unavailable',
       );

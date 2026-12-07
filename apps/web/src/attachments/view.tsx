@@ -46,6 +46,7 @@ import { isLockedBody } from '../lock/crypto.js';
 import { saveBlob } from '../downloads/save.js';
 import { trackDownload } from '../downloads/toast.js';
 import { t } from '../i18n.js';
+import { copyToClipboard } from '../clipboard.js';
 
 export function useAttachmentEntries(
   service: AttachmentService,
@@ -587,9 +588,7 @@ function MoreButton({
           <button
             type="button"
             role="menuitem"
-            onClick={run(
-              () => void navigator.clipboard?.writeText(name).catch(() => {}),
-            )}
+            onClick={run(() => void copyToClipboard(name).catch(() => {}))}
           >
             {t('Copy file name')}
           </button>

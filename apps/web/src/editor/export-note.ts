@@ -3,6 +3,7 @@ import { desktop } from '../desktop.js';
 import { saveBlob } from '../downloads/save.js';
 import { docToMarkdown } from './markdown-serialize.js';
 import { t } from '../i18n.js';
+import { copyToClipboard } from '../clipboard.js';
 
 // Download the open note as Markdown or PDF. Everything is built locally
 // from the editor state; nothing waits for the network.
@@ -64,30 +65,6 @@ export const noteHtmlDocument = (title: string, body: string) =>
     title || t('Untitled note'),
   )}</title><style>${printStyles}</style></head><body>${body}</body></html>`;
 
-// A copy command run from the click itself: browsers, the desktop app and
-// Android's WebView all allow it, without the clipboard permission the async
-// API needs there.
-function copyCommand(text: string, html: string) {
-  let copied = false;
-  const onCopy = (event: ClipboardEvent) => {
-    if (!event.clipboardData) return;
-    event.clipboardData.setData('text/plain', text);
-    event.clipboardData.setData('text/html', html);
-    event.preventDefault();
-    // The editor's own copy handler would copy its selection instead.
-    event.stopImmediatePropagation();
-    copied = true;
-  };
-  window.addEventListener('copy', onCopy, true);
-  try {
-    return document.execCommand('copy') && copied;
-  } catch {
-    return false;
-  } finally {
-    window.removeEventListener('copy', onCopy, true);
-  }
-}
-
 /**
  * Copies the whole note: Markdown as plain text, so code blocks and lists
  * survive a plain paste, and the editor's HTML for rich text targets. Call it
@@ -96,23 +73,7 @@ function copyCommand(text: string, html: string) {
 export async function copyNote(editor: Editor) {
   const text = docToMarkdown(editor.state.doc);
   const html = editor.getHTML();
-  if (desktop?.copy) return desktop.copy({ text, html });
-  if (copyCommand(text, html)) return;
-  const clipboard = navigator.clipboard;
-  if (typeof ClipboardItem !== 'undefined' && clipboard?.write) {
-    try {
-      await clipboard.write([
-        new ClipboardItem({
-          'text/plain': new Blob([text], { type: 'text/plain' }),
-          'text/html': new Blob([html], { type: 'text/html' }),
-        }),
-      ]);
-      return;
-    } catch {
-      // Some WebViews refuse HTML; plain text still works there.
-    }
-  }
-  await clipboard.writeText(text);
+  await copyToClipboard(text, html);
 }
 
 /** Returns the saved path on desktop, undefined when the browser handles it. */

@@ -664,6 +664,9 @@ async function start() {
       text.length + html.length > 50_000_000
     )
       throw new Error('Invalid copy.');
+    // Plain copies (code, links) carry no HTML; an empty HTML flavour would
+    // paste nothing into rich text apps.
+    if (!html) return clipboard.writeText(text);
     await clipboard.write([
       new ClipboardItem({ 'text/plain': text, 'text/html': html }),
     ]);

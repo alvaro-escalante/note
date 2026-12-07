@@ -100,6 +100,7 @@ import {
 import { t } from './i18n.js';
 import { isBlankBody, isBlankList } from './blank.js';
 import { DesktopServerField } from './mac-settings.js';
+import { copyToClipboard } from './clipboard.js';
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : t('Something went wrong.');
@@ -1275,7 +1276,7 @@ function Workspace({
         copyLink={() => {
           closeMenu();
           run(async () => {
-            await navigator.clipboard.writeText(
+            await copyToClipboard(
               new URL(notePath(note.id), window.location.href).href,
             );
           });

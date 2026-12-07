@@ -1,5 +1,6 @@
 import { languages } from '@codemirror/language-data';
 import { t } from '../i18n.js';
+import { copyToClipboard } from '../clipboard.js';
 
 const icons = import.meta.glob<string>('./language-icons/*.svg', {
   eager: true,
@@ -250,7 +251,7 @@ export function createCodeHeader({
     const ticket = ++copyRequest;
     resetCopy();
     try {
-      await navigator.clipboard.writeText(readCode());
+      await copyToClipboard(readCode());
       if (ticket !== copyRequest) return;
       copy.innerHTML = check;
       copy.setAttribute('data-copied', '');
