@@ -1191,3 +1191,56 @@ describe('code block button', () => {
     ]);
   });
 });
+
+describe('copying code into another note', () => {
+  const clipboard = () => {
+    const data = new Map<string, string>();
+    return {
+      data,
+      value: {
+        setData: (type: string, value: string) => data.set(type, value),
+        getData: (type: string) => data.get(type) ?? '',
+        clearData: () => data.clear(),
+      },
+    };
+  };
+  const code = '# comment\nsudo apt update\ncurl https://example.com/x.sh';
+
+  it('copies lines from a code block as a code block with its language', () => {
+    const source = mount(
+      `<pre data-language="bash"><code>${code}</code></pre>`,
+    );
+    const cm = codeView(source);
+    cm.dispatch({ selection: { anchor: 0, head: cm.state.doc.length } });
+    const { data, value } = clipboard();
+    const copy = new Event('copy', { bubbles: true, cancelable: true });
+    Object.defineProperty(copy, 'clipboardData', { value });
+    cm.contentDOM.dispatchEvent(copy);
+    expect(copy.defaultPrevented).toBe(true);
+    expect(data.get('text/plain')).toBe(code);
+
+    const target = mount('<p>Other note</p><p></p>');
+    target.commands.setTextSelection(target.state.doc.content.size - 1);
+    // jsdom has no ClipboardEvent; ProseMirror only needs an event.
+    target.view.pasteHTML(
+      data.get('text/html')!,
+      new Event('paste') as ClipboardEvent,
+    );
+    const block = target.state.doc.child(1);
+    expect(block.type.name).toBe('codeBlock');
+    expect(block.attrs.language).toBe('bash');
+    expect(block.textContent).toBe(code);
+    expect(target.state.doc.childCount).toBeLessThanOrEqual(3);
+  });
+
+  it('leaves a few characters within a line to the plain copy', () => {
+    const source = mount(`<pre><code>${code}</code></pre>`);
+    const cm = codeView(source);
+    cm.dispatch({ selection: { anchor: 2, head: 9 } });
+    const { data, value } = clipboard();
+    const copy = new Event('copy', { bubbles: true, cancelable: true });
+    Object.defineProperty(copy, 'clipboardData', { value });
+    cm.contentDOM.dispatchEvent(copy);
+    expect(data.get('text/html')).toBeUndefined();
+  });
+});

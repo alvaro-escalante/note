@@ -23,6 +23,21 @@ import { chevron, createCodeHeader } from './code-header.js';
 import { t } from '../i18n.js';
 
 const fence = /^```([\w+#.-]*)[ \t]$/;
+
+const escapeHtml = (text: string) =>
+  text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+
+/**
+ * Code copied from a code block goes on the clipboard as this HTML too, so a
+ * paste into a note is a code block again (with its language), not Markdown.
+ */
+export function codeBlockHtml(code: string, language: unknown): string {
+  const attribute =
+    typeof language === 'string' && language
+      ? ` data-language="${escapeHtml(language)}"`
+      : '';
+  return `<pre${attribute}><code>${escapeHtml(code)}</code></pre>`;
+}
 const languageFor = (value: string) =>
   languages.find((entry) =>
     [entry.name, ...entry.alias, ...entry.extensions].some(
@@ -156,6 +171,8 @@ export const CodeBlock = Node.create<
             );
         },
         readCode: () => current.textContent,
+        readHtml: () =>
+          codeBlockHtml(current.textContent, current.attrs.language),
         focusEditor: () => mount().focus(),
       });
       const status = document.createElement('span');
@@ -234,6 +251,35 @@ export const CodeBlock = Node.create<
           storage.observer = undefined;
         }
       }
+      // Whole lines or the whole block copied from here paste into a note as
+      // a code block. A few characters within a line copy as plain text, and
+      // an empty selection keeps CodeMirror's own copy of the line.
+      function copyAsCode(
+        event: ClipboardEvent,
+        inner: EditorView,
+        cut: boolean,
+      ) {
+        const data = event.clipboardData;
+        const { state } = inner;
+        const ranges = state.selection.ranges.filter((range) => !range.empty);
+        if (!data || !ranges.length) return false;
+        const text = ranges
+          .map((range) => state.sliceDoc(range.from, range.to))
+          .join('\n');
+        if (!text.includes('\n') && text !== state.doc.toString()) return false;
+        if (cut && state.readOnly) return false;
+        data.clearData();
+        data.setData('text/plain', text);
+        data.setData('text/html', codeBlockHtml(text, current.attrs.language));
+        event.preventDefault();
+        if (cut)
+          inner.dispatch({
+            changes: ranges,
+            userEvent: 'delete.cut',
+            scrollIntoView: true,
+          });
+        return true;
+      }
       function mount() {
         if (cm) return cm;
         unobserve();
@@ -274,6 +320,8 @@ export const CodeBlock = Node.create<
               focus: (_event, inner) => {
                 forwardSelection(inner);
               },
+              copy: (event, inner) => copyAsCode(event, inner, false),
+              cut: (event, inner) => copyAsCode(event, inner, true),
             }),
             keymap.of([
               { key: 'ArrowUp', run: (inner) => escape(inner, -1, 'line') },

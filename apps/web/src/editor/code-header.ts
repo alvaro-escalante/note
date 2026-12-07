@@ -76,10 +76,13 @@ function languageLabel(name: string) {
 export function createCodeHeader({
   changeLanguage,
   readCode,
+  readHtml,
   focusEditor,
 }: {
   changeLanguage: (language: string | null) => void;
   readCode: () => string;
+  /** The code as a code block, so pasting it into a note keeps it one. */
+  readHtml?: () => string;
   focusEditor: () => void;
 }) {
   const bar = document.createElement('div');
@@ -251,7 +254,7 @@ export function createCodeHeader({
     const ticket = ++copyRequest;
     resetCopy();
     try {
-      await copyToClipboard(readCode());
+      await copyToClipboard(readCode(), readHtml?.());
       if (ticket !== copyRequest) return;
       copy.innerHTML = check;
       copy.setAttribute('data-copied', '');
