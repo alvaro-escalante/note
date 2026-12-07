@@ -1502,9 +1502,14 @@ label.menu-item:hover {
 .list-tools > .list-heading {
   flex: 1 1 0;
 }
+/* An outlined circle, like the editor's tool capsules. */
 .list-new {
   flex: none;
   align-self: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border: 1px solid var(--line);
+  background: var(--paper);
   color: var(--ink);
 }
 .list-new:hover:not(:disabled) {

@@ -133,10 +133,11 @@
   background: none;
   box-shadow: none;
 }
+/* 36px, so the pressed circle stays clear of the bar's bottom line. */
 .mobile-shell .app-bar .toolbar-icon {
-  inline-size: 2.75rem;
-  block-size: 2.75rem;
-  margin-block: -0.625rem;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  margin-block: -0.375rem;
   color: var(--ink);
 }
 .mobile-shell .app-bar .toolbar-icon svg {
@@ -208,6 +209,8 @@
 .mobile-shell .list-new {
   inline-size: 2.75rem;
   block-size: 2.75rem;
+  border: 0;
+  background: none;
   margin-block: -0.625rem;
   margin-inline-end: -0.625rem;
 }

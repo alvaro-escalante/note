@@ -6,13 +6,13 @@ import {
   ChevronDown,
   ChevronLeft,
   Copy,
+  FileStack,
   FolderInput,
   ListPlus,
   Lock,
   LogOut,
   Mail,
   PanelLeft,
-  Paperclip,
   Pin,
   Redo2,
   RefreshCw,
@@ -1704,7 +1704,7 @@ function Workspace({
               aria-pressed={kind === 'attachments'}
               onClick={openAttachments}
             >
-              <Paperclip aria-hidden="true" />
+              <FileStack aria-hidden="true" />
             </button>
           </div>
         )}
