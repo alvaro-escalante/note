@@ -2,6 +2,8 @@ import {
   app,
   autoUpdater as nativeUpdater,
   BrowserWindow,
+  clipboard,
+  ClipboardItem,
   dialog,
   globalShortcut,
   ipcMain,
@@ -651,6 +653,20 @@ async function start() {
     if (typeof input !== 'string' || !saved.has(input))
       throw new Error('Unknown download.');
     shell.showItemInFolder(input);
+  });
+  // The page may not write the clipboard itself (no permissions are granted).
+  ipcMain.handle('notex:copy', async (event, input: unknown) => {
+    if (!trusted(event)) throw new Error('Untrusted desktop frame.');
+    const { text, html } = (input ?? {}) as { text?: unknown; html?: unknown };
+    if (
+      typeof text !== 'string' ||
+      typeof html !== 'string' ||
+      text.length + html.length > 50_000_000
+    )
+      throw new Error('Invalid copy.');
+    await clipboard.write([
+      new ClipboardItem({ 'text/plain': text, 'text/html': html }),
+    ]);
   });
   // Not queued behind the other calls: the panel stays open while it waits.
   ipcMain.handle('notex:choose-download-folder', async (event) => {

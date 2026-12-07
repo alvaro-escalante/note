@@ -53,5 +53,6 @@ const bridge: DesktopBridge = {
     ipcRenderer.invoke('notex:choose-download-folder'),
   dragOut: (input) => ipcRenderer.send('notex:drag-out', input),
   paste: () => ipcRenderer.invoke('notex:paste'),
+  copy: (input) => ipcRenderer.invoke('notex:copy', input),
 };
 contextBridge.exposeInMainWorld('notexDesktop', bridge);

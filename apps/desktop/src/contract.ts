@@ -55,6 +55,8 @@ export interface DesktopBridge {
   dragOut?(input: { name: string; bytes: ArrayBuffer }): void;
   /** Renders a standalone HTML document to PDF bytes, off screen. */
   printPdf?(html: string): Promise<ArrayBuffer>;
+  /** Puts text, with an HTML version, on the system clipboard. */
+  copy?(input: { text: string; html: string }): Promise<void>;
   /** Pastes the clipboard into the focused editor, as Edit > Paste does. */
   paste?(): Promise<void>;
 }

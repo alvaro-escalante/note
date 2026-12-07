@@ -250,6 +250,7 @@ test('preload exposes named operations only and never passes the IPC event to th
   );
   assert.deepEqual(Object.keys(bridge).sort(), [
     'chooseDownloadFolder',
+    'copy',
     'dragOut',
     'login',
     'logout',
