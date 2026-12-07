@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { t } from '../i18n.js';
 import type { ImportResult } from './apple-notes.js';
 
-/** Settings > Import: Apple Notes' Markdown exports, as files or a folder. */
+/** Settings > Import: Markdown exports (Apple Notes'), as files or a folder. */
 export function ImportSettingsSection({
   onImport,
 }: {
@@ -43,7 +43,7 @@ export function ImportSettingsSection({
       <h3>{t('Import')}</h3>
       <div className="spelling-group">
         <div className="spelling-row">
-          <span>{t('Apple Notes Markdown export')}</span>
+          <span>{t('Markdown export')}</span>
           <button
             type="button"
             className="settings-button"

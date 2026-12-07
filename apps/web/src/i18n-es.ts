@@ -301,7 +301,7 @@ export const es: Record<string, string> = {
   'No Markdown notes found.': 'No se encontraron notas en Markdown.',
   'Skipped: {names}': 'Omitidos: {names}',
   'Import failed.': 'La importación falló.',
-  'Apple Notes Markdown export': 'Exportación Markdown de Notas de Apple',
+  'Markdown export': 'Exportación Markdown',
   'Files…': 'Archivos…',
   'Folder…': 'Carpeta…',
   'Import files': 'Importar archivos',
