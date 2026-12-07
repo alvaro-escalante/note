@@ -28,6 +28,7 @@ import { CodeBlock } from './code-block.js';
 import { SelectionPaint } from './selection-paint.js';
 import { selectionToText } from './markdown-serialize.js';
 import { readCollapsed, saveCollapsed } from './collapsed-store.js';
+import { appStyleKeys, formatCommands } from './format-commands.js';
 import { t } from '../i18n.js';
 
 function inlineOnly(tr: Transaction) {
@@ -296,7 +297,16 @@ const Monostyled = Extension.create({
       if (inParagraph()) this.editor.commands.isolateLines();
       return false;
     };
+    // The desktop app's own Cmd+number style keys, as the menus apply them.
+    const style = (level: 1 | 2 | 3 | null) => () =>
+      formatCommands(this.editor, () => this.editor.chain()).style(level);
     return {
+      ...(appStyleKeys && {
+        'Mod-1': style(1),
+        'Mod-2': style(2),
+        'Mod-3': style(3),
+        'Mod-0': style(null),
+      }),
       'Mod-Alt-1': isolate,
       'Mod-Alt-2': isolate,
       'Mod-Alt-3': isolate,

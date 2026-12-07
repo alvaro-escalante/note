@@ -38,6 +38,14 @@ export function shortcutLabel(binding: string, mac = isMac) {
   );
 }
 
+/**
+ * The desktop app owns its keyboard, so text styles there are Cmd+number.
+ * Browsers keep Option+Cmd+number: plain Cmd+number switches their tabs.
+ */
+export const appStyleKeys =
+  typeof window !== 'undefined' &&
+  !!(window as { notexDesktop?: unknown }).notexDesktop;
+
 /** The key bindings the editor's extensions already register. */
 export const formatShortcuts = {
   bold: 'Mod-b',
@@ -45,10 +53,10 @@ export const formatShortcuts = {
   underline: 'Mod-u',
   strike: 'Mod-Shift-s',
   code: 'Mod-e',
-  Title: 'Mod-Alt-1',
-  Heading: 'Mod-Alt-2',
-  Subheading: 'Mod-Alt-3',
-  Body: 'Mod-Alt-0',
+  Title: appStyleKeys ? 'Mod-1' : 'Mod-Alt-1',
+  Heading: appStyleKeys ? 'Mod-2' : 'Mod-Alt-2',
+  Subheading: appStyleKeys ? 'Mod-3' : 'Mod-Alt-3',
+  Body: appStyleKeys ? 'Mod-0' : 'Mod-Alt-0',
   bulletList: 'Mod-Shift-8',
   orderedList: 'Mod-Shift-7',
   taskList: 'Mod-Shift-9',

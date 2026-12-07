@@ -1154,7 +1154,7 @@ label.menu-item:hover {
 .format-styles button,
 .format-lists button {
   display: grid;
-  grid-template-columns: 1rem 1fr;
+  grid-template-columns: 1rem 1fr auto;
   align-items: center;
   gap: var(--space-2);
 }
@@ -1170,6 +1170,19 @@ label.menu-item:hover {
 .format-styles span,
 .format-lists button > span {
   grid-column: 2;
+}
+/* Same look as the context menu's shortcuts, whatever the row's style. */
+.format-shortcut {
+  grid-column: 3;
+  margin-inline-start: var(--space-3);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+.mobile-shell .format-shortcut {
+  display: none;
 }
 .format-marker {
   display: inline-block;

@@ -62,7 +62,13 @@ import type { Note, NoteSummary } from '../data/repository.js';
 import { Drafts, sameBody } from './drafts.js';
 import { extensions } from './extensions.js';
 import { clearActiveEditor, setActiveEditor } from './active-editor.js';
-import { formatCommands, formatState, textStyles } from './format-commands.js';
+import {
+  formatCommands,
+  formatShortcuts,
+  formatState,
+  shortcutLabel,
+  textStyles,
+} from './format-commands.js';
 import { LinkDialog, noteLabel, type LinkTarget } from './link-dialog.js';
 import { markdownToDoc, pasteMarkdown } from './markdown-paste.js';
 import { docToMarkdown, selectionToText } from './markdown-serialize.js';
@@ -637,12 +643,19 @@ export function NoteEditor({
     pressed: boolean | undefined,
     run: () => boolean,
     icon?: React.ReactNode,
+    shortcut?: string,
   ) => (
     <button
       type="button"
       key={label}
       aria-label={label}
-      title={icon ? label : undefined}
+      title={
+        icon
+          ? shortcut
+            ? `${label} (${shortcutLabel(shortcut)})`
+            : label
+          : undefined
+      }
       aria-pressed={!!pressed}
       onMouseDown={(event) => event.preventDefault()}
       onClick={run}
@@ -655,6 +668,7 @@ export function NoteEditor({
     marker: React.ReactNode,
     pressed: boolean | undefined,
     run: () => boolean,
+    shortcut?: string,
   ) => (
     <button
       type="button"
@@ -671,6 +685,7 @@ export function NoteEditor({
         </span>
         {label}
       </span>
+      {shortcut && <FormatShortcut binding={shortcut} />}
     </button>
   );
   // A table command closes the format popover: the table it changes is
@@ -726,24 +741,28 @@ export function NoteEditor({
                   formatting?.active.bold,
                   () => focusChain().toggleBold().run(),
                   <Bold aria-hidden="true" />,
+                  formatShortcuts.bold,
                 )}
                 {formatItem(
                   t('Italic'),
                   formatting?.active.italic,
                   () => focusChain().toggleItalic().run(),
                   <Italic aria-hidden="true" />,
+                  formatShortcuts.italic,
                 )}
                 {formatItem(
                   t('Underline'),
                   formatting?.active.underline,
                   () => focusChain().toggleUnderline().run(),
                   <Underline aria-hidden="true" />,
+                  formatShortcuts.underline,
                 )}
                 {formatItem(
                   t('Strikethrough'),
                   formatting?.active.strike,
                   () => focusChain().toggleStrike().run(),
                   <Strikethrough aria-hidden="true" />,
+                  formatShortcuts.strike,
                 )}
               </div>
               <div
@@ -766,6 +785,7 @@ export function NoteEditor({
                       <Check aria-hidden="true" />
                     )}
                     <span>{t(label)}</span>
+                    <FormatShortcut binding={formatShortcuts[label]} />
                   </button>
                 ))}
                 <button
@@ -789,6 +809,7 @@ export function NoteEditor({
                       .toggleBulletList()
                       .updateAttributes('bulletList', { dashed: false })
                       .run(),
+                  formatShortcuts.bulletList,
                 )}
                 {blockItem(
                   t('Dashed List'),
@@ -805,6 +826,7 @@ export function NoteEditor({
                   '1.',
                   formatting?.active.orderedList,
                   () => blockChain().toggleOrderedList().run(),
+                  formatShortcuts.orderedList,
                 )}
               </div>
               <div
@@ -817,6 +839,7 @@ export function NoteEditor({
                   <span className="format-quote-bar" />,
                   formatting?.active.blockquote,
                   () => blockChain().toggleBlockquote().run(),
+                  formatShortcuts.blockquote,
                 )}
               </div>
               {/* Tables are used rarely, so their controls live here rather
@@ -1160,5 +1183,14 @@ function FocusButton() {
         <Maximize2 aria-hidden="true" />
       )}
     </button>
+  );
+}
+
+/** A key shortcut beside a format menu item, as the context menu shows it. */
+function FormatShortcut({ binding }: { binding: string }) {
+  return (
+    <kbd className="format-shortcut" aria-hidden="true">
+      {shortcutLabel(binding)}
+    </kbd>
   );
 }
