@@ -2979,6 +2979,58 @@ label.menu-item:hover {
   .panes[data-mobile='editor'] > .editor-pane {
     display: block;
   }
+  /* Screens slide (see panes.ts): only the panes move; the bar above
+     cross-fades its title and buttons. */
+  .panes {
+    view-transition-name: panes;
+  }
+}
+::view-transition-group(panes) {
+  overflow: clip;
+}
+:root[data-slide]::view-transition-old(panes),
+:root[data-slide]::view-transition-new(panes) {
+  animation-duration: 300ms;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  animation-fill-mode: both;
+  mix-blend-mode: normal;
+}
+/* Going in: the next screen comes from the right over the current one,
+   which drifts a little to the left. Coming back is the reverse. */
+:root[data-slide='forward']::view-transition-old(panes) {
+  animation-name: slide-behind-left;
+}
+:root[data-slide='forward']::view-transition-new(panes) {
+  animation-name: slide-from-right;
+}
+:root[data-slide='back']::view-transition-old(panes) {
+  z-index: 1;
+  animation-name: slide-to-right;
+}
+:root[data-slide='back']::view-transition-new(panes) {
+  animation-name: slide-from-behind-left;
+}
+@keyframes slide-from-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes slide-to-right {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes slide-behind-left {
+  to {
+    transform: translateX(-30%);
+    opacity: 0.6;
+  }
+}
+@keyframes slide-from-behind-left {
+  from {
+    transform: translateX(-30%);
+    opacity: 0.6;
+  }
 }
 .sr-only {
   position: absolute;
