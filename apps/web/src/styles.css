@@ -3999,6 +3999,13 @@ button.upload-ring-retry-button {
   font-size: var(--text-small);
   text-align: center;
 }
+/* One border while focused: the field tints its own border instead of
+   adding the focus ring around it. */
+.locked-note input:focus-visible,
+.lock-dialog input:focus-visible {
+  outline: none;
+  border-color: color-mix(in oklab, var(--gold) 70%, transparent);
+}
 .locked-note .lock-primary {
   block-size: 1.875rem;
   padding: 0 var(--space-4);
