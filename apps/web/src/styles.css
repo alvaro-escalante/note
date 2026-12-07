@@ -4414,3 +4414,182 @@ button.upload-ring-retry-button {
   justify-content: space-between;
   inline-size: 100%;
 }
+
+/* What's new (whats-new/whats-new.tsx): a glowing header with the version
+   and date over the release's headline and changes. */
+.whats-new {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  margin: auto;
+  inline-size: min(40rem, calc(100% - 2rem));
+  block-size: fit-content;
+  max-block-size: calc(100dvh - 2rem);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-panel);
+  background: transparent;
+  color: var(--ink);
+  overflow: hidden;
+  outline: none;
+}
+.whats-new::backdrop {
+  background: #0007;
+}
+.whats-new-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  max-block-size: calc(100dvh - 2rem);
+  border-radius: inherit;
+  background: var(--paper);
+  box-shadow: var(--shadow-panel);
+}
+.whats-new-hero {
+  position: relative;
+  padding: 2.75rem var(--space-6) 1.75rem;
+  border-block-end: 1px solid var(--line);
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--gold) 13%, var(--capsule)),
+    var(--capsule)
+  );
+  text-align: center;
+  overflow: hidden;
+}
+.whats-new-hero h2 {
+  position: relative;
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+.whats-new-meta {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  color: var(--muted);
+  font-size: var(--text-body);
+}
+.whats-new-version {
+  padding: 0.15rem 0.55rem;
+  border-radius: var(--radius-sm);
+  background: var(--gold);
+  color: #1c1a17;
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+  font-weight: 600;
+}
+.whats-new-sparkles span {
+  position: absolute;
+  color: color-mix(in oklab, var(--gold) 55%, transparent);
+  line-height: 1;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .whats-new-sparkles span {
+    animation: whats-new-twinkle 2.8s ease-in-out infinite alternate;
+  }
+}
+@keyframes whats-new-twinkle {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.whats-new-close {
+  position: absolute;
+  inset-block-start: var(--space-4);
+  inset-inline-end: var(--space-4);
+  display: grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.whats-new-close:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.whats-new-close svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+.whats-new-body {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 16rem;
+  padding: var(--space-6) var(--space-2);
+  overflow-y: auto;
+}
+.whats-new-body section {
+  align-self: start;
+}
+.whats-new-body h3 {
+  margin: 0 0 var(--space-3);
+  font-size: 1.1rem;
+  font-weight: 650;
+}
+.whats-new-body ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: 1.15rem;
+  list-style: disc;
+  color: var(--muted);
+  font-size: 0.975rem;
+  line-height: 1.45;
+}
+.whats-new-body li::marker {
+  color: color-mix(in oklab, var(--gold) 70%, var(--muted));
+}
+.whats-new-page {
+  position: sticky;
+  inset-block-start: 50%;
+  display: grid;
+  place-items: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.whats-new-page:hover:enabled {
+  background: var(--hover);
+  color: var(--ink);
+}
+.whats-new-page:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.whats-new-page svg {
+  inline-size: 1.4rem;
+  block-size: 1.4rem;
+}
+@media (max-width: 40rem) {
+  .whats-new-hero {
+    padding-block: 2.25rem 1.25rem;
+  }
+  .whats-new-hero h2 {
+    font-size: 1.6rem;
+  }
+  .whats-new-body {
+    grid-template-columns: 2rem minmax(0, 1fr) 2rem;
+    gap: var(--space-1);
+    padding-inline: var(--space-1);
+  }
+}

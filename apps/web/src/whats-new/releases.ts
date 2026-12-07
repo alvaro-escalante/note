@@ -1,0 +1,93 @@
+/** One release in releases.md, as the What's new window shows it. */
+export type Release = {
+  version: string;
+  /** YYYY-MM-DD. */
+  date: string;
+  headline: string;
+  changes: string[];
+};
+
+const heading = /^(\d+\.\d+\.\d+)\s*[·•—–-]\s*(\d{4}-\d{2}-\d{2})\s*$/;
+
+/**
+ * Reads releases.md: a "## 1.2.3 · YYYY-MM-DD" heading per release, a
+ * headline line, then "- " bullets. "## Next" (not released yet), comments
+ * and anything that is not a versioned heading are left out.
+ */
+export function parseReleases(markdown: string): Release[] {
+  const releases: Release[] = [];
+  const text = markdown.replace(/<!--[\s\S]*?-->/g, '');
+  for (const block of text.split(/^## /m).slice(1)) {
+    const [title = '', ...lines] = block.split('\n');
+    const match = heading.exec(title.trim());
+    if (!match) continue;
+    const headline: string[] = [];
+    const changes: string[] = [];
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line || line.startsWith('#')) continue;
+      const bullet = /^[-*]\s+(.*)$/.exec(line);
+      if (bullet) changes.push(bullet[1]!);
+      else if (changes.length && /^\s/.test(raw))
+        changes[changes.length - 1] += ` ${line}`;
+      else if (!changes.length) headline.push(line);
+    }
+    if (!headline.length && !changes.length) continue;
+    releases.push({
+      version: match[1]!,
+      date: match[2]!,
+      headline: headline.join(' '),
+      changes,
+    });
+  }
+  return releases;
+}
+
+export const whatsNewKey = 'notex-whats-new-seen';
+
+function storage(): Storage | undefined {
+  try {
+    return localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The newest release this device has shown, or null if none yet. */
+export function readSeen(): string | null {
+  return storage()?.getItem(whatsNewKey) ?? null;
+}
+
+export function markSeen(version: string) {
+  try {
+    storage()?.setItem(whatsNewKey, version);
+  } catch {
+    // Storage full or unavailable: it shows again next launch.
+  }
+}
+
+/**
+ * True when this device used the app before What's new existed: it already
+ * remembers a last viewed note. A fresh install has nothing yet.
+ */
+export function usedBefore(): boolean {
+  const store = storage();
+  if (!store) return false;
+  for (let i = 0; i < store.length; i++)
+    if (store.key(i)?.startsWith('notex-last-view:')) return true;
+  return false;
+}
+
+/**
+ * What to do at startup: show the newest release once per device, but not on
+ * a fresh install's first run (it is only marked as seen).
+ */
+export function startupAction(
+  latest: string | undefined,
+  seen: string | null,
+  firstRun: boolean,
+): 'show' | 'mark' | 'none' {
+  if (!latest || seen === latest) return 'none';
+  if (seen === null && firstRun) return 'mark';
+  return 'show';
+}

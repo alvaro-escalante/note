@@ -1,0 +1,64 @@
+# What's new
+
+<!--
+Release notes shown in the app's "What's new" window, newest first.
+
+Write the changes for the coming release under "## Next": one short headline
+line, then one "- " bullet per change, in plain words. The release script
+(pnpm desktop:release:*) renames "## Next" to the new version and today's
+date, and starts an empty "## Next" above it. The app never shows "Next".
+
+Each device shows the newest release once, the first time it opens after
+updating. Settings > What's new opens it again.
+-->
+
+## Next
+
+Tidier folders, Small headings and smarter code blocks
+
+- A "What's new" window shows what changed after each update. Settings > What's new opens it again
+- Folders show their cover left of the name, with New note at the right of the header
+- An Attachments button in the top bar; opening a note from it shows the note in its folder
+- Small heading in the Aa menu, with Cmd+4 in the Mac app. The Aa menu now shows its shortcuts
+- Code blocks guess their language as you paste or type; picking Plain text keeps it plain
+- Code copied from a code block pastes as a code block
+- The code block button turns only the current line into code
+- Slim scrollbars that show only while you scroll
+- A bigger delete dialog with Delete Immediately for notes and lists
+- Collapsed sections take no space at all
+
+## 1.7.6 · 2026-12-07
+
+Collapsed headings stay collapsed
+
+- Collapsed headings are remembered for each note
+- Backspace never reaches into a collapsed section
+- The Mac app keeps native scrollbars, with no gap beside the note list
+- Two headings in a row no longer sit too far apart
+
+## 1.7.5 · 2026-12-07
+
+New padlock, pin and Read only icons
+
+- Solid padlock, pin and Read only pencil icons
+- A locked note's padlock in the list opens while its text shows
+- The toolbar shows an open padlock to lock the note again
+- Phone screens slide only sideways
+
+## 1.7.4 · 2026-12-07
+
+Apple Notes import, and tidier lists
+
+- Import Apple Notes Markdown exports from Settings
+- Tags can be deleted from the sidebar
+- A new note or list left empty is deleted when you leave it
+- Switching to Lists opens the most recent list, or a new one
+- Note menu toggles stay open and show their state
+- Phone screens slide in from the right and back from the left
+- Copy code works in the desktop app
+
+## 1.7.3 · 2026-12-07
+
+Copy Note fix
+
+- Copy Note works in the desktop app and on Android

@@ -421,4 +421,9 @@ export const es: Record<string, string> = {
   '1 list selected': '1 lista seleccionada',
   '{count} lists selected': '{count} listas seleccionadas',
   Show: 'Mostrar',
+  "What's new": 'Novedades',
+  About: 'Acerca de',
+  'Newer release': 'Versión más reciente',
+  'Older release': 'Versión anterior',
+  'No release notes yet.': 'Aún no hay notas de versión.',
 };

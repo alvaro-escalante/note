@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { ChevronRight, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AccentPicker } from './accent.js';
@@ -24,6 +24,7 @@ export function SettingsDialog({
   moveCheckedItemsDisabled,
   onMoveCheckedItemsChange,
   onImport,
+  onWhatsNew,
   close,
 }: {
   spelling: SpellingSettings;
@@ -33,6 +34,8 @@ export function SettingsDialog({
   onMoveCheckedItemsChange: (checked: boolean) => void;
   /** Imports Apple Notes Markdown exports as new notes. */
   onImport?: (files: File[]) => Promise<ImportResult>;
+  /** Opens the What's new window (release notes). */
+  onWhatsNew?: () => void;
   close: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -141,6 +144,21 @@ export function SettingsDialog({
               dictionaryButton={dictionaryButton}
             />
             {onImport && <ImportSettingsSection onImport={onImport} />}
+            {onWhatsNew && (
+              <section className="spelling-section">
+                <h3>{t('About')}</h3>
+                <div className="spelling-group">
+                  <button
+                    type="button"
+                    className="spelling-row settings-link"
+                    onClick={onWhatsNew}
+                  >
+                    <span>{t("What's new")}</span>
+                    <ChevronRight aria-hidden="true" />
+                  </button>
+                </div>
+              </section>
+            )}
           </div>
         )}
       </div>

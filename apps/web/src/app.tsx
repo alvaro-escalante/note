@@ -102,6 +102,12 @@ import { DesktopServerField } from './mac-settings.js';
 import { copyToClipboard } from './clipboard.js';
 import { LockIcon } from './lock/lock-icon.js';
 import { PencilIcon } from './pencil-icon.js';
+import {
+  markSeen,
+  readSeen,
+  startupAction,
+  usedBefore,
+} from './whats-new/releases.js';
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : t('Something went wrong.');
@@ -130,6 +136,11 @@ const ListView = lazy(() =>
   })),
 );
 const columnTabKey = 'notex:column-tab';
+// The release notes and their window load only when shown or checked.
+const loadWhatsNew = () => import('./whats-new/whats-new.js');
+const WhatsNewDialog = lazy(() =>
+  loadWhatsNew().then(({ WhatsNewDialog }) => ({ default: WhatsNewDialog })),
+);
 const AttachmentsView = lazy(() =>
   import('./attachments/view.js').then(({ AttachmentsView }) => ({
     default: AttachmentsView,
@@ -602,6 +613,23 @@ function Workspace({
     spellChecker().configure(JSON.parse(spellingKey) as SpellingSettings);
   }, [spellingKey]);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false);
+  // Read before this device remembers a view: a fresh install has none.
+  const [firstRun] = useState(() => readSeen() === null && !usedBefore());
+  useEffect(() => {
+    if (import.meta.env.MODE === 'test') return;
+    // After startup settles: the first launch after a release shows its notes.
+    const timer = window.setTimeout(() => {
+      void loadWhatsNew()
+        .then(({ latestVersion }) => {
+          const action = startupAction(latestVersion, readSeen(), firstRun);
+          if (action === 'show') setWhatsNewOpen(true);
+          else if (action === 'mark' && latestVersion) markSeen(latestVersion);
+        })
+        .catch(() => undefined);
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [firstRun]);
   // Undo and Redo in the workspace menu, for phones without a keyboard.
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
   const history = useEditorHistory(
@@ -1838,8 +1866,17 @@ function Workspace({
             updateLists();
             return result;
           }}
+          onWhatsNew={() => {
+            setSettingsOpen(false);
+            setWhatsNewOpen(true);
+          }}
           close={() => setSettingsOpen(false)}
         />
+      )}
+      {whatsNewOpen && (
+        <Suspense fallback={null}>
+          <WhatsNewDialog close={() => setWhatsNewOpen(false)} />
+        </Suspense>
       )}
       {engine && sync.initial && sync.status === 'syncing' && (
         <div className="initial-sync" role="status">
