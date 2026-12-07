@@ -258,7 +258,7 @@ export const CodeBlock = Node.create<
                 return marker;
               },
             }),
-            // After the fold markers, so the numbers sit right next to the code.
+            // After the fold markers, whose gutter takes no width (styles.css).
             lineNumbers(),
             indentOnInput(),
             bracketMatching(),
