@@ -2137,7 +2137,7 @@ label.menu-item:hover {
   resize: none;
   border: 0;
   /* Same top gap as .editor-content, so toggling Markdown never moves text. */
-  padding-block: var(--space-2) var(--space-4);
+  padding-block: var(--space-3) var(--space-4);
   padding-inline: var(--editor-inset) clamp(1.5rem, 4vw, 2rem);
   background: transparent;
   color: var(--ink);
@@ -2155,7 +2155,7 @@ label.menu-item:hover {
 }
 .editor-content {
   /* Tighter top: the toolbar's own bottom padding already spaces the title. */
-  padding-block: var(--space-2) var(--space-4);
+  padding-block: var(--space-3) var(--space-4);
   padding-inline: var(--editor-inset) clamp(1.5rem, 4vw, 2rem);
   line-height: 1.65;
 }
