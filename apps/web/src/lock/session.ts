@@ -5,6 +5,9 @@
  */
 let key: CryptoKey | undefined;
 const flushers = new Set<() => Promise<void>>();
+// The locked note whose text is on screen, for its open padlock in the list.
+let shown: string | undefined;
+const listeners = new Set<() => void>();
 
 export const lockSession = {
   key: () => key,
@@ -13,6 +16,19 @@ export const lockSession = {
   },
   clear() {
     key = undefined;
+  },
+  /** Marks which locked note is showing its text (undefined: none). */
+  show(id: string | undefined) {
+    if (shown === id) return;
+    shown = id;
+    for (const listener of listeners) listener();
+  },
+  shown: () => shown,
+  subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
   },
   /** An open locked note registers how to save its pending edits. */
   register(flush: () => Promise<void>) {

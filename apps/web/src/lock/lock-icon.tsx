@@ -6,7 +6,14 @@ const open = 'M14 11V7a4 4 0 0 1 8 0v2';
  * right of the body, as on a standard open padlock. The d attribute draws
  * each state; styles.css animates between them where CSS d is supported.
  */
-export function LockIcon({ open: isOpen }: { open: boolean }) {
+export function LockIcon({
+  open: isOpen,
+  label,
+}: {
+  open: boolean;
+  /** Names the icon for screen readers; without it the icon is decorative. */
+  label?: string;
+}) {
   return (
     <svg
       className="lock-icon"
@@ -20,7 +27,9 @@ export function LockIcon({ open: isOpen }: { open: boolean }) {
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
-      aria-hidden="true"
+      {...(label
+        ? { role: 'img', 'aria-label': label }
+        : { 'aria-hidden': true })}
     >
       <path className="lock-shackle" d={isOpen ? open : closed} />
       <rect

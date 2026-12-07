@@ -1,11 +1,12 @@
+import { Check, Folder as FolderIcon, PencilOff, Pin } from 'lucide-react';
 import {
-  Check,
-  Folder as FolderIcon,
-  Lock,
-  PencilOff,
-  Pin,
-} from 'lucide-react';
-import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
+  memo,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type { NoteSummary, SearchHit } from './data/repository.js';
 import { Snippet } from './snippet.js';
 import { MoreButton } from './menu.js';
@@ -13,6 +14,17 @@ import type { NoteMenuTarget } from './note-menu.js';
 import type { AttachmentService } from './attachments/service.js';
 import { AttachmentImage } from './attachments/view.js';
 import { t } from './i18n.js';
+import { LockIcon } from './lock/lock-icon.js';
+import { lockSession } from './lock/session.js';
+
+/** A locked note's padlock: open while its text is showing. */
+function RowLock({ id }: { id: string }) {
+  const open = useSyncExternalStore(
+    lockSession.subscribe,
+    () => lockSession.shown() === id,
+  );
+  return <LockIcon open={open} label={open ? t('Unlocked') : t('Locked')} />;
+}
 
 type Row = NoteSummary | SearchHit;
 const baseRowHeight = 64;
@@ -172,7 +184,7 @@ const NoteRow = memo(function NoteRow({
         )}
         <strong>
           {note.pinned && <Pin aria-label={t('Pinned')} />}
-          {note.locked && <Lock role="img" aria-label="Locked" />}
+          {note.locked && <RowLock id={note.id} />}
           {locked && (
             <PencilOff role="img" aria-label={t('Read only on this device')} />
           )}

@@ -158,6 +158,12 @@ export function LockedNote({
     () => (key && plain ? { ...note, body: plain, bodyHash: '' } : undefined),
     [key, plain, note],
   );
+  const showing = unlocked !== undefined;
+  useEffect(() => {
+    if (!showing) return;
+    lockSession.show(note.id);
+    return () => lockSession.show(undefined);
+  }, [showing, note.id]);
   if (unlocked) return children(unlocked, drafts);
   if (key) return null;
   return (

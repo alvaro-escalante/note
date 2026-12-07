@@ -294,6 +294,8 @@ export const es: Record<string, string> = {
   Rule: 'Línea',
   Monostyled: 'Monoespaciado',
   Downloads: 'Descargas',
+  Locked: 'Bloqueada',
+  Unlocked: 'Desbloqueada',
   Import: 'Importar',
   'Importing…': 'Importando…',
   'Imported {notes} notes and {attachments} attachments.':
