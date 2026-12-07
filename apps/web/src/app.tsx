@@ -98,6 +98,7 @@ import {
   type SpellingSettings,
 } from './spelling/checker.js';
 import { t } from './i18n.js';
+import { isBlankBody, isBlankList } from './blank.js';
 import { DesktopServerField } from './mac-settings.js';
 
 const errorText = (error: unknown) =>
@@ -559,6 +560,8 @@ function Workspace({
   const listsModeRef = useRef(listsMode);
   listsModeRef.current = listsMode;
   const [newListId, setNewListId] = useState<string>();
+  /** New notes and lists made on this device, not yet given any content. */
+  const fresh = useRef(new Set<string>());
   const sections = useQuery({ queryKey: ['sections'], queryFn: repo.sections });
   const folders = useQuery({ queryKey: ['folders'], queryFn: repo.folders });
   const tags = useQuery({ queryKey: ['tags'], queryFn: repo.tags });
@@ -614,6 +617,7 @@ function Workspace({
     setActionError('');
     const id = crypto.randomUUID();
     const folderId = scope.id;
+    fresh.current.add(id);
     void repo.createList({ id, folderId, title: '' }).then(
       () => {
         listChanged();
@@ -811,6 +815,7 @@ function Workspace({
             : null,
       pinned: scope.kind === 'pinned',
     };
+    fresh.current.add(input.id);
     if (!runtime) {
       create.mutate({ input });
       return;
@@ -846,6 +851,55 @@ function Workspace({
   };
   const newNoteRef = useRef(newNote);
   newNoteRef.current = newNote;
+  // A note or list made here and left without anything in it is not kept:
+  // once it is no longer on screen it is deleted for good (Recently Deleted
+  // stays clean too). Only ones this device made in this session qualify,
+  // and each is read again from local storage, after its edits are saved,
+  // so nothing with content is ever removed.
+  const shownId = noteId ?? listId;
+  const shownRef = useRef(shownId);
+  shownRef.current = shownId;
+  useEffect(() => {
+    if (!shownId || !fresh.current.has(shownId)) return;
+    const id = shownId;
+    const isList = kind === 'list';
+    return () => {
+      void (async () => {
+        // Let a field being left (a list's name) save first.
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        if (shownRef.current === id || !fresh.current.has(id)) return;
+        if (isList) {
+          const { list, items } = await repo.list!(id);
+          if (list.deletedAt || !isBlankList(list.title, items.length)) {
+            fresh.current.delete(id);
+            return;
+          }
+          if (shownRef.current === id) return;
+          fresh.current.delete(id);
+          await repo.deleteList!(id);
+          await repo.purgeList!(id);
+          listChanged();
+          return;
+        }
+        await drafts.flushAll();
+        if (shownRef.current === id || drafts.get(id).pending) return;
+        const note = await repo.note(id);
+        if (note.deletedAt || !isBlankBody(note.body)) {
+          fresh.current.delete(id);
+          return;
+        }
+        if (shownRef.current === id) return;
+        fresh.current.delete(id);
+        await repo.deleteNote(id);
+        await repo.purgeNote(id);
+        client.removeQueries({ queryKey: ['note', id], exact: true });
+        updateLists();
+      })().catch((error: unknown) =>
+        console.error('Could not remove an empty note or list', error),
+      );
+    };
+    // Runs when the shown note or list changes, not on every render.
+  }, [shownId]);
   useEffect(() => {
     const perform = (command: 'sidebar' | 'list' | 'find') => {
       const state = usePanes.getState();

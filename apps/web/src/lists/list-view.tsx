@@ -455,8 +455,24 @@ function ListTitle({
   useEffect(() => {
     if (!focused.current) setValue(title);
   }, [title]);
+  // Leaving the list while typing its name (the phone's back gesture) gives
+  // no blur: save it as the field goes away.
+  const field = useRef<HTMLInputElement>(null);
+  const latest = useRef({ value, save });
+  latest.current = { value, save };
+  useEffect(() => {
+    const input = field.current;
+    return () => {
+      setTimeout(() => {
+        if (!focused.current || !input || input.isConnected) return;
+        focused.current = false;
+        latest.current.save(latest.current.value.trim());
+      });
+    };
+  }, []);
   return (
     <input
+      ref={field}
       className="list-view-title"
       aria-label={t('List name')}
       placeholder={t('New List')}
@@ -632,12 +648,24 @@ function ItemInput({
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const done = useRef(false);
+  const latest = useRef(commit);
+  latest.current = commit;
   useLayoutEffect(() => {
     const input = ref.current!;
     input.focus({ preventScroll: true });
     input.scrollIntoView?.({ block: 'nearest' });
     const end = input.value.length;
     input.setSelectionRange(end, end);
+    // Leaving the list mid-item (the phone's back gesture) gives no blur:
+    // keep what was typed once the field has really gone (not a StrictMode
+    // re-run, which keeps it in the page).
+    return () => {
+      setTimeout(() => {
+        if (done.current || input.isConnected) return;
+        done.current = true;
+        latest.current(input.value, false);
+      });
+    };
   }, []);
   return (
     <input

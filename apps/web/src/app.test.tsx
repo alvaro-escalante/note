@@ -194,6 +194,51 @@ describe('workspace', { timeout: 30_000 }, () => {
       repository.close();
     }
   });
+  it('deletes a new note left blank for good, and keeps one with text', async () => {
+    const repository = new LocalRepository(
+      fake({ login: async () => user }),
+      crypto.randomUUID(),
+    );
+    await repository.login({ email: user.email, password: 'test-password' });
+    const view = mount(repository, '/app', repository);
+    const ids = async () => (await repository.notes()).map(({ id }) => id);
+    const newNote = async (count: number) => {
+      fireEvent.click(await screen.findByRole('button', { name: 'New note' }));
+      await vi.waitFor(async () =>
+        expect(await repository.notes()).toHaveLength(count),
+      );
+    };
+    try {
+      await newNote(1);
+      const kept = (await ids())[0]!;
+      const editor = await screen.findByRole('textbox', { name: 'Note body' });
+      act(() => {
+        (
+          editor as HTMLElement & { editor: Editor }
+        ).editor.commands.insertContent('Keep me');
+      });
+      await newNote(2);
+      const blank = (await ids()).find((id) => id !== kept)!;
+      fireEvent.click(screen.getByRole('button', { name: 'New note' }));
+      await vi.waitFor(async () =>
+        expect((await ids()).some((id) => id !== kept && id !== blank)).toBe(
+          true,
+        ),
+      );
+      // Leaving the blank note removes it, without a trip to Recently Deleted.
+      await vi.waitFor(
+        async () => expect(await ids()).not.toContain(blank),
+        settle,
+      );
+      await expect(repository.note(blank)).rejects.toThrow();
+      expect(await ids()).toContain(kept);
+      expect((await repository.note(kept)).title).toBe('Keep me');
+    } finally {
+      view.unmount();
+      repository.close();
+    }
+  });
+
   it('creates folders at the sidebar root from the toolbar', async () => {
     const folders: Folder[] = [];
     const createFolder = vi.fn<NotesRepository['createFolder']>(
