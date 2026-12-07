@@ -17,6 +17,8 @@ async function request<T>(
     method: body === undefined ? 'GET' : 'POST',
     headers: {
       'X-Notex-Account': account,
+      // Rows may carry manual-order positions (older apps get none).
+      'X-Notex-Manual-Order': '1',
       ...(body === undefined ? { 'X-Notex-Sync-Progress': '1' } : {}),
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
     },

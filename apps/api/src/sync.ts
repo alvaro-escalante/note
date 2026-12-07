@@ -377,18 +377,36 @@ function assertAccount(request: FastifyRequest) {
     );
 }
 
+/**
+ * Apps from before manual order read sync rows strictly and would stop
+ * syncing on a field they don't know, so only apps that say they know it
+ * (X-Notex-Manual-Order: 1) get the notes' and lists' position.
+ */
+const knowsManualOrder = (request: FastifyRequest) =>
+  request.headers['x-notex-manual-order'] === '1';
+export function withoutPosition(change: SyncChange): SyncChange {
+  if (change.kind !== 'note' && change.kind !== 'list') return change;
+  if (!('position' in change.row)) return change;
+  const row = { ...change.row };
+  delete row.position;
+  return { ...change, row } as SyncChange;
+}
+
 export function syncRoutes(app: FastifyInstance, db: Db) {
   app.get('/sync/pull', async (request, reply) => {
     reply.header('cache-control', 'no-store');
     assertAccount(request);
     const { since, limit } = parse(syncPullQuery, request.query);
-    return pull(
+    const page = await pull(
       db,
       request.userId,
       since,
       limit,
       request.headers['x-notex-sync-progress'] === '1',
     );
+    return knowsManualOrder(request)
+      ? page
+      : { ...page, changes: page.changes.map(withoutPosition) };
   });
   app.post('/sync/push', async (request, reply): Promise<SyncPushResponse> => {
     reply.header('cache-control', 'no-store');
@@ -397,6 +415,13 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
     const results: SyncPushResult[] = [];
     for (const op of operations)
       results.push(await perform(db, request.userId, op));
-    return { results };
+    if (knowsManualOrder(request)) return { results };
+    return {
+      results: results.map((result) =>
+        result.current
+          ? { ...result, current: withoutPosition(result.current) }
+          : result,
+      ),
+    };
   });
 }

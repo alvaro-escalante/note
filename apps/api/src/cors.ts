@@ -18,6 +18,7 @@ const allowHeaders = [
   'upload-defer-length',
   'x-notex-account',
   'x-notex-sync-progress',
+  'x-notex-manual-order',
 ].join(', ');
 const exposeHeaders = [
   'location',
