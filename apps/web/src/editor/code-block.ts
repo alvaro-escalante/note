@@ -247,7 +247,6 @@ export const CodeBlock = Node.create<
             EditorView.clipboardInputFilter.of((text) =>
               text.replace(/\r\n?/g, '\n'),
             ),
-            lineNumbers(),
             foldGutter({
               // The language picker's chevron, pointing right when folded.
               markerDOM: (open) => {
@@ -259,6 +258,8 @@ export const CodeBlock = Node.create<
                 return marker;
               },
             }),
+            // After the fold markers, so the numbers sit right next to the code.
+            lineNumbers(),
             indentOnInput(),
             bracketMatching(),
             syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
