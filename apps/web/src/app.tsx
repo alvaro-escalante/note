@@ -554,6 +554,30 @@ function Workspace({
   const changeColumnTab = (tab: 'notes' | 'lists') => {
     setColumnTab(tab);
     localStorage.setItem(columnTabKey, tab);
+    if (tab === columnTab || scope.kind !== 'folder') return;
+    // Lists opens the most recent list (a new one if there are none), so
+    // the note from Notes doesn't stay on screen. Phones stay on the rows.
+    if (tab === 'lists') {
+      if (!repo.lists) return;
+      const folderId = scope.id;
+      void client
+        .fetchQuery({
+          queryKey: ['lists', folderId],
+          queryFn: () => repo.lists!(folderId),
+        })
+        .then(
+          (lists) => {
+            if (!listsModeRef.current) return;
+            if (!lists.length) newList();
+            else if (!isPhoneLayout()) openList(lists[0]!.id);
+          },
+          (error: unknown) => setActionError(errorText(error)),
+        );
+    } else if (kind === 'list' && !isPhoneLayout()) {
+      const first = rowsRef.current[0];
+      if (first) openNote(first.id);
+      else navigate('/app');
+    }
   };
   const listsTab = !q && scope.kind === 'folder' && !!repo.lists;
   const listsMode = listsTab && columnTab === 'lists';

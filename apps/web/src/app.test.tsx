@@ -933,6 +933,40 @@ describe('workspace', { timeout: 30_000 }, () => {
     expect(createNote.mock.calls[0]![0].folderId).toBe(folder.id);
   });
 
+  it('opens the most recent list when switching to Lists', async () => {
+    const folder = plans();
+    const all = [noteNamed('One', 1, folder.id)];
+    const list = {
+      ...section,
+      id: '00000000-0000-4000-8000-0000000000aa',
+      folderId: folder.id,
+      title: 'Compra',
+      pinned: false,
+      createdAt: section.updatedAt,
+    };
+    mount(
+      fake({
+        folders: async () => [folder],
+        note: async (id) => all.find((note) => note.id === id)!,
+        notes: async () => all,
+        backlinks: async () => [],
+        lists: async () => [{ ...list, total: 0, done: 0 }],
+        list: async () => ({ list, items: [] }),
+      }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /^Plans/ }));
+    await shown('One');
+    fireEvent.click(screen.getByRole('tab', { name: 'Lists' }));
+    expect(
+      (
+        (await screen.findByRole('textbox', {
+          name: 'List name',
+        })) as HTMLInputElement
+      ).value,
+    ).toBe('Compra');
+    expect(screen.queryByRole('textbox', { name: 'Note body' })).toBeNull();
+  });
+
   it('flushes pending edits on window blur and note switch before the draft timer', async () => {
     const note: Note = {
       ...section,
