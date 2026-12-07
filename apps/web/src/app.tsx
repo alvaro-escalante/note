@@ -9,6 +9,7 @@ import {
   FolderInput,
   ListPlus,
   Lock,
+  LockOpen,
   LogOut,
   Mail,
   PanelLeft,
@@ -2392,7 +2393,13 @@ function NoteActions({
         aria-checked={encrypted}
         className="menu-switch menu-switch-danger"
         title={t('Encrypts the note with your lock password')}
-        icon={<Lock aria-hidden="true" />}
+        icon={
+          encrypted ? (
+            <Lock aria-hidden="true" />
+          ) : (
+            <LockOpen aria-hidden="true" />
+          )
+        }
         trailing={<span className="switch-track" aria-hidden="true" />}
       >
         {t('Lock Note')}
