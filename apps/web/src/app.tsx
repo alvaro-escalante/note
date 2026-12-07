@@ -1804,6 +1804,18 @@ function Workspace({
               );
             })
           }
+          onImport={async (files) => {
+            // Loaded on use: it pulls in the editor schema.
+            const { importMarkdownNotes } =
+              await import('./import/apple-notes.js');
+            const result = await importMarkdownNotes(files, {
+              repo,
+              attachments,
+              folderId: scope.kind === 'folder' ? scope.id : null,
+            });
+            updateLists();
+            return result;
+          }}
           close={() => setSettingsOpen(false)}
         />
       )}

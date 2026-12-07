@@ -4,6 +4,8 @@ import { createPortal } from 'react-dom';
 import { AccentPicker } from './accent.js';
 import { t } from './i18n.js';
 import { MacSettingsSections } from './mac-settings.js';
+import type { ImportResult } from './import/apple-notes.js';
+import { ImportSettingsSection } from './import/import-settings.js';
 import { NoteFontOptions } from './note-font.js';
 import type { SpellingSettings } from './spelling/checker.js';
 import {
@@ -21,6 +23,7 @@ export function SettingsDialog({
   moveCheckedItems,
   moveCheckedItemsDisabled,
   onMoveCheckedItemsChange,
+  onImport,
   close,
 }: {
   spelling: SpellingSettings;
@@ -28,6 +31,8 @@ export function SettingsDialog({
   moveCheckedItems: boolean;
   moveCheckedItemsDisabled: boolean;
   onMoveCheckedItemsChange: (checked: boolean) => void;
+  /** Imports Apple Notes Markdown exports as new notes. */
+  onImport?: (files: File[]) => Promise<ImportResult>;
   close: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -135,6 +140,7 @@ export function SettingsDialog({
               onOpenDictionary={() => setPage('dictionary')}
               dictionaryButton={dictionaryButton}
             />
+            {onImport && <ImportSettingsSection onImport={onImport} />}
           </div>
         )}
       </div>
