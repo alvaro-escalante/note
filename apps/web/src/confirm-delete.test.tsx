@@ -40,4 +40,34 @@ describe('delete confirmation', () => {
     expect(confirm).toHaveBeenCalledTimes(1);
     view.unmount();
   });
+
+  it('offers Delete Immediately when the request allows it', () => {
+    const confirm = vi.fn();
+    const confirmPermanent = vi.fn();
+    const close = vi.fn();
+    const view = render(
+      <ConfirmDeleteDialog
+        request={{ titles: ['Groceries'], confirm, confirmPermanent }}
+        close={close}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Immediately' }));
+    expect(confirmPermanent).toHaveBeenCalledTimes(1);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledTimes(1);
+    view.unmount();
+    // Not offered where the delete is already for good, or not possible.
+    for (const request of [
+      { titles: ['a'], confirm, confirmPermanent, permanent: true },
+      { titles: ['a'], confirm },
+    ]) {
+      const other = render(
+        <ConfirmDeleteDialog request={request} close={close} />,
+      );
+      expect(
+        screen.queryByRole('button', { name: 'Delete Immediately' }),
+      ).toBeNull();
+      other.unmount();
+    }
+  });
 });

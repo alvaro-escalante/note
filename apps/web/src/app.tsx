@@ -1069,25 +1069,36 @@ function Workspace({
           isLockedBody(activeNoteRef.current.body)),
     ).length;
     const verifier = lockVerifier;
+    // For good: from Recently Deleted, or straight away (Delete Immediately),
+    // which moves the notes there first and purges them in the same save, so
+    // the server and other devices drop them and their attachments as when
+    // Recently Deleted is emptied.
+    const purge = (alreadyDeleted: boolean) => {
+      setPicked(new Set());
+      const removed = new Set(targets.map(({ id }) => id));
+      run(async () => {
+        if (!alreadyDeleted)
+          for (const { id } of targets) await drafts.flush(id);
+        await bulkNotes(
+          targets.flatMap(({ id }) => [
+            ...(alreadyDeleted ? [] : [{ id, action: 'delete' as const }]),
+            { id, action: 'purge' as const },
+          ]),
+        );
+        if (noteIdRef.current && removed.has(noteIdRef.current))
+          navigate('/app', { replace: true });
+      });
+    };
     setDeleteRequest({
       titles: targets.map((note) => note.title),
       permanent,
       locked,
       verify: async (password) =>
         !!verifier && !!(await unlockKey(verifier, password)),
+      confirmPermanent: () => purge(false),
       confirm: () => {
+        if (permanent) return purge(true);
         setPicked(new Set());
-        if (permanent) {
-          const removed = new Set(targets.map(({ id }) => id));
-          run(async () => {
-            await bulkNotes(
-              targets.map(({ id }) => ({ id, action: 'purge' as const })),
-            );
-            if (noteIdRef.current && removed.has(noteIdRef.current))
-              navigate('/app', { replace: true });
-          });
-          return;
-        }
         if (targets.length > 1) {
           const removed = new Set(targets.map(({ id }) => id));
           run(async () => {
@@ -1940,20 +1951,26 @@ function Workspace({
                     listChanged();
                   })
                 }
-                remove={(lists) =>
+                remove={(lists) => {
+                  const remove = (forGood: boolean) =>
+                    run(async () => {
+                      for (const list of lists) {
+                        await repo.deleteList!(list.id);
+                        if (forGood) await repo.purgeList!(list.id);
+                      }
+                      listChanged();
+                      if (lists.some((list) => list.id === listId))
+                        navigate('/app');
+                    });
                   setDeleteRequest({
                     noun: 'list',
                     titles: lists.map((list) => list.title),
-                    confirm: () =>
-                      run(async () => {
-                        for (const list of lists)
-                          await repo.deleteList!(list.id);
-                        listChanged();
-                        if (lists.some((list) => list.id === listId))
-                          navigate('/app');
-                      }),
-                  })
-                }
+                    confirm: () => remove(false),
+                    confirmPermanent: repo.purgeList
+                      ? () => remove(true)
+                      : undefined,
+                  });
+                }}
               />
             </>
           ) : listError ? (

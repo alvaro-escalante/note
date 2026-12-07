@@ -10,6 +10,8 @@ export type DeleteRequest = {
   /** What is being deleted; notes unless said otherwise. */
   noun?: 'note' | 'list';
   confirm: () => void;
+  /** Skips Recently Deleted: offered as Delete Immediately when given. */
+  confirmPermanent?: () => void;
   /** How many of the notes are locked; those need the lock password. */
   locked?: number;
   /** Checks the lock password; true when it is right. */
@@ -79,7 +81,7 @@ export function ConfirmDeleteDialog({
         previous.focus({ preventScroll: true });
     };
   }, []);
-  const confirm = async () => {
+  const confirm = async (permanent = false) => {
     if (busy) return;
     if (locked) {
       if (!password) return setError(t('Enter the lock password.'));
@@ -91,8 +93,10 @@ export function ConfirmDeleteDialog({
       if (!right) return setError(t('Wrong password. Try again.'));
     }
     close();
-    request.confirm();
+    if (permanent && request.confirmPermanent) request.confirmPermanent();
+    else request.confirm();
   };
+  const immediate = !request.permanent && !!request.confirmPermanent;
   return (
     <dialog
       ref={dialog}
@@ -165,6 +169,16 @@ export function ConfirmDeleteDialog({
         >
           {t('Delete')}
         </button>
+        {immediate && (
+          <button
+            type="button"
+            className="confirm-dialog-immediate"
+            disabled={busy}
+            onClick={() => void confirm(true)}
+          >
+            {t('Delete Immediately')}
+          </button>
+        )}
       </div>
     </dialog>
   );

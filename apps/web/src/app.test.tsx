@@ -541,6 +541,34 @@ describe('workspace', { timeout: 30_000 }, () => {
     expect(deleteNote).toHaveBeenCalledTimes(1);
   });
 
+  it('deletes a note for good straight away with Delete Immediately', async () => {
+    const note = makeNote('Scratch');
+    const calls: string[] = [];
+    mount(
+      fake({
+        note: async () => note,
+        notes: async () => [note],
+        backlinks: async () => [],
+        deleteNote: async (id: string) => void calls.push(`delete ${id}`),
+        purgeNote: async (id: string) => void calls.push(`purge ${id}`),
+      }),
+      `/app/note/${note.id}`,
+    );
+    await screen.findByRole('textbox', { name: 'Note body' });
+    fireEvent.click(screen.getByRole('button', { name: 'Note actions' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    const dialog = screen.getByRole('alertdialog', {
+      name: 'Delete "Scratch"?',
+    });
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Delete Immediately' }),
+    );
+    // Into Recently Deleted and out again, so the server purges it too.
+    await vi.waitFor(() =>
+      expect(calls).toEqual([`delete ${note.id}`, `purge ${note.id}`]),
+    );
+  });
+
   it('asks for the lock password to delete a locked note, from the menu and the keyboard', async () => {
     const { verifier } = await createVerifier('hunter22', undefined, 1000);
     const locked = { ...makeNote('Diary'), locked: true as const };
