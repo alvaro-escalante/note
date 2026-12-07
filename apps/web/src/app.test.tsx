@@ -1,4 +1,4 @@
-import { noteBody } from '@note/shared';
+import { noteBody, type SettingsData } from '@note/shared';
 import 'fake-indexeddb/auto';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -677,6 +677,76 @@ describe('workspace', { timeout: 30_000 }, () => {
     });
     fireEvent.click(dialog.getByRole('button', { name: 'Delete' }));
     await vi.waitFor(() => expect(deleteNote).toHaveBeenCalledTimes(3));
+  });
+
+  it('keeps a note card where it was dragged and turns on manual order', async () => {
+    const notes = [
+      makeNote('Alpha', 3),
+      makeNote('Beta', 2),
+      makeNote('Gamma', 1),
+    ];
+    let data: SettingsData = {};
+    const updateNote = vi.fn(
+      async (id: string, input: { position?: number | null }) => {
+        const index = notes.findIndex((n) => n.id === id);
+        notes[index] = { ...notes[index]!, ...input };
+        return notes[index]!;
+      },
+    );
+    mount(
+      fake({
+        notes: async () => notes.map((n) => ({ ...n })),
+        note: async (id) => notes.find((n) => n.id === id)!,
+        updateNote,
+        settings: async () => ({ userId: user.id, data, version: 1 }),
+        updateSettings: async (next) => {
+          data = next;
+          return { userId: user.id, data, version: 2 };
+        },
+      }),
+    );
+    await screen.findByText('Gamma');
+    const titles = () =>
+      Array.from(
+        document.querySelectorAll('.note-rows li[data-note-id] strong'),
+        (node) => node.textContent,
+      );
+    expect(titles()).toEqual(['Alpha', 'Beta', 'Gamma']);
+    const order = () =>
+      Array.from(
+        document.querySelectorAll<HTMLElement>('.note-rows li[data-note-id]'),
+        (node) => node.dataset.noteId,
+      );
+    const spy = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        const index = order().indexOf(this.dataset.noteId);
+        if (index < 0) return { top: 0, height: 600, bottom: 600 } as DOMRect;
+        return {
+          top: index * 64,
+          height: 64,
+          bottom: index * 64 + 64,
+        } as DOMRect;
+      });
+    try {
+      const alpha = screen.getByText('Alpha').closest('button')!;
+      fireEvent.pointerDown(alpha, {
+        button: 0,
+        pointerId: 7,
+        pointerType: 'mouse',
+        clientY: 10,
+      });
+      fireEvent.pointerMove(window, { pointerId: 7, clientY: 30 });
+      fireEvent.pointerMove(window, { pointerId: 7, clientY: 150 });
+      fireEvent.pointerUp(window, { pointerId: 7, clientY: 150 });
+      fireEvent.click(alpha);
+    } finally {
+      spy.mockRestore();
+    }
+    await vi.waitFor(() => expect(updateNote).toHaveBeenCalled());
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(data.manualOrder).toBe(true);
+    expect(titles()).toEqual(['Beta', 'Gamma', 'Alpha']);
   });
 
   it('restores or deletes immediately from Recently Deleted, one or many', async () => {

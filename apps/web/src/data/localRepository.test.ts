@@ -485,6 +485,29 @@ describe('LocalRepository', () => {
     expect(await repo.notes({ deleted: true })).toEqual([]);
   });
 
+  it('keeps a dragged position locally and queues only the position', async () => {
+    const { repo } = open();
+    await repo.login(credentials);
+    const ids = [crypto.randomUUID(), crypto.randomUUID()];
+    for (const id of ids)
+      await repo.createNote({ id, body: text(`Note ${id}`), editedAt: at });
+    await repo.bulkNotes([
+      { id: ids[0]!, action: 'position', position: 2048 },
+      { id: ids[1]!, action: 'position', position: 1024 },
+    ]);
+    const positions = async () =>
+      Object.fromEntries((await repo.notes()).map((n) => [n.id, n.position]));
+    expect(await positions()).toEqual({ [ids[0]!]: 2048, [ids[1]!]: 1024 });
+    // Queued as position-only updates, so nothing else is sent.
+    const queued = (await repo.takeBatch(10)).filter(
+      (op) => op.action === 'update',
+    );
+    expect(queued.map((op) => 'input' in op && op.input)).toEqual([
+      { position: 2048 },
+      { position: 1024 },
+    ]);
+  });
+
   it('sets, coalesces and clears a folder cover image offline', async () => {
     const { repo } = open();
     await repo.login(credentials);
