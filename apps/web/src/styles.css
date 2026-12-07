@@ -1823,7 +1823,6 @@ label.menu-item:hover {
   z-index: 2;
   transition: none;
   box-shadow: var(--shadow-panel);
-  border-radius: var(--radius-md);
   cursor: grabbing;
 }
 .note-rows li[data-dragging]:not([aria-current='true']) {
