@@ -122,6 +122,8 @@ export interface NotesRepository {
   tags(): Promise<Tag[]>;
   createTag(input: z.input<typeof shared.tagCreate>): Promise<Tag>;
   renameTag(id: string, name: string): Promise<Tag>;
+  /** Deletes the tag and takes it off every note. */
+  deleteTag(id: string): Promise<void>;
   tagNote(id: string, tagId: string, attached: boolean): Promise<void>;
   smartFolders(): Promise<SmartFolder[]>;
   createSmartFolder(
@@ -327,6 +329,8 @@ export class ApiRepository implements NotesRepository {
       'PATCH',
       shared.rename.parse({ name }),
     );
+  deleteTag = (id: string) =>
+    this.request(`/tags/${pathId(id)}`, z.void(), 'DELETE');
   tagNote = (id: string, tagId: string, attached: boolean) =>
     this.request(
       `/notes/${pathId(id)}/tags/${pathId(tagId)}`,

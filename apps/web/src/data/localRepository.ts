@@ -528,6 +528,8 @@ export class LocalRepository implements NotesRepository {
     this.write('tag', 'rename', id, { name }, (view, key) =>
       view.tags.get(key)!,
     );
+  deleteTag = (id: string) =>
+    this.write('tag', 'delete', id, undefined, () => undefined);
   tagNote = (id: string, tagId: string, attached: boolean) =>
     this.write('note', 'tag', id, { tagId, attached }, () => undefined);
   smartFolders = () =>

@@ -402,6 +402,22 @@ describe('LocalRepository', () => {
     expect((await repo.settings()).data).not.toHaveProperty('extra');
   });
 
+  it('deletes a tag and takes it off its notes', async () => {
+    const { repo } = open();
+    await repo.login(credentials);
+    const [noteId, tagId, keepId] = Array.from({ length: 3 }, () =>
+      crypto.randomUUID(),
+    );
+    await repo.createNote({ id: noteId!, body: text('Tagged'), editedAt: at });
+    await repo.createTag({ id: tagId!, name: 'handover' });
+    await repo.createTag({ id: keepId!, name: 'keep' });
+    await repo.tagNote(noteId!, tagId!, true);
+    await repo.tagNote(noteId!, keepId!, true);
+    await repo.deleteTag(tagId!);
+    expect(await repo.tags()).toMatchObject([{ id: keepId, name: 'keep' }]);
+    expect((await repo.note(noteId!)).tagIds).toEqual([keepId]);
+  });
+
   it('stores a locked note as ciphertext with only its title readable', async () => {
     const { repo, name } = open();
     await repo.login(credentials);

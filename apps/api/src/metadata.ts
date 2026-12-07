@@ -161,6 +161,11 @@ export function metadataRoutes(app: FastifyInstance, db: Db) {
     const input = parse(rename, request.body);
     return write(db, (tx) => mutateTag(tx, { id, action: 'rename', input }));
   });
+  app.delete('/tags/:id', async (request, reply) => {
+    const { id } = parse(idParams, request.params);
+    await write(db, (tx) => mutateTag(tx, { id, action: 'delete' }));
+    return reply.code(204).send();
+  });
   for (const method of ['PUT', 'DELETE'] as const) {
     app.route({
       method,

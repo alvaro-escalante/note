@@ -82,7 +82,7 @@ const scopeIcons = {
   tag: TagIcon,
   section: null,
 };
-type DeletableScope = Exclude<EntityScope, { kind: 'tag' }>;
+type DeletableScope = EntityScope;
 type Editor =
   | {
       mode: 'create' | 'edit';
@@ -436,7 +436,9 @@ export function Sidebar({
           ? repo.deleteSection
           : target.kind === 'folder'
             ? repo.deleteFolder
-            : repo.deleteSmartFolder;
+            : target.kind === 'tag'
+              ? repo.deleteTag
+              : repo.deleteSmartFolder;
       run(() => remove.call(repo, target.id), {
         closeEditor: true,
         removed: target,
@@ -842,6 +844,9 @@ export function Sidebar({
                   {t('Its folders and smart folders will become unsectioned.')}
                 </p>
               )}
+              {editor.target.kind === 'tag' && (
+                <p>{t('It will be removed from every note that has it.')}</p>
+              )}
               {editor.target.kind === 'folder' && (
                 <p>
                   {t('Its notes and child folders will move up one level.')}
@@ -1038,6 +1043,7 @@ export function Sidebar({
                     label: t('Rename'),
                     run: () => open({ mode: 'edit', kind: 'tag', id, name }),
                   },
+                  deleteAction({ kind: 'tag', id }, name),
                 ],
               })}
             </div>

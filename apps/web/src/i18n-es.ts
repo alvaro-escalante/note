@@ -92,6 +92,8 @@ export const es: Record<string, string> = {
     'Sus carpetas y carpetas inteligentes quedarán sin sección.',
   'Its notes and child folders will move up one level.':
     'Sus notas y subcarpetas subirán un nivel.',
+  'It will be removed from every note that has it.':
+    'Se quitará de todas las notas que la tengan.',
   'New folder': 'Nueva carpeta',
   Rename: 'Renombrar',
   Edit: 'Editar',

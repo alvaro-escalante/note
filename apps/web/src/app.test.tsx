@@ -71,6 +71,7 @@ function fake(overrides: Partial<NotesRepository> = {}): NotesRepository {
     tags: async () => [],
     createTag: unexpected,
     renameTag: unexpected,
+    deleteTag: unexpected,
     tagNote: unexpected,
     smartFolders: async () => [],
     createSmartFolder: unexpected,
