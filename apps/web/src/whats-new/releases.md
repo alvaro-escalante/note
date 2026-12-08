@@ -15,6 +15,8 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+## Note 1.8.4 · 2026-12-08
+
 Tidier code blocks and tables
 
 - Code blocks have a Delete button next to Copy, and a firmer bottom edge.
