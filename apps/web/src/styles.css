@@ -2477,15 +2477,15 @@ label.menu-item:hover {
   box-decoration-break: clone;
 }
 /* Note body with Anthropic Sans, like Claude's chat text: weight 360,
-   opsz 12, grade 0, 17px / 25px. */
+   grade 0, 18px / 25px. Optical size follows the font size: the font's
+   opsz 12 to 14 is its wider small-text cut, which Claude does not use. */
 :root[data-note-font='anthropic-sans'] .tiptap {
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 360;
   line-height: 25px;
   letter-spacing: normal;
-  font-variation-settings:
-    'opsz' 12,
-    'GRAD' 0;
+  font-optical-sizing: auto;
+  font-variation-settings: 'GRAD' 0;
   /* Claude renders its text with grayscale smoothing; macOS's default
      smoothing thickens light-on-dark strokes by about 14%. */
   -webkit-font-smoothing: antialiased;
