@@ -2486,6 +2486,10 @@ label.menu-item:hover {
   font-variation-settings:
     'opsz' 12,
     'GRAD' 0;
+  /* Claude renders its text with grayscale smoothing; macOS's default
+     smoothing thickens light-on-dark strokes by about 14%. */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 /* Claude's own dark text colour (--text-primary: white at 93%). */
 @media (prefers-color-scheme: dark) {
