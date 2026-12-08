@@ -25,6 +25,7 @@ export function SettingsDialog({
   onMoveCheckedItemsChange,
   onImport,
   onWhatsNew,
+  only,
   close,
 }: {
   spelling: SpellingSettings;
@@ -36,6 +37,8 @@ export function SettingsDialog({
   onImport?: (files: File[]) => Promise<ImportResult>;
   /** Opens the What's new window (release notes). */
   onWhatsNew?: () => void;
+  /** Shows only this section, under its own title. */
+  only?: 'import';
   close: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -80,7 +83,9 @@ export function SettingsDialog({
         onPointerDown={(event) => event.stopPropagation()}
       >
         <header>
-          <h2 id="app-settings-title">{t('Settings')}</h2>
+          <h2 id="app-settings-title">
+            {only === 'import' ? t('Import') : t('Settings')}
+          </h2>
           <button
             type="button"
             className="toolbar-icon"
@@ -90,7 +95,11 @@ export function SettingsDialog({
             <X aria-hidden="true" />
           </button>
         </header>
-        {page === 'dictionary' ? (
+        {only === 'import' ? (
+          <div className="settings-page">
+            {onImport && <ImportSettingsSection onImport={onImport} />}
+          </div>
+        ) : page === 'dictionary' ? (
           <PersonalDictionary
             spelling={spelling}
             onChange={onSpellingChange}

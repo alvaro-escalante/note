@@ -113,6 +113,13 @@ export function WhatsNewDialog({ close }: { close: () => void }) {
           >
             <X aria-hidden="true" />
           </button>
+          <img
+            className="whats-new-icon"
+            src="/icon-192.png"
+            alt=""
+            width={64}
+            height={64}
+          />
           <h2 id={heading}>{t("What's new")}</h2>
           {release && (
             <p className="whats-new-meta">

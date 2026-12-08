@@ -4487,7 +4487,7 @@ button.upload-ring-retry-button {
 }
 .whats-new-hero {
   position: relative;
-  padding: 2.75rem var(--space-6) 1.75rem;
+  padding: 2rem var(--space-6) 1.75rem;
   border-block-end: 1px solid var(--line);
   background: linear-gradient(
     180deg,
@@ -4496,6 +4496,13 @@ button.upload-ring-retry-button {
   );
   text-align: center;
   overflow: hidden;
+}
+.whats-new-icon {
+  position: relative;
+  display: block;
+  inline-size: 4rem;
+  block-size: 4rem;
+  margin: 0 auto var(--space-2);
 }
 .whats-new-hero h2 {
   position: relative;
@@ -4623,7 +4630,7 @@ button.upload-ring-retry-button {
 }
 @media (max-width: 40rem) {
   .whats-new-hero {
-    padding-block: 2.25rem 1.25rem;
+    padding-block: 1.75rem 1.25rem;
   }
   .whats-new-hero h2 {
     font-size: 1.6rem;

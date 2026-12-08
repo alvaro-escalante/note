@@ -619,7 +619,8 @@ function Workspace({
   useEffect(() => {
     spellChecker().configure(JSON.parse(spellingKey) as SpellingSettings);
   }, [spellingKey]);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  // 'import': only the Import section, from the Mac app's File menu.
+  const [settingsOpen, setSettingsOpen] = useState<boolean | 'import'>(false);
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   // Read before this device remembers a view: a fresh install has none.
   const [firstRun] = useState(() => readSeen() === null && !usedBefore());
@@ -1021,6 +1022,7 @@ function Workspace({
         if (command === 'new-note') consume();
         else if (command === 'preferences') setSettingsOpen(true);
         else if (command === 'whats-new') setWhatsNewOpen(true);
+        else if (command === 'import') setSettingsOpen('import');
         else perform(command);
       });
       consume();
@@ -1910,6 +1912,7 @@ function Workspace({
       {desktop && <DesktopUpdateBanner drafts={drafts} />}
       {settingsOpen && (
         <SettingsDialog
+          only={settingsOpen === 'import' ? 'import' : undefined}
           spelling={spelling}
           onSpellingChange={saveSpelling}
           moveCheckedItems={settings.data?.data.moveCheckedItems === true}

@@ -17,6 +17,7 @@ const es: Record<string, string> = {
   'About {app}': 'Acerca de {app}',
   'Settings…': 'Ajustes…',
   'What’s New…': 'Novedades…',
+  'Import from Apple Notes…': 'Importar de Apple Notes…',
   'Hide {app}': 'Ocultar {app}',
   'Hide Others': 'Ocultar otros',
   'Show All': 'Mostrar todo',

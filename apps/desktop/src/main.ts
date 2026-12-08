@@ -440,7 +440,11 @@ async function start() {
     app.focus({ steal: true });
     if (!target.webContents.isLoadingMainFrame())
       target.webContents.send('notex:command', name);
-    else if (name === 'preferences' || name === 'whats-new')
+    else if (
+      name === 'preferences' ||
+      name === 'whats-new' ||
+      name === 'import'
+    )
       target.webContents.once('did-finish-load', () =>
         target.webContents.send('notex:command', name),
       );
@@ -495,6 +499,12 @@ async function start() {
             accelerator: 'Command+Shift+N',
             click: () => command('new-note'),
           },
+          { type: 'separator' },
+          {
+            label: t('Import from Apple Notes…'),
+            click: () => command('import'),
+          },
+          { type: 'separator' },
           { role: 'close', label: t('Close Window') },
         ],
       },
