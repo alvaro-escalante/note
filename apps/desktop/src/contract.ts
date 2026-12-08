@@ -26,7 +26,7 @@ export interface DesktopSettings extends Preferences {
 export const downloadCancelled = 'Download cancelled.';
 
 export type DesktopCommand =
-  'new-note' | 'sidebar' | 'list' | 'find' | 'preferences';
+  'new-note' | 'sidebar' | 'list' | 'find' | 'preferences' | 'whats-new';
 export type DesktopSync =
   'synced' | 'syncing' | 'offline' | 'error' | 'auth' | 'signed-out';
 

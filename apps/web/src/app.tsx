@@ -1020,6 +1020,7 @@ function Workspace({
       const remove = bridge.onCommand((command) => {
         if (command === 'new-note') consume();
         else if (command === 'preferences') setSettingsOpen(true);
+        else if (command === 'whats-new') setWhatsNewOpen(true);
         else perform(command);
       });
       consume();

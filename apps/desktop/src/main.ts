@@ -440,7 +440,7 @@ async function start() {
     app.focus({ steal: true });
     if (!target.webContents.isLoadingMainFrame())
       target.webContents.send('notex:command', name);
-    else if (name === 'preferences')
+    else if (name === 'preferences' || name === 'whats-new')
       target.webContents.once('did-finish-load', () =>
         target.webContents.send('notex:command', name),
       );
@@ -470,6 +470,10 @@ async function start() {
         label: APP_NAME,
         submenu: [
           { role: 'about', label: t('About {app}', { app: APP_NAME }) },
+          {
+            label: t('What’s New…'),
+            click: () => command('whats-new'),
+          },
           {
             label: t('Settings…'),
             accelerator: 'Command+,',

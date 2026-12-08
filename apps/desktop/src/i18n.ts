@@ -16,6 +16,7 @@ const es: Record<string, string> = {
   'Sign in again': 'Vuelve a iniciar sesión',
   'About {app}': 'Acerca de {app}',
   'Settings…': 'Ajustes…',
+  'What’s New…': 'Novedades…',
   'Hide {app}': 'Ocultar {app}',
   'Hide Others': 'Ocultar otros',
   'Show All': 'Mostrar todo',

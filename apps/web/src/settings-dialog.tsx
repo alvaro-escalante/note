@@ -98,6 +98,21 @@ export function SettingsDialog({
           />
         ) : (
           <div className="settings-page">
+            {onWhatsNew && (
+              <section className="spelling-section">
+                <h3>{t('About')}</h3>
+                <div className="spelling-group">
+                  <button
+                    type="button"
+                    className="spelling-row settings-link"
+                    onClick={onWhatsNew}
+                  >
+                    <span>{t("What's new")}</span>
+                    <ChevronRight aria-hidden="true" />
+                  </button>
+                </div>
+              </section>
+            )}
             <section className="spelling-section">
               <h3>{t('Font')}</h3>
               <div className="settings-panel">
@@ -144,21 +159,6 @@ export function SettingsDialog({
               dictionaryButton={dictionaryButton}
             />
             {onImport && <ImportSettingsSection onImport={onImport} />}
-            {onWhatsNew && (
-              <section className="spelling-section">
-                <h3>{t('About')}</h3>
-                <div className="spelling-group">
-                  <button
-                    type="button"
-                    className="spelling-row settings-link"
-                    onClick={onWhatsNew}
-                  >
-                    <span>{t("What's new")}</span>
-                    <ChevronRight aria-hidden="true" />
-                  </button>
-                </div>
-              </section>
-            )}
           </div>
         )}
       </div>
