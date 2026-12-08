@@ -508,6 +508,21 @@ describe('LocalRepository', () => {
     ]);
   });
 
+  it('an edit puts a dragged note back on top', async () => {
+    const { repo } = open();
+    await repo.login(credentials);
+    const id = crypto.randomUUID();
+    await repo.createNote({ id, body: text('Before'), editedAt: at });
+    await repo.bulkNotes([{ id, action: 'position', position: 4096 }]);
+    await repo.updateNote(id, { pinned: true });
+    expect((await repo.notes())[0]?.position).toBe(4096);
+    await repo.updateNote(id, {
+      body: text('After'),
+      editedAt: '2025-01-01T10:00:05.000Z',
+    });
+    expect((await repo.notes())[0]?.position).toBeNull();
+  });
+
   it('sets, coalesces and clears a folder cover image offline', async () => {
     const { repo } = open();
     await repo.login(credentials);

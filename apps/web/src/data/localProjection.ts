@@ -314,6 +314,9 @@ export class LocalProjection {
           let dropThumbnail = false;
           let dropLocked = false;
           if (value.body && bodyHash !== row.bodyHash) {
+            // An edit puts the note back on top in manual order (as on the
+            // server): it loses its dragged place unless this sets one.
+            if (value.position === undefined) changes.position = null;
             const derived = content ?? deriveContent(value.body);
             dropThumbnail = !derived.thumbnail;
             dropLocked = !derived.locked;

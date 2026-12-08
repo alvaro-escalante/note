@@ -948,6 +948,15 @@ describe('Phase 1 API on PostgreSQL', () => {
       await request('PATCH', `/notes/${id}`, { position: null })
     ).json();
     expect(unplaced).toMatchObject({ position: null, version: 5 });
+    // Editing the note puts it back on top: it loses its dragged place.
+    await request('PATCH', `/notes/${id}`, { position: 4096 });
+    const edited = (
+      await request('PATCH', `/notes/${id}`, {
+        body: body(paragraph('Edited after the drag')),
+        editedAt: editTime(60),
+      })
+    ).json();
+    expect(edited).toMatchObject({ position: null, version: 7 });
     await request('PATCH', `/notes/${id}`, { body: original }, 400);
     const future = (
       await request('PATCH', `/notes/${id}`, {
