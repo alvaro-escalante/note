@@ -2709,6 +2709,8 @@ label.menu-item:hover {
   border: 1px solid var(--line);
   padding: 0.35rem;
   position: relative;
+  /* Headings line up with the body cells (browsers center th). */
+  text-align: start;
 }
 .tiptap th,
 .tiptap .selectedCell {

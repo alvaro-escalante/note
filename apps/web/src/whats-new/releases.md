@@ -19,6 +19,7 @@ Tidier code blocks and tables
 
 - Code blocks have a Delete button next to Copy, and a firmer bottom edge.
 - Leaving focus mode brings back the panels you had open before it.
+- Table headings line up on the left, like the rest of the table.
 
 ## Note 1.8.3 · 2026-12-08
 
