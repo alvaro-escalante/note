@@ -100,8 +100,8 @@ export function saveNoteSize(size: NoteSize) {
   }
 }
 
-/** Settings > Text size: a three-stop slider (15, 16, 17px) with a tick and
- * an A at each stop, each A drawn at the size it applies. */
+/** Settings > Text size: a three-stop slider (15, 16, 17px) with a dot on
+ * the track at each stop and an A under it, drawn at the size it applies. */
 export function NoteSizeOptions({ label }: { label: string }) {
   const [current, setCurrent] = useState(readNoteSize);
   const first = 15;
@@ -129,7 +129,7 @@ export function NoteSizeOptions({ label }: { label: string }) {
           saveNoteSize(next);
         }}
       />
-      {/* A tick and an A at each stop, the A at the real size it applies. */}
+      {/* An A under each stop, at the real size it applies. */}
       <div className="note-size-marks" aria-hidden="true">
         {noteSizes.map((size, index) => (
           <span
@@ -140,7 +140,6 @@ export function NoteSizeOptions({ label }: { label: string }) {
               } as React.CSSProperties
             }
           >
-            <i />
             <b style={{ fontSize: `${size}px` }}>A</b>
           </span>
         ))}
