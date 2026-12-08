@@ -1145,7 +1145,7 @@ label.menu-item:hover {
   cursor: pointer;
 }
 .note-font-option[data-font='anthropic-sans'] {
-  font-family: 'Anthropic Sans', var(--font-ui);
+  font-family: 'Anthropic Sans', var(--font-ui), sans-serif;
   font-variation-settings:
     'opsz' 12,
     'GRAD' 0;
@@ -1623,7 +1623,7 @@ label.menu-item:hover {
   margin-block: -3px;
   border-radius: 3px;
   object-fit: cover;
-  box-shadow: 0px 1px 3px 1px #161515;
+  box-shadow: 0 1px 3px 1px #161515;
 }
 .list-tools > .list-heading {
   flex: 1 1 0;
@@ -2276,7 +2276,7 @@ label.menu-item:hover {
   padding-inline: var(--editor-inset) clamp(1.5rem, 4vw, 2rem);
   background: transparent;
   color: var(--ink);
-  font-family: var(--font-mono);
+  font-family: var(--font-mono), monospace;
   font-size: 0.9rem;
   line-height: 1.6;
   caret-color: var(--caret);
@@ -2844,7 +2844,7 @@ label.menu-item:hover {
   margin: 0;
   /* The same first-line offset as the editor that replaces it. */
   padding: 0.625rem 8px 4px calc(2.5em - 22px);
-  font-family: var(--font-mono);
+  font-family: var(--font-mono), monospace;
   line-height: 1.4;
   white-space: pre;
 }
@@ -2906,7 +2906,7 @@ label.menu-item:hover {
   opacity: 0.35;
 }
 .code-block .cm-scroller {
-  font-family: var(--font-mono);
+  font-family: var(--font-mono), monospace;
 }
 .code-block .cm-editor .cm-content,
 .code-block .cm-editor .cm-cursor {
@@ -4686,7 +4686,7 @@ button.upload-ring-retry-button {
   border-radius: var(--radius-sm);
   background: var(--gold);
   color: #1c1a17;
-  font-family: var(--font-mono);
+  font-family: var(--font-mono), monospace;
   font-size: 0.95em;
   font-weight: 600;
 }
