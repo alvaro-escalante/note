@@ -156,6 +156,7 @@ export function NoteSizeOptions({ label }: { label: string }) {
             type="button"
             tabIndex={-1}
             aria-label={`${size} px`}
+            title={`${size} px`}
             style={
               {
                 '--stop': index / (noteSizes.length - 1),
