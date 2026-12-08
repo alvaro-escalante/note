@@ -27,3 +27,13 @@
   DMG, install, release or launch unless I ask for that exact step.
 - Keep the performance budgets and the local-first rule: nothing in the UI
   waits for the network, no heavy work in the keystroke path.
+- Code must pass the IDE's SonarQube for IDE and WebStorm inspections with no
+  new warnings. There is no Sonar CLI or config in the repo (the inspections
+  run in WebStorm's Problems panel), so before committing run `pnpm lint` and
+  `npx prettier --check` on touched files and follow the known rules:
+  - CSS `font-family` ends in a generic family (`sans-serif`, `monospace`),
+    even after a `var()` that already has one.
+  - No unit on a zero length (`0`, not `0px`).
+  - No selector split over lines (the inspector reports "Missing comma").
+    When Prettier would wrap a long selector, nest it with `&` so each line
+    fits; use `/* prettier-ignore */` only when nesting cannot.
