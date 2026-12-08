@@ -181,7 +181,7 @@ test('proxy authenticates sync, tus and attachments without forwarding redirects
   assert.equal(calls.length, 5);
 });
 
-test('token store writes only safeStorage ciphertext and fails closed if unavailable', async (t) => {
+test('token store writes only safeStorage ciphertext and keeps a locked-Keychain sign-in in memory only', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'notex-credential-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const path = join(dir, 'credential.bin');
@@ -207,7 +207,11 @@ test('token store writes only safeStorage ciphertext and fails closed if unavail
   unlocked = false;
   assert.deepEqual(store.load(), credential);
   assert.equal(new TokenStore(path, encryption).load(), undefined);
-  assert.throws(() => store.save(credential), /Keychain/);
+  const locked = new TokenStore(path, encryption);
+  const next = { ...credential, id: credential.id.replace(/^./, '0') };
+  locked.save(next);
+  assert.deepEqual(locked.load(), next);
+  assert.equal(await readFile(path, 'utf8'), 'mock ciphertext');
   store.clear();
   assert.equal(store.load(), undefined);
 });

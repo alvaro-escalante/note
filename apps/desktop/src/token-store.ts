@@ -49,11 +49,6 @@ export class TokenStore {
     private readonly encryption: Encryption,
   ) {}
 
-  requireEncryption() {
-    if (!this.encryption.isEncryptionAvailable())
-      throw new Error(`Unlock the macOS Keychain to use ${branding.APP_NAME}.`);
-  }
-
   load(): Credential | undefined {
     if (this.cached !== undefined) return this.cached ?? undefined;
     let bytes: Buffer;
@@ -95,7 +90,16 @@ export class TokenStore {
   }
 
   save(value: Credential) {
-    this.requireEncryption();
+    // If the Keychain refuses safeStorage (e.g. a rebuilt ad-hoc app whose new
+    // code identity is not yet allowed), keep the sign-in for this run only.
+    // Never write it unencrypted, and leave any saved credential file alone.
+    if (!this.encryption.isEncryptionAvailable()) {
+      console.warn(
+        `Keychain unavailable: ${branding.APP_NAME} stays signed in until it quits.`,
+      );
+      this.cached = value;
+      return;
+    }
     writePrivate(
       this.path,
       this.encryption.encryptString(JSON.stringify(value)),

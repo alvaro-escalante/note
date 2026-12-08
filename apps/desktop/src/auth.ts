@@ -47,7 +47,6 @@ export class DesktopAuth {
     )
       throw new Error('Invalid sign-in credentials.');
     const store = this.store();
-    store.requireEncryption();
     const previous = store.load();
     const response = await this.request('/auth/token', {
       method: 'POST',
