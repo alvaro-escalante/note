@@ -23,8 +23,6 @@ export function SettingsDialog({
   moveCheckedItems,
   moveCheckedItemsDisabled,
   onMoveCheckedItemsChange,
-  manualOrder,
-  onManualOrderChange,
   onImport,
   onWhatsNew,
   close,
@@ -34,9 +32,6 @@ export function SettingsDialog({
   moveCheckedItems: boolean;
   moveCheckedItemsDisabled: boolean;
   onMoveCheckedItemsChange: (checked: boolean) => void;
-  /** Notes column and Lists tab follow dragged order (synced). */
-  manualOrder: boolean;
-  onManualOrderChange: (checked: boolean) => void;
   /** Imports Apple Notes Markdown exports as new notes. */
   onImport?: (files: File[]) => Promise<ImportResult>;
   /** Opens the What's new window (release notes). */
@@ -140,27 +135,6 @@ export function SettingsDialog({
                   />
                 </label>
               </div>
-            </section>
-            <section className="spelling-section">
-              <h3>{t('Order')}</h3>
-              <div className="spelling-group">
-                <label className="menu-switch spelling-row">
-                  <span>{t('Manual order')}</span>
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    aria-describedby="manual-order-hint"
-                    checked={manualOrder}
-                    disabled={moveCheckedItemsDisabled}
-                    onChange={(event) =>
-                      onManualOrderChange(event.target.checked)
-                    }
-                  />
-                </label>
-              </div>
-              <p id="manual-order-hint" className="spelling-hint">
-                {t('Drag notes and lists to reorder them. Off: newest first.')}
-              </p>
             </section>
             <MacSettingsSections />
             <SpellingSettingsSection

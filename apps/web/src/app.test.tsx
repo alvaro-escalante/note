@@ -1,4 +1,4 @@
-import { noteBody, type SettingsData } from '@note/shared';
+import { noteBody } from '@note/shared';
 import 'fake-indexeddb/auto';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -679,13 +679,12 @@ describe('workspace', { timeout: 30_000 }, () => {
     await vi.waitFor(() => expect(deleteNote).toHaveBeenCalledTimes(3));
   });
 
-  it('keeps a note card where it was dragged and turns on manual order', async () => {
+  it('keeps a note card where it was dragged', async () => {
     const notes = [
       makeNote('Alpha', 3),
       makeNote('Beta', 2),
       makeNote('Gamma', 1),
     ];
-    let data: SettingsData = {};
     const updateNote = vi.fn(
       async (id: string, input: { position?: number | null }) => {
         const index = notes.findIndex((n) => n.id === id);
@@ -698,11 +697,6 @@ describe('workspace', { timeout: 30_000 }, () => {
         notes: async () => notes.map((n) => ({ ...n })),
         note: async (id) => notes.find((n) => n.id === id)!,
         updateNote,
-        settings: async () => ({ userId: user.id, data, version: 1 }),
-        updateSettings: async (next) => {
-          data = next;
-          return { userId: user.id, data, version: 2 };
-        },
       }),
     );
     await screen.findByText('Gamma');
@@ -745,7 +739,6 @@ describe('workspace', { timeout: 30_000 }, () => {
     }
     await vi.waitFor(() => expect(updateNote).toHaveBeenCalled());
     await act(async () => new Promise((resolve) => setTimeout(resolve, 300)));
-    expect(data.manualOrder).toBe(true);
     expect(titles()).toEqual(['Beta', 'Gamma', 'Alpha']);
   });
 

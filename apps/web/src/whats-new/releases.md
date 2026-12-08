@@ -14,6 +14,12 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+Put your notes and lists in your own order
+
+- Drag a note or list to put it where you want. On the phone, hold it, then drag
+- Editing a note, or making a new one, puts it at the top
+- Pinned notes and lists stay in their own section and can be reordered there
+
 ## 1.8.0 · 2026-12-07
 
 Tidier folders, Small headings and smarter code blocks

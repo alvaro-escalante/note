@@ -11,10 +11,6 @@ export const es: Record<string, string> = {
     'Anillos de foco, selecciones y botones',
   Checklists: 'Listas de tareas',
   'Move checked items down': 'Mover abajo los elementos marcados',
-  Order: 'Orden',
-  'Manual order': 'Orden manual',
-  'Drag notes and lists to reorder them. Off: newest first.':
-    'Arrastra notas y listas para ordenarlas. Desactivado: las más recientes primero.',
   'Loading notes': 'Cargando notas',
   'Note list': 'Lista de notas',
   'New note': 'Nueva nota',

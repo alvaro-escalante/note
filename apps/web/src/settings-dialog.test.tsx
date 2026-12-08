@@ -23,8 +23,6 @@ function Harness({
       moveCheckedItems={false}
       moveCheckedItemsDisabled={false}
       onMoveCheckedItemsChange={() => {}}
-      manualOrder={false}
-      onManualOrderChange={() => {}}
       close={close}
     />
   );

@@ -614,8 +614,6 @@ function Workspace({
     queryFn: repo.smartFolders,
   });
   const settings = useQuery({ queryKey: ['settings'], queryFn: repo.settings });
-  // Notes column and Lists tab: dragged order instead of newest first.
-  const manualOrder = settings.data?.data.manualOrder === true;
   const spelling = readSpelling(settings.data?.data);
   const spellingKey = JSON.stringify(spelling);
   useEffect(() => {
@@ -1420,14 +1418,13 @@ function Workspace({
         Number(b.pinned) - Number(a.pinned) ||
         Date.parse(b.editedAt) - Date.parse(a.editedAt),
     );
-    // Manual order: dragged positions, within Pinned and within Notes.
-    return manualOrder
-      ? [
-          ...sortManually(sorted.filter((note) => note.pinned)),
-          ...sortManually(sorted.filter((note) => !note.pinned)),
-        ]
-      : sorted;
-  }, [q, hits.data, notes.data, provisional, scope, manualOrder]);
+    // Newest edit first, then the dragged notes in their dropped order,
+    // within Pinned and within Notes. An edit puts a note back on top.
+    return [
+      ...sortManually(sorted.filter((note) => note.pinned)),
+      ...sortManually(sorted.filter((note) => !note.pinned)),
+    ];
+  }, [q, hits.data, notes.data, provisional, scope]);
   // On startup and when a sidebar view is picked, open the first pinned note,
   // or else the first note. Phone layouts keep starting on the list.
   useEffect(() => {
@@ -1599,32 +1596,15 @@ function Workspace({
       : [{ label: undefined, notes: rows }];
   }, [q, rows]);
   const pickedNotes = rows.filter((note) => picked.has(note.id));
-  // Dragging a row turns on manual order (synced) and saves its new place.
-  // The column shows the new order at once; the store catches up after.
-  const turnOnManualOrder = async () => {
-    if (manualOrder) return;
-    const latest = await repo.settings();
-    client.setQueryData(
-      ['settings'],
-      await repo.updateSettings({ ...latest.data, manualOrder: true }),
-    );
-  };
-  const showManualOrder = () => {
-    if (manualOrder || !settings.data) return;
-    client.setQueryData(['settings'], {
-      ...settings.data,
-      data: { ...settings.data.data, manualOrder: true },
-    });
-  };
+  // Dragging a row saves its new place. The column shows the new order
+  // at once; the store catches up after.
   const shownLists = useMemo(() => {
     const all = listRows.data ?? [];
-    return manualOrder
-      ? [
-          ...sortManually(all.filter((list) => list.pinned)),
-          ...sortManually(all.filter((list) => !list.pinned)),
-        ]
-      : all;
-  }, [listRows.data, manualOrder]);
+    return [
+      ...sortManually(all.filter((list) => list.pinned)),
+      ...sortManually(all.filter((list) => !list.pinned)),
+    ];
+  }, [listRows.data]);
   const reorderLists = (id: string, from: number, to: number) => {
     if (shownLists[from]?.id !== id) return;
     // Within its block: pinned lists stay above the others.
@@ -1635,13 +1615,11 @@ function Workspace({
       : shownLists.slice(pinned);
     const changes = moveRow(block, from - start, to - start);
     if (!changes.length) return;
-    showManualOrder();
     client.setQueryData<ListSummary[]>(
       ['lists', scope.kind === 'folder' ? scope.id : null],
       (old) => (old ? applyPositions(old, changes) : old),
     );
     run(async () => {
-      await turnOnManualOrder();
       for (const { id, position } of changes)
         await repo.updateList!(id, { position });
       listChanged();
@@ -1661,12 +1639,10 @@ function Workspace({
     if (group[from]?.id !== id) return;
     const changes = moveRow(group, from, to);
     if (!changes.length) return;
-    showManualOrder();
     client.setQueryData<NoteSummary[]>(['notes', scope], (old) =>
       old ? applyPositions(old, changes) : old,
     );
     run(async () => {
-      await turnOnManualOrder();
       await bulkNotes(
         changes.map(({ id, position }: PositionChange) => ({
           id,
@@ -1944,19 +1920,6 @@ function Workspace({
                 await repo.updateSettings({
                   ...settings.data?.data,
                   moveCheckedItems: checked,
-                }),
-              );
-            })
-          }
-          manualOrder={manualOrder}
-          onManualOrderChange={(checked) =>
-            run(async () => {
-              const latest = await repo.settings();
-              client.setQueryData(
-                ['settings'],
-                await repo.updateSettings({
-                  ...latest.data,
-                  manualOrder: checked,
                 }),
               );
             })
