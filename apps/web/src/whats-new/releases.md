@@ -15,6 +15,8 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+## Note 1.8.3 · 2026-12-08
+
 Softer note titles
 
 - Note titles in the list are lighter and easier on the eye.
