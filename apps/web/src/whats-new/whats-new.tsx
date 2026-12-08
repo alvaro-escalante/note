@@ -123,7 +123,7 @@ export function WhatsNewDialog({ close }: { close: () => void }) {
           <h2 id={heading}>{t("What's new")}</h2>
           {release && (
             <p className="whats-new-meta">
-              <span className="whats-new-version">v{release.version}</span>
+              <span className="whats-new-version">Note {release.version}</span>
               <time dateTime={release.date}>{formatDate(release.date)}</time>
             </p>
           )}
