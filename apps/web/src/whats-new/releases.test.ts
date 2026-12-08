@@ -13,7 +13,7 @@ Coming soon
 
 - Unreleased
 
-## 1.2.0 · 2026-02-03
+## Note 1.2.0 · 2026-02-03
 
 Faster sync
 

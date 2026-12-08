@@ -5,8 +5,9 @@ Release notes shown in the app's "What's new" window, newest first.
 
 Write the changes for the coming release under "## Next": one short headline
 line, then one "- " bullet per change, in plain words. The release script
-(pnpm desktop:release:*) renames "## Next" to the new version and today's
-date, and starts an empty "## Next" above it. The app never shows "Next".
+(pnpm desktop:release:*) renames "## Next" to "## Note <version> · <date>"
+with today's date, and starts an empty "## Next" above it. The app never
+shows "Next".
 
 Each device shows the newest release once, the first time it opens after
 updating. Settings > What's new opens it again.
@@ -21,7 +22,7 @@ Softer note titles
 - Settings has a Text size option for notes: 15, 16 or 17 px.
 - Backspace at the start of a code block selects its code, so you can delete it
 
-## 1.8.2 · 2026-12-08
+## Note 1.8.2 · 2026-12-08
 
 Put your notes and lists in your own order
 
@@ -29,7 +30,7 @@ Put your notes and lists in your own order
 - Editing a note, or making a new one, puts it at the top
 - Pinned notes and lists stay in their own section and can be reordered there
 
-## 1.8.0 · 2026-12-07
+## Note 1.8.0 · 2026-12-07
 
 Tidier folders, Small headings and smarter code blocks
 
@@ -44,7 +45,7 @@ Tidier folders, Small headings and smarter code blocks
 - A bigger delete dialog with Delete Immediately for notes and lists
 - Collapsed sections take no space at all
 
-## 1.7.6 · 2026-12-07
+## Note 1.7.6 · 2026-12-07
 
 Collapsed headings stay collapsed
 
@@ -53,7 +54,7 @@ Collapsed headings stay collapsed
 - The Mac app keeps native scrollbars, with no gap beside the note list
 - Two headings in a row no longer sit too far apart
 
-## 1.7.5 · 2026-12-07
+## Note 1.7.5 · 2026-12-07
 
 New padlock, pin and Read only icons
 
@@ -62,7 +63,7 @@ New padlock, pin and Read only icons
 - The toolbar shows an open padlock to lock the note again
 - Phone screens slide only sideways
 
-## 1.7.4 · 2026-12-07
+## Note 1.7.4 · 2026-12-07
 
 Apple Notes import, and tidier lists
 
@@ -74,7 +75,7 @@ Apple Notes import, and tidier lists
 - Phone screens slide in from the right and back from the left
 - Copy code works in the desktop app
 
-## 1.7.3 · 2026-12-07
+## Note 1.7.3 · 2026-12-07
 
 Copy Note fix
 

@@ -313,7 +313,7 @@ test('release stamps the Next notes with the version and date', () => {
     "# What's new\n\n<!-- how to -->\n\n## Next\n\nHeadline\n\n- One\n\n## 1.0.0 · 2026-01-01\n\nOld\n\n- Zero\n";
   assert.equal(
     stampReleaseNotes(text, '1.1.0', '2026-02-02'),
-    "# What's new\n\n<!-- how to -->\n\n## Next\n\n## 1.1.0 · 2026-02-02\n\nHeadline\n\n- One\n\n## 1.0.0 · 2026-01-01\n\nOld\n\n- Zero\n",
+    "# What's new\n\n<!-- how to -->\n\n## Next\n\n## Note 1.1.0 · 2026-02-02\n\nHeadline\n\n- One\n\n## 1.0.0 · 2026-01-01\n\nOld\n\n- Zero\n",
   );
   assert.equal(
     stampReleaseNotes(
@@ -325,6 +325,6 @@ test('release stamps the Next notes with the version and date', () => {
   );
   assert.equal(
     stampReleaseNotes('## Next\n\nLast\n- Only\n', '2.0.0', '2026-03-03'),
-    '## Next\n\n## 2.0.0 · 2026-03-03\n\nLast\n- Only\n',
+    '## Next\n\n## Note 2.0.0 · 2026-03-03\n\nLast\n- Only\n',
   );
 });

@@ -7,10 +7,12 @@ export type Release = {
   changes: string[];
 };
 
-const heading = /^(\d+\.\d+\.\d+)\s*[·•—–-]\s*(\d{4}-\d{2}-\d{2})\s*$/;
+const heading =
+  /^(?:Note\s+)?(\d+\.\d+\.\d+)\s*[·•—–-]\s*(\d{4}-\d{2}-\d{2})\s*$/;
 
 /**
- * Reads releases.md: a "## 1.2.3 · YYYY-MM-DD" heading per release, a
+ * Reads releases.md: a "## Note 1.2.3 · YYYY-MM-DD" heading per release
+ * ("Note " is optional, so older "## 1.2.3 · …" headings still read), a
  * headline line, then "- " bullets. "## Next" (not released yet), comments
  * and anything that is not a versioned heading are left out.
  */

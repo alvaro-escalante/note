@@ -8,8 +8,8 @@ export const releaseNotes = 'apps/web/src/whats-new/releases.md';
 const next = /^## Next[ \t]*\n([\s\S]*?)(?=^## |(?![\s\S]))/m;
 
 /**
- * Renames "## Next" to "## <version> · <date>" and starts an empty "## Next"
- * above it. Returns undefined when Next has no notes (nothing to stamp).
+ * Renames "## Next" to "## Note <version> · <date>" and starts an empty
+ * "## Next" above it. Returns undefined when Next has no notes (nothing to stamp).
  */
 export function stampReleaseNotes(text, version, date) {
   const match = next.exec(text);
@@ -17,7 +17,7 @@ export function stampReleaseNotes(text, version, date) {
   if (!match || !body) return undefined;
   return (
     text.slice(0, match.index) +
-    `## Next\n\n## ${version} · ${date}\n\n${body}\n\n` +
+    `## Next\n\n## Note ${version} · ${date}\n\n${body}\n\n` +
     text.slice(match.index + match[0].length)
   )
     .replace(/\n{3,}/g, '\n\n')

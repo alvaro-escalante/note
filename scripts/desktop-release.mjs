@@ -171,6 +171,8 @@ async function release(args) {
     'release',
     'create',
     tag,
+    '--title',
+    `Note ${version}`,
     '--repo',
     `github.com/${repo}`,
     '--verify-tag',
@@ -184,7 +186,7 @@ async function release(args) {
     if (bump !== undefined)
       console.log(`  Bump ${manifest}: ${current} -> ${version}`);
     console.log(
-      `  Rename "## Next" in ${releaseNotes} to "## ${version} · <today>"\n` +
+      `  Rename "## Next" in ${releaseNotes} to "## Note ${version} · <today>"\n` +
         `  git add -- ${manifest} ${releaseNotes}\n` +
         `  git commit --allow-empty -m "${message}"\n` +
         `  pnpm ${buildArgs.join(' ')}\n` +
