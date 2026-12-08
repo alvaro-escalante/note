@@ -1,16 +1,22 @@
 import { flushSync } from 'react-dom';
 import { create } from 'zustand';
 
-type Preferences = {
-  sidebar: boolean;
-  list: boolean;
+type Layout = { sidebar: boolean; list: boolean };
+type Preferences = Layout & {
   collapsed: string[];
   listWidth?: number;
+  /** The panels that were showing when focus mode began; restored on exit. */
+  beforeFocus?: Layout;
 };
 type Pane = 'sidebar' | 'list' | 'editor';
 const key = 'notex:panes';
 export const minListWidth = 200;
 export const maxListWidth = 480;
+const isLayout = (value: unknown): value is Layout =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as Layout).sidebar === 'boolean' &&
+  typeof (value as Layout).list === 'boolean';
 export const clampListWidth = (width: number, max = maxListWidth) =>
   Math.max(minListWidth, Math.min(max, Math.round(width)));
 
@@ -20,6 +26,7 @@ export function readPanes(): Preferences {
     list: true,
     collapsed: [],
     listWidth: undefined,
+    beforeFocus: undefined,
   };
   try {
     const stored: Partial<Preferences> | null = JSON.parse(
@@ -39,6 +46,9 @@ export function readPanes(): Preferences {
         Number.isFinite(stored.listWidth)
           ? clampListWidth(stored.listWidth)
           : defaults.listWidth,
+      beforeFocus: isLayout(stored?.beforeFocus)
+        ? { sidebar: stored.beforeFocus.sidebar, list: stored.beforeFocus.list }
+        : defaults.beforeFocus,
     };
   } catch {
     return defaults;
@@ -98,6 +108,7 @@ export const usePanes = create<
     if (from === mobile) return;
     slide(from, mobile, () => set({ mobile }));
   },
+  // Toggling a panel by hand ends any focus mode, so its saved layout goes.
   toggle: (pane) =>
     set(({ sidebar, list, collapsed, listWidth }) =>
       persist({
@@ -105,27 +116,50 @@ export const usePanes = create<
         list: pane === 'list' ? !list : list,
         collapsed,
         listWidth,
+        beforeFocus: undefined,
       }),
     ),
-  // Focus mode hides both panels; with both hidden it shows them again.
+  // Focus mode hides both panels and remembers which were showing; leaving it
+  // brings back that layout (both panels when there is none to restore).
   focus: () =>
-    set(({ sidebar, list, collapsed, listWidth }) => {
-      const show = !sidebar && !list;
-      return persist({ sidebar: show, list: show, collapsed, listWidth });
-    }),
+    set(({ sidebar, list, collapsed, listWidth, beforeFocus }) =>
+      persist(
+        sidebar || list
+          ? {
+              sidebar: false,
+              list: false,
+              collapsed,
+              listWidth,
+              beforeFocus: { sidebar, list },
+            }
+          : {
+              ...(beforeFocus ?? { sidebar: true, list: true }),
+              collapsed,
+              listWidth,
+              beforeFocus: undefined,
+            },
+      ),
+    ),
   toggleSection: (id) =>
-    set(({ sidebar, list, collapsed, listWidth }) =>
+    set(({ sidebar, list, collapsed, listWidth, beforeFocus }) =>
       persist({
         sidebar,
         list,
         listWidth,
+        beforeFocus,
         collapsed: collapsed.includes(id)
           ? collapsed.filter((item) => item !== id)
           : [...collapsed, id],
       }),
     ),
   resizeList: (width) =>
-    set(({ sidebar, list, collapsed }) =>
-      persist({ sidebar, list, collapsed, listWidth: clampListWidth(width) }),
+    set(({ sidebar, list, collapsed, beforeFocus }) =>
+      persist({
+        sidebar,
+        list,
+        collapsed,
+        beforeFocus,
+        listWidth: clampListWidth(width),
+      }),
     ),
 }));

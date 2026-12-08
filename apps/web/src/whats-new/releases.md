@@ -18,6 +18,7 @@ updating. Settings > What's new opens it again.
 Tidier code blocks and tables
 
 - Code blocks have a Delete button next to Copy, and a firmer bottom edge.
+- Leaving focus mode brings back the panels you had open before it.
 
 ## Note 1.8.3 · 2026-12-08
 

@@ -320,6 +320,20 @@ describe('workspace', { timeout: 30_000 }, () => {
     expect(readPanes().collapsed).toEqual([section.id]);
   });
 
+  it('leaves focus mode for the panels that were showing before it', () => {
+    act(() => usePanes.getState().toggle('sidebar'));
+    act(() => usePanes.getState().focus());
+    expect(readPanes()).toMatchObject({ sidebar: false, list: false });
+    // A reload in focus mode still remembers the layout to go back to.
+    usePanes.setState(readPanes());
+    act(() => usePanes.getState().focus());
+    expect(readPanes()).toEqual({ sidebar: false, list: true, collapsed: [] });
+    // With no layout saved, leaving focus shows both panels.
+    act(() => usePanes.getState().toggle('list'));
+    act(() => usePanes.getState().focus());
+    expect(readPanes()).toEqual({ sidebar: true, list: true, collapsed: [] });
+  });
+
   it.each([
     ['the first pinned note', true],
     ['the most recent note', false],
