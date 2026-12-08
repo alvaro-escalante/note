@@ -1161,6 +1161,102 @@ label.menu-item:hover {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+/* Settings > Text size: a slider with three stops. Under each stop sits a
+   tick and an A drawn at the size that stop applies (note-font.tsx). The
+   filled part of the track uses the accent. Stops sit at the thumb's centre,
+   which travels between half a thumb from each end. */
+.note-size {
+  --thumb: 1.125rem;
+  --note-size-track: color-mix(in oklab, var(--muted) 40%, transparent);
+  display: grid;
+  gap: 0.125rem;
+}
+/* Beats the shared input border and fill (input:not([type='checkbox'])). */
+.note-size input.note-size-slider {
+  appearance: none;
+  inline-size: 100%;
+  block-size: 1.25rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.note-size-slider::-webkit-slider-runnable-track {
+  block-size: 0.25rem;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--accent) var(--note-size-fill, 0%),
+    var(--note-size-track) var(--note-size-fill, 0%)
+  );
+}
+.note-size-slider::-moz-range-track {
+  block-size: 0.25rem;
+  border-radius: 999px;
+  background: var(--note-size-track);
+}
+.note-size-slider::-moz-range-progress {
+  block-size: 0.25rem;
+  border-radius: 999px;
+  background: var(--accent);
+}
+.note-size-slider::-webkit-slider-thumb {
+  appearance: none;
+  inline-size: var(--thumb);
+  block-size: var(--thumb);
+  margin-block-start: calc((0.25rem - var(--thumb)) / 2);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.2),
+    0 1px 3px rgb(0 0 0 / 0.3);
+}
+.note-size-slider::-moz-range-thumb {
+  inline-size: var(--thumb);
+  block-size: var(--thumb);
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.2),
+    0 1px 3px rgb(0 0 0 / 0.3);
+}
+.note-size-slider:focus-visible {
+  outline: none;
+}
+.note-size-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.note-size-slider:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.note-size-marks {
+  position: relative;
+  block-size: 2rem;
+  color: var(--muted);
+}
+.note-size-marks > span {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: calc(
+    var(--thumb) / 2 + (100% - var(--thumb)) * var(--stop)
+  );
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  translate: -50% 0;
+}
+.note-size-marks i {
+  inline-size: 1px;
+  block-size: 0.375rem;
+  background: currentColor;
+}
+.note-size-marks b {
+  font-weight: 400;
+  line-height: 1;
+}
 .accent-swatch {
   position: relative;
   inline-size: 1.125rem;

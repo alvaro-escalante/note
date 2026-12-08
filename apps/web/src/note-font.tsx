@@ -100,26 +100,51 @@ export function saveNoteSize(size: NoteSize) {
   }
 }
 
-/** Settings > Text size: 15, 16 or 17px for the note body. */
+/** Settings > Text size: a three-stop slider (15, 16, 17px) with a tick and
+ * an A at each stop, each A drawn at the size it applies. */
 export function NoteSizeOptions({ label }: { label: string }) {
   const [current, setCurrent] = useState(readNoteSize);
+  const first = 15;
+  const last = 17;
   return (
-    <div className="note-font-options" role="radiogroup" aria-label={label}>
-      {noteSizes.map((size) => (
-        <label key={size} className="note-font-option" data-size={size}>
-          <input
-            type="radio"
-            name="note-size"
-            className="sr-only"
-            checked={current === size}
-            onChange={() => {
-              setCurrent(size);
-              saveNoteSize(size);
-            }}
-          />
-          {size} px
-        </label>
-      ))}
+    <div className="note-size">
+      <input
+        type="range"
+        className="note-size-slider"
+        aria-label={label}
+        aria-valuetext={`${current} px`}
+        min={first}
+        max={last}
+        step={1}
+        value={current}
+        style={
+          {
+            '--note-size-fill': `${((current - first) / (last - first)) * 100}%`,
+          } as React.CSSProperties
+        }
+        onChange={(event) => {
+          const next = Number(event.target.value);
+          if (!isNoteSize(next)) return;
+          setCurrent(next);
+          saveNoteSize(next);
+        }}
+      />
+      {/* A tick and an A at each stop, the A at the real size it applies. */}
+      <div className="note-size-marks" aria-hidden="true">
+        {noteSizes.map((size, index) => (
+          <span
+            key={size}
+            style={
+              {
+                '--stop': index / (noteSizes.length - 1),
+              } as React.CSSProperties
+            }
+          >
+            <i />
+            <b style={{ fontSize: `${size}px` }}>A</b>
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
