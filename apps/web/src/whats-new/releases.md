@@ -14,6 +14,8 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+## 1.8.2 · 2026-12-08
+
 Put your notes and lists in your own order
 
 - Drag a note or list to put it where you want. On the phone, hold it, then drag
