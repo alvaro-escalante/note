@@ -2487,6 +2487,12 @@ label.menu-item:hover {
     'opsz' 12,
     'GRAD' 0;
 }
+/* Claude's own dark text colour (--text-primary: white at 93%). */
+@media (prefers-color-scheme: dark) {
+  :root[data-note-font='anthropic-sans'] .tiptap {
+    color: rgb(255 255 255 / 0.93);
+  }
+}
 :root[data-note-font='anthropic-sans'] .tiptap :is(h2, h3) {
   line-height: 1.2;
 }
