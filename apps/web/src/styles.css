@@ -2489,7 +2489,7 @@ label.menu-item:hover {
   font-size: var(--note-body-size, 15px);
   font-weight: 360;
   line-height: 1.4;
-  letter-spacing: -0.005em;
+  letter-spacing: -0.003em;
   font-variation-settings:
     'opsz' 16,
     'GRAD' 0;
