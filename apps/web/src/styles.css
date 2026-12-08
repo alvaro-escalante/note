@@ -4657,12 +4657,24 @@ button.upload-ring-retry-button {
   text-align: center;
   overflow: hidden;
 }
-.whats-new-icon {
+/* Logo and app name side by side, like the sign-in screen. */
+.whats-new-brand {
   position: relative;
-  display: block;
-  inline-size: 4rem;
-  block-size: 4rem;
-  margin: 0 auto var(--space-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin: 0 0 var(--space-2);
+  font-size: 2.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.whats-new-icon {
+  flex: none;
+  inline-size: 56px;
+  block-size: 56px;
+  filter: drop-shadow(0 8px 18px #0008);
 }
 .whats-new-hero h2 {
   position: relative;

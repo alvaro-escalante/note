@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
+import branding from '../../../desktop/src/branding.json' with { type: 'json' };
 import { locale, t } from '../i18n.js';
 import notes from './releases.md?raw';
 import { markSeen, parseReleases } from './releases.js';
@@ -113,13 +114,16 @@ export function WhatsNewDialog({ close }: { close: () => void }) {
           >
             <X aria-hidden="true" />
           </button>
-          <img
-            className="whats-new-icon"
-            src="/icon-192.png"
-            alt=""
-            width={64}
-            height={64}
-          />
+          <p className="whats-new-brand">
+            <img
+              className="whats-new-icon"
+              src="/icon-192.png"
+              alt=""
+              width={56}
+              height={56}
+            />
+            {branding.APP_NAME}
+          </p>
           <h2 id={heading}>{t("What's new")}</h2>
           {release && (
             <p className="whats-new-meta">
