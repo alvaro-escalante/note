@@ -295,7 +295,11 @@ export async function mutateNote(
     const incomingTime = input.editedAt
       ? clampEditTime(input.editedAt, now)
       : current.editedAt;
-    const changed = derived.bodyHash !== current.bodyHash;
+    // Only a new body can change it. A move, pin or drag sends none, so it
+    // never meets the stale-body check below, even when the stored hash was
+    // made differently (a body saved by an older server).
+    const changed =
+      input.body !== undefined && derived.bodyHash !== current.bodyHash;
     if (
       changed &&
       (incomingTime < current.editedAt ||
