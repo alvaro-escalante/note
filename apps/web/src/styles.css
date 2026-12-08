@@ -39,6 +39,7 @@
   --capsule: #fff;
   --monostyled-bg: #ededed;
   --code: #f6f5f3;
+  --code-edge: #161616;
   --shadow-pill: 0 1px 5px #29221518, 0 0 0 1px #2922150c;
   --shadow-panel: 0 8px 26px #29221526, 0 0 0 1px #29221518;
   --radius-sm: 0.375rem;
@@ -2712,8 +2713,10 @@ label.menu-item:hover {
   width: 100%;
   font-size: 0.9rem;
   border: 1px solid var(--line);
-  border-radius: 0.45rem;
+  border-bottom: 3px solid var(--code-edge);
+  border-radius: 0.3rem 0.3rem 0.5rem 0.5rem;
   background: var(--code);
+  margin: 1rem 0 1.5rem 0;
 }
 .code-bar {
   position: relative;
@@ -2747,11 +2750,19 @@ label.menu-item:hover {
 }
 .code-icon,
 .code-icon svg,
-.code-copy svg {
+.code-copy svg,
+.code-delete svg {
   display: block;
   width: 0.875rem;
   height: 0.875rem;
   flex: none;
+}
+.code-bar > button[hidden] {
+  display: none;
+}
+/* Copy and delete sit together at the right end of the bar. */
+.code-copy {
+  margin-left: auto;
 }
 .code-copy[data-copied] {
   color: var(--accent);
@@ -2821,14 +2832,18 @@ label.menu-item:hover {
 }
 .code-block .cm-scroller {
   overflow: auto;
+  /* Keeps the scrollbar inside the rounded bottom corners. */
+  border-radius: inherit;
 }
 .code-block .cm-editor {
   min-height: 2.4rem;
+  padding-bottom: 0.25em;
 }
 /* Room between the language bar and the first line. CodeMirror reads this
    padding, so the line numbers stay aligned. */
 .code-block .cm-editor .cm-content {
   padding-top: 0.625rem;
+  padding-bottom: 0.5rem;
 }
 /* About 9px between a line number and its code: CodeMirror's 3px after the
    number plus this. */
@@ -2840,7 +2855,7 @@ label.menu-item:hover {
   overflow: auto;
   margin: 0;
   /* The same first-line offset as the editor that replaces it. */
-  padding: 0.625rem 8px 4px calc(2.5em - 22px);
+  padding: 0.625rem 8px 0.5rem calc(2.5em - 22px);
   font-family: var(--font-mono), monospace;
   line-height: 1.4;
   white-space: pre;

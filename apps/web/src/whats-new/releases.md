@@ -15,6 +15,10 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+Tidier code blocks and tables
+
+- Code blocks have a Delete button next to Copy, and a firmer bottom edge.
+
 ## Note 1.8.3 · 2026-12-08
 
 Softer note titles

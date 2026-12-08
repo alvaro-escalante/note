@@ -634,7 +634,9 @@ describe('a heading with no text', () => {
 
   it('shows its chevron only once it has text', () => {
     const editor = emptyHeading('<p>Title</p><p>above<br></p><p>next</p>', 14);
-    expect(editor.getHTML()).toBe('<p>Title</p><p>above</p><h2></h2><p>next</p>');
+    expect(editor.getHTML()).toBe(
+      '<p>Title</p><p>above</p><h2></h2><p>next</p>',
+    );
     expect(chevrons(editor)).toBe(0);
     editor.view.dispatch(editor.state.tr.insertText('S'));
     expect(chevrons(editor)).toBe(1);
@@ -662,7 +664,9 @@ describe('a heading with no text', () => {
     const editor = emptyHeading('<p>Title</p><p>above<br></p><p>next</p>', 14);
     editor.view.dispatch(editor.state.tr.insertText('Sub'));
     editor.commands.setTextSelection(3);
-    expect(editor.getHTML()).toBe('<p>Title</p><p>above</p><h2>Sub</h2><p>next</p>');
+    expect(editor.getHTML()).toBe(
+      '<p>Title</p><p>above</p><h2>Sub</h2><p>next</p>',
+    );
   });
 
   it('Backspace turns it back into the blank line', () => {
@@ -1036,6 +1040,34 @@ describe('embedded CodeMirror', () => {
         .querySelector('.code-language')!
         .getAttribute('aria-label'),
     ).toBe('Code language: Plain text');
+  });
+
+  it('deletes the code block from its delete button, undoably', () => {
+    const editor = mount(
+      '<p>Before</p><pre><code>const n = 1;</code></pre><p>After</p>',
+    );
+    const remove = getByRole(editor.view.dom, 'button', {
+      name: 'Delete code block',
+    });
+    remove.click();
+    expect(editor.getHTML()).toBe('<p>Before</p><p>After</p>');
+    expect(editor.commands.undo()).toBe(true);
+    expect(editor.view.dom.querySelector('.code-block')).not.toBeNull();
+    expect(editor.state.doc.child(1).textContent).toBe('const n = 1;');
+  });
+
+  it('leaves an empty paragraph when the only code block is deleted', () => {
+    const editor = mount('<pre><code>x</code></pre>');
+    getByRole(editor.view.dom, 'button', { name: 'Delete code block' }).click();
+    expect(editor.getHTML()).toBe('<p></p>');
+  });
+
+  it('hides the delete button in a read-only note', () => {
+    const editor = mount('<pre><code>x</code></pre>');
+    editor.setEditable(false);
+    const remove =
+      editor.view.dom.querySelector<HTMLButtonElement>('.code-delete');
+    expect(remove?.hidden).toBe(true);
   });
 
   it('copies the current code and swaps the icon for 1.5 seconds', async () => {

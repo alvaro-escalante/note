@@ -349,6 +349,7 @@ export const es: Record<string, string> = {
   'Search languages': 'Buscar lenguajes',
   Languages: 'Lenguajes',
   'Copy code': 'Copiar código',
+  'Delete code block': 'Eliminar bloque de código',
   'No matching languages': 'No hay lenguajes que coincidan',
   Copied: 'Copiado',
   'Expand heading': 'Desplegar encabezado',

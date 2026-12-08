@@ -43,6 +43,9 @@ const clipboard = icon(
   '<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>',
 );
 const check = icon('<path d="m5 12 4 4L19 6"/>');
+const trash = icon(
+  '<path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/>',
+);
 
 // Picking Plain text stores it, so automatic detection leaves the block alone.
 export const PLAIN_TEXT = 'plaintext';
@@ -80,12 +83,15 @@ export function createCodeHeader({
   readCode,
   readHtml,
   focusEditor,
+  removeBlock,
 }: {
   changeLanguage: (language: string | null) => void;
   readCode: () => string;
   /** The code as a code block, so pasting it into a note keeps it one. */
   readHtml?: () => string;
   focusEditor: () => void;
+  /** Deletes the whole code block as one undoable edit. */
+  removeBlock: () => void;
 }) {
   const bar = document.createElement('div');
   bar.className = 'code-bar';
@@ -132,7 +138,14 @@ export function createCodeHeader({
   const status = document.createElement('span');
   status.className = 'sr-only';
   status.setAttribute('role', 'status');
-  bar.append(picker, popup, copy, status);
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'code-delete';
+  remove.title = t('Delete code block');
+  remove.setAttribute('aria-label', t('Delete code block'));
+  remove.innerHTML = trash;
+  remove.addEventListener('click', removeBlock);
+  bar.append(picker, popup, copy, remove, status);
 
   let selected = plainText.name;
   let rows: HTMLElement[] = [];
@@ -281,6 +294,7 @@ export function createCodeHeader({
     },
     setEditable(editable: boolean) {
       picker.disabled = !editable;
+      remove.hidden = !editable;
       if (!editable) close(popup.contains(document.activeElement));
     },
     destroy() {

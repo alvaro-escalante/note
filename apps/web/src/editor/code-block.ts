@@ -179,6 +179,21 @@ export const CodeBlock = Node.create<
         readHtml: () =>
           codeBlockHtml(current.textContent, current.attrs.language),
         focusEditor: () => mount().focus(),
+        removeBlock: () => {
+          const position = getPos();
+          if (typeof position !== 'number' || !view.editable) return;
+          const tr = view.state.tr.delete(
+            position,
+            position + current.nodeSize,
+          );
+          const at = Math.min(position, tr.doc.content.size);
+          view.dispatch(
+            tr
+              .setSelection(Selection.near(tr.doc.resolve(at)))
+              .scrollIntoView(),
+          );
+          view.focus();
+        },
       });
       const status = document.createElement('span');
       status.className = 'sr-only';
