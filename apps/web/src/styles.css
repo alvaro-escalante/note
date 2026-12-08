@@ -53,6 +53,9 @@
   --space-3: 0.75rem;
   --space-4: 1rem;
   --space-6: 1.5rem;
+  /* App bar padding; the editor tools row repeats it above its capsules so
+     the gaps on both sides of the bar's divider match. */
+  --app-bar-pad: var(--space-3);
   /* Menu rows: leading inset, with room for a check mark (menu.tsx). */
   --menu-inset: 1.25rem;
   --font-ui:
@@ -604,7 +607,7 @@ label {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-3);
+  padding: var(--app-bar-pad);
   background: var(--paper);
   border-bottom: 1px solid #333;
 }
@@ -635,11 +638,13 @@ label {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--editor-inset);
+  padding: var(--app-bar-pad) var(--editor-inset) var(--space-2);
   /* One height for every mode (a tool capsule: 1.75rem icons, 0.125rem
      padding and a 1px border), so toggling Markdown never moves the text. */
   box-sizing: border-box;
-  min-block-size: calc(1.75rem + 0.25rem + 2px + 2 * var(--space-2));
+  min-block-size: calc(
+    1.75rem + 0.25rem + 2px + var(--app-bar-pad) + var(--space-2)
+  );
 }
 /* Markdown editing header (note-editor.tsx). */
 .markdown-header {
@@ -3321,8 +3326,8 @@ label.menu-item:hover {
   .workspace[data-mobile='list'] .search-pill {
     display: inline-flex;
   }
-  .app-bar {
-    padding: var(--space-2);
+  :root {
+    --app-bar-pad: var(--space-2);
   }
   .panes > .pane {
     display: none;

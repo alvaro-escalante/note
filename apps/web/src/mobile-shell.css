@@ -74,12 +74,15 @@
    Slim: the controls overhang its padding (negative margins keep their
    touch size), so the space below the text and icons matches the space
    between the bar's border and the format tools under it. */
+.mobile-shell {
+  --app-bar-pad: var(--space-2);
+}
 .mobile-shell .app-bar {
   display: grid;
   grid-template-columns: 1fr auto auto;
   align-items: center;
   gap: var(--space-1);
-  padding: var(--space-2);
+  padding: var(--app-bar-pad);
   border-bottom: 1px solid var(--line);
   background: var(--paper);
 }
