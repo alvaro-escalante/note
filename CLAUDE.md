@@ -23,5 +23,7 @@
 - 
 ## Rules
 - Never push, tag or release unless I explicitly ask.
+- A commit is the end of the line. After committing, do nothing more: no build,
+  DMG, install, release or launch unless I ask for that exact step.
 - Keep the performance budgets and the local-first rule: nothing in the UI
   waits for the network, no heavy work in the keystroke path.
