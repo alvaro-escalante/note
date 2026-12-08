@@ -501,7 +501,7 @@ async function start() {
           },
           { type: 'separator' },
           {
-            label: t('Import from Apple Notes…'),
+            label: t('Import Markdown Notes…'),
             click: () => command('import'),
           },
           { type: 'separator' },
