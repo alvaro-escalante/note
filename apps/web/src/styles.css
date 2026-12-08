@@ -2476,11 +2476,12 @@ label.menu-item:hover {
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
-/* Note body with Anthropic Sans: weight 360, opsz 12, grade 0, 15px / 21px. */
+/* Note body with Anthropic Sans, like Claude's chat text: weight 360,
+   opsz 12, grade 0, 17px / 25px. */
 :root[data-note-font='anthropic-sans'] .tiptap {
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 360;
-  line-height: 21px;
+  line-height: 25px;
   letter-spacing: normal;
   font-variation-settings:
     'opsz' 12,
