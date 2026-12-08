@@ -2244,8 +2244,10 @@ label.menu-item:hover {
   font-weight: 650;
   color: var(--muted);
 }
+/* The gap between blocks follows Settings > Text size: 0.55rem at the
+   default 15px, scaled with the body size. */
 .tiptap > * + * {
-  margin-top: 0.55rem;
+  margin-top: calc(var(--note-body-size, 15px) * 0.55 / 0.9375);
 }
 /* A heading straight after the title, and every h2, gets a little more
    room. Collapsed blocks have no size or margin, so two h2s with a
