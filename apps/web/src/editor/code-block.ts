@@ -339,12 +339,24 @@ export const CodeBlock = Node.create<
                 run: (inner) => {
                   const position = getPos();
                   const paragraph = view.state.schema.nodes.paragraph?.create();
+                  const { doc, selection } = inner.state;
+                  if (!view.editable) return false;
+                  // At the very start of code there is nothing to delete, so
+                  // Backspace selects all of it: the next press empties the
+                  // block and the one after that removes it.
                   if (
-                    !view.editable ||
-                    inner.state.doc.length ||
-                    typeof position !== 'number' ||
-                    !paragraph
-                  )
+                    doc.length &&
+                    selection.ranges.length === 1 &&
+                    selection.main.empty &&
+                    selection.main.head === 0
+                  ) {
+                    inner.dispatch({
+                      selection: EditorSelection.single(0, doc.length),
+                      userEvent: 'select',
+                    });
+                    return true;
+                  }
+                  if (doc.length || typeof position !== 'number' || !paragraph)
                     return false;
                   const tr = view.state.tr.replaceWith(
                     position,

@@ -17,6 +17,7 @@ updating. Settings > What's new opens it again.
 Softer note titles
 
 - Note titles in the list are lighter and easier on the eye.
+- Backspace at the start of a code block selects its code, so you can delete it
 
 ## 1.8.2 · 2026-12-08
 

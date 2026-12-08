@@ -1125,6 +1125,20 @@ describe('embedded CodeMirror', () => {
     );
   });
 
+  it('selects all code with Backspace at the start of a code block, then deletes it', () => {
+    const editor = mount('<pre><code>pnpm dev</code></pre>');
+    const cm = codeView(editor);
+    cm.focus();
+    cm.dispatch({ selection: { anchor: 0 } });
+    expect(key(cm.contentDOM, 'Backspace')).toBe(true);
+    expect(cm.state.selection.main).toMatchObject({ from: 0, to: 8 });
+    expect(editor.state.doc.firstChild?.textContent).toBe('pnpm dev');
+    expect(key(cm.contentDOM, 'Backspace')).toBe(true);
+    expect(editor.state.doc.firstChild?.textContent).toBe('');
+    expect(key(cm.contentDOM, 'Backspace')).toBe(true);
+    expect(editor.state.doc.firstChild?.type.name).toBe('paragraph');
+  });
+
   it('follows changes to outer read-only mode', () => {
     const editor = mount('<pre><code>code</code></pre>');
     const cm = codeView(editor);
