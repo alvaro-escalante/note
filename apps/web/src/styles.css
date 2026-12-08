@@ -2355,6 +2355,7 @@ label.menu-item:hover {
   font-size: var(--text-title);
   font-weight: 750;
   line-height: 1.2;
+  margin-bottom: 1.5rem;
 }
 .tiptap h2 {
   font-size: 1.45rem;
