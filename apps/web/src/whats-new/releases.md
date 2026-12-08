@@ -17,7 +17,8 @@ updating. Settings > What's new opens it again.
 Softer note titles
 
 - Note titles in the list are lighter and easier on the eye.
-- With Anthropic Sans, note text is larger and airier, like Claude's chat.
+- With Anthropic Sans, note text looks like Claude's chat.
+- Settings has a Text size option for notes: 15, 16 or 17 px.
 - Backspace at the start of a code block selects its code, so you can delete it
 
 ## 1.8.2 · 2026-12-08

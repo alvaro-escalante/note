@@ -2213,6 +2213,8 @@ label.menu-item:hover {
   box-shadow: none;
 }
 .tiptap {
+  /* Settings > Text size (note-font.tsx): 15, 16 or 17px. */
+  font-size: var(--note-body-size, 15px);
   min-height: 35vh;
   overflow-wrap: anywhere;
   caret-color: var(--caret);
@@ -2477,12 +2479,12 @@ label.menu-item:hover {
   box-decoration-break: clone;
 }
 /* Note body with Anthropic Sans, like Claude's chat text at 100% zoom:
-   15px, weight 360, grade 0. Line height and letter spacing are relative, so
+   15px by default (Settings > Text size), weight 360, grade 0. Line height and letter spacing are relative, so
    changing only the font size keeps the proportions. The font's opsz 12 to
    14 is a wider small-text cut; Claude uses the tighter one (opsz 15 and up),
    so it is set explicitly and holds at any size. */
 :root[data-note-font='anthropic-sans'] .tiptap {
-  font-size: 0.9375rem;
+  font-size: var(--note-body-size, 15px);
   font-weight: 360;
   line-height: 1.4;
   letter-spacing: -0.005em;

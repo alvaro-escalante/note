@@ -6,7 +6,7 @@ import { t } from './i18n.js';
 import { MacSettingsSections } from './mac-settings.js';
 import type { ImportResult } from './import/apple-notes.js';
 import { ImportSettingsSection } from './import/import-settings.js';
-import { NoteFontOptions } from './note-font.js';
+import { NoteFontOptions, NoteSizeOptions } from './note-font.js';
 import type { SpellingSettings } from './spelling/checker.js';
 import {
   PersonalDictionary,
@@ -126,6 +126,12 @@ export function SettingsDialog({
               <h3>{t('Font')}</h3>
               <div className="settings-panel">
                 <NoteFontOptions />
+              </div>
+            </section>
+            <section className="spelling-section">
+              <h3>{t('Text size')}</h3>
+              <div className="settings-panel">
+                <NoteSizeOptions label={t('Text size')} />
               </div>
             </section>
             <section className="spelling-section">

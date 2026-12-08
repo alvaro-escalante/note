@@ -12,7 +12,12 @@ import { setApiTarget } from './data/api.js';
 import { ApiError } from './data/repository.js';
 import { desktop, desktopAuth } from './desktop.js';
 import { applyLanguage } from './i18n.js';
-import { applyNoteFont, readNoteFont } from './note-font.js';
+import {
+  applyNoteFont,
+  applyNoteSize,
+  readNoteFont,
+  readNoteSize,
+} from './note-font.js';
 import { usePanes } from './panes.js';
 import { revealScrollbarsWhileScrolling } from './scrollbars.js';
 import './styles.css';
@@ -36,6 +41,7 @@ configureSearchWorker(
 
 applyAccents();
 applyNoteFont(readNoteFont());
+applyNoteSize(readNoteSize());
 applyLanguage();
 
 if (desktop && navigator.platform.startsWith('Mac'))

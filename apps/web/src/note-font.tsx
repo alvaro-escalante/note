@@ -62,3 +62,64 @@ export function NoteFontOptions() {
     </div>
   );
 }
+
+/** Note body text size, per device. 15px is the default look. */
+const sizeKey = 'notex:note-size';
+
+export const noteSizes = [15, 16, 17] as const;
+
+export type NoteSize = (typeof noteSizes)[number];
+
+const isNoteSize = (value: unknown): value is NoteSize =>
+  noteSizes.some((size) => size === value);
+
+export function readNoteSize(): NoteSize {
+  try {
+    const stored = Number(localStorage.getItem(sizeKey));
+    return isNoteSize(stored) ? stored : 15;
+  } catch {
+    return 15;
+  }
+}
+
+/** Sets --note-body-size; line height and letter spacing scale from it. */
+export function applyNoteSize(size: NoteSize) {
+  const root = document.documentElement;
+  if (isNoteSize(size) && size !== 15)
+    root.style.setProperty('--note-body-size', `${size}px`);
+  else root.style.removeProperty('--note-body-size');
+}
+
+export function saveNoteSize(size: NoteSize) {
+  applyNoteSize(size);
+  try {
+    if (size === 15) localStorage.removeItem(sizeKey);
+    else localStorage.setItem(sizeKey, String(size));
+  } catch {
+    // Storage unavailable: the size still applies for this session.
+  }
+}
+
+/** Settings > Text size: 15, 16 or 17px for the note body. */
+export function NoteSizeOptions({ label }: { label: string }) {
+  const [current, setCurrent] = useState(readNoteSize);
+  return (
+    <div className="note-font-options" role="radiogroup" aria-label={label}>
+      {noteSizes.map((size) => (
+        <label key={size} className="note-font-option" data-size={size}>
+          <input
+            type="radio"
+            name="note-size"
+            className="sr-only"
+            checked={current === size}
+            onChange={() => {
+              setCurrent(size);
+              saveNoteSize(size);
+            }}
+          />
+          {size} px
+        </label>
+      ))}
+    </div>
+  );
+}

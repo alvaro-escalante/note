@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { applyNoteFont, readNoteFont, saveNoteFont } from './note-font.js';
+import {
+  applyNoteFont,
+  readNoteFont,
+  readNoteSize,
+  saveNoteFont,
+  saveNoteSize,
+} from './note-font.js';
 
 describe('note font', () => {
   afterEach(() => saveNoteFont('system'));
@@ -23,5 +29,21 @@ describe('note font', () => {
     expect(readNoteFont()).toBe('system');
     applyNoteFont('nope' as never);
     expect(document.documentElement.dataset.noteFont).toBeUndefined();
+  });
+});
+
+describe('note text size', () => {
+  afterEach(() => saveNoteSize(15));
+
+  it('defaults to 15px and sets the variable only for 16 and 17', () => {
+    const root = document.documentElement;
+    expect(readNoteSize()).toBe(15);
+    saveNoteSize(17);
+    expect(readNoteSize()).toBe(17);
+    expect(root.style.getPropertyValue('--note-body-size')).toBe('17px');
+    saveNoteSize(15);
+    expect(root.style.getPropertyValue('--note-body-size')).toBe('');
+    localStorage.setItem('notex:note-size', '40');
+    expect(readNoteSize()).toBe(15);
   });
 });

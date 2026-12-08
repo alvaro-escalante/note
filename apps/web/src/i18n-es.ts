@@ -4,6 +4,7 @@ export const es: Record<string, string> = {
   Settings: 'Ajustes',
   Close: 'Cerrar',
   Font: 'Tipo de letra',
+  'Text size': 'Tamaño del texto',
   'Accent colour': 'Color de acento',
   Notes: 'Notas',
   'Links and checked items': 'Enlaces y elementos marcados',
