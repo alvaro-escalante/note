@@ -2508,6 +2508,7 @@ label.menu-item:hover {
   :is(p[data-mono], code, .code-block) {
   font-weight: 400;
   font-variation-settings: normal;
+  font-feature-settings: normal;
 }
 .tiptap table {
   width: 100%;
