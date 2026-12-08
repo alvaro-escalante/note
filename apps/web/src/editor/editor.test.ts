@@ -468,12 +468,15 @@ describe('Enter on a collapsed heading', () => {
     ).toBe(true);
   });
 
-  it('works on an empty collapsed heading', () => {
+  it('works on a collapsed heading whose text was deleted', () => {
     const editor = mount(
-      '<p>Title</p><h3></h3><p>Body</p><h3>Next</h3><p>Tail</p>',
+      '<p>Title</p><h3>X</h3><p>Body</p><h3>Next</h3><p>Tail</p>',
     );
     const heading = editor.view.dom.querySelector('h3')!;
     heading.querySelector<HTMLButtonElement>('.heading-toggle')!.click();
+    const at = headingPos(editor, 'X') + 1;
+    editor.commands.deleteRange({ from: at, to: at + 1 });
+    expect(heading.querySelector('.heading-toggle')).not.toBeNull();
     editor.commands.setTextSelection(headingPos(editor, '') + 1);
     expect(key(editor.view.dom, 'Enter')).toBe(true);
     expect(editor.getJSON().content!.map((node) => node.type)).toEqual([
@@ -597,7 +600,7 @@ describe('Enter in titles and headings', () => {
       key(editor.view.dom, 'Enter');
       editor.view.dispatch(editor.state.tr.insertText('body'));
       expect(editor.getHTML()).toBe(
-        '<p>Title</p><p>above</p><p></p><p>body</p><p>next</p>',
+        '<p>Title</p><p>above<br><br>body</p><p>next</p>',
       );
     }
   });
@@ -616,6 +619,57 @@ describe('Enter in titles and headings', () => {
     const editor = enterAt('<p><strong>Title</strong></p>', 6);
     editor.view.dispatch(editor.state.tr.insertText('Body'));
     expect(editor.getHTML()).toBe('<p><strong>Title</strong></p><p>Body</p>');
+  });
+});
+
+describe('a heading with no text', () => {
+  const chevrons = (editor: Editor) =>
+    editor.view.dom.querySelectorAll('.heading-toggle').length;
+  const emptyHeading = (html: string, at: number) => {
+    const editor = mount(html);
+    editor.commands.setTextSelection(at);
+    formatCommands(editor).style(2);
+    return editor;
+  };
+
+  it('shows its chevron only once it has text', () => {
+    const editor = emptyHeading('<p>Title</p><p>above<br></p><p>next</p>', 14);
+    expect(editor.getHTML()).toBe('<p>Title</p><p>above</p><h2></h2><p>next</p>');
+    expect(chevrons(editor)).toBe(0);
+    editor.view.dispatch(editor.state.tr.insertText('S'));
+    expect(chevrons(editor)).toBe(1);
+    const { from } = editor.state.selection;
+    editor.view.dispatch(editor.state.tr.delete(from - 1, from));
+    expect(chevrons(editor)).toBe(0);
+  });
+
+  it('goes back to the blank line it was made from when the caret leaves it', () => {
+    const editor = emptyHeading('<p>Title</p><p>above<br></p><p>next</p>', 14);
+    editor.commands.setTextSelection(3);
+    expect(editor.getHTML()).toBe('<p>Title</p><p>above<br></p><p>next</p>');
+    editor.commands.undo();
+    expect(editor.getHTML()).toBe('<p>Title</p><p>above<br></p><p>next</p>');
+  });
+
+  it('joins the paragraph below when the title is above it', () => {
+    const editor = emptyHeading('<p>Title</p><p><br>below</p>', 8);
+    expect(editor.getHTML()).toBe('<p>Title</p><h2></h2><p>below</p>');
+    editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+    expect(editor.getHTML()).toBe('<p>Title</p><p><br>below</p>');
+  });
+
+  it('stays while the caret is in it, and keeps its text once typed', () => {
+    const editor = emptyHeading('<p>Title</p><p>above<br></p><p>next</p>', 14);
+    editor.view.dispatch(editor.state.tr.insertText('Sub'));
+    editor.commands.setTextSelection(3);
+    expect(editor.getHTML()).toBe('<p>Title</p><p>above</p><h2>Sub</h2><p>next</p>');
+  });
+
+  it('Backspace turns it back into the blank line', () => {
+    const editor = emptyHeading('<p>Title</p><p>above<br></p><p>next</p>', 14);
+    key(editor.view.dom, 'Backspace');
+    expect(editor.getHTML()).toBe('<p>Title</p><p>above<br></p><p>next</p>');
+    expect(editor.state.selection.from).toBe(14);
   });
 });
 

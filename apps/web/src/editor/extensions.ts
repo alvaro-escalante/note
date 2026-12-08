@@ -385,35 +385,71 @@ function breakToBody(editor: Editor): boolean {
   return true;
 }
 
-// Enter on a heading line with no text drops the heading: both the line and
-// the new one below it are body.
-function dropEmptyHeading(editor: Editor): boolean {
-  const { state, view } = editor;
-  const { $from, $to } = state.selection;
-  const heading = $from.parent;
-  const paragraph = state.schema.nodes.paragraph;
-  if (
-    !paragraph ||
-    !$from.sameParent($to) ||
-    heading.type.name !== 'heading' ||
-    heading.textContent.trim()
-  )
-    return false;
-  // Links to notes, images and the like have no text but are content.
+// A heading with no text yet (spaces count as none). Links to notes, images
+// and the like have no text but are content.
+function isBlankHeading(node: PMNode | null | undefined): boolean {
+  if (node?.type.name !== 'heading' || node.textContent.trim()) return false;
   let blank = true;
-  heading.forEach((child) => {
+  node.forEach((child) => {
     blank &&= child.isText;
   });
-  if (!blank) return false;
-  const start = $from.start();
-  const tr = state.tr.delete(start, $from.end());
-  tr.setBlockType(start, start, paragraph);
-  if (!canSplit(tr.doc, start)) return false;
-  tr.split(start);
+  return blank;
+}
+
+// A heading left with no text goes back to the blank line it was made from,
+// as if it was never styled. A blank line is a line break, never an empty
+// paragraph: it joins the end of the body paragraph above (not the title),
+// or else the start of the one below. Returns where the blank line is.
+function headingToBlankLine(tr: Transaction, pos: number): number | undefined {
+  const heading = tr.doc.nodeAt(pos);
+  const { hardBreak, paragraph } = tr.doc.type.schema.nodes;
+  if (!heading || !isBlankHeading(heading) || !hardBreak || !paragraph) return;
+  const body = (node: PMNode | null | undefined) =>
+    node?.type === paragraph && node.attrs.monostyled !== true;
+  const $pos = tr.doc.resolve(pos);
+  const end = pos + heading.nodeSize;
+  if (body($pos.nodeBefore) && !($pos.depth === 0 && $pos.index() === 1)) {
+    tr.delete(pos, end).insert(pos - 1, hardBreak.create());
+    return pos;
+  }
+  if (body(tr.doc.resolve(end).nodeAfter)) {
+    tr.delete(pos, end).insert(pos + 1, hardBreak.create());
+    return pos + 1;
+  }
+  tr.replaceWith(pos, end, paragraph.create());
+  return pos + 1;
+}
+
+// Enter or Backspace on a heading line with no text undoes the heading: the
+// line is a blank body line again. Enter then starts the next line below it.
+function dropEmptyHeading(editor: Editor, newLine: boolean): boolean {
+  const { state, view } = editor;
+  const { $from, $to } = state.selection;
+  if (!$from.sameParent($to) || !isBlankHeading($from.parent)) return false;
+  if (!newLine && $from.pos !== $to.pos) return false;
+  const tr = state.tr;
+  const at = headingToBlankLine(tr, $from.before());
+  const hardBreak = state.schema.nodes.hardBreak;
+  if (at === undefined || !hardBreak) return false;
+  if (newLine) tr.insert(at, hardBreak.create());
   view.dispatch(
-    tr.setSelection(TextSelection.create(tr.doc, start + 2)).scrollIntoView(),
+    tr
+      .setSelection(TextSelection.create(tr.doc, newLine ? at + 1 : at))
+      .scrollIntoView(),
   );
   return true;
+}
+
+// Whether an edit inside a heading gave it its first text or took the last
+// away, which shows or hides its chevron.
+function headingTextToggled(tr: Transaction): boolean {
+  return tr.steps.some((step, index) => {
+    if (!(step instanceof ReplaceStep)) return false;
+    const before = tr.docs[index]!.resolve(step.from).parent;
+    if (!isSectionHeading(before)) return false;
+    const after = (tr.docs[index + 1] ?? tr.doc).resolve(step.from).parent;
+    return isBlankHeading(before) !== isBlankHeading(after);
+  });
 }
 
 const collapseKey = new PluginKey<DecorationSet>('collapsibleHeadings');
@@ -555,12 +591,13 @@ const CollapsibleHeadings = Extension.create<
     };
     const lineBreak = (props: { editor: Editor }) =>
       insertAfterCollapsed(props) ||
-      dropEmptyHeading(props.editor) ||
+      dropEmptyHeading(props.editor, true) ||
       breakToBody(props.editor);
     return {
       Enter: lineBreak,
       Backspace: ({ editor }) =>
-        backspaceAroundCollapsed(editor, this.storage.collapsed),
+        backspaceAroundCollapsed(editor, this.storage.collapsed) ||
+        dropEmptyHeading(editor, false),
       // Delete at the end of a collapsed heading would pull its first
       // hidden line up into the heading.
       Delete: ({ editor }) => {
@@ -611,12 +648,47 @@ const CollapsibleHeadings = Extension.create<
             // A change from another device can replace whole blocks; the
             // headings remembered before it are found again in the new doc.
             if (tr.getMeta('preventUpdate') && !inlineOnly(tr)) restore(tr.doc);
-            // Text edits cannot change which blocks are hidden.
-            if (!tr.getMeta(collapseKey) && inlineOnly(tr))
+            // Text edits cannot change which blocks are hidden, only whether
+            // a heading has text for its chevron.
+            if (
+              !tr.getMeta(collapseKey) &&
+              inlineOnly(tr) &&
+              !headingTextToggled(tr)
+            )
               return previous.map(tr.mapping, tr.doc);
           }
           return decorate(tr.doc);
         },
+      },
+      // A heading left with no text, by moving the caret out of it, goes
+      // back to the blank line it was made from. A folded one keeps its
+      // hidden section, so it stays.
+      appendTransaction: (transactions, oldState, newState) => {
+        const { $from } = oldState.selection;
+        if (
+          !this.editor.isEditable ||
+          !isBlankHeading($from.parent) ||
+          transactions.some(
+            (tr) => tr.getMeta('history$') || tr.getMeta('preventUpdate'),
+          )
+        )
+          return null;
+        let pos = $from.before();
+        for (const tr of transactions) {
+          const mapped = tr.mapping.mapResult(pos, 1);
+          if (mapped.deleted) return null;
+          pos = mapped.pos;
+        }
+        const heading = newState.doc.nodeAt(pos);
+        const { from, to } = newState.selection;
+        if (
+          !isBlankHeading(heading) ||
+          collapsed.has(pos) ||
+          (to >= pos && from <= pos + heading!.nodeSize)
+        )
+          return null;
+        const tr = newState.tr;
+        return headingToBlankLine(tr, pos) === undefined ? null : tr;
       },
       props: { decorations: (state) => plugin.getState(state) },
       view: () => ({
@@ -653,6 +725,9 @@ const CollapsibleHeadings = Extension.create<
           hiddenUntil = end;
           hiddenLevel = level;
         }
+        // No chevron until the heading has text, unless its section is
+        // folded and the chevron is the way to open it.
+        if (end === undefined && isBlankHeading(node)) return;
         decorations.push(
           // At the end of the heading's text, so the chevron sits next to the
           // last word; positive side keeps the caret before it there and
