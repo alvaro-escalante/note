@@ -157,8 +157,8 @@ function list(node: PMNode) {
         : type === 'taskList'
           ? `- [${item.attrs.checked ? 'x' : ' '}] `
           : node.attrs.dashed
-            ? '- '
-            : '* ';
+            ? '+ '
+            : '- ';
     const width = type === 'taskList' ? 2 : marker.length;
     items.push(indent(blocks(item.content), marker, ' '.repeat(width)));
   });

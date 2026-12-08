@@ -147,8 +147,8 @@ it('writes readable Markdown with tight lists', () => {
   expect(markdown).toContain(
     '# Team\n\n**Bold** and <u>under</u> a\\*b_c `x()`\\\n\\# not a heading',
   );
-  expect(markdown).toContain('* Electronics.\n* Automation.');
-  expect(markdown).toContain('- Dashed');
+  expect(markdown).toContain('- Electronics.\n- Automation.');
+  expect(markdown).toContain('+ Dashed');
   expect(markdown).toContain('3. Three\n4. Four');
   expect(markdown).toContain('- [x] Done\n- [ ] Next');
   expect(markdown).toContain('> Quoted');
@@ -165,6 +165,18 @@ it('reads its own Markdown back into the same document', () => {
   const markdown = docToMarkdown(editor.state.doc);
   const doc = markdownToDoc(markdown, editor.schema, document);
   expect(doc.toJSON()).toEqual(editor.state.doc.toJSON());
+});
+
+it('reads "-" lines as bullets and "+" lines as a dashed list', () => {
+  const editor = mount({ type: 'doc', content: [{ type: 'paragraph' }] });
+  const read = (markdown: string) =>
+    markdownToDoc(markdown, editor.schema, document).firstChild;
+  for (const marker of ['-', '*']) {
+    const list = read(`${marker} One\n${marker} Two`);
+    expect(list?.type.name).toBe('bulletList');
+    expect(list?.attrs.dashed).toBe(false);
+  }
+  expect(read('+ One\n+ Two')?.attrs.dashed).toBe(true);
 });
 
 it('keeps a resized image width through Markdown', () => {
@@ -206,7 +218,7 @@ it('copies list items without blank lines between them', () => {
   const end = start + doc.child(2).nodeSize;
   editor.commands.setTextSelection({ from: start + 3, to: end - 3 });
   expect(selectionToText(editor.state.selection)).toBe(
-    '* Electronics.\n* Automation.',
+    '- Electronics.\n- Automation.',
   );
 });
 

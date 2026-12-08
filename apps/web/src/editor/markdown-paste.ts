@@ -54,8 +54,9 @@ class NoteMarkdownRenderer extends Renderer {
   override list(list: Tokens.List) {
     if (!list.items.some((item) => item.task)) {
       const html = super.list(list);
-      // A "-" marker is the dashed list, as when typing "- ".
-      return !list.ordered && list.items[0]?.raw.trimStart().startsWith('-')
+      // "-" and "*" are bullets, as when typing "- "; only the "+" marker
+      // that docToMarkdown writes for a dashed list reads back as dashes.
+      return !list.ordered && list.items[0]?.raw.trimStart().startsWith('+')
         ? html.replace(/^<ul>/, '<ul data-dashed>')
         : html;
     }
