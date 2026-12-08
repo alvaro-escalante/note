@@ -14,6 +14,10 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+Softer note titles
+
+- Note titles in the list are lighter and easier on the eye.
+
 ## 1.8.2 · 2026-12-08
 
 Put your notes and lists in your own order

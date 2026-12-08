@@ -1879,7 +1879,16 @@ label.menu-item:hover {
   white-space: nowrap;
 }
 .note-row strong {
-  font-weight: 700;
+  font-weight: 600;
+}
+/* Card titles with Anthropic Sans: weight 508, opsz 12, grade -20, 16px / 22px. */
+:root[data-note-font='anthropic-sans'] .note-row strong {
+  font-size: 16px;
+  font-weight: 508;
+  line-height: 22px;
+  font-variation-settings:
+    'opsz' 12,
+    'GRAD' -20;
 }
 /* Image next to the note's heading, shown at the row's trailing edge. */
 .note-rows .note-row:has(.note-row-thumb) {
