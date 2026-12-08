@@ -1654,7 +1654,7 @@ label.menu-item:hover {
 .list-heading h1 {
   overflow-wrap: anywhere;
   font-size: 1.125rem;
-  font-weight: 720;
+  font-weight: 500;
   line-height: 1.25;
 }
 .list-heading p {
