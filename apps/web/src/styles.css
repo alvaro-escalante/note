@@ -1982,9 +1982,10 @@ label.menu-item:hover {
   pointer-events: none;
 }
 /* Same full-row hover as the sidebar; hide the dividers touching it. */
-.note-rows
-  li:not([aria-current='true'], .note-row-spacer, .skeleton-row):hover {
-  background: var(--hover);
+.note-rows li:not([aria-current='true'], .note-row-spacer, .skeleton-row) {
+  &:hover {
+    background: var(--hover);
+  }
 }
 .note-rows li:hover::before,
 .note-rows li:hover + li::before {
@@ -2317,18 +2318,16 @@ label.menu-item:hover {
 }
 /* Hide the native highlight only while the painted layer is drawing, so a
    failed paint falls back to the browser selection instead of nothing. */
-.editor-content:has(> .selection-layer path) .tiptap::selection,
-.editor-content:has(> .selection-layer path)
-  .tiptap
-  :not(.cm-editor, .cm-editor *)::selection {
-  background: transparent;
-}
-/* Inline code has its own background over the painted layer, so it keeps the
-   native highlight. */
-.editor-content:has(> .selection-layer path)
-  .tiptap
-  :is(code, code *):not(.cm-editor *)::selection {
-  background: var(--selection);
+.editor-content:has(> .selection-layer path) .tiptap {
+  &::selection,
+  & :not(.cm-editor, .cm-editor *)::selection {
+    background: transparent;
+  }
+  /* Inline code has its own background over the painted layer, so it keeps
+     the native highlight. */
+  & :is(code, code *):not(.cm-editor *)::selection {
+    background: var(--selection);
+  }
 }
 .editor-content a {
   color: var(--note-link);
@@ -2390,21 +2389,19 @@ label.menu-item:hover {
 /* Two headings in a row (or one after a collapsed section) sit a little
    closer than the title and the first heading: their taller line boxes
    already add room, so the margin gives that back. */
-.tiptap
-  > :is(h2, h3, h4, h5, h6, .heading-hidden):not(:first-child)
-  + :is(h2, h3, h4, h5, h6):not(.heading-hidden) {
-  margin-top: max(0.5rem, 0.8rem - (1lh - 1.2em));
+.tiptap > :is(h2, h3, h4, h5, h6, .heading-hidden):not(:first-child) {
+  & + :is(h2, h3, h4, h5, h6):not(.heading-hidden) {
+    margin-top: max(0.5rem, 0.8rem - (1lh - 1.2em));
+  }
 }
 /* A blank line between blocks (an empty paragraph) adds just its own line:
    the block after it drops its spacing, so the gap reads as one line break.
    The empty line keeps its own spacing, so typing into it never moves it.
    A blank line inside a collapsed section is hidden, so it does not count. */
-.tiptap
-  > p:not([data-mono], .heading-hidden):has(
-    > br.ProseMirror-trailingBreak:only-child
-  )
-  + * {
-  margin-top: 0;
+.tiptap > p:not([data-mono], .heading-hidden) {
+  &:has(> br.ProseMirror-trailingBreak:only-child) + * {
+    margin-top: 0;
+  }
 }
 .tiptap .heading-hidden {
   /* An empty invisible box rather than display: none: Firefox's spellchecker
@@ -2640,12 +2637,12 @@ label.menu-item:hover {
   line-height: 1.2;
 }
 /* Mono blocks, inline code and code blocks keep their current styling. */
-:root[data-note-font='anthropic-sans']
-  .tiptap
-  :is(p[data-mono], code, .code-block) {
-  font-weight: 400;
-  font-variation-settings: normal;
-  font-feature-settings: normal;
+:root[data-note-font='anthropic-sans'] .tiptap {
+  & :is(p[data-mono], code, .code-block) {
+    font-weight: 400;
+    font-variation-settings: normal;
+    font-feature-settings: normal;
+  }
 }
 .tiptap table {
   width: 100%;
