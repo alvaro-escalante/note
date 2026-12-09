@@ -1245,6 +1245,44 @@ describe('embedded CodeMirror', () => {
     expect(editor.state.selection.from).toBe(end - 1);
   });
 
+  it('steps into a code block with the arrow keys from the lines around it', () => {
+    const editor = mount(
+      '<p>above</p><pre><code>one\ntwo</code></pre><p>below</p>',
+    );
+    const { view } = editor;
+    // jsdom has no layout, so every caret counts as on a first or last line.
+    view.endOfTextblock = () => true;
+    const code = 7;
+    editor.commands.setTextSelection(3);
+    expect(key(view.dom, 'ArrowDown')).toBe(true);
+    expect(view.state.selection.head).toBe(code + 1);
+    const after = code + view.state.doc.child(1).nodeSize;
+    editor.commands.setTextSelection(after + 2);
+    expect(key(view.dom, 'ArrowUp')).toBe(true);
+    expect(view.state.selection.head).toBe(code + 1 + 4);
+    editor.commands.setTextSelection(after + 1);
+    expect(key(view.dom, 'ArrowLeft')).toBe(true);
+    expect(view.state.selection.head).toBe(code + 1 + 7);
+    editor.commands.setTextSelection(6);
+    expect(key(view.dom, 'ArrowRight')).toBe(true);
+    expect(view.state.selection.head).toBe(code + 1);
+  });
+
+  it('leaves a code block with the arrow keys at its first and last lines', () => {
+    const editor = mount(
+      '<p>above</p><pre><code>one\ntwo</code></pre><p>below</p>',
+    );
+    const cm = codeView(editor);
+    cm.focus();
+    cm.dispatch({ selection: { anchor: 5 } });
+    expect(key(cm.contentDOM, 'ArrowDown')).toBe(true);
+    expect(editor.state.selection.$head.parent.textContent).toBe('below');
+    cm.focus();
+    cm.dispatch({ selection: { anchor: 1 } });
+    expect(key(cm.contentDOM, 'ArrowUp')).toBe(true);
+    expect(editor.state.selection.$head.parent.textContent).toBe('above');
+  });
+
   it('follows changes to outer read-only mode', () => {
     const editor = mount('<pre><code>code</code></pre>');
     const cm = codeView(editor);

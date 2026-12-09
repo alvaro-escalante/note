@@ -94,7 +94,52 @@ export const CodeBlock = Node.create<
     ];
   },
   addKeyboardShortcuts() {
+    // The code is its own editor, which the browser's caret cannot reach:
+    // the arrow keys step into it from the line above or below by hand.
+    // Up lands on its last line, Down on its first.
+    const enterCode = (direction: -1 | 1, by: 'line' | 'char') => {
+      const { state, view } = this.editor;
+      const { selection } = state;
+      const { $head } = selection;
+      if (
+        !selection.empty ||
+        !(selection instanceof TextSelection) ||
+        $head.depth < 1 ||
+        $head.parent.type.spec.code
+      )
+        return false;
+      const atEdge =
+        by === 'line'
+          ? view.endOfTextblock(direction < 0 ? 'up' : 'down')
+          : $head.parentOffset ===
+            (direction < 0 ? 0 : $head.parent.content.size);
+      if (!atEdge) return false;
+      const $edge = state.doc.resolve(
+        direction < 0 ? $head.before() : $head.after(),
+      );
+      const code = direction < 0 ? $edge.nodeBefore : $edge.nodeAfter;
+      if (!code?.type.spec.code) return false;
+      const start =
+        direction < 0 ? $edge.pos - code.nodeSize + 1 : $edge.pos + 1;
+      const text = code.textContent;
+      const offset =
+        direction > 0
+          ? 0
+          : by === 'char'
+            ? text.length
+            : text.lastIndexOf('\n') + 1;
+      view.dispatch(
+        state.tr
+          .setSelection(TextSelection.create(state.doc, start + offset))
+          .scrollIntoView(),
+      );
+      return true;
+    };
     return {
+      ArrowUp: () => enterCode(-1, 'line'),
+      ArrowDown: () => enterCode(1, 'line'),
+      ArrowLeft: () => enterCode(-1, 'char'),
+      ArrowRight: () => enterCode(1, 'char'),
       Enter: () => {
         const { $from, empty } = this.editor.state.selection;
         if (
