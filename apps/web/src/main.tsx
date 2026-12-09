@@ -15,6 +15,7 @@ import { applyLanguage } from './i18n.js';
 import {
   applyNoteFont,
   applyNoteSize,
+  followScreenSize,
   readNoteFont,
   readNoteSize,
 } from './note-font.js';
@@ -42,6 +43,7 @@ configureSearchWorker(
 applyAccents();
 applyNoteFont(readNoteFont());
 applyNoteSize(readNoteSize());
+followScreenSize();
 applyLanguage();
 
 if (desktop && navigator.platform.startsWith('Mac'))

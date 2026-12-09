@@ -9,7 +9,11 @@
   font-display: swap;
 }
 
+/* On a computer the interface is drawn at 16px text and scales with the
+   Text size setting: note-font.tsx sets --text-scale, and --text-step to 1px
+   so each scaled text size rounds to a whole pixel and stays crisp. */
 :root {
+  font-size: calc(16px * var(--text-scale, 1));
   color-scheme: light dark;
   --paper: #fff;
   --sidebar: #f5f4f2;
@@ -61,9 +65,9 @@
   --font-ui:
     -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
   --font-mono: ui-monospace, monospace;
-  --text-small: 0.8125rem;
-  --text-body: 0.9375rem;
-  --text-title: 1.875rem;
+  --text-small: round(0.8125rem, var(--text-step, 0.01px));
+  --text-body: round(0.9375rem, var(--text-step, 0.01px));
+  --text-title: round(1.875rem, var(--text-step, 0.01px));
   --ease-ui: 120ms ease-out;
   --icon-stroke: 1.25;
   --border-strong: #c9c4bd;
@@ -318,7 +322,7 @@ label {
   display: grid;
 }
 .login h1 {
-  font-size: 2rem;
+  font-size: round(2rem, var(--text-step, 0.01px));
   font-weight: 750;
 }
 /* Sign-in screen: a dark glass card over a soft glow, in every theme. */
@@ -376,7 +380,7 @@ label {
 }
 .login-screen h1 {
   margin: 0;
-  font-size: 2.25rem;
+  font-size: round(2.25rem, var(--text-step, 0.01px));
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -384,7 +388,7 @@ label {
   margin: 0 auto 1rem;
   max-width: 21rem;
   color: #a9a9b0;
-  font-size: 0.95rem;
+  font-size: round(0.95rem, var(--text-step, 0.01px));
   line-height: 1.45;
 }
 .login-screen .login-card {
@@ -463,7 +467,7 @@ label {
   outline: 0;
   background: transparent;
   color: #f2f2f3;
-  font-size: 1rem;
+  font-size: round(1rem, var(--text-step, 0.01px));
   caret-color: #fff;
 }
 /* The sign-in field's fill, for the global autofill rule. */
@@ -483,7 +487,7 @@ label {
   border-radius: 999px;
   background: linear-gradient(180deg, #2a2a2a, #232323);
   color: #fff;
-  font-size: 1.1rem;
+  font-size: round(1.1rem, var(--text-step, 0.01px));
   font-weight: 500;
   cursor: pointer;
   transition:
@@ -557,18 +561,18 @@ label {
     justify-content: flex-start;
   }
   .login-screen h1 {
-    font-size: 2rem;
+    font-size: round(2rem, var(--text-step, 0.01px));
     font-weight: 700;
   }
   .login-screen .login-lede {
     margin: 0 0 1.5rem;
     max-width: none;
     color: #8e8e96;
-    font-size: 1rem;
+    font-size: round(1rem, var(--text-step, 0.01px));
   }
   .login-screen .login-field input {
     padding: 0;
-    font-size: 1.0625rem;
+    font-size: round(1.0625rem, var(--text-step, 0.01px));
   }
   .login-screen .login-submit {
     margin-top: auto;
@@ -581,7 +585,7 @@ label {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  font-size: 1.2rem;
+  font-size: round(1.2rem, var(--text-step, 0.01px));
   line-height: 1;
   white-space: nowrap;
 }
@@ -613,7 +617,7 @@ label {
 }
 .app-bar strong {
   margin-right: var(--space-2);
-  font-size: 1rem;
+  font-size: round(1rem, var(--text-step, 0.01px));
 }
 .desktop-update {
   display: flex;
@@ -656,7 +660,7 @@ label {
 }
 .markdown-header-title {
   color: var(--muted);
-  font-size: 20px;
+  font-size: round(1.25rem, var(--text-step, 0.01px));
   font-weight: 500;
   /* Shorter than the Back button beside it, so the bar keeps its height. */
   line-height: 1;
@@ -696,7 +700,7 @@ label {
   block-size: 1.125rem;
 }
 .toolbar-aa {
-  font-size: 1.05rem;
+  font-size: round(1.05rem, var(--text-step, 0.01px));
   letter-spacing: 0.01em;
   line-height: 1;
 }
@@ -1128,7 +1132,7 @@ label.menu-item:hover {
 }
 .accent-row-label small {
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: round(0.75rem, var(--text-step, 0.01px));
   font-weight: 400;
 }
 .accent-swatches {
@@ -1358,7 +1362,7 @@ label.menu-item:hover {
   margin-inline-start: var(--space-3);
   color: var(--muted);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: round(0.875rem, var(--text-step, 0.01px));
   font-weight: 400;
   letter-spacing: 0.04em;
 }
@@ -1380,11 +1384,11 @@ label.menu-item:hover {
   opacity: 0.6;
 }
 .format-styles button:nth-child(1) {
-  font-size: 1.25rem;
+  font-size: round(1.25rem, var(--text-step, 0.01px));
   font-weight: 750;
 }
 .format-styles button:nth-child(2) {
-  font-size: 1.0625rem;
+  font-size: round(1.0625rem, var(--text-step, 0.01px));
   font-weight: 700;
 }
 .format-styles button:nth-child(3) {
@@ -1653,7 +1657,7 @@ label.menu-item:hover {
 }
 .list-heading h1 {
   overflow-wrap: anywhere;
-  font-size: 1.125rem;
+  font-size: round(1.125rem, var(--text-step, 0.01px));
   font-weight: 500;
   line-height: 1.25;
 }
@@ -1728,7 +1732,7 @@ label.menu-item:hover {
   gap: var(--space-2);
   flex: 1;
   text-align: left;
-  font-size: 0.875rem;
+  font-size: round(0.875rem, var(--text-step, 0.01px));
 }
 .sidebar-row-label svg,
 .sidebar-toggle svg {
@@ -1784,7 +1788,7 @@ label.menu-item:hover {
 .sidebar-row-section .sidebar-row-label,
 .sidebar-heading,
 .note-section h2 {
-  font-size: 0.72rem;
+  font-size: round(0.72rem, var(--text-step, 0.01px));
   font-weight: 700;
   letter-spacing: 0.035em;
   text-transform: uppercase;
@@ -1855,7 +1859,7 @@ label.menu-item:hover {
   gap: 0.2rem;
   padding: 0;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: round(0.75rem, var(--text-step, 0.01px));
 }
 .sidebar-form label:has(> input[type='checkbox']) {
   display: flex;
@@ -2016,9 +2020,9 @@ label.menu-item:hover {
 }
 /* Card titles with Anthropic Sans: weight 508, opsz 12, grade -20, 16px / 22px. */
 :root[data-note-font='anthropic-sans'] .note-row strong {
-  font-size: 16px;
+  font-size: round(1rem, var(--text-step, 0.01px));
   font-weight: 508;
-  line-height: 22px;
+  line-height: 1.375rem;
   font-variation-settings:
     'opsz' 12,
     'GRAD' -20;
@@ -2284,7 +2288,7 @@ label.menu-item:hover {
   background: transparent;
   color: var(--ink);
   font-family: var(--font-mono), monospace;
-  font-size: 0.9rem;
+  font-size: round(0.9rem, var(--text-step, 0.01px));
   line-height: 1.6;
   caret-color: var(--caret);
   tab-size: 2;
@@ -2358,21 +2362,21 @@ label.menu-item:hover {
   margin-bottom: 1.5rem;
 }
 .tiptap h2 {
-  font-size: 1.45rem;
+  font-size: round(1.45rem, var(--text-step, 0.01px));
   font-weight: 700;
 }
 .tiptap h3 {
-  font-size: 1.15rem;
+  font-size: round(1.15rem, var(--text-step, 0.01px));
   font-weight: 650;
 }
 /* No menu item makes an h5 (imported ##### lines do): it looks like the
    small heading, so the two read as one level. */
 .tiptap :is(h4, h5) {
-  font-size: 1.05rem;
+  font-size: round(1.05rem, var(--text-step, 0.01px));
   font-weight: 650;
 }
 .tiptap h6 {
-  font-size: 0.95rem;
+  font-size: round(0.95rem, var(--text-step, 0.01px));
   font-weight: 650;
   color: var(--muted);
 }
@@ -2719,7 +2723,7 @@ label.menu-item:hover {
 }
 .code-block {
   width: 100%;
-  font-size: 0.9rem;
+  font-size: round(0.9rem, var(--text-step, 0.01px));
   border: 1px solid var(--line);
   border-bottom: 3px solid var(--code-edge);
   border-radius: 0.3rem 0.3rem 0.5rem 0.5rem;
@@ -2737,7 +2741,7 @@ label.menu-item:hover {
   border-bottom: 1px solid var(--line);
   border-radius: 0.45rem 0.45rem 0 0;
   background: color-mix(in srgb, var(--code) 75%, var(--line));
-  font-size: 0.75rem;
+  font-size: round(0.75rem, var(--text-step, 0.01px));
   line-height: 1.25;
 }
 .code-bar > button {
@@ -2921,7 +2925,7 @@ label.menu-item:hover {
 /* Faint, small line numbers, so the code stands out. The line height stays
    the code's (0.9rem font, 1.4 lines), so each number sits on its line. */
 .code-block .cm-editor .cm-lineNumbers .cm-gutterElement {
-  font-size: 0.75rem;
+  font-size: round(0.75rem, var(--text-step, 0.01px));
   line-height: calc(0.9rem * 1.4);
   opacity: 0.35;
 }
@@ -2979,7 +2983,7 @@ label.menu-item:hover {
 .add-link-dialog label {
   display: block;
   color: var(--muted);
-  font-size: 13px;
+  font-size: round(0.8125rem, var(--text-step, 0.01px));
   font-weight: 500;
 }
 .add-link-dialog input:not([type='checkbox']) {
@@ -3110,7 +3114,7 @@ label.menu-item:hover {
 }
 .attachments-header h2 {
   margin: 0;
-  font-size: 1.2rem;
+  font-size: round(1.2rem, var(--text-step, 0.01px));
 }
 .attachments-back {
   display: inline-grid;
@@ -3190,7 +3194,7 @@ label.menu-item:hover {
   block-size: 1.4rem;
 }
 .attachment-row-tile .file-card-letter {
-  font-size: 1.2rem;
+  font-size: round(1.2rem, var(--text-step, 0.01px));
 }
 .attachment-row-text {
   display: grid;
@@ -3439,7 +3443,7 @@ label.menu-item:hover {
 
 .drop-overlay-heading {
   margin: 0;
-  font-size: 20px;
+  font-size: round(1.25rem, var(--text-step, 0.01px));
   font-weight: 500;
   color: #fff;
 }
@@ -3447,7 +3451,7 @@ label.menu-item:hover {
 .drop-overlay-subtext {
   margin: 0;
   max-width: 340px;
-  font-size: 13px;
+  font-size: round(0.8125rem, var(--text-step, 0.01px));
   line-height: 1.5;
   color: rgba(255, 255, 255, 0.78);
 }
@@ -3923,7 +3927,7 @@ button.upload-ring-retry-button {
   margin: 0;
   padding: var(--space-1) var(--space-4) 0 var(--menu-inset);
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: round(0.7rem, var(--text-step, 0.01px));
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -3965,7 +3969,7 @@ button.upload-ring-retry-button {
 }
 .spelling-settings h2 {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: round(0.95rem, var(--text-step, 0.01px));
   font-weight: 650;
 }
 /* Section titles match the sidebar's small uppercase headings. */
@@ -3983,7 +3987,7 @@ button.upload-ring-retry-button {
   margin: 0 0 var(--space-2);
   padding: 0 var(--space-1);
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: round(0.72rem, var(--text-step, 0.01px));
   font-weight: 700;
   letter-spacing: 0.035em;
   text-transform: uppercase;
@@ -4024,7 +4028,7 @@ button.upload-ring-retry-button {
   margin: 0;
   padding: 0 var(--space-1);
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: round(0.75rem, var(--text-step, 0.01px));
   line-height: 1.4;
 }
 .spelling-empty {
@@ -4177,9 +4181,9 @@ button.upload-ring-retry-button {
   border-radius: 6px;
   background: color-mix(in oklab, var(--ink) 7%, transparent);
   color: var(--muted);
-  font-size: 11px;
+  font-size: round(0.6875rem, var(--text-step, 0.01px));
   font-weight: 500;
-  line-height: 18px;
+  line-height: 1.125rem;
 }
 .note-pill:first-child {
   flex-shrink: 1;
@@ -4685,7 +4689,7 @@ button.upload-ring-retry-button {
   justify-content: center;
   gap: 0.75rem;
   margin: 0 0 var(--space-2);
-  font-size: 2.25rem;
+  font-size: round(2.25rem, var(--text-step, 0.01px));
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1;
@@ -4699,7 +4703,7 @@ button.upload-ring-retry-button {
 .whats-new-hero h2 {
   position: relative;
   margin: 0;
-  font-size: 2rem;
+  font-size: round(2rem, var(--text-step, 0.01px));
   font-weight: 750;
   letter-spacing: -0.02em;
 }
@@ -4778,7 +4782,7 @@ button.upload-ring-retry-button {
 }
 .whats-new-body h3 {
   margin: 0 0 var(--space-3);
-  font-size: 1.1rem;
+  font-size: round(1.1rem, var(--text-step, 0.01px));
   font-weight: 650;
 }
 .whats-new-body ul {
@@ -4788,7 +4792,7 @@ button.upload-ring-retry-button {
   padding-inline-start: 1.15rem;
   list-style: disc;
   color: var(--muted);
-  font-size: 0.975rem;
+  font-size: round(0.975rem, var(--text-step, 0.01px));
   line-height: 1.45;
 }
 .whats-new-body li::marker {
@@ -4825,7 +4829,7 @@ button.upload-ring-retry-button {
     padding-block: 1.75rem 1.25rem;
   }
   .whats-new-hero h2 {
-    font-size: 1.6rem;
+    font-size: round(1.6rem, var(--text-step, 0.01px));
   }
   .whats-new-body {
     grid-template-columns: 2rem minmax(0, 1fr) 2rem;

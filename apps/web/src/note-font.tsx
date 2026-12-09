@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 /** Interface and note font preference. Per device, applied before first render. */
 const key = 'notex:note-font';
@@ -63,50 +63,119 @@ export function NoteFontOptions() {
   );
 }
 
-/** Note body text size, per device. 15px is the default look. */
+/**
+ * Note body text size, per device. On a computer the whole interface scales
+ * with it from 16px, the size it was designed at, and each kind of screen
+ * keeps its own size: 16px by default on a large screen, 15px on a 1080p one.
+ * The phone app keeps 15px by default and scales only the note body.
+ */
 const sizeKey = 'notex:note-size';
+const smallScreenSizeKey = 'notex:note-size-small-screen';
+const phone = import.meta.env.MODE === 'mobile';
+const designSize = 16;
 
-export const noteSizes = [15, 16, 17] as const;
+export const noteSizes = [14, 15, 16, 17] as const;
 
 export type NoteSize = (typeof noteSizes)[number];
 
 const isNoteSize = (value: unknown): value is NoteSize =>
   noteSizes.some((size) => size === value);
 
+/** A screen up to 1920 points on its long side, such as a 1080p monitor. */
+export const isSmallScreen = () =>
+  Math.max(screen.width, screen.height) <= 1920;
+
+const sizeSlot = (): { key: string; fallback: NoteSize } => {
+  if (phone) return { key: sizeKey, fallback: 15 };
+  return isSmallScreen()
+    ? { key: smallScreenSizeKey, fallback: 15 }
+    : { key: sizeKey, fallback: 16 };
+};
+
 export function readNoteSize(): NoteSize {
+  const { key, fallback } = sizeSlot();
   try {
-    const stored = Number(localStorage.getItem(sizeKey));
-    return isNoteSize(stored) ? stored : 15;
+    const stored = Number(localStorage.getItem(key));
+    return isNoteSize(stored) ? stored : fallback;
   } catch {
-    return 15;
+    return fallback;
   }
 }
 
-/** Sets --note-body-size; line height and letter spacing scale from it. */
+/** Sets --note-body-size, and on a computer --text-scale for the rest. */
 export function applyNoteSize(size: NoteSize) {
   const root = document.documentElement;
-  if (isNoteSize(size) && size !== 15)
-    root.style.setProperty('--note-body-size', `${size}px`);
-  else root.style.removeProperty('--note-body-size');
+  if (!isNoteSize(size)) return;
+  if (phone) {
+    if (size === 15) root.style.removeProperty('--note-body-size');
+    else root.style.setProperty('--note-body-size', `${size}px`);
+    return;
+  }
+  root.style.setProperty('--note-body-size', `${size}px`);
+  if (size === designSize) {
+    root.style.removeProperty('--text-scale');
+    root.style.removeProperty('--text-step');
+  } else {
+    root.style.setProperty('--text-scale', String(size / designSize));
+    root.style.setProperty('--text-step', '1px');
+  }
 }
 
+/** Saves the size for the kind of screen the window is on now. */
 export function saveNoteSize(size: NoteSize) {
   applyNoteSize(size);
   try {
-    if (size === 15) localStorage.removeItem(sizeKey);
-    else localStorage.setItem(sizeKey, String(size));
+    localStorage.setItem(sizeSlot().key, String(size));
   } catch {
     // Storage unavailable: the size still applies for this session.
   }
 }
 
-/** Settings > Text size: a three-stop slider (15, 16, 17px) with a dot on
+const sizeChanged = 'notex:note-size-changed';
+
+/**
+ * On a computer, switches to the other screen's size when the window moves
+ * between a large screen and a 1080p one. Only compares two numbers, so it
+ * is cheap to run on every resize.
+ */
+export function followScreenSize() {
+  if (phone)
+    return () => {
+      // The phone app has one screen: nothing to follow.
+    };
+  let key = sizeSlot().key;
+  const check = () => {
+    const next = sizeSlot().key;
+    if (next === key) return;
+    key = next;
+    applyNoteSize(readNoteSize());
+    globalThis.dispatchEvent(new Event(sizeChanged));
+  };
+  // Screen is an EventTarget in Chromium and Safari, not in every DOM.
+  const display: unknown = screen;
+  const target = display instanceof EventTarget ? display : undefined;
+  globalThis.addEventListener('resize', check);
+  globalThis.addEventListener('focus', check);
+  target?.addEventListener('change', check);
+  return () => {
+    globalThis.removeEventListener('resize', check);
+    globalThis.removeEventListener('focus', check);
+    target?.removeEventListener('change', check);
+  };
+}
+
+/** Settings > Text size: a four-stop slider (14 to 17px) with a dot on
  * the track at each stop and an A under it, drawn at the size it applies.
  * The dots are their own layer over the track, not part of the input. */
 export function NoteSizeOptions({ label }: { label: string }) {
   const [current, setCurrent] = useState(readNoteSize);
-  const first = 15;
-  const last = 17;
+  useEffect(() => {
+    const follow = () => setCurrent(readNoteSize());
+    globalThis.addEventListener(sizeChanged, follow);
+    return () => globalThis.removeEventListener(sizeChanged, follow);
+  }, []);
+  const first = noteSizes[0];
+  const last = noteSizes.at(-1) ?? designSize;
   const choose = (next: number) => {
     if (!isNoteSize(next)) return;
     setCurrent(next);
