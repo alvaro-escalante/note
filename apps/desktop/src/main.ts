@@ -35,7 +35,6 @@ import { fileURLToPath } from 'node:url';
 import branding from './branding.json' with { type: 'json' };
 import { backupProfile } from './profile-backup.js';
 import { DesktopAuth } from './auth.js';
-import { displayZoom } from './display-zoom.js';
 import {
   desktopQuitGraceMs,
   downloadCancelled,
@@ -281,16 +280,8 @@ async function start() {
       return {};
     }
   };
-  const zoomFor = (bounds: Rectangle) => {
-    const { fitToScreen = true, smallestZoom } = preferences.current;
-    if (!fitToScreen) return 1;
-    return displayZoom(screen.getDisplayMatching(bounds).size, smallestZoom);
-  };
   const createWindow = () => {
     const saved = restore();
-    const startZoom = zoomFor(
-      saved.bounds ?? screen.getPrimaryDisplay().workArea,
-    );
     const current = new BrowserWindow({
       width: 1160,
       height: 780,
@@ -315,25 +306,9 @@ async function start() {
         preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)),
         backgroundThrottling: false,
         devTools: !app.isPackaged,
-        zoomFactor: startZoom,
       },
     });
     useToolbarCorners(current);
-    // Scale to the screen the window is on, once a move or resize settles.
-    const fitZoom = () => {
-      if (current.isDestroyed()) return;
-      const zoom = zoomFor(current.getBounds());
-      if (current.webContents.getZoomFactor() !== zoom)
-        current.webContents.setZoomFactor(zoom);
-    };
-    current.on('moved', fitZoom);
-    current.on('resized', fitZoom);
-    current.on('enter-full-screen', fitZoom);
-    current.on('maximize', fitZoom);
-    current.webContents.on('did-finish-load', fitZoom);
-    screen.on('display-metrics-changed', fitZoom);
-    screen.on('display-added', fitZoom);
-    screen.on('display-removed', fitZoom);
     window = current;
     let timer: ReturnType<typeof setTimeout>;
     const save = () => {
@@ -377,9 +352,6 @@ async function start() {
     });
     current.on('closed', () => {
       clearTimeout(timer);
-      screen.off('display-metrics-changed', fitZoom);
-      screen.off('display-added', fitZoom);
-      screen.off('display-removed', fitZoom);
       window = undefined;
     });
     current.once('ready-to-show', () => {
@@ -759,8 +731,6 @@ async function start() {
     preferences.current = next;
     if (next.launchAtLogin !== previous.launchAtLogin)
       app.setLoginItemSettings({ openAtLogin: next.launchAtLogin });
-    if (window && !window.isDestroyed())
-      window.webContents.setZoomFactor(zoomFor(window.getBounds()));
     if (next.runInMenuBar && !tray) createTray();
     if (!next.runInMenuBar && tray) {
       tray.destroy();

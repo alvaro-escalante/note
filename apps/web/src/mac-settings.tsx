@@ -14,12 +14,7 @@ export const preferences = (settings: DesktopSettings): Preferences => ({
   runInMenuBar: settings.runInMenuBar,
   downloadFolder: settings.downloadFolder,
   askWhereToSave: settings.askWhereToSave,
-  fitToScreen: settings.fitToScreen,
-  smallestZoom: settings.smallestZoom,
 });
-
-/** Choices for how far Fit to screen size may zoom out. */
-const smallestZooms = [0.7, 0.75, 0.8, 0.85, 0.9, 0.95];
 
 /**
  * Settings > Downloads and Settings > Mac app, Mac app only. Both save the
@@ -51,7 +46,6 @@ export function MacSettingsSections() {
     }
   };
   const ask = settings?.askWhereToSave ?? false;
-  const fit = settings?.fitToScreen ?? true;
   const folder = settings?.downloadPath;
   const errorText = error && (
     <p className="settings-error" role="alert">
@@ -151,45 +145,11 @@ export function MacSettingsSections() {
               }
             />
           </label>
-          <label className="menu-switch spelling-row">
-            <span>{t('Fit to screen size')}</span>
-            <input
-              type="checkbox"
-              role="switch"
-              checked={fit}
-              aria-describedby="mac-zoom-hint"
-              disabled={!settings}
-              onChange={(event) =>
-                void save({ fitToScreen: event.target.checked })
-              }
-            />
-          </label>
-          <label className="spelling-row mac-zoom">
-            <span>{t('Smallest size')}</span>
-            <select
-              value={settings?.smallestZoom ?? 0.85}
-              disabled={!settings || !fit}
-              onChange={(event) =>
-                void save({ smallestZoom: Number(event.target.value) })
-              }
-            >
-              {smallestZooms.map((zoom) => (
-                <option key={zoom} value={zoom}>
-                  {Math.round(zoom * 100)}%
-                </option>
-              ))}
-            </select>
-          </label>
           {errorText}
         </div>
         <p id="mac-shortcut-hint" className="spelling-hint">
           {t(
             'The shortcut opens a new note from any app. Leave it blank to turn it off.',
-          )}
-        </p>
-        <p id="mac-zoom-hint" className="spelling-hint">
-          {t(
-            'Fit to screen size makes the app smaller on smaller screens, such as a 1920×1080 monitor.',
           )}
         </p>
       </section>

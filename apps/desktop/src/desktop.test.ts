@@ -12,7 +12,6 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import type { DesktopBridge } from './contract.js';
-import { displayZoom } from './display-zoom.js';
 import { appProtocol } from './protocol.js';
 import { parsePreferences, defaults } from './settings.js';
 import { TokenStore } from './token-store.js';
@@ -372,37 +371,4 @@ test('closing the Mac window hides it and keeps the app running until quit', () 
     hideOnClose({ platform: 'win32', runInMenuBar: true, quitting: false }),
     true,
   );
-});
-
-test('zooms out on screens narrower than the reference screen', () => {
-  const zoom = (width: number, height: number) =>
-    displayZoom({ width, height });
-  assert.equal(zoom(2560, 1707), 1);
-  assert.equal(zoom(3840, 2160), 1);
-  assert.equal(zoom(1920, 1080), 0.85);
-  assert.equal(zoom(1080, 1920), 0.85);
-  assert.equal(zoom(2304, 1296), 0.9);
-  assert.equal(zoom(1280, 800), 0.85);
-  assert.equal(zoom(0, 0), 1);
-  assert.equal(zoom(Number.NaN, Number.NaN), 1);
-  assert.equal(displayZoom({ width: 1920, height: 1080 }, 0.75), 0.75);
-  assert.equal(displayZoom({ width: 1920, height: 1080 }, 0.95), 0.95);
-});
-
-test('screen fitting is on by default and validates the smallest size', () => {
-  const { fitToScreen: _fit, smallestZoom: _smallest, ...older } = defaults;
-  void _fit;
-  void _smallest;
-  assert.deepEqual(parsePreferences(older), defaults);
-  assert.equal(defaults.fitToScreen, true);
-  assert.equal(defaults.smallestZoom, 0.85);
-  assert.deepEqual(
-    parsePreferences({ ...defaults, fitToScreen: false, smallestZoom: 0.7 }),
-    { ...defaults, fitToScreen: false, smallestZoom: 0.7 },
-  );
-  for (const smallestZoom of [0.4, 1.1, Number.NaN, '0.8'])
-    assert.throws(
-      () => parsePreferences({ ...defaults, smallestZoom }),
-      /screen size settings/,
-    );
 });

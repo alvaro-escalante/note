@@ -13,53 +13,12 @@ const settings = {
   runInMenuBar: false,
   downloadFolder: '',
   askWhereToSave: false,
-  fitToScreen: true,
-  smallestZoom: 0.85,
   signedIn: true,
   shortcutWarning: '',
   downloadPath: '/Users/me/Downloads',
 };
 
 describe('Settings > Downloads and Mac app', () => {
-  it('turns off fitting to the screen and picks a smallest size', async () => {
-    const saveSettings = vi.fn(async (next: object) => ({
-      ...settings,
-      ...next,
-    }));
-    window.notexDesktop = {
-      settings: vi.fn(async () => settings),
-      saveSettings,
-      chooseDownloadFolder: vi.fn(async () => ''),
-    } as unknown as NonNullable<typeof window.notexDesktop>;
-    const { MacSettingsSections } = await import('./mac-settings.js');
-    render(<MacSettingsSections />);
-    const size = await screen.findByRole('combobox', { name: 'Smallest size' });
-    await vi.waitFor(() =>
-      expect((size as HTMLSelectElement).value).toBe('0.85'),
-    );
-    await act(async () => {
-      fireEvent.change(size, { target: { value: '0.75' } });
-    });
-    expect(saveSettings).toHaveBeenLastCalledWith(
-      expect.objectContaining({ fitToScreen: true, smallestZoom: 0.75 }),
-    );
-    await act(async () => {
-      fireEvent.click(
-        screen.getByRole('switch', { name: 'Fit to screen size' }),
-      );
-    });
-    expect(saveSettings).toHaveBeenLastCalledWith(
-      expect.objectContaining({ fitToScreen: false }),
-    );
-    expect(
-      (
-        screen.getByRole('combobox', {
-          name: 'Smallest size',
-        }) as HTMLSelectElement
-      ).disabled,
-    ).toBe(true);
-  });
-
   it('is hidden in the browser and on Android', async () => {
     const { MacSettingsSections } = await import('./mac-settings.js');
     const { container } = render(<MacSettingsSections />);
