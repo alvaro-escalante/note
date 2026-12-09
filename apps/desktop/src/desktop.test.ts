@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import type { DesktopBridge } from './contract.js';
+import { displayZoom } from './display-zoom.js';
 import { appProtocol } from './protocol.js';
 import { parsePreferences, defaults } from './settings.js';
 import { TokenStore } from './token-store.js';
@@ -371,4 +372,14 @@ test('closing the Mac window hides it and keeps the app running until quit', () 
     hideOnClose({ platform: 'win32', runInMenuBar: true, quitting: false }),
     true,
   );
+});
+
+test('zooms out on screens narrower than the reference screen', () => {
+  assert.equal(displayZoom(2560), 1);
+  assert.equal(displayZoom(3840), 1);
+  assert.equal(displayZoom(1920), 0.75);
+  assert.equal(displayZoom(2304), 0.9);
+  assert.equal(displayZoom(1280), 0.75);
+  assert.equal(displayZoom(0), 1);
+  assert.equal(displayZoom(Number.NaN), 1);
 });
