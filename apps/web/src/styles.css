@@ -65,7 +65,9 @@
   --font-ui:
     -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
   --font-mono: ui-monospace, monospace;
-  --text-small: round(0.8125rem, var(--text-step, 0.01px));
+  /* Small text (menus, card dates and previews) stops at 12px: at 14px it
+     would round down to 11px, too small beside the headings and titles. */
+  --text-small: max(12px, round(0.8125rem, var(--text-step, 0.01px)));
   --text-body: round(0.9375rem, var(--text-step, 0.01px));
   --text-title: round(1.875rem, var(--text-step, 0.01px));
   --ease-ui: 120ms ease-out;
