@@ -1405,6 +1405,38 @@ label.menu-item:hover {
   border-top: 1px solid var(--line);
   padding-top: var(--space-1);
 }
+/* New table size: a grid of cells, lit up to the one pointed at */
+.table-picker-caption {
+  display: flex;
+  align-items: center;
+}
+.table-picker-size {
+  margin-inline-start: auto;
+  padding-inline-start: var(--space-3);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.table-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 0.75rem);
+  gap: 3px;
+  margin-block: var(--space-1);
+}
+.table-picker-cell {
+  block-size: 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+}
+.table-picker-cell[data-on] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.format-lists .table-picker:hover:enabled {
+  background: none;
+}
+.format-lists .table-picker:focus-visible .table-picker-size {
+  color: inherit;
+}
 .format-marks {
   display: flex;
   justify-content: space-between;

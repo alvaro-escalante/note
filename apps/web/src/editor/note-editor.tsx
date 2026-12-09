@@ -28,7 +28,6 @@ import {
   Minus,
   Pencil,
   Rows3,
-  Table,
   Trash2,
 } from 'lucide-react';
 import {
@@ -70,6 +69,7 @@ import {
   textStyles,
 } from './format-commands.js';
 import { LinkDialog, noteLabel, type LinkTarget } from './link-dialog.js';
+import { TablePicker } from './table-picker.js';
 import { markdownToDoc, pasteMarkdown } from './markdown-paste.js';
 import { docToMarkdown, selectionToText } from './markdown-serialize.js';
 import { cleanClipboard } from './sanitize-paste.js';
@@ -851,11 +851,23 @@ export function NoteEditor({
               >
                 {formatting?.canRemoveTable ? (
                   <>
-                    {tableItem(t('Add row'), <Rows3 aria-hidden="true" />, () =>
-                      editor.chain().focus().addRowAfter().run(),
+                    {tableItem(
+                      t('Add row above'),
+                      <Rows3 aria-hidden="true" />,
+                      () => editor.chain().focus().addRowBefore().run(),
                     )}
                     {tableItem(
-                      t('Add column'),
+                      t('Add row below'),
+                      <Rows3 aria-hidden="true" />,
+                      () => editor.chain().focus().addRowAfter().run(),
+                    )}
+                    {tableItem(
+                      t('Add column left'),
+                      <Columns3 aria-hidden="true" />,
+                      () => editor.chain().focus().addColumnBefore().run(),
+                    )}
+                    {tableItem(
+                      t('Add column right'),
                       <Columns3 aria-hidden="true" />,
                       () => editor.chain().focus().addColumnAfter().run(),
                     )}
@@ -876,13 +888,15 @@ export function NoteEditor({
                     )}
                   </>
                 ) : (
-                  tableItem(t('Table'), <Table aria-hidden="true" />, () =>
-                    editor
-                      .chain()
-                      .focus()
-                      .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
-                      .run(),
-                  )
+                  <TablePicker
+                    insert={({ rows, cols }) =>
+                      editor
+                        .chain()
+                        .focus()
+                        .insertTable({ rows, cols, withHeaderRow: true })
+                        .run()
+                    }
+                  />
                 )}
               </div>
             </ToolbarPopover>
