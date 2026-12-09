@@ -1225,6 +1225,26 @@ describe('embedded CodeMirror', () => {
     expect(editor.state.doc.firstChild?.type.name).toBe('paragraph');
   });
 
+  it('removes a blank line below a code block with Backspace, leaving the code alone', () => {
+    const editor = mount('<pre><code>ls</code></pre><p><br>after</p>');
+    const start = editor.state.doc.firstChild!.nodeSize + 1;
+    editor.commands.setTextSelection(start);
+    expect(key(editor.view.dom, 'Backspace')).toBe(true);
+    expect(editor.state.doc.firstChild?.textContent).toBe('ls');
+    expect(editor.getHTML()).toContain('<p>after</p>');
+    expect(editor.state.selection.from).toBe(start);
+  });
+
+  it('moves the caret into a code block from the line below instead of joining it', () => {
+    const editor = mount('<pre><code>ls</code></pre><p>after</p>');
+    const end = editor.state.doc.firstChild!.nodeSize;
+    editor.commands.setTextSelection(end + 1);
+    expect(key(editor.view.dom, 'Backspace')).toBe(true);
+    expect(editor.state.doc.childCount).toBe(2);
+    expect(editor.state.doc.firstChild?.textContent).toBe('ls');
+    expect(editor.state.selection.from).toBe(end - 1);
+  });
+
   it('follows changes to outer read-only mode', () => {
     const editor = mount('<pre><code>code</code></pre>');
     const cm = codeView(editor);

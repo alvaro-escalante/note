@@ -112,6 +112,29 @@ export const CodeBlock = Node.create<
           .setNode(this.name, { language: match[1] || null })
           .run();
       },
+      // Backspace at the start of the line below a code block never pulls
+      // that line into the code. A blank line there is removed, so the text
+      // moves up; on a line with text the caret goes to the end of the code.
+      Backspace: () => {
+        const { state, view } = this.editor;
+        const { $from, empty } = state.selection;
+        if (!empty || $from.depth !== 1 || $from.parentOffset > 0) return false;
+        const index = $from.index(0);
+        const previous = index > 0 ? state.doc.child(index - 1) : undefined;
+        if (!previous?.type.spec.code || $from.parent.type.spec.code)
+          return false;
+        const line = $from.parent;
+        if (!line.content.size) return false;
+        if (line.firstChild?.type.name === 'hardBreak') {
+          view.dispatch(state.tr.delete($from.pos, $from.pos + 1));
+          return true;
+        }
+        const end = $from.before(1) - 1;
+        view.dispatch(
+          state.tr.setSelection(TextSelection.create(state.doc, end)),
+        );
+        return true;
+      },
     };
   },
   addProseMirrorPlugins() {
