@@ -124,6 +124,24 @@ const LineLists = Extension.create({
   },
 });
 
+// Typing "->" makes an arrow, ➔. Backspace straight after turns it back.
+// Code, inline code and Monostyled text keep the characters as typed.
+const Arrows = Extension.create({
+  name: 'arrows',
+  addInputRules() {
+    return [
+      new InputRule({
+        find: /->$/,
+        handler: ({ state, range }) => {
+          const parent = state.doc.resolve(range.from).parent;
+          if (parent.attrs.monostyled === true) return null;
+          state.tr.insertText('➔', range.from, range.to);
+        },
+      }),
+    ];
+  },
+});
+
 export const NoteLink = Node.create({
   name: 'noteLink',
   inline: true,
@@ -1032,6 +1050,7 @@ export function extensions(sortTasks: () => boolean, noteId?: string) {
     CodeBlock,
     DashedList,
     LineLists,
+    Arrows,
     Monostyled,
     CollapsibleHeadings.configure({ noteId }),
     DashListsUnderHeadings,

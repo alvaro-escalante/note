@@ -1475,3 +1475,27 @@ describe('Monostyled and inline code', () => {
     );
   });
 });
+
+describe('arrow', () => {
+  it('turns -> into ➔ as it is typed, and Backspace turns it back', () => {
+    const editor = mount('<p>Title</p><p>a</p>');
+    editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+    type(editor, ' -> b');
+    expect(editor.state.doc.lastChild?.textContent).toBe('a ➔ b');
+    type(editor, ' ->');
+    expect(key(editor.view.dom, 'Backspace')).toBe(true);
+    expect(editor.state.doc.lastChild?.textContent).toBe('a ➔ b ->');
+  });
+
+  it('keeps -> in code and Monostyled text', () => {
+    const editor = mount(
+      '<p>Title</p><p data-mono>a</p><p>b <code>cd</code></p>',
+    );
+    editor.commands.setTextSelection(editor.state.doc.child(1).nodeSize + 6);
+    type(editor, '->');
+    expect(editor.state.doc.child(1).textContent).toBe('a->');
+    editor.commands.setTextSelection(editor.state.doc.content.size - 2);
+    type(editor, '->');
+    expect(editor.state.doc.lastChild?.textContent).toBe('b c->d');
+  });
+});
