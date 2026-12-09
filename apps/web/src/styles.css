@@ -4062,6 +4062,17 @@ button.upload-ring-retry-button {
   font: inherit;
   font-size: var(--text-small);
 }
+.mac-zoom select {
+  flex: none;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-small);
+}
+.mac-zoom select:focus-visible,
 .mac-shortcut input:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;

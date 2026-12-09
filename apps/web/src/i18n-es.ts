@@ -124,6 +124,10 @@ export const es: Record<string, string> = {
   'Quick note shortcut': 'Atajo de nota rápida',
   'Open at login': 'Abrir al iniciar sesión',
   'Keep running in the menu bar': 'Seguir en la barra de menús',
+  'Fit to screen size': 'Ajustar al tamaño de la pantalla',
+  'Smallest size': 'Tamaño mínimo',
+  'Fit to screen size makes the app smaller on smaller screens, such as a 1920×1080 monitor.':
+    'Ajustar al tamaño de la pantalla reduce la app en pantallas más pequeñas, como un monitor de 1920×1080.',
   'The shortcut opens a new note from any app. Leave it blank to turn it off.':
     'El atajo abre una nota nueva desde cualquier app. Déjalo vacío para desactivarlo.',
   'Could not save settings.': 'No se pudieron guardar los ajustes.',

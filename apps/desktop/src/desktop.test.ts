@@ -385,4 +385,24 @@ test('zooms out on screens narrower than the reference screen', () => {
   assert.equal(zoom(1280, 800), 0.85);
   assert.equal(zoom(0, 0), 1);
   assert.equal(zoom(Number.NaN, Number.NaN), 1);
+  assert.equal(displayZoom({ width: 1920, height: 1080 }, 0.75), 0.75);
+  assert.equal(displayZoom({ width: 1920, height: 1080 }, 0.95), 0.95);
+});
+
+test('screen fitting is on by default and validates the smallest size', () => {
+  const { fitToScreen: _fit, smallestZoom: _smallest, ...older } = defaults;
+  void _fit;
+  void _smallest;
+  assert.deepEqual(parsePreferences(older), defaults);
+  assert.equal(defaults.fitToScreen, true);
+  assert.equal(defaults.smallestZoom, 0.85);
+  assert.deepEqual(
+    parsePreferences({ ...defaults, fitToScreen: false, smallestZoom: 0.7 }),
+    { ...defaults, fitToScreen: false, smallestZoom: 0.7 },
+  );
+  for (const smallestZoom of [0.4, 1.1, Number.NaN, '0.8'])
+    assert.throws(
+      () => parsePreferences({ ...defaults, smallestZoom }),
+      /screen size settings/,
+    );
 });

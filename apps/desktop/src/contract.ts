@@ -13,6 +13,10 @@ export interface Preferences {
   downloadFolder?: string;
   /** Ask with a save panel for each download instead. */
   askWhereToSave?: boolean;
+  /** Zoom out on screens smaller than the one the app is laid out for. */
+  fitToScreen?: boolean;
+  /** How far fitToScreen may zoom out, from 0.5 to 1. */
+  smallestZoom?: number;
 }
 
 export interface DesktopSettings extends Preferences {

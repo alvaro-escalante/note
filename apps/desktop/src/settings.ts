@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Preferences } from './contract.js';
+import { minZoom } from './display-zoom.js';
 import { isMissing } from './token-store.js';
 import { t } from './i18n.js';
 
@@ -10,6 +11,8 @@ export const defaults: Preferences = {
   runInMenuBar: false,
   downloadFolder: '',
   askWhereToSave: false,
+  fitToScreen: true,
+  smallestZoom: minZoom,
 };
 
 export function parseOrigin(value: string) {
@@ -75,6 +78,17 @@ export function parsePreferences(value: unknown): Preferences {
     typeof askWhereToSave !== 'boolean'
   )
     throw new Error('Invalid download settings.');
+  // Screen fitting came later too.
+  const fitToScreen =
+    'fitToScreen' in value ? value.fitToScreen : defaults.fitToScreen;
+  const smallestZoom =
+    'smallestZoom' in value ? value.smallestZoom : defaults.smallestZoom;
+  if (
+    typeof fitToScreen !== 'boolean' ||
+    typeof smallestZoom !== 'number' ||
+    !(smallestZoom >= 0.5 && smallestZoom <= 1)
+  )
+    throw new Error('Invalid screen size settings.');
   return {
     apiOrigin: parseOrigin(value.apiOrigin),
     shortcut,
@@ -82,6 +96,8 @@ export function parsePreferences(value: unknown): Preferences {
     runInMenuBar: value.runInMenuBar,
     downloadFolder,
     askWhereToSave,
+    fitToScreen,
+    smallestZoom: Math.round(smallestZoom * 100) / 100,
   };
 }
 

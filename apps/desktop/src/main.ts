@@ -281,8 +281,11 @@ async function start() {
       return {};
     }
   };
-  const zoomFor = (bounds: Rectangle) =>
-    displayZoom(screen.getDisplayMatching(bounds).size);
+  const zoomFor = (bounds: Rectangle) => {
+    const { fitToScreen = true, smallestZoom } = preferences.current;
+    if (!fitToScreen) return 1;
+    return displayZoom(screen.getDisplayMatching(bounds).size, smallestZoom);
+  };
   const createWindow = () => {
     const saved = restore();
     const startZoom = zoomFor(
@@ -756,6 +759,8 @@ async function start() {
     preferences.current = next;
     if (next.launchAtLogin !== previous.launchAtLogin)
       app.setLoginItemSettings({ openAtLogin: next.launchAtLogin });
+    if (window && !window.isDestroyed())
+      window.webContents.setZoomFactor(zoomFor(window.getBounds()));
     if (next.runInMenuBar && !tray) createTray();
     if (!next.runInMenuBar && tray) {
       tray.destroy();

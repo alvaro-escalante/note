@@ -8,16 +8,16 @@ export const referenceWidth = 2560;
 export const minZoom = 0.85;
 export const maxZoom = 1;
 
-/** The zoom factor for a window on a display of this size, in points. */
-export function displayZoom({
-  width,
-  height,
-}: {
-  width: number;
-  height: number;
-}): number {
+/**
+ * The zoom factor for a window on a display of this size, in points, going
+ * no lower than smallest.
+ */
+export function displayZoom(
+  { width, height }: { width: number; height: number },
+  smallest = minZoom,
+): number {
   const long = Math.max(width, height);
   if (!Number.isFinite(long) || long <= 0) return maxZoom;
   const zoom = Math.round((long / referenceWidth) * 100) / 100;
-  return Math.min(maxZoom, Math.max(minZoom, zoom));
+  return Math.min(maxZoom, Math.max(smallest, zoom));
 }
