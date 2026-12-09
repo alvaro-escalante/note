@@ -2029,6 +2029,21 @@ label.menu-item:hover {
     'opsz' 12,
     'GRAD' -20;
 }
+/* On a 1x screen (a 1080p monitor) the folder title and the note card
+   titles in the list column read large beside the rest, so they drop 1px.
+   Whole pixels, so they stay crisp; note text and code blocks keep their
+   size. Retina screens are unchanged. */
+@media (max-resolution: 1.99dppx) {
+  .list-heading h1 {
+    font-size: calc(round(1.125rem, var(--text-step, 0.01px)) - 1px);
+  }
+  .note-row strong {
+    font-size: calc(1em - 1px);
+  }
+  :root[data-note-font='anthropic-sans'] .note-row strong {
+    font-size: calc(round(1rem, var(--text-step, 0.01px)) - 1px);
+  }
+}
 /* Image next to the note's heading, shown at the row's trailing edge. */
 .note-rows .note-row:has(.note-row-thumb) {
   grid-template-columns: minmax(0, 1fr) auto;
