@@ -5,6 +5,7 @@ import {
   Check,
   ChevronDown,
   ChevronLeft,
+  ChevronRight,
   Copy,
   FolderInput,
   ListPlus,
@@ -67,6 +68,7 @@ import { ResizableNoteList } from './resizable-note-list.js';
 import { Sidebar, type Scope } from './sidebar.js';
 import { DownloadToasts } from './downloads/toast.js';
 import { lastViewKey, readLastView, writeLastView } from './last-view.js';
+import { canGo, emptyHistory, step, visit } from './note-history.js';
 import { NoteRows, type RowPills } from './note-rows.js';
 import {
   applyPositions,
@@ -790,6 +792,66 @@ function Workspace({
     },
     [navigate],
   );
+  // Back and Forward between the notes shown in this window, with the app
+  // bar arrows, Cmd+[ / Cmd+] and a mouse's side buttons; see
+  // note-history.ts. A note deleted since is skipped.
+  const [noteHistory, setNoteHistory] = useState(emptyHistory);
+  const noteHistoryRef = useRef(noteHistory);
+  noteHistoryRef.current = noteHistory;
+  useEffect(() => {
+    if (noteId) setNoteHistory((current) => visit(current, noteId));
+  }, [noteId]);
+  const travel = useCallback(
+    (by: -1 | 1) => {
+      void step(noteHistoryRef.current, by, (id) =>
+        repo.note(id).then(
+          (note) => !note.deletedAt,
+          () => false,
+        ),
+      ).then((next) => {
+        if (!next) return;
+        setNoteHistory(next.history);
+        openNote(next.id);
+      });
+    },
+    [repo, openNote],
+  );
+  const travelRef = useRef(travel);
+  travelRef.current = travel;
+  useEffect(() => {
+    const keys: Record<string, -1 | 1> = {
+      '[': -1,
+      ']': 1,
+      BracketLeft: -1,
+      BracketRight: 1,
+    };
+    const buttons: Record<number, -1 | 1> = { 3: -1, 4: 1 };
+    const onKey = (event: KeyboardEvent) => {
+      if (
+        (!event.metaKey && !event.ctrlKey) ||
+        event.altKey ||
+        event.shiftKey ||
+        event.isComposing
+      )
+        return;
+      const by = keys[event.key] ?? keys[event.code];
+      if (!by) return;
+      event.preventDefault();
+      travelRef.current(by);
+    };
+    const onMouse = (event: MouseEvent) => {
+      const by = buttons[event.button];
+      if (!by) return;
+      event.preventDefault();
+      travelRef.current(by);
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('mouseup', onMouse);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('mouseup', onMouse);
+    };
+  }, []);
   const selectScope = (next: Scope) => {
     setScope(next);
     setSearch('');
@@ -1775,6 +1837,30 @@ function Workspace({
             onClick={() => panes.toggle('list')}
           >
             <Rows3 aria-hidden="true" />
+          </button>
+        </div>
+        <div
+          className="toolbar-group desktop-toggle"
+          role="group"
+          aria-label={t('Note history')}
+        >
+          <button
+            className="toolbar-icon"
+            aria-label={t('Back')}
+            title={t('Back')}
+            disabled={!canGo(noteHistory, -1)}
+            onClick={() => travel(-1)}
+          >
+            <ChevronLeft aria-hidden="true" />
+          </button>
+          <button
+            className="toolbar-icon"
+            aria-label={t('Forward')}
+            title={t('Forward')}
+            disabled={!canGo(noteHistory, 1)}
+            onClick={() => travel(1)}
+          >
+            <ChevronRight aria-hidden="true" />
           </button>
         </div>
         <button

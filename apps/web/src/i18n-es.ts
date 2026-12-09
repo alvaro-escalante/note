@@ -14,6 +14,8 @@ export const es: Record<string, string> = {
   'Move checked items down': 'Mover abajo los elementos marcados',
   'Loading notes': 'Cargando notas',
   'Note list': 'Lista de notas',
+  'Note history': 'Historial de notas',
+  Forward: 'Adelante',
   'New note': 'Nueva nota',
   'More workspace options': 'Más opciones',
   'Search notes': 'Buscar notas',

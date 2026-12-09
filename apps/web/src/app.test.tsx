@@ -1008,6 +1008,44 @@ describe('workspace', { timeout: 30_000 }, () => {
     await shown('Three');
   });
 
+  it('goes back and forward through the notes shown', async () => {
+    const all = [
+      noteNamed('One', 1),
+      noteNamed('Two', 2),
+      noteNamed('Three', 3),
+    ];
+    localStorage.setItem(
+      `notex-last-view:${user.id}`,
+      JSON.stringify({ scope: { kind: 'all' }, noteId: all[0]!.id }),
+    );
+    mount(
+      fake({
+        note: async (id) => all.find((note) => note.id === id)!,
+        notes: async () => all,
+        backlinks: async () => [],
+      }),
+    );
+    await shown('One');
+    const list = within(await screen.findByRole('region', { name: 'Notes' }));
+    const back = screen.getByRole('button', { name: 'Back' });
+    const forward = screen.getByRole('button', { name: 'Forward' });
+    expect(back).toHaveProperty('disabled', true);
+    fireEvent.click(await list.findByRole('button', { name: /^Two/ }));
+    await shown('Two');
+    fireEvent.click(await list.findByRole('button', { name: /^Three/ }));
+    await shown('Three');
+    fireEvent.click(back);
+    await shown('Two');
+    fireEvent.keyDown(window, { key: '[', metaKey: true });
+    await shown('One');
+    expect(back).toHaveProperty('disabled', true);
+    fireEvent.click(forward);
+    await shown('Two');
+    fireEvent.keyDown(window, { key: ']', metaKey: true });
+    await shown('Three');
+    expect(forward).toHaveProperty('disabled', true);
+  });
+
   it('starts the first note when an empty folder is opened', async () => {
     const folder = plans();
     const all = [noteNamed('One', 1)];
