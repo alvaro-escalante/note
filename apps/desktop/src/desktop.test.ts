@@ -375,11 +375,14 @@ test('closing the Mac window hides it and keeps the app running until quit', () 
 });
 
 test('zooms out on screens narrower than the reference screen', () => {
-  assert.equal(displayZoom(2560), 1);
-  assert.equal(displayZoom(3840), 1);
-  assert.equal(displayZoom(1920), 0.75);
-  assert.equal(displayZoom(2304), 0.9);
-  assert.equal(displayZoom(1280), 0.75);
-  assert.equal(displayZoom(0), 1);
-  assert.equal(displayZoom(Number.NaN), 1);
+  const zoom = (width: number, height: number) =>
+    displayZoom({ width, height });
+  assert.equal(zoom(2560, 1707), 1);
+  assert.equal(zoom(3840, 2160), 1);
+  assert.equal(zoom(1920, 1080), 0.85);
+  assert.equal(zoom(1080, 1920), 0.85);
+  assert.equal(zoom(2304, 1296), 0.9);
+  assert.equal(zoom(1280, 800), 0.85);
+  assert.equal(zoom(0, 0), 1);
+  assert.equal(zoom(Number.NaN, Number.NaN), 1);
 });

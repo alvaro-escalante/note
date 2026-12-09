@@ -282,7 +282,7 @@ async function start() {
     }
   };
   const zoomFor = (bounds: Rectangle) =>
-    displayZoom(screen.getDisplayMatching(bounds).size.width);
+    displayZoom(screen.getDisplayMatching(bounds).size);
   const createWindow = () => {
     const saved = restore();
     const startZoom = zoomFor(
