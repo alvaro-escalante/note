@@ -3665,6 +3665,66 @@ button.upload-ring-retry-button {
   }
 }
 
+/* Image preview: a click on an image shows it alone, as large as fits */
+.attachment-image-frame > .attachment-image {
+  cursor: zoom-in;
+}
+.image-preview {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(24px, env(safe-area-inset-top)) 24px
+    max(24px, env(safe-area-inset-bottom));
+  background: rgba(0, 0, 0, 0.82);
+  cursor: zoom-out;
+  outline: none;
+  animation: image-preview-in 0.16s ease-out;
+}
+.image-preview-image {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 6px;
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.5);
+}
+.image-preview-close {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  right: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  cursor: pointer;
+}
+.image-preview-close:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+.image-preview-close:focus-visible {
+  outline: 2px solid #ef9f27;
+  outline-offset: 2px;
+}
+@keyframes image-preview-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .image-preview {
+    animation: none;
+  }
+}
+
 /* Finished file card */
 .file-card {
   position: relative;

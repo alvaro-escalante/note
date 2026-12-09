@@ -47,6 +47,7 @@ import { saveBlob } from '../downloads/save.js';
 import { trackDownload } from '../downloads/toast.js';
 import { t } from '../i18n.js';
 import { copyToClipboard } from '../clipboard.js';
+import { ImagePreview } from './image-preview.js';
 
 export function useAttachmentEntries(
   service: AttachmentService,
@@ -112,6 +113,27 @@ export function AttachmentImage({
   return src ? <img src={src} alt="" className={className} /> : null;
 }
 
+/** Calls open when the image itself is clicked or tapped, not its buttons.
+ * A drag that moves the image never fires a click. */
+function useImageClick(open: (() => void) | undefined) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const openRef = useRef(open);
+  openRef.current = open;
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const click = (event: MouseEvent) => {
+      const target = event.target as Element | null;
+      if (!openRef.current || target?.closest('.attachment-image-actions'))
+        return;
+      openRef.current();
+    };
+    element.addEventListener('click', click);
+    return () => element.removeEventListener('click', click);
+  }, []);
+  return ref;
+}
+
 /** Starts a download on the shared download card; it carries on when the
  * view closes. A browser streams a large file itself. */
 function useAttachmentDownload(
@@ -170,6 +192,8 @@ export function AttachmentCard({
     item,
     href,
   );
+  const [previewing, setPreviewing] = useState(false);
+  const frame = useImageClick(href ? () => setPreviewing(true) : undefined);
   const invoke = (action: Promise<void>) => {
     void action.catch(onError ?? (() => undefined));
   };
@@ -226,7 +250,7 @@ export function AttachmentCard({
   if (isPreviewable(item)) {
     return (
       <span className="attachment-card attachment-card-image">
-        <span className="attachment-image-frame">
+        <span ref={frame} className="attachment-image-frame">
           {href && <AttachmentImage service={service} item={item} />}
           {!href && pending?.blob && <PendingPreview blob={pending.blob} />}
           {showRing && <span className="attachment-image-ring">{ring}</span>}
@@ -272,6 +296,15 @@ export function AttachmentCard({
             </span>
           )}
         </span>
+        {previewing && (
+          <ImagePreview label={name} close={() => setPreviewing(false)}>
+            <AttachmentImage
+              service={service}
+              item={item}
+              className="image-preview-image"
+            />
+          </ImagePreview>
+        )}
       </span>
     );
   }

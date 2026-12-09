@@ -135,4 +135,50 @@ describe('AttachmentCard', () => {
       screen.getByLabelText(`Cancel upload: ${item.originalName}`),
     ).toBeTruthy();
   });
+
+  it('opens a clicked image in a preview that Escape closes', async () => {
+    const photo = { ...item, originalName: 'photo.png', mime: 'image/png' };
+    const service = Object.assign(
+      fakeService(() => Promise.resolve(undefined)),
+      { preview: vi.fn(() => Promise.resolve(new Blob(['png']))) },
+    );
+    URL.createObjectURL = vi.fn(() => 'blob:photo');
+    URL.revokeObjectURL = vi.fn();
+    const { container } = render(
+      <AttachmentCard
+        service={service}
+        entry={{ item: photo, available: true }}
+      />,
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const image = container.querySelector('.attachment-image');
+    expect(image).toBeTruthy();
+    fireEvent.click(image!);
+    expect(screen.getByRole('dialog', { name: 'photo.png' })).toBeTruthy();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(document.querySelector('.image-preview-image')).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('does not open the preview from the image buttons', () => {
+    const photo = { ...item, originalName: 'photo.png', mime: 'image/png' };
+    const service = Object.assign(
+      fakeService(() => Promise.resolve(undefined)),
+      { preview: vi.fn(() => Promise.resolve(undefined)) },
+    );
+    render(
+      <AttachmentCard
+        service={service}
+        entry={{ item: photo, available: true }}
+        onRemove={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText('Remove photo.png from note'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });
