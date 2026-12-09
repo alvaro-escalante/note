@@ -2646,6 +2646,17 @@ label.menu-item:hover {
     color: rgb(255 255 255 / 0.93);
   }
 }
+/* A 1x screen (a 1080p monitor) has too few pixels for the light 360
+   weight with grayscale smoothing: strokes break up and look rough. There
+   the body takes the regular weight and macOS's own smoothing, which
+   thickens strokes slightly. Retina screens keep the look above. */
+@media (max-resolution: 1.99dppx) {
+  :root[data-note-font='anthropic-sans'] .tiptap {
+    font-weight: 400;
+    -webkit-font-smoothing: auto;
+    -moz-osx-font-smoothing: auto;
+  }
+}
 :root[data-note-font='anthropic-sans'] .tiptap :is(h2, h3) {
   line-height: 1.2;
 }
