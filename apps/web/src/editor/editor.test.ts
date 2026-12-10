@@ -1487,6 +1487,17 @@ describe('arrow', () => {
     expect(editor.state.doc.lastChild?.textContent).toBe('a ➔ b ->');
   });
 
+  it('only turns exactly -> into an arrow, never -->', () => {
+    const editor = mount('<p>Title</p><p>a</p>');
+    editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+    type(editor, ' --> b ->');
+    expect(editor.state.doc.lastChild?.textContent).toBe('a --> b ➔');
+    const start = mount('<p>Title</p><p></p>');
+    start.commands.setTextSelection(start.state.doc.content.size - 1);
+    type(start, '->');
+    expect(start.state.doc.lastChild?.textContent).toBe('➔');
+  });
+
   it('keeps -> in code and Monostyled text', () => {
     const editor = mount(
       '<p>Title</p><p data-mono>a</p><p>b <code>cd</code></p>',

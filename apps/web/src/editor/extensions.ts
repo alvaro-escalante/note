@@ -127,17 +127,19 @@ const LineLists = Extension.create({
 });
 
 // Typing "->" makes an arrow, ➔. Backspace straight after turns it back.
+// Only exactly "->": a longer dash run such as "-->" stays as typed.
 // Code, inline code and Monostyled text keep the characters as typed.
 const Arrows = Extension.create({
   name: 'arrows',
   addInputRules() {
     return [
       new InputRule({
-        find: /->$/,
+        find: /(?:^|[^-])->$/,
         handler: ({ state, range }) => {
-          const parent = state.doc.resolve(range.from).parent;
+          const from = range.to - 2;
+          const parent = state.doc.resolve(from).parent;
           if (parent.attrs.monostyled === true) return null;
-          state.tr.insertText('➔', range.from, range.to);
+          state.tr.insertText('➔', from, range.to);
         },
       }),
     ];
