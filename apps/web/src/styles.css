@@ -2488,6 +2488,13 @@ label.menu-item:hover {
 .tiptap > :is(h2, h3, h4, h5, h6) {
   position: relative;
 }
+/* Clicking a heading's row away from its text folds its section. */
+.tiptap > .heading-row {
+  cursor: pointer;
+}
+.tiptap .heading-text {
+  cursor: text;
+}
 .heading-toggle {
   display: inline-flex;
   align-items: center;

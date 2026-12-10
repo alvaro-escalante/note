@@ -825,6 +825,17 @@ const CollapsibleHeadings = Extension.create<
         // No chevron until the heading has text, unless its section is
         // folded and the chevron is the way to open it.
         if (end === undefined && isBlankHeading(node)) return;
+        // The row away from the text folds the section (headingRowAt), so it
+        // shows a pointer; the text keeps the text cursor.
+        decorations.push(
+          Decoration.node(pos, pos + node.nodeSize, { class: 'heading-row' }),
+        );
+        if (node.content.size)
+          decorations.push(
+            Decoration.inline(pos + 1, pos + node.nodeSize - 1, {
+              class: 'heading-text',
+            }),
+          );
         decorations.push(
           // At the end of the heading's text, so the chevron sits next to the
           // last word; positive side keeps the caret before it there and
