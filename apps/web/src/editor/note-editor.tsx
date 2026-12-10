@@ -71,6 +71,7 @@ import {
 } from './format-commands.js';
 import { LinkDialog, noteLabel, type LinkTarget } from './link-dialog.js';
 import { TablePicker } from './table-picker.js';
+import { belowContent, caretBelowContent } from './caret-below.js';
 import { markdownToDoc, pasteMarkdown } from './markdown-paste.js';
 import { docToMarkdown, selectionToText } from './markdown-serialize.js';
 import { cleanClipboard } from './sanitize-paste.js';
@@ -526,6 +527,28 @@ export function NoteEditor({
       // Leaving the view, or the note, keeps what was typed.
       if (timer !== undefined) apply();
     };
+  }, [editor, sourceMode]);
+  // A click in the space under the note starts a line below it.
+  useEffect(() => {
+    const scroller = editor?.view.dom.closest<HTMLElement>('.editor-scroll');
+    if (!editor || !scroller || sourceMode) return;
+    const mousedown = (event: MouseEvent) => {
+      if (
+        event.button !== 0 ||
+        !(
+          event.target === scroller ||
+          (event.target instanceof Element &&
+            event.target.classList.contains('editor-content'))
+        ) ||
+        !editor.isEditable ||
+        !belowContent(editor.view, event.clientY)
+      )
+        return;
+      event.preventDefault();
+      caretBelowContent(editor.view);
+    };
+    scroller.addEventListener('mousedown', mousedown);
+    return () => scroller.removeEventListener('mousedown', mousedown);
   }, [editor, sourceMode]);
   const formatting = useEditorState({
     editor,

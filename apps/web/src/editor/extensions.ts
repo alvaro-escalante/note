@@ -26,6 +26,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
 import { CodeBlock } from './code-block.js';
 import { CELL_MIN_WIDTH, TableColumns } from './table-columns.js';
+import { CaretBelow } from './caret-below.js';
 import { SelectionPaint } from './selection-paint.js';
 import { selectionToText } from './markdown-serialize.js';
 import { readCollapsed, saveCollapsed } from './collapsed-store.js';
@@ -1066,6 +1067,7 @@ export function extensions(sortTasks: () => boolean, noteId?: string) {
       table: { resizable: true, cellMinWidth: CELL_MIN_WIDTH },
     }),
     TableColumns,
+    CaretBelow,
     NoteLink,
     SelectionPaint,
   ];
