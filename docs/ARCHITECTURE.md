@@ -15,16 +15,61 @@ scripts         Build, release and install scripts for the Mac and Android apps
 docs            This file and the performance notes (local-first-performance.md)
 ```
 
+## How the code is laid out
+
+Folders are named for what the app does, not for kinds of file. Each app's
+`src/` holds only its entry point; everything else sits in a folder:
+
+```
+apps/web/src
+  main.tsx        entry: boots the app
+  app/            App (session gate), Workspace (the three panes), toolbar,
+                  panes store, skeletons, and the workspace's own hooks
+  features/       one folder per part of the app, each with its components,
+                  logic, stylesheets, tests and hooks/:
+    auth/ notes/ sidebar/ editor/ lists/ attachments/ lock/ spelling/
+    settings/ import/ downloads/ whats-new/
+  data/           local database, repositories, sync engine and workers
+  platform/       Mac and Android bridges, clipboard, system bars, shell CSS
+  shared/         pieces every feature uses: menu, i18n, errors, layout
+  styles/         global sheets (base, utilities, font) and index.css
+apps/api/src      index.ts + auth/ notes/ lists/ attachments/ sidebar/ tags/
+                  sync/ (routes per feature), server/ (app, config, CORS,
+                  errors, web files), database/ (connection, schema, upkeep)
+apps/desktop/src  main.ts and preload.cts + auth/ profile/ protocol/
+                  settings/ updates/ window/ i18n/ shared/ (contract, branding)
+packages/shared   index.ts + schemas/ (rest, sync, lists)
+```
+
+Conventions:
+
+- Functions are arrow functions (`const name = () => {}`). Components too.
+- Every custom hook has its own file, `hooks/use-<name>.ts`, in the folder of
+  the feature it serves.
+- No classes in our own code where it can be avoided. Errors are plain
+  `Error`s made by `apiError()`, `httpError()` and `attachmentHttpError()`
+  and recognised by `isApiError()` and the like. Dexie databases are opened
+  by functions (`openLocalDatabase()`). Stateful services such as the spell
+  checker, drafts and desktop auth are prototype objects: an explicit type,
+  an object holding the methods, and `newX()` that makes one with
+  `Object.create`. Upload progress is plain data plus functions.
+  Library classes (Dexie, tus, ProseMirror, marked) are used as the library
+  expects.
+- Stylesheets live next to the code they style. `styles/index.css` imports
+  every sheet in cascade order; keep new rules in the sheet of their feature
+  and add a new sheet to `index.css` where it belongs in that order.
+
 ## The web app (`apps/web`)
 
 `src/main.tsx` boots the app: it paints a skeleton, starts loading the editor,
-opens the local database and renders `App` (`src/app.tsx`). `App` holds the
-three panes: `sidebar.tsx` (sections, folders, tags, smart folders), the note
-list (`note-rows.tsx`, virtualised above 100 rows) and the editor.
+opens the local database and renders `App` (`app/app.tsx`). The workspace
+(`app/workspace.tsx`) holds the three panes: the sidebar
+(`features/sidebar/`: sections, folders, tags, smart folders), the note list
+(`features/notes/note-rows.tsx`, virtualised above 100 rows) and the editor.
 
 React Query is the UI's read cache. Its query functions call the
 `LocalRepository`, never the network, so lists and notes come from IndexedDB.
-Zustand holds small UI state such as pane visibility (`panes.ts`).
+Zustand holds small UI state such as pane visibility (`app/panes.ts`).
 
 ### Local-first storage (`src/data`)
 
@@ -39,13 +84,13 @@ Zustand holds small UI state such as pane visibility (`panes.ts`).
   thumbnails and a body hash from a note's JSON, in a worker.
 - `search.worker.ts`: full-text search over the local search rows, with a
   bounded token cache, in a worker.
-- `editor/drafts.ts`: keystrokes go to an in-memory draft that is saved to
+- `features/editor/drafts.ts`: keystrokes go to an in-memory draft that is saved to
   IndexedDB after 1 s of inactivity (`save-config.ts`), and flushed when you
   switch notes, leave the window or sign out.
 
 ### Sync
 
-- Protocol (`packages/shared/src/sync.ts`, `apps/api/src/sync.ts`):
+- Protocol (`packages/shared/src/schemas/sync.ts`, `apps/api/src/sync/sync.ts`):
   `GET /sync/pull?cursor=` returns pages of changed rows ordered by a server
   sequence number; `POST /sync/push` takes operations, each with a unique
   `opId`. The server records `opId`s, so a retried push is applied once.
@@ -58,11 +103,11 @@ Zustand holds small UI state such as pane visibility (`panes.ts`).
 - Worker (`sync.worker.ts`, `sync-worker.ts`): network calls, JSON parsing and
   writing pulled pages into IndexedDB run in a worker; only receipts go back
   to the main thread.
-- Conflicts (`apps/api/src/notes.ts`): last edit wins by `editedAt`. The
+- Conflicts (`apps/api/src/notes/notes.ts`): last edit wins by `editedAt`. The
   losing body is kept as a superseded revision (up to 20 per note), so nothing
   is silently lost.
 
-### Editor (`src/editor`)
+### Editor (`src/features/editor`)
 
 Tiptap (ProseMirror) for rich text; `extensions.ts` lists the node types.
 Code blocks (`code-block.ts`) are CodeMirror views inside ProseMirror. Offscreen
@@ -70,14 +115,14 @@ blocks show plain text and mount CodeMirror only when visible or focused.
 Language grammars load on demand from `@codemirror/language-data`. Markdown
 paste is `markdown-paste.ts` (marked); export is `export-note.ts`.
 
-### Attachments (`src/attachments`)
+### Attachments (`src/features/attachments`)
 
 Files are stored locally first (`storage.ts`), then uploaded by
 `service.ts` with the tus resumable protocol (`transport.ts`, loaded on the
-first upload). The API side is `apps/api/src/attachments.ts` (`@tus/server`).
+first upload). The API side is `apps/api/src/attachments/` (`@tus/server`).
 Small image previews are cached in IndexedDB.
 
-### Locked notes (`src/lock`)
+### Locked notes (`src/features/lock`)
 
 One lock password for all locked notes. `crypto.ts` derives an AES-GCM key
 with PBKDF2-SHA256 (600,000 iterations) on the device. The note title stays
@@ -85,7 +130,7 @@ visible; the body is stored and synced as ciphertext. A verifier in the synced
 settings checks the password; the password and key are never stored or sent.
 When a note is locked the server deletes its plain-text revisions.
 
-### Spell check (`src/spelling`)
+### Spell check (`src/features/spelling`)
 
 Hunspell compiled to WebAssembly (`hunspell-wasm`) runs in `spell.worker.ts`
 with the bundled English and Spanish dictionaries, loaded only when needed.
@@ -94,20 +139,21 @@ requests to the worker. Settings and personal words sync with user settings.
 
 ## The API (`apps/api`)
 
-Fastify app in `src/app.ts`; tables in `src/schema.ts` (Drizzle, migrations
-in `drizzle/`). Routes: auth (`auth.ts`, cookie sessions for the web, bearer
-tokens for the apps), sync (`sync.ts`), notes/folders/tags (`notes.ts`,
-`sidebar.ts`, `metadata.ts`), attachments (`attachments.ts`). In production
-it also serves `apps/web/dist` (`web.ts`). `apps/api/Dockerfile` builds both;
+Fastify app in `src/server/app.ts`; tables in `src/database/schema.ts`
+(Drizzle, migrations in `drizzle/`). Routes, one folder each: `auth/` (cookie
+sessions for the web, bearer tokens for the apps), `sync/`, `notes/`,
+`lists/`, `sidebar/` (sections and folders), `tags/` (tags and smart
+folders), `attachments/`. In production it also serves `apps/web/dist`
+(`server/web.ts`). `apps/api/Dockerfile` builds both;
 Coolify deploys it when `main` is pushed.
 
 ## Mac app (`apps/desktop`)
 
 `src/main.ts` loads the built web app from a private `app://` scheme and
-exposes a small IPC contract (`contract.ts`, `preload.cts`). Tokens are kept
-with Electron `safeStorage` (`token-store.ts`). It can keep syncing from the
+exposes a small IPC contract (`shared/contract.ts`, `preload.cts`). Tokens are
+kept with Electron `safeStorage` (`auth/token-store.ts`). It can keep syncing from the
 menu bar after the window closes, saves downloads to a chosen folder and
-checks for app updates (`updates.ts`). Data-bearing names stay
+checks for app updates (`updates/updates.ts`). Data-bearing names stay
 `notex` (userData folder, appId, `app://notex`) so existing data is kept.
 
 ## Android app (`apps/mobile`)
@@ -159,12 +205,6 @@ Bundle at `2f450fb` (minified, gzip in brackets):
 | Startup JS    |            722 kB (225 kB) in 1 chunk |           658 kB (208 kB) in 3 chunks |
 | Editor JS     | 981 kB (322 kB), largest chunk 946 kB | 981 kB (321 kB), largest chunk 469 kB |
 | Upload client |                            in startup |        60 kB (16 kB), on first upload |
-
-On classes: JavaScript classes compile to the same prototype objects as
-functions and cost nothing extra at runtime. The classes here are services
-with state (`SyncEngine`, `LocalRepository`, Dexie databases, errors), which
-is what classes are for. The one real cost is that unused methods on a class
-cannot be tree-shaken, which is small here.
 
 Next candidate: Zod is about a third of the `data` chunk. Moving the shared
 schemas to `zod/mini` would save roughly 20 kB gzip at startup but touches
