@@ -1,5 +1,5 @@
 import { Extension } from '@tiptap/core';
-import { DOMParser, type ParseOptions } from '@tiptap/pm/model';
+import { DOMParser, type ParseOptions, type Schema } from '@tiptap/pm/model';
 import { Plugin } from '@tiptap/pm/state';
 
 const bold = /(?:^|;)\s*font-weight:\s*(?:bold|bolder|[6-9]00)\s*(?:;|$)/i;
@@ -57,14 +57,14 @@ const copyClean = (from: ParentNode, to: ParentNode) => {
   }
 };
 
-class ClipboardParser extends DOMParser {
-  override parseSlice(dom: ParentNode, options?: ParseOptions) {
-    return super.parseSlice(
-      sanitizePasteDOM(dom as Node & ParentNode),
-      options,
-    );
-  }
-}
+// The schema's own parser, cleaning the pasted DOM before it reads a slice.
+const clipboardParser = (schema: Schema) => {
+  const parser = new DOMParser(schema, DOMParser.fromSchema(schema).rules);
+  const parseSlice = parser.parseSlice.bind(parser);
+  parser.parseSlice = (dom: ParentNode, options?: ParseOptions) =>
+    parseSlice(sanitizePasteDOM(dom as Node & ParentNode), options);
+  return parser;
+};
 
 export const cleanClipboard = Extension.create({
   name: 'cleanClipboard',
@@ -73,10 +73,7 @@ export const cleanClipboard = Extension.create({
     return [
       new Plugin({
         props: {
-          clipboardParser: new ClipboardParser(
-            schema,
-            DOMParser.fromSchema(schema).rules,
-          ),
+          clipboardParser: clipboardParser(schema),
         },
       }),
     ];
