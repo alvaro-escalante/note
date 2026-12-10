@@ -1,15 +1,21 @@
-import { isId, isProfile, isToken, TokenStore } from './token-store.js';
+import { isId, isProfile, isToken, type TokenStore } from './token-store.js';
+import type { Profile } from '../shared/contract.js';
 import { t } from '../i18n/i18n.js';
 
-export class DesktopAuth {
-  constructor(
-    private readonly origin: () => string,
-    private readonly store: () => TokenStore,
-  ) {}
+export type DesktopAuth = {
+  store: () => TokenStore;
+  origin: () => string;
+  profile: () => Profile | null;
+  request(path: string, init: RequestInit): Promise<Response>;
+  revoke(id: string, token: string): Promise<void>;
+  login(input: unknown): Promise<{ id: string; email: string }>;
+  logout(): Promise<void>;
+};
 
-  profile = () => this.store().load()?.profile ?? null;
-
-  private request(path: string, init: RequestInit) {
+// What every DesktopAuth does; each one made by newDesktopAuth() inherits it.
+const desktopAuthPrototype: ThisType<DesktopAuth> &
+  Pick<DesktopAuth, 'request' | 'revoke' | 'login' | 'logout'> = {
+  request(path: string, init: RequestInit): Promise<Response> {
     return fetch(new URL(path, this.origin()), {
       ...init,
       redirect: 'error',
@@ -21,9 +27,9 @@ export class DesktopAuth {
         ),
       );
     });
-  }
+  },
 
-  private async revoke(id: string, token: string) {
+  async revoke(id: string, token: string): Promise<void> {
     const response = await this.request(`/auth/tokens/${id}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
@@ -32,9 +38,9 @@ export class DesktopAuth {
       throw new Error(
         `Could not revoke the desktop token (HTTP ${response.status}).`,
       );
-  }
+  },
 
-  async login(input: unknown) {
+  async login(input: unknown): Promise<{ id: string; email: string }> {
     if (
       !input ||
       typeof input !== 'object' ||
@@ -86,13 +92,24 @@ export class DesktopAuth {
       }
       throw error;
     }
-  }
+  },
 
-  async logout() {
+  async logout(): Promise<void> {
     const store = this.store();
     const credential = store.load();
     if (!credential) return;
     await this.revoke(credential.id, credential.token);
     store.clear();
-  }
-}
+  },
+};
+
+export const newDesktopAuth = (
+  origin: () => string,
+  store: () => TokenStore,
+): DesktopAuth => {
+  const auth: DesktopAuth = Object.create(desktopAuthPrototype);
+  auth.origin = origin;
+  auth.store = store;
+  auth.profile = () => auth.store().load()?.profile ?? null;
+  return auth;
+};

@@ -42,13 +42,18 @@ export const isProfile = (value: unknown): value is Profile =>
   'email' in value &&
   typeof value.email === 'string';
 
-export class TokenStore {
-  private cached: Credential | null | undefined;
-  constructor(
-    private readonly path: string,
-    private readonly encryption: Encryption,
-  ) {}
+export type TokenStore = {
+  encryption: Encryption;
+  path: string;
+  cached: Credential | null | undefined;
+  load(): Credential | undefined;
+  save(value: Credential): void;
+  clear(): void;
+};
 
+// What every TokenStore does; each one made by newTokenStore() inherits it.
+const tokenStorePrototype: ThisType<TokenStore> &
+  Pick<TokenStore, 'load' | 'save' | 'clear'> = {
   load(): Credential | undefined {
     if (this.cached !== undefined) return this.cached ?? undefined;
     let bytes: Buffer;
@@ -87,9 +92,9 @@ export class TokenStore {
     );
     this.cached = null;
     return undefined;
-  }
+  },
 
-  save(value: Credential) {
+  save(value: Credential): void {
     // If the Keychain refuses safeStorage (e.g. a rebuilt ad-hoc app whose new
     // code identity is not yet allowed), keep the sign-in for this run only.
     // Never write it unencrypted, and leave any saved credential file alone.
@@ -105,10 +110,20 @@ export class TokenStore {
       this.encryption.encryptString(JSON.stringify(value)),
     );
     this.cached = value;
-  }
+  },
 
-  clear() {
+  clear(): void {
     rmSync(this.path, { force: true });
     this.cached = null;
-  }
-}
+  },
+};
+
+export const newTokenStore = (
+  path: string,
+  encryption: Encryption,
+): TokenStore => {
+  const store: TokenStore = Object.create(tokenStorePrototype);
+  store.path = path;
+  store.encryption = encryption;
+  return store;
+};

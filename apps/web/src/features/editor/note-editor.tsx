@@ -60,7 +60,7 @@ import { trackDownload } from '../downloads/toast.js';
 import { desktop } from '../../platform/desktop.js';
 import { hashBody } from '../../data/localContent.js';
 import type { Note, NoteSummary } from '../../data/repository.js';
-import { Drafts, sameBody } from './drafts.js';
+import { sameBody, type Drafts } from './drafts.js';
 import { extensions } from './extensions.js';
 import { clearActiveEditor, setActiveEditor } from './active-editor.js';
 import {

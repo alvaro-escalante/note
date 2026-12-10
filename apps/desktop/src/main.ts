@@ -34,7 +34,7 @@ import { basename, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import branding from './shared/branding.json' with { type: 'json' };
 import { backupProfile } from './profile/profile-backup.js';
-import { DesktopAuth } from './auth/auth.js';
+import { newDesktopAuth } from './auth/auth.js';
 import {
   desktopQuitGraceMs,
   downloadCancelled,
@@ -48,7 +48,12 @@ import {
   isPage,
 } from './protocol/protocol.js';
 import { loadPreferences, parsePreferences } from './settings/settings.js';
-import { isMissing, TokenStore, writePrivate } from './auth/token-store.js';
+import {
+  isMissing,
+  writePrivate,
+  newTokenStore,
+  type TokenStore,
+} from './auth/token-store.js';
 import { desktopUpdates } from './updates/updates.js';
 import { hideOnClose, quitWhenAllClosed } from './window/window-lifecycle.js';
 import { setLanguage, t } from './i18n/i18n.js';
@@ -132,7 +137,7 @@ const start = async () => {
   const tokenStore = () => {
     const origin = preferences.current.apiOrigin;
     if (credential?.origin === origin) return credential.store;
-    const store = new TokenStore(
+    const store = newTokenStore(
       join(
         data,
         `credential-${createHash('sha256').update(origin).digest('hex')}.bin`,
@@ -142,7 +147,7 @@ const start = async () => {
     credential = { origin, store };
     return store;
   };
-  const auth = new DesktopAuth(() => preferences.current.apiOrigin, tokenStore);
+  const auth = newDesktopAuth(() => preferences.current.apiOrigin, tokenStore);
   const webRoot = app.isPackaged
     ? join(process.resourcesPath, 'web')
     : fileURLToPath(new URL('../../web/dist', import.meta.url));

@@ -17,13 +17,27 @@ export interface Dictionary {
  * Several dictionaries checked as one: a word is correct if any of them
  * accepts it, and suggestions come from each of them, grouped.
  */
-export class SpellEngine {
-  constructor(
-    private readonly load: (language: Language) => Promise<Dictionary>,
-  ) {}
-  private readonly loaded = new Map<Language, Promise<Dictionary>>();
+export type SpellEngine = {
+  load: (language: Language) => Promise<Dictionary>;
+  loaded: Map<Language, Promise<Dictionary>>;
+  dictionaries(languages: readonly Language[]): Promise<Dictionary[]>;
+  check(
+    words: readonly string[],
+    languages: readonly Language[],
+  ): Promise<boolean[]>;
+  /** Each language's best guesses, in settings order; a word suggested by
+   * an earlier language is not repeated, and empty groups are left out. */
+  suggest(
+    word: string,
+    languages: readonly Language[],
+    limit?: number,
+  ): Promise<SuggestionGroup[]>;
+};
 
-  private dictionaries(languages: readonly Language[]) {
+// What every SpellEngine does; each one made by newSpellEngine() inherits it.
+const spellEnginePrototype: ThisType<SpellEngine> &
+  Pick<SpellEngine, 'dictionaries' | 'check' | 'suggest'> = {
+  dictionaries(languages: readonly Language[]): Promise<Dictionary[]> {
     return Promise.all(
       languages.map((language) => {
         let dictionary = this.loaded.get(language);
@@ -35,19 +49,20 @@ export class SpellEngine {
         return dictionary;
       }),
     );
-  }
+  },
 
-  async check(words: readonly string[], languages: readonly Language[]) {
+  async check(
+    words: readonly string[],
+    languages: readonly Language[],
+  ): Promise<boolean[]> {
     const dictionaries = await this.dictionaries(languages);
     return words.map(
       (word) =>
         !dictionaries.length ||
         dictionaries.some((dictionary) => dictionary.testSpelling(word)),
     );
-  }
+  },
 
-  /** Each language's best guesses, in settings order; a word suggested by
-   * an earlier language is not repeated, and empty groups are left out. */
   async suggest(
     word: string,
     languages: readonly Language[],
@@ -68,5 +83,14 @@ export class SpellEngine {
       if (words.length) groups.push({ language: languages[index]!, words });
     });
     return groups;
-  }
-}
+  },
+};
+
+export const newSpellEngine = (
+  load: (language: Language) => Promise<Dictionary>,
+): SpellEngine => {
+  const engine: SpellEngine = Object.create(spellEnginePrototype);
+  engine.load = load;
+  engine.loaded = new Map<Language, Promise<Dictionary>>();
+  return engine;
+};

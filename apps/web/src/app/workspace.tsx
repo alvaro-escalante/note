@@ -33,7 +33,11 @@ import {
   type BulkNoteOperation,
   type ListSummary,
 } from '../data/repository.js';
-import { Drafts, settleDraftsForSignOut } from '../features/editor/drafts.js';
+import {
+  settleDraftsForSignOut,
+  newDrafts,
+  type Drafts,
+} from '../features/editor/drafts.js';
 import {
   createVerifier,
   isLockedBody,
@@ -337,15 +341,14 @@ export const Workspace = ({
     }
     updateLists();
   });
-  const [drafts] = useState(
-    () =>
-      new Drafts(
-        repo,
-        noteSaved,
-        (at) =>
-          window.dispatchEvent(new CustomEvent('notex-edit', { detail: at })),
-        runtime?.recoveryPrefix,
-      ),
+  const [drafts] = useState(() =>
+    newDrafts(
+      repo,
+      noteSaved,
+      (at) =>
+        window.dispatchEvent(new CustomEvent('notex-edit', { detail: at })),
+      runtime?.recoveryPrefix,
+    ),
   );
   const {
     engine,

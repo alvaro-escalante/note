@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { Note, NotesRepository } from '../../data/repository.js';
-import { Drafts } from '../editor/drafts.js';
+import { newDrafts, type Drafts } from '../editor/drafts.js';
 import {
   lockBody,
   lockedTag,
@@ -50,36 +50,35 @@ export const LockedNote = ({
   const own = useRef(new Set<string>());
   const saved = useRef(onSaved);
   saved.current = onSaved;
-  const [drafts] = useState(
-    () =>
-      // No recovery prefix: drafts of a locked note never reach localStorage.
-      new Drafts(
-        {
-          async updateNote(id, input, options) {
-            const current = saveKey.current;
-            if (!current || !input.body)
-              throw new Error(t('This note is locked.'));
-            const body = input.body as NoteBody;
-            const locked = await lockBody(current, id, body);
-            own.current.add(lockedTag(locked)!);
-            const result = await repository.updateNote(
-              id,
-              { body: locked, editedAt: input.editedAt },
-              options,
-            );
-            saved.current(result);
-            if (lockedTag(result.body) === lockedTag(locked))
-              return { ...result, body, bodyHash: '' };
-            // Another device's newer edit won: show that one.
-            return {
-              ...result,
-              body: await unlockBody(current, id, result.body),
-              bodyHash: '',
-            };
-          },
-        } as NotesRepository,
-        () => {},
-      ),
+  const [drafts] = useState(() =>
+    // No recovery prefix: drafts of a locked note never reach localStorage.
+    newDrafts(
+      {
+        async updateNote(id, input, options) {
+          const current = saveKey.current;
+          if (!current || !input.body)
+            throw new Error(t('This note is locked.'));
+          const body = input.body as NoteBody;
+          const locked = await lockBody(current, id, body);
+          own.current.add(lockedTag(locked)!);
+          const result = await repository.updateNote(
+            id,
+            { body: locked, editedAt: input.editedAt },
+            options,
+          );
+          saved.current(result);
+          if (lockedTag(result.body) === lockedTag(locked))
+            return { ...result, body, bodyHash: '' };
+          // Another device's newer edit won: show that one.
+          return {
+            ...result,
+            body: await unlockBody(current, id, result.body),
+            bodyHash: '',
+          };
+        },
+      } as NotesRepository,
+      () => {},
+    ),
   );
 
   // The ciphertext now on screen, decrypted.

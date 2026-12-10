@@ -1,7 +1,7 @@
 import type { NoteBody } from '@note/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiError, ApiRepository, type Note } from '../../data/repository.js';
-import { Drafts, settleDraftsForSignOut } from './drafts.js';
+import { settleDraftsForSignOut, newDrafts } from './drafts.js';
 
 const id = 'a0cb9ca6-9791-4934-9555-36b169e8cad8';
 const time = '2026-01-03T00:00:00.000Z';
@@ -38,7 +38,7 @@ it('retries the same body and edit timestamp after connectivity fails', async ()
     .spyOn(repo, 'updateNote')
     .mockRejectedValueOnce(new Error('Offline'))
     .mockResolvedValue(note('draft'));
-  const drafts = new Drafts(repo, vi.fn());
+  const drafts = newDrafts(repo, vi.fn());
   drafts.edit(id, body('draft'));
   await vi.advanceTimersByTimeAsync(999);
   expect(update).not.toHaveBeenCalled();
@@ -65,7 +65,7 @@ it('serializes writes and preserves edits typed while a stale submission resolve
     )
     .mockResolvedValue(note('latest typing'));
   const saved = vi.fn();
-  const drafts = new Drafts(repo, saved);
+  const drafts = newDrafts(repo, saved);
   drafts.edit(id, body('old attempt'));
   await vi.advanceTimersByTimeAsync(1500);
   drafts.edit(id, body('latest typing'));
@@ -83,7 +83,7 @@ it('reports when the server keeps its newer body', async () => {
   const repo = new ApiRepository();
   vi.spyOn(repo, 'updateNote').mockResolvedValue(note('server winner'));
   const saved = vi.fn();
-  const drafts = new Drafts(repo, saved);
+  const drafts = newDrafts(repo, saved);
   drafts.edit(id, body('old attempt'));
   await drafts.flush(id);
   expect(saved).toHaveBeenCalledWith(note('server winner'));
@@ -100,12 +100,12 @@ it('recovers a closing-tab checkpoint and clears it after the local commit', asy
   const update = vi
     .spyOn(repo, 'updateNote')
     .mockResolvedValue(note('recovered'));
-  const drafts = new Drafts(repo, vi.fn(), undefined, prefix);
+  const drafts = newDrafts(repo, vi.fn(), undefined, prefix);
   const serialize = vi.fn(() => body('recovered'));
   drafts.edit(id, serialize);
   expect(serialize).not.toHaveBeenCalled();
   expect(drafts.checkpoint()).toBe(true);
-  const reopened = new Drafts(repo, vi.fn(), undefined, prefix);
+  const reopened = newDrafts(repo, vi.fn(), undefined, prefix);
   expect(reopened.get(id).pending).toEqual({
     body: body('recovered'),
     editedAt: time,
@@ -124,7 +124,7 @@ it('drops a draft whose note no longer exists instead of retrying forever', asyn
   const update = vi
     .spyOn(repo, 'updateNote')
     .mockRejectedValue(apiError(404, 'Note not found'));
-  const drafts = new Drafts(repo, vi.fn());
+  const drafts = newDrafts(repo, vi.fn());
   drafts.edit(id, body('draft'));
   await vi.advanceTimersByTimeAsync(1000);
   expect(update).toHaveBeenCalledOnce();

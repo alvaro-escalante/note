@@ -2,7 +2,11 @@ import { Editor, type Content } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { extensions } from '../editor/extensions.js';
-import { defaultSpelling, SpellChecker } from './checker.js';
+import {
+  defaultSpelling,
+  newSpellChecker,
+  type SpellChecker,
+} from './checker.js';
 import {
   bodyJSON,
   misspellingAt,
@@ -25,7 +29,7 @@ const mounted: Editor[] = [];
 
 beforeEach(() => {
   vi.useFakeTimers();
-  checker = new SpellChecker(() => backend);
+  checker = newSpellChecker(() => backend);
   vi.stubGlobal(
     'matchMedia',
     vi.fn(() => ({
@@ -187,7 +191,7 @@ describe.runIf(import.meta.env.NOTE_PERF === '1')(
     // is checked, sampled from the event loop, then the mean keystroke time.
     const measure = async () => {
       // A fresh checker, so every run asks for and renders every word.
-      checker = new SpellChecker(() => backend);
+      checker = newSpellChecker(() => backend);
       const editor = mount(big);
       let longest = 0;
       let last = performance.now();

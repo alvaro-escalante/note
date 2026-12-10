@@ -29,42 +29,46 @@ const stable = (value: unknown): string => {
 export const sameBody = (a: NoteBody, b: NoteBody) =>
   a === b || stable(a) === stable(b);
 
-export class Drafts {
-  private drafts = new Map<string, Draft>();
-  private timers = new Map<string, ReturnType<typeof setTimeout>>();
-  private active = new Map<string, Promise<void>>();
-  private creations = new Map<string, Promise<Note>>();
-  private ownSaves = new Map<
-    string,
-    Pick<Note, 'body' | 'bodyHash' | 'editedAt'>
-  >();
-  private listeners = new Set<() => void>();
+export type Drafts = {
+  recoveryPrefix?: string;
+  edited?: (at: number) => void;
+  saved: (note: Note) => void;
+  repository: NotesRepository;
+  drafts: Map<string, Draft>;
+  timers: Map<string, ReturnType<typeof setTimeout>>;
+  active: Map<string, Promise<void>>;
+  creations: Map<string, Promise<Note>>;
+  ownSaves: Map<string, Pick<Note, 'body' | 'bodyHash' | 'editedAt'>>;
+  listeners: Set<() => void>;
+  checkpoint(): boolean;
+  get: (id: string) => Draft;
+  isOwnBody(note: Note): boolean;
+  hasPending: () => boolean;
+  subscribe: (listener: () => void) => () => void;
+  set(id: string, draft: Draft): void;
+  schedule(id: string, delay: number): void;
+  edit(id: string, body: Edit['body']): void;
+  retry: () => void;
+  flushAll: () => Promise<void>;
+  trackCreation(id: string, creation: Promise<Note>): void;
+  forget(id: string): void;
+  flush(id: string, immediate?: boolean): Promise<void>;
+};
 
-  constructor(
-    private repository: NotesRepository,
-    private saved: (note: Note) => void,
-    private edited?: (at: number) => void,
-    private recoveryPrefix?: string,
-  ) {
-    if (!recoveryPrefix) return;
-    try {
-      for (const key of Object.keys(localStorage)) {
-        if (!key.startsWith(recoveryPrefix)) continue;
-        const id = noteId.safeParse(key.slice(recoveryPrefix.length));
-        const entry = localStorage.getItem(key);
-        if (!id.success || !entry) continue;
-        const editedAt = instant.parse(entry.slice(0, 24));
-        const body = noteBody.parse(JSON.parse(entry.slice(24)));
-        this.drafts.set(id.data, {
-          status: 'pending',
-          pending: { body, editedAt },
-        });
-      }
-    } catch (error) {
-      console.error('Could not recover a closing-tab draft', error);
-    }
-  }
-  checkpoint() {
+// What every Drafts does; each one made by newDrafts() inherits it.
+const draftsPrototype: ThisType<Drafts> &
+  Pick<
+    Drafts,
+    | 'checkpoint'
+    | 'isOwnBody'
+    | 'set'
+    | 'schedule'
+    | 'edit'
+    | 'trackCreation'
+    | 'forget'
+    | 'flush'
+  > = {
+  checkpoint(): boolean {
     if (!this.recoveryPrefix) return !this.hasPending();
     try {
       for (const [id, { pending }] of this.drafts) {
@@ -81,9 +85,9 @@ export class Drafts {
       console.error('Could not checkpoint closing-tab drafts', error);
       return false;
     }
-  }
-  get = (id: string) => this.drafts.get(id) ?? idle;
-  isOwnBody(note: Note) {
+  },
+
+  isOwnBody(note: Note): boolean {
     const saved = this.ownSaves.get(note.id);
     return (
       saved?.body === note.body ||
@@ -93,19 +97,14 @@ export class Drafts {
         saved.editedAt === note.editedAt
       )
     );
-  }
-  hasPending = () => [...this.drafts.values()].some((draft) => draft.pending);
-  subscribe = (listener: () => void) => {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
-  };
-  private set(id: string, draft: Draft) {
+  },
+
+  set(id: string, draft: Draft): void {
     this.drafts.set(id, draft);
     for (const listener of this.listeners) listener();
-  }
-  private schedule(id: string, delay: number) {
+  },
+
+  schedule(id: string, delay: number): void {
     clearTimeout(this.timers.get(id));
     this.timers.set(
       id,
@@ -113,8 +112,9 @@ export class Drafts {
         void this.flush(id, false);
       }, delay),
     );
-  }
-  edit(id: string, body: Edit['body']) {
+  },
+
+  edit(id: string, body: Edit['body']): void {
     const previous = this.get(id);
     const time = Math.max(
       Date.now(),
@@ -131,18 +131,9 @@ export class Drafts {
     else this.set(id, next);
     this.schedule(id, saveTiming.draftIdleMs);
     this.edited?.(time);
-  }
-  retry = () => {
-    for (const [id, draft] of this.drafts)
-      if (draft.pending) this.schedule(id, 0);
-  };
-  flushAll = async (): Promise<void> => {
-    await Promise.allSettled([
-      ...this.creations.values(),
-      ...[...this.drafts.keys()].map((id) => this.flush(id)),
-    ]);
-  };
-  trackCreation(id: string, creation: Promise<Note>) {
+  },
+
+  trackCreation(id: string, creation: Promise<Note>): void {
     this.creations.set(id, creation);
     void creation.then(
       () => {
@@ -152,8 +143,9 @@ export class Drafts {
       // Keep a failed creation as a gate until explicitly retried.
       () => {},
     );
-  }
-  private forget(id: string) {
+  },
+
+  forget(id: string): void {
     clearTimeout(this.timers.get(id));
     this.timers.delete(id);
     if (this.recoveryPrefix)
@@ -164,7 +156,8 @@ export class Drafts {
       }
     if (this.drafts.delete(id))
       for (const listener of this.listeners) listener();
-  }
+  },
+
   async flush(id: string, immediate = true): Promise<void> {
     clearTimeout(this.timers.get(id));
     this.timers.delete(id);
@@ -242,8 +235,67 @@ export class Drafts {
       });
     this.active.set(id, task);
     await task;
+  },
+};
+
+export const newDrafts = (
+  repository: NotesRepository,
+  saved: (note: Note) => void,
+  edited?: (at: number) => void,
+  recoveryPrefix?: string,
+): Drafts => {
+  const drafts: Drafts = Object.create(draftsPrototype);
+  drafts.repository = repository;
+  drafts.saved = saved;
+  drafts.edited = edited;
+  drafts.recoveryPrefix = recoveryPrefix;
+  drafts.drafts = new Map<string, Draft>();
+  drafts.timers = new Map<string, ReturnType<typeof setTimeout>>();
+  drafts.active = new Map<string, Promise<void>>();
+  drafts.creations = new Map<string, Promise<Note>>();
+  drafts.ownSaves = new Map<
+    string,
+    Pick<Note, 'body' | 'bodyHash' | 'editedAt'>
+  >();
+  drafts.listeners = new Set<() => void>();
+  drafts.get = (id: string) => drafts.drafts.get(id) ?? idle;
+  drafts.hasPending = () =>
+    [...drafts.drafts.values()].some((draft) => draft.pending);
+  drafts.subscribe = (listener: () => void) => {
+    drafts.listeners.add(listener);
+    return () => {
+      drafts.listeners.delete(listener);
+    };
+  };
+  drafts.retry = () => {
+    for (const [id, draft] of drafts.drafts)
+      if (draft.pending) drafts.schedule(id, 0);
+  };
+  drafts.flushAll = async (): Promise<void> => {
+    await Promise.allSettled([
+      ...drafts.creations.values(),
+      ...[...drafts.drafts.keys()].map((id) => drafts.flush(id)),
+    ]);
+  };
+  if (!recoveryPrefix) return drafts;
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith(recoveryPrefix)) continue;
+      const id = noteId.safeParse(key.slice(recoveryPrefix.length));
+      const entry = localStorage.getItem(key);
+      if (!id.success || !entry) continue;
+      const editedAt = instant.parse(entry.slice(0, 24));
+      const body = noteBody.parse(JSON.parse(entry.slice(24)));
+      drafts.drafts.set(id.data, {
+        status: 'pending',
+        pending: { body, editedAt },
+      });
+    }
+  } catch (error) {
+    console.error('Could not recover a closing-tab draft', error);
   }
-}
+  return drafts;
+};
 
 /**
  * Before signing out: give pending edits a few seconds to save locally, then

@@ -17,7 +17,7 @@ import { styles } from '../../../test/styles.js';
 import { RepositoryProvider } from '../../data/context.js';
 import { hashBody } from '../../data/localContent.js';
 import { ApiRepository, type Note } from '../../data/repository.js';
-import { Drafts } from './drafts.js';
+import { newDrafts, type Drafts } from './drafts.js';
 import { NoteEditor } from './note-editor.js';
 
 const id = 'a0cb9ca6-9791-4934-9555-36b169e8cad8';
@@ -98,7 +98,7 @@ afterEach(() => {
 
 it('does not commit editor React renders for ordinary inline typing', () => {
   const repo = new ApiRepository();
-  const drafts = new Drafts(repo, vi.fn());
+  const drafts = newDrafts(repo, vi.fn());
   const commits = vi.fn<ProfilerOnRenderCallback>();
   const { editor } = mount(original, repo, drafts, vi.fn(), commits);
   act(() => {
@@ -152,7 +152,7 @@ const mountLinks = () => {
     })),
   );
   const openNote = vi.fn<(id: string) => void>();
-  const drafts = new Drafts(repo, vi.fn());
+  const drafts = newDrafts(repo, vi.fn());
   const workspace = mount(original, repo, drafts, openNote);
   const dialog = (label = 'Add Link') =>
     within(screen.getByRole('dialog', { name: label }));
@@ -293,7 +293,7 @@ it('pastes Markdown as editable note content and keeps it in the draft', () => {
     })),
   );
   const repo = new ApiRepository();
-  const drafts = new Drafts(repo, vi.fn());
+  const drafts = newDrafts(repo, vi.fn());
   const { element, editor } = mount(
     { ...original, body: { type: 'doc', content: [{ type: 'paragraph' }] } },
     repo,
@@ -402,7 +402,7 @@ it('unwraps a large rich paste at the selection as a single undoable edit', () =
 it('switches to editable Markdown source and back without changing an untouched note', () => {
   vi.useFakeTimers();
   const repo = new ApiRepository();
-  const drafts = new Drafts(repo, vi.fn());
+  const drafts = newDrafts(repo, vi.fn());
   const { element, editor } = mount(
     { ...original, body: { type: 'doc', content: [{ type: 'paragraph' }] } },
     repo,
@@ -464,7 +464,7 @@ it('does not constrain the width of the note, editor or toolbars', () => {
   document.head.append(stylesheet);
   const repo = new ApiRepository();
   try {
-    const { element } = mount(original, repo, new Drafts(repo, vi.fn()));
+    const { element } = mount(original, repo, newDrafts(repo, vi.fn()));
     const pane = element.closest('.editor-pane')!;
     for (const target of [
       pane,
@@ -529,7 +529,7 @@ it('renders Monostyled paragraphs in SF Mono without spellcheck', () => {
         },
       },
       repo,
-      new Drafts(repo, vi.fn()),
+      newDrafts(repo, vi.fn()),
     );
     const [, body, mono] = Array.from(element.querySelectorAll('p'));
     if (!body || !mono) throw new Error('Expected body paragraphs');
@@ -605,11 +605,7 @@ it('keeps the format popover open while choosing items, then closes on leave, ou
   if (typeof popover === 'function') throw new Error('Expected a shim');
   const repo = new ApiRepository();
   try {
-    const { editor, element } = mount(
-      original,
-      repo,
-      new Drafts(repo, vi.fn()),
-    );
+    const { editor, element } = mount(original, repo, newDrafts(repo, vi.fn()));
     const trigger = screen.getByRole('button', { name: 'Text formatting' });
     const panel = document.getElementById(
       trigger.getAttribute('popovertarget')!,
@@ -673,7 +669,7 @@ it('keeps the format popover open while choosing items, then closes on leave, ou
 
 it('shows the edited date and time after the note body', () => {
   const repo = new ApiRepository();
-  const { element } = mount(original, repo, new Drafts(repo, vi.fn()));
+  const { element } = mount(original, repo, newDrafts(repo, vi.fn()));
   const timestamp = screen.getByRole('time');
   expect(timestamp.getAttribute('datetime')).toBe(original.editedAt);
   expect(timestamp.closest('footer')).toBe(
@@ -692,7 +688,7 @@ it('runs rule and code commands from their own toolbar buttons', () => {
     })),
   );
   const repo = new ApiRepository();
-  const drafts = new Drafts(repo, vi.fn());
+  const drafts = newDrafts(repo, vi.fn());
   const { editor, element } = mount(original, repo, drafts);
   const toolbar = within(
     screen.getByRole('group', { name: 'Note editing tools' }),
@@ -746,7 +742,7 @@ it.each(['cell cursor', 'whole table selection'] as const)(
         body: noteBody.parse(input.body),
         version: 2,
       }));
-    const drafts = new Drafts(repo, vi.fn());
+    const drafts = newDrafts(repo, vi.fn());
     const { editor, element } = mount(original, repo, drafts);
     // A new table comes from the text format popover; a table's own
     // controls from its right-click menu.
@@ -831,7 +827,7 @@ it('checks the text style under the cursor or across the selection', () => {
       },
     },
     repo,
-    new Drafts(repo, vi.fn()),
+    newDrafts(repo, vi.fn()),
   );
   act(() => editor.commands.setTextSelection({ from: 2, to: 5 }));
   const styles = within(screen.getByLabelText('Text style'));
@@ -873,7 +869,7 @@ it('shows a collapse toggle on every heading without opting in or saving', async
     },
   };
   const update = vi.spyOn(repo, 'updateNote');
-  const drafts = new Drafts(repo, vi.fn());
+  const drafts = newDrafts(repo, vi.fn());
   const { editor, element } = mount(note, repo, drafts);
   const chevrons = () =>
     Array.from(
@@ -907,7 +903,7 @@ it('keeps unsuperseded local text and selection while waiting for save echoes', 
   vi.useFakeTimers();
   const repo = new ApiRepository();
   const update = vi.spyOn(repo, 'updateNote');
-  const drafts = new Drafts(repo, vi.fn());
+  const drafts = newDrafts(repo, vi.fn());
   const { element, editor, show } = mount(original, repo, drafts);
   const transaction = vi.fn();
   editor.on('transaction', transaction);
@@ -944,7 +940,7 @@ it('defers an external body while typing, then preserves the selected text', asy
   vi.useFakeTimers();
   const repo = new ApiRepository();
   const update = vi.spyOn(repo, 'updateNote');
-  const drafts = new Drafts(repo, vi.fn());
+  const drafts = newDrafts(repo, vi.fn());
   const { element, editor, show } = mount(original, repo, drafts);
   act(() => {
     element.focus();
@@ -1015,7 +1011,7 @@ it('applies a confirmed conflict even when the winning body matches the loaded b
   vi.useFakeTimers();
   const repo = new ApiRepository();
   vi.spyOn(repo, 'updateNote').mockResolvedValue(original);
-  const drafts = new Drafts(repo, vi.fn());
+  const drafts = newDrafts(repo, vi.fn());
   const { editor } = mount(original, repo, drafts);
   act(() => {
     editor.commands.setTextSelection(850);

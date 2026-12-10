@@ -5,7 +5,7 @@ import enAff from './dictionaries/en/en.aff?raw';
 import enDic from './dictionaries/en/en.dic?raw';
 import esAff from './dictionaries/es/es.aff?raw';
 import esDic from './dictionaries/es/es.dic?raw';
-import { type Language, LANGUAGES, SpellEngine } from './engine.js';
+import { type Language, LANGUAGES, newSpellEngine } from './engine.js';
 import { candidates } from './words.js';
 
 const files: Record<Language, [string, string]> = {
@@ -14,7 +14,7 @@ const files: Record<Language, [string, string]> = {
 };
 const dictionary = (language: Language) =>
   createHunspellFromStrings(...files[language]);
-const engine = new SpellEngine(dictionary);
+const engine = newSpellEngine(dictionary);
 const both = [...LANGUAGES];
 
 describe('spell engine', () => {

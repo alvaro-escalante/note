@@ -43,36 +43,66 @@ export const readSpelling = (data: unknown): SpellingSettings => {
  * Main-thread side of spell checking. Lookups are synchronous against a
  * cache; unknown words are checked in the worker in batches.
  */
-export class SpellChecker {
-  private cache = new Map<string, boolean>();
-  private settings = defaultSpelling;
-  private personal = new Set<string>();
-  private readonly ignored = new Set<string>();
-  private readonly listeners = new Set<() => void>();
-  private backendInstance: SpellBackend | undefined;
+export type SpellChecker = {
+  createBackend: () => SpellBackend;
+  cache: Map<string, boolean>;
+  settings: SpellingSettings;
+  personal: Set<string>;
+  ignored: Set<string>;
+  listeners: Set<() => void>;
+  backendInstance: SpellBackend | undefined;
+  readonly backend: SpellBackend;
+  readonly enabled: boolean;
+  readonly current: SpellingSettings;
+  subscribe(listener: () => void): () => undefined;
+  notify(): void;
+  configure(next: SpellingSettings): void;
+  /** Accepted for this session only. */
+  ignore(word: string): void;
+  /** true or false once checked, undefined while unknown. */
+  known(word: string): boolean | undefined;
+  request(words: Iterable<string>): Promise<void>;
+  /** Suggestions grouped by language, the note's own language first. */
+  suggest(word: string, first?: Language): Promise<SuggestionGroup[]>;
+};
 
-  constructor(private readonly createBackend: () => SpellBackend) {}
-
-  private get backend() {
+// What every SpellChecker does; each one made by newSpellChecker() inherits it.
+const spellCheckerPrototype: ThisType<SpellChecker> &
+  Pick<
+    SpellChecker,
+    | 'backend'
+    | 'enabled'
+    | 'current'
+    | 'subscribe'
+    | 'notify'
+    | 'configure'
+    | 'ignore'
+    | 'known'
+    | 'request'
+    | 'suggest'
+  > = {
+  get backend(): SpellBackend {
     return (this.backendInstance ??= this.createBackend());
-  }
+  },
 
-  get enabled() {
+  get enabled(): boolean {
     return this.settings.enabled;
-  }
-  get current() {
-    return this.settings;
-  }
+  },
 
-  subscribe(listener: () => void) {
+  get current(): SpellingSettings {
+    return this.settings;
+  },
+
+  subscribe(listener: () => void): () => undefined {
     this.listeners.add(listener);
     return () => void this.listeners.delete(listener);
-  }
-  private notify() {
-    for (const listener of this.listeners) listener();
-  }
+  },
 
-  configure(next: SpellingSettings) {
+  notify(): void {
+    for (const listener of this.listeners) listener();
+  },
+
+  configure(next: SpellingSettings): void {
     const previous = this.settings;
     if (
       previous.enabled === next.enabled &&
@@ -85,23 +115,21 @@ export class SpellChecker {
     if (previous.languages.join() !== next.languages.join())
       this.cache = new Map();
     this.notify();
-  }
+  },
 
-  /** Accepted for this session only. */
-  ignore(word: string) {
+  ignore(word: string): void {
     this.ignored.add(word.toLowerCase());
     this.notify();
-  }
+  },
 
-  /** true or false once checked, undefined while unknown. */
   known(word: string): boolean | undefined {
     const lower = word.toLowerCase();
     if (TECH_WORDS.has(lower) || this.personal.has(lower)) return true;
     if (this.ignored.has(lower)) return true;
     return this.cache.get(word);
-  }
+  },
 
-  async request(words: Iterable<string>) {
+  async request(words: Iterable<string>): Promise<void> {
     const cache = this.cache;
     const missing = [...new Set(words)].filter(
       (word) => this.known(word) === undefined,
@@ -115,10 +143,9 @@ export class SpellChecker {
       results = missing.map(() => true);
     }
     missing.forEach((word, index) => cache.set(word, results[index]!));
-  }
+  },
 
-  /** Suggestions grouped by language, the note's own language first. */
-  async suggest(word: string, first?: Language) {
+  async suggest(word: string, first?: Language): Promise<SuggestionGroup[]> {
     try {
       return await this.backend.suggest(
         word,
@@ -127,8 +154,21 @@ export class SpellChecker {
     } catch {
       return [];
     }
-  }
-}
+  },
+};
+
+export const newSpellChecker = (
+  createBackend: () => SpellBackend,
+): SpellChecker => {
+  const checker: SpellChecker = Object.create(spellCheckerPrototype);
+  checker.createBackend = createBackend;
+  checker.cache = new Map<string, boolean>();
+  checker.settings = defaultSpelling;
+  checker.personal = new Set<string>();
+  checker.ignored = new Set<string>();
+  checker.listeners = new Set<() => void>();
+  return checker;
+};
 
 const workerBackend = (): SpellBackend => {
   // No Web Workers (tests, very old webviews): every word passes, quietly.
@@ -171,4 +211,4 @@ const workerBackend = (): SpellBackend => {
 
 let shared: SpellChecker | undefined;
 /** The app-wide checker. Its worker starts on the first check. */
-export const spellChecker = () => (shared ??= new SpellChecker(workerBackend));
+export const spellChecker = () => (shared ??= newSpellChecker(workerBackend));

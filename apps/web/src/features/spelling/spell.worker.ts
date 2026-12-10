@@ -2,7 +2,7 @@
 // Hunspell (WebAssembly) with the bundled dictionaries, off the main thread.
 // Dictionaries load on first use, so they never compete with first paint.
 import { createHunspellFromStrings } from 'hunspell-wasm';
-import { type Language, SpellEngine } from './engine.js';
+import { type Language, newSpellEngine } from './engine.js';
 import type { SpellRequest, SpellResponse } from './protocol.js';
 
 // Separate chunks, fetched by the module loader only when a language is used.
@@ -16,7 +16,7 @@ const files: Record<Language, () => Promise<[string, string]>> = {
     (await import('./dictionaries/es/es.dic?raw')).default,
   ],
 };
-const engine = new SpellEngine(async (language) =>
+const engine = newSpellEngine(async (language) =>
   createHunspellFromStrings(...(await files[language]())),
 );
 

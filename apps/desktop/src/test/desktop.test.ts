@@ -14,7 +14,7 @@ import { runInNewContext } from 'node:vm';
 import type { DesktopBridge } from '../shared/contract.js';
 import { appProtocol } from '../protocol/protocol.js';
 import { parsePreferences, defaults } from '../settings/settings.js';
-import { TokenStore } from '../auth/token-store.js';
+import { newTokenStore } from '../auth/token-store.js';
 import { desktopUpdates } from '../updates/updates.js';
 import { hideOnClose, quitWhenAllClosed } from '../window/window-lifecycle.js';
 
@@ -198,7 +198,7 @@ test('token store writes only safeStorage ciphertext and keeps a locked-Keychain
       return encryptedValue;
     },
   };
-  const store = new TokenStore(path, encryption);
+  const store = newTokenStore(path, encryption);
   assert.equal(store.load(), undefined);
   store.save(credential);
   assert.equal(await readFile(path, 'utf8'), 'mock ciphertext');
@@ -206,8 +206,8 @@ test('token store writes only safeStorage ciphertext and keeps a locked-Keychain
   assert.deepEqual(store.load(), credential);
   unlocked = false;
   assert.deepEqual(store.load(), credential);
-  assert.equal(new TokenStore(path, encryption).load(), undefined);
-  const locked = new TokenStore(path, encryption);
+  assert.equal(newTokenStore(path, encryption).load(), undefined);
+  const locked = newTokenStore(path, encryption);
   const next = { ...credential, id: credential.id.replace(/^./, '0') };
   locked.save(next);
   assert.deepEqual(locked.load(), next);
