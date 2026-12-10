@@ -5,10 +5,15 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { desktop } from '../desktop.js';
-import { startOutbound } from './drag-out.js';
+import {
+  endImageMove,
+  movingImageIn,
+  startImageMove,
+  startOutbound,
+} from './drag-out.js';
 import { Paperclip } from 'lucide-react';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { Plugin, PluginKey, type NodeSelection } from '@tiptap/pm/state';
+import { NodeSelection, Plugin, PluginKey } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import {
   NodeViewWrapper,
@@ -382,30 +387,16 @@ export function attachmentExtension(options?: EditorAttachmentsOptions) {
               return true;
             },
             handleDOMEvents: {
-              // A move shows the move cursor, not the green "+" of a copy.
-              dragover(view, event) {
-                if (view.dragging?.move && event.dataTransfer)
-                  event.dataTransfer.dropEffect = 'move';
-                return false;
-              },
-              // Dropped where no line is, the browser would paste its own
-              // copy: the image moves to the end of the note instead.
-              drop(view, event) {
-                // ProseMirror keeps the dragged node's selection here.
-                const dragging = view.dragging as {
-                  move: boolean;
-                  node?: NodeSelection;
-                } | null;
-                const dragged = dragging?.node;
+              // An image moved within the note: the window handlers below
+              // take its drop wherever ProseMirror can't place it.
+              dragstart(view, event) {
+                const target = event.target as Element | null;
                 if (
-                  !dragging?.move ||
-                  dragged?.node.type.name !== 'attachment' ||
-                  view.posAtCoords({ left: event.clientX, top: event.clientY })
+                  !event.defaultPrevented &&
+                  target?.closest?.('.editor-attachment')
                 )
-                  return false;
-                event.preventDefault();
-                moveToEnd(view, dragged.from, dragged.node);
-                return true;
+                  startImageMove(view);
+                return false;
               },
             },
             handleDrop(view, event, _slice, moved) {
@@ -447,20 +438,79 @@ function belowTitle(doc: PMNode, range: Range): Range {
   return { from: title.nodeSize, to: Math.max(title.nodeSize, range.to) };
 }
 
-// Moves an image to a line of its own at the end of the note.
-function moveToEnd(view: EditorView, from: number, node: PMNode) {
+// The image being moved: ProseMirror keeps its selection while dragging.
+function movedImage(view: EditorView) {
+  const dragging = view.dragging as { node?: NodeSelection } | null;
+  const selection = dragging?.node ?? view.state.selection;
+  if (!(selection instanceof NodeSelection)) return undefined;
+  if (selection.node.type.name !== 'attachment') return undefined;
+  return selection;
+}
+
+// ProseMirror moves the image itself only when the drop is on a line of
+// the note below the title.
+function dropsOnText(view: EditorView, event: globalThis.DragEvent) {
+  if (
+    !(event.target instanceof globalThis.Node) ||
+    !view.dom.contains(event.target)
+  )
+    return false;
+  const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
+  return !!at && at.pos >= (view.state.doc.firstChild?.nodeSize ?? 0);
+}
+
+// Moves an image to a line of its own just below the title, or at the end.
+function moveImage(view: EditorView, from: number, node: PMNode, top: boolean) {
   const tr = view.state.tr.delete(from, from + node.nodeSize);
   const { doc } = tr;
-  const { schema } = view.state;
-  const last = doc.lastChild;
-  const { hardBreak, paragraph } = schema.nodes;
-  if (!last || !hardBreak || !paragraph) return;
-  const end = doc.content.size;
-  if (last.isTextblock && !last.type.spec.code && doc.childCount > 1) {
-    const content = last.content.size ? [hardBreak.create(), node] : [node];
-    tr.insert(end - 1, content);
-  } else tr.insert(end, paragraph.create(null, node));
+  const { hardBreak, paragraph } = view.state.schema.nodes;
+  const title = doc.firstChild;
+  if (!title || !hardBreak || !paragraph) return;
+  const index = top ? 1 : doc.childCount - 1;
+  const block = index > 0 ? doc.maybeChild(index) : null;
+  if (block?.isTextblock && !block.type.spec.code) {
+    const lineBreak = block.content.size ? [hardBreak.create()] : [];
+    if (top) tr.insert(title.nodeSize + 1, [node, ...lineBreak]);
+    else tr.insert(doc.content.size - 1, [...lineBreak, node]);
+  } else
+    tr.insert(
+      top ? title.nodeSize : doc.content.size,
+      paragraph.create(null, node),
+    );
   view.dispatch(tr.setMeta('uiEvent', 'drop').scrollIntoView());
+}
+
+// Dropped above the title, below the last line or anywhere off the note's
+// lines, the browser would paste its own copy (the green "+"). The image
+// moves below the title or to the end instead, and the cursor shows a move.
+if (typeof window !== 'undefined') {
+  window.addEventListener(
+    'dragover',
+    (event) => {
+      if (!movingImageIn() || !event.dataTransfer) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+    },
+    true,
+  );
+  window.addEventListener(
+    'drop',
+    (event) => {
+      const view = movingImageIn();
+      if (!view || dropsOnText(view, event)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      endImageMove();
+      const image = movedImage(view);
+      if (!image || view.isDestroyed || !view.editable) return;
+      const title = view.nodeDOM(0);
+      const top =
+        title instanceof HTMLElement &&
+        event.clientY < title.getBoundingClientRect().bottom;
+      moveImage(view, image.from, image.node, top);
+    },
+    true,
+  );
 }
 
 function insertFiles(
