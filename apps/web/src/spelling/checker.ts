@@ -1,6 +1,7 @@
 import { LANGUAGES, type Language, type SuggestionGroup } from './engine.js';
 import type { SpellRequest, SpellResponse } from './protocol.js';
 import { TECH_WORDS } from './words.js';
+import { preferFirst } from './predominant.js';
 
 export interface SpellBackend {
   check(words: string[], languages: Language[]): Promise<boolean[]>;
@@ -116,9 +117,13 @@ export class SpellChecker {
     missing.forEach((word, index) => cache.set(word, results[index]!));
   }
 
-  async suggest(word: string) {
+  /** Suggestions grouped by language, the note's own language first. */
+  async suggest(word: string, first?: Language) {
     try {
-      return await this.backend.suggest(word, this.settings.languages);
+      return await this.backend.suggest(
+        word,
+        preferFirst(this.settings.languages, first),
+      );
     } catch {
       return [];
     }

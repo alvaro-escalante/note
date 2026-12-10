@@ -23,6 +23,7 @@ import {
 import { spellChecker, type SpellingSettings } from './checker.js';
 import { LANGUAGE_NAMES, type SuggestionGroup } from './engine.js';
 import { noteChecksSpelling } from './extension.js';
+import { predominantLanguage } from './predominant.js';
 import { t } from '../i18n.js';
 import {
   addAndEnter,
@@ -104,13 +105,17 @@ export function EditorMenu({
   useEffect(() => {
     if (!flag) return;
     let current = true;
+    const doc = editor.state.doc;
     void spellChecker()
-      .suggest(flag.word)
+      .suggest(
+        flag.word,
+        predominantLanguage(doc.textBetween(0, doc.content.size, ' ')),
+      )
       .then((found) => current && setSuggestions(found));
     return () => {
       current = false;
     };
-  }, [flag]);
+  }, [flag, editor]);
   const act = (action: () => unknown) => () => {
     close();
     void Promise.resolve()
