@@ -124,7 +124,13 @@ function useImageClick(open: (() => void) | undefined) {
     if (!element) return;
     const click = (event: MouseEvent) => {
       const target = event.target as Element | null;
-      if (!openRef.current || target?.closest('.attachment-image-actions'))
+      // Cmd-click (Ctrl elsewhere) is for moving the image, not viewing it.
+      if (
+        !openRef.current ||
+        event.metaKey ||
+        event.ctrlKey ||
+        target?.closest('.attachment-image-actions')
+      )
         return;
       openRef.current();
     };

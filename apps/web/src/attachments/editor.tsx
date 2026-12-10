@@ -1,5 +1,9 @@
 import { mergeAttributes, Node } from '@tiptap/core';
-import { useRef, type DragEvent } from 'react';
+import {
+  useRef,
+  type DragEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { desktop } from '../desktop.js';
 import { startOutbound } from './drag-out.js';
 import { Paperclip } from 'lucide-react';
@@ -138,7 +142,8 @@ function useDragOut(
   return {
     // Fetch the original as soon as the mouse goes down, so it is ready
     // by the time the drag starts.
-    onPointerDown: () => {
+    onPointerDown: (event: ReactPointerEvent) => {
+      if (event.metaKey || event.ctrlKey) return;
       held.current = true;
       window.addEventListener('pointerup', () => (held.current = false), {
         once: true,
@@ -147,8 +152,13 @@ function useDragOut(
       void load();
     },
     // Capture runs before ProseMirror's own drag handling on the editor.
+    // Cmd (Ctrl elsewhere) held moves the image within the note instead.
     onDragStartCapture: (event: DragEvent) => {
-      if ((event.target as HTMLElement).closest?.('.attachment-resize-handle'))
+      if (
+        event.metaKey ||
+        event.ctrlKey ||
+        (event.target as HTMLElement).closest?.('.attachment-resize-handle')
+      )
         return;
       event.preventDefault();
       event.stopPropagation();

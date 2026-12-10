@@ -155,6 +155,9 @@ describe('AttachmentCard', () => {
     });
     const image = container.querySelector('.attachment-image');
     expect(image).toBeTruthy();
+    // Cmd-click is for moving the image.
+    fireEvent.click(image!, { metaKey: true });
+    expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(image!);
     expect(screen.getByRole('dialog', { name: 'photo.png' })).toBeTruthy();
     await act(async () => {
