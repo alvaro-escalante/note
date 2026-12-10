@@ -32,14 +32,8 @@ const isProfile = (value: unknown): value is Profile =>
   'email' in value &&
   typeof value.email === 'string';
 
-class HttpError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+const httpError = (status: number, message: string) =>
+  Object.assign(new Error(message), { status });
 
 const load = async (): Promise<Credential | undefined> => {
   try {
@@ -70,7 +64,7 @@ const request = (path: string, init: RequestInit) => {
     redirect: 'error',
     signal: AbortSignal.timeout(15_000),
   }).catch(() => {
-    throw new HttpError(
+    throw httpError(
       0,
       'Could not reach the notes server. Check your connection.',
     );
@@ -119,11 +113,11 @@ export const startMobile = async (options: {
         body: JSON.stringify({ email: input.email, password: input.password }),
       });
       if (response.status === 401)
-        throw new HttpError(401, 'Invalid email or password.');
+        throw httpError(401, 'Invalid email or password.');
       if (response.status === 429)
-        throw new HttpError(429, 'Too many sign-in attempts. Try again later.');
+        throw httpError(429, 'Too many sign-in attempts. Try again later.');
       if (!response.ok)
-        throw new HttpError(
+        throw httpError(
           response.status,
           `Sign-in failed (HTTP ${response.status}).`,
         );

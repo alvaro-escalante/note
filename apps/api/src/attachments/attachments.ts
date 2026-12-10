@@ -6,7 +6,7 @@ import { DataStore, Server, Upload as TusUpload } from '@tus/server';
 import { eq, isNull, and, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Db, Tx } from '../database/db.js';
-import { HttpError, synced } from '../server/http.js';
+import { httpError, isHttpError, synced } from '../server/http.js';
 import { attachments } from '../database/schema.js';
 import {
   availableNote,
@@ -32,7 +32,7 @@ type Attachment = typeof attachments.$inferSelect;
 
 const uuid = (value: Header) => {
   if (typeof value !== 'string' || !uuidPattern.test(value))
-    throw new HttpError(400, 'Invalid UUID');
+    throw httpError(400, 'Invalid UUID');
   return value.toLowerCase();
 };
 
@@ -42,7 +42,7 @@ const uint = (value: Header) => {
     !/^[0-9]+$/.test(value) ||
     !Number.isSafeInteger(Number(value))
   )
-    throw new HttpError(400, 'Invalid upload length or offset');
+    throw httpError(400, 'Invalid upload length or offset');
   return Number(value);
 };
 
@@ -63,24 +63,24 @@ const cleanName = (value: string) => {
 
 const parseMetadata = (header: Header) => {
   if (typeof header !== 'string')
-    throw new HttpError(400, 'Upload-Metadata is required');
+    throw httpError(400, 'Upload-Metadata is required');
   const fields = new Map<string, string>();
   const decoder = new TextDecoder('utf-8', { fatal: true });
   for (const field of header.split(',')) {
     const [, key, encoded] =
       /^([!-~]+)(?: ([A-Za-z0-9+/]+={0,2}))?$/.exec(field.trim()) ?? [];
     if (!key || fields.has(key))
-      throw new HttpError(400, 'Invalid Upload-Metadata');
+      throw httpError(400, 'Invalid Upload-Metadata');
     const bytes = Buffer.from(encoded ?? '', 'base64');
     if (encoded && bytes.toString('base64') !== encoded)
-      throw new HttpError(400, 'Invalid Upload-Metadata');
+      throw httpError(400, 'Invalid Upload-Metadata');
     try {
       fields.set(key, decoder.decode(bytes));
     } catch {
-      throw new HttpError(400, 'Invalid Upload-Metadata text');
+      throw httpError(400, 'Invalid Upload-Metadata text');
     }
   }
-  if (!fields.get('filename')) throw new HttpError(400, 'Filename is required');
+  if (!fields.get('filename')) throw httpError(400, 'Filename is required');
   const mime = fields.get('filetype')?.toLowerCase() ?? '';
   return {
     id: uuid(fields.get('attachmentId')),
@@ -106,10 +106,10 @@ const uploadMetadata = (
 const activeUpload = async (store: Storage, id: string, owner: string) => {
   const upload = await readUpload(store, id);
   if (!upload || upload.owner !== owner)
-    throw new HttpError(404, 'Upload not found');
+    throw httpError(404, 'Upload not found');
   if (upload.expires <= Date.now()) {
     await removeUpload(store, id);
-    throw new HttpError(410, 'Upload expired');
+    throw httpError(410, 'Upload expired');
   }
   return upload;
 };
@@ -163,7 +163,7 @@ const transfer = async (
       destroyOnReturn: false,
     }) as AsyncIterable<Buffer>) {
       if (chunk.length > remaining - written)
-        throw new HttpError(413, 'Upload exceeds declared length');
+        throw httpError(413, 'Upload exceeds declared length');
       for (let at = 0; at < chunk.length;) {
         const { bytesWritten } = await file.write(
           chunk,
@@ -204,7 +204,7 @@ const tusServer = (store: Storage, maxSize: number) => {
     override async create(upload: TusUpload) {
       const { tx, owner, data } = running.getStore()!;
       if (!data || upload.size === undefined)
-        throw new HttpError(400, 'Upload metadata and size are required');
+        throw httpError(400, 'Upload metadata and size are required');
       upload.metadata = uploadMetadata(data);
       const completed = await attachment(tx, upload.id);
       const pending = completed
@@ -213,7 +213,7 @@ const tusServer = (store: Storage, maxSize: number) => {
       const active =
         pending && pending.expires > Date.now() ? pending : undefined;
       if (active && active.owner !== owner)
-        throw new HttpError(404, 'Upload not found');
+        throw httpError(404, 'Upload not found');
       const existing = completed ?? active;
       if (
         existing &&
@@ -224,7 +224,7 @@ const tusServer = (store: Storage, maxSize: number) => {
             !(completed && completed.mime === opaque)) ||
           completed?.deletedAt)
       )
-        throw new HttpError(409, 'Attachment ID already exists');
+        throw httpError(409, 'Attachment ID already exists');
       if (completed) {
         upload.creation_date = undefined;
         return upload;
@@ -245,7 +245,7 @@ const tusServer = (store: Storage, maxSize: number) => {
     override async getUpload(id: string) {
       const { tx, owner, method } = running.getStore()!;
       const completed = await attachment(tx, id);
-      if (completed?.deletedAt) throw new HttpError(404, 'Upload not found');
+      if (completed?.deletedAt) throw httpError(404, 'Upload not found');
       if (completed) {
         return new TusUpload({
           id,
@@ -282,7 +282,7 @@ const tusServer = (store: Storage, maxSize: number) => {
       if (completed) {
         for await (const chunk of stream as AsyncIterable<Buffer>)
           if (chunk.length)
-            throw new HttpError(413, 'Upload exceeds declared length');
+            throw httpError(413, 'Upload exceeds declared length');
         return completed.size;
       }
       const upload = await activeUpload(store, id, owner);
@@ -299,7 +299,7 @@ const tusServer = (store: Storage, maxSize: number) => {
     override async remove(id: string) {
       const { tx, owner } = running.getStore()!;
       if (await attachment(tx, id))
-        throw new HttpError(409, 'Attachment is already complete');
+        throw httpError(409, 'Attachment is already complete');
       await activeUpload(store, id, owner);
       await removeUpload(store, id);
     }
@@ -313,7 +313,7 @@ const tusServer = (store: Storage, maxSize: number) => {
     namingFunction: () => running.getStore()!.data!.id,
     generateUrl: (_request, { id }) => `/uploads/${id}`,
     onResponseError: (_request, error) => {
-      if (error instanceof HttpError)
+      if (isHttpError(error))
         return { status_code: error.statusCode, body: `${error.message}\n` };
     },
   });
@@ -370,8 +370,7 @@ const serve = async (
 
   const file = await open(store.blob(row.sha256), 'r').catch(
     (error: unknown) => {
-      if (missing(error))
-        throw new HttpError(404, 'Attachment bytes not found');
+      if (missing(error)) throw httpError(404, 'Attachment bytes not found');
       throw error;
     },
   );
@@ -414,8 +413,7 @@ export const attachmentRoutes = async (
       { onRequest: authenticate },
       async (request, reply) => {
         const row = await attachment(db, params(request));
-        if (!row || row.deletedAt)
-          throw new HttpError(404, 'Attachment not found');
+        if (!row || row.deletedAt) throw httpError(404, 'Attachment not found');
         reply.header('Cache-Control', 'private, no-store');
         return synced(row);
       },
@@ -435,7 +433,7 @@ export const attachmentRoutes = async (
               isNull(attachments.deletedAt),
             ),
           );
-        if (!row) throw new HttpError(404, 'Attachment not found');
+        if (!row) throw httpError(404, 'Attachment not found');
         return serve(store, row, request, reply);
       },
     });
@@ -448,10 +446,7 @@ export const attachmentRoutes = async (
         await authenticate(request, reply);
         if (request.headers['tus-resumable'] !== tus) {
           reply.header('Tus-Version', tus);
-          throw new HttpError(
-            412,
-            'Unsupported or missing Tus-Resumable version',
-          );
+          throw httpError(412, 'Unsupported or missing Tus-Resumable version');
         }
       });
       const streams = new WeakMap<FastifyRequest, Readable>();
@@ -472,16 +467,13 @@ export const attachmentRoutes = async (
           }
           const withBody = method === 'PATCH';
           if (withBody && request.headers['content-type'] !== binary)
-            throw new HttpError(415, 'Invalid upload content type');
+            throw httpError(415, 'Invalid upload content type');
           if (
             method === 'POST' &&
             (headers.has('transfer-encoding') ||
               Number(headers.get('content-length')) > 0)
           )
-            throw new HttpError(
-              400,
-              'Creation with upload bytes is unsupported',
-            );
+            throw httpError(400, 'Creation with upload bytes is unsupported');
           if (method === 'POST') uint(request.headers['upload-length']);
           if (withBody) uint(request.headers['upload-offset']);
           const data =

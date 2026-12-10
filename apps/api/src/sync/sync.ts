@@ -11,7 +11,7 @@ import {
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { write, type Db, type Tx } from '../database/db.js';
-import { HttpError, parse, synced } from '../server/http.js';
+import { httpError, isHttpError, parse, synced } from '../server/http.js';
 import {
   mutateNoteTag,
   mutateSmartFolder,
@@ -240,10 +240,7 @@ const apply = async (
       };
     case 'settings':
       if (op.id !== userId)
-        throw new HttpError(
-          400,
-          'Settings ID must match the authenticated user',
-        );
+        throw httpError(400, 'Settings ID must match the authenticated user');
       return {
         status: 'applied',
         current: {
@@ -294,11 +291,7 @@ const currentChange = async (tx: Tx, op: SyncOperation, userId: string) => {
 };
 
 const rejection = (error: unknown) => {
-  if (
-    error instanceof HttpError &&
-    error.statusCode >= 400 &&
-    error.statusCode < 500
-  )
+  if (isHttpError(error) && error.statusCode >= 400 && error.statusCode < 500)
     return error.message;
   const cause = error instanceof Error ? error.cause : null;
   if (
@@ -371,10 +364,7 @@ const perform = async (
 const assertAccount = (request: FastifyRequest) => {
   const account = request.headers['x-notex-account'];
   if (account !== undefined && parse(id, account) !== request.userId)
-    throw new HttpError(
-      403,
-      'Sync account does not match the authenticated user',
-    );
+    throw httpError(403, 'Sync account does not match the authenticated user');
 };
 
 /**

@@ -12,14 +12,26 @@ let loadingTus: Promise<Tus> | undefined;
 const loadTus = () =>
   (loadingTus ??= import('tus-js-client').then((module) => (tus = module)));
 
-export class AttachmentHttpError extends Error {
-  constructor(readonly status: number) {
-    super(`Attachment request failed (HTTP ${status})`);
-  }
-}
+export type AttachmentHttpError = Error & { status: number };
+
+const attachmentHttpErrors = new WeakSet<Error>();
+
+export const attachmentHttpError = (status: number): AttachmentHttpError => {
+  const error = Object.assign(
+    new Error(`Attachment request failed (HTTP ${status})`),
+    { status },
+  );
+  attachmentHttpErrors.add(error);
+  return error;
+};
+
+export const isAttachmentHttpError = (
+  value: unknown,
+): value is AttachmentHttpError =>
+  value instanceof Error && attachmentHttpErrors.has(value);
 
 export const httpStatus = (error: unknown): number | undefined => {
-  if (error instanceof AttachmentHttpError) return error.status;
+  if (isAttachmentHttpError(error)) return error.status;
   // A DetailedError can only exist once the tus client has loaded.
   if (tus && error instanceof tus.DetailedError) {
     return (
@@ -80,7 +92,7 @@ export const startUpload = (
               if (Number.isSafeInteger(offset)) callbacks.accepted(offset);
             } else if (status !== 404 && status !== 410) {
               // tus would otherwise treat any non-2xx HEAD as permission to POST.
-              throw new AttachmentHttpError(status);
+              throw attachmentHttpError(status);
             } else callbacks.accepted(0);
           }
         },
@@ -123,6 +135,6 @@ export const terminateUpload = async (id: string, signal: AbortSignal) => {
   });
   // Completed uploads are immutable; a concurrent completion wins.
   if (!response.ok && ![404, 409, 410].includes(response.status)) {
-    throw new AttachmentHttpError(response.status);
+    throw attachmentHttpError(response.status);
   }
 };

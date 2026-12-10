@@ -1,4 +1,3 @@
-import { ApiError } from './repository.js';
 import type { SyncStore, SyncTransport } from './sync-engine.js';
 import type {
   BackgroundPull,
@@ -8,6 +7,7 @@ import type {
   WorkerReply,
   WorkerRequest,
 } from './sync-worker-contract.js';
+import { apiError } from './repository.js';
 
 export const backgroundSync = (binding: WorkerBinding, store: SyncStore) => {
   let worker: Worker | undefined;
@@ -50,7 +50,7 @@ export const backgroundSync = (binding: WorkerBinding, store: SyncStore) => {
             reject(
               result.status === undefined
                 ? new Error(result.message)
-                : new ApiError(result.status, result.message),
+                : apiError(result.status, result.message),
             );
         });
         signal?.addEventListener('abort', cancel, { once: true });

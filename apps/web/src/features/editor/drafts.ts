@@ -1,6 +1,6 @@
 import { noteBody, type NoteBody } from '@note/shared';
 import {
-  ApiError,
+  isApiError,
   type Note,
   type NotesRepository,
 } from '../../data/repository.js';
@@ -225,7 +225,7 @@ export class Drafts {
       .catch((error: unknown) => {
         // The note was deleted or purged (here or on another device): there is
         // nothing left to save into, so retrying would keep it pending forever.
-        if (error instanceof ApiError && error.status === 404) {
+        if (isApiError(error) && error.status === 404) {
           console.warn('Dropped an edit to a note that no longer exists', id);
           this.forget(id);
           return;

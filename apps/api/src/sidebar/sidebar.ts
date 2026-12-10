@@ -11,7 +11,7 @@ import {
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { write, type Db, type Tx } from '../database/db.js';
-import { first, HttpError, parse, synced } from '../server/http.js';
+import { first, httpError, parse, synced } from '../server/http.js';
 import {
   folders,
   lists,
@@ -55,7 +55,7 @@ const placement = async (
       'Parent folder',
     );
     if (sectionId !== undefined && sectionId !== parent.sectionId) {
-      throw new HttpError(400, 'Parent folder belongs to a different section');
+      throw httpError(400, 'Parent folder belongs to a different section');
     }
     return { parentId, sectionId: parent.sectionId };
   }
@@ -141,7 +141,7 @@ export const mutateFolder = async (tx: Tx, op: Mutation<'folder'>) => {
       for (const child of children.get(ancestor) ?? []) subtree.add(child);
     }
     if (target.parentId && subtree.has(target.parentId)) {
-      throw new HttpError(400, 'Cannot move a folder into its own subtree');
+      throw httpError(400, 'Cannot move a folder into its own subtree');
     }
     const moved = first(
       await tx.update(folders).set(target).where(activeFolder(id)).returning(),

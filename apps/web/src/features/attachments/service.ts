@@ -1,6 +1,5 @@
 import { liveQuery } from 'dexie';
 import { apiFetch } from '../../data/api.js';
-import { ApiError } from '../../data/repository.js';
 import {
   cacheAttachment,
   detachBlob,
@@ -19,13 +18,14 @@ import { downscaleImage } from './preview-image.js';
 import { uploadProgress, type UploadProgressStore } from './progress.js';
 import {
   attachmentHref,
-  AttachmentHttpError,
+  attachmentHttpError,
   httpStatus,
   startUpload,
   terminateUpload,
   type UploadAttempt,
 } from './transport.js';
 import { t } from '../../shared/i18n/i18n.js';
+import { apiError } from '../../data/repository.js';
 
 // Saving goes through memory; uploads are capped at the same size.
 const MAX_SAVED_DOWNLOAD_BYTES = MAX_UPLOAD_BYTES;
@@ -193,7 +193,7 @@ export class AttachmentService {
 
   private unauthorized() {
     this.options.onUnauthorized?.();
-    return new ApiError(401, t('Sign in again to sync attachments.'));
+    return apiError(401, t('Sign in again to sync attachments.'));
   }
 
   private async readConfig(signal: AbortSignal) {
@@ -201,7 +201,7 @@ export class AttachmentService {
       credentials: 'same-origin',
       signal,
     });
-    if (!response.ok) throw new AttachmentHttpError(response.status);
+    if (!response.ok) throw attachmentHttpError(response.status);
     const { maxUploadBytes } = (await response.json()) as {
       maxUploadBytes?: unknown;
     };
@@ -307,7 +307,7 @@ export class AttachmentService {
       }
       if (cancelled) return;
       if (this.maxUploadBytes !== undefined && row.size > this.maxUploadBytes) {
-        throw new AttachmentHttpError(413);
+        throw attachmentHttpError(413);
       }
       const report = (status: 'uploading' | 'retry', sent?: number) =>
         this.progress.set(row.id, {

@@ -12,8 +12,8 @@ import {
 import { join } from 'node:path';
 import { eq, sql } from 'drizzle-orm';
 import { write, type Db, type Tx } from '../database/db.js';
-import { HttpError } from '../server/http.js';
 import { attachments, notes } from '../database/schema.js';
+import { httpError, isHttpError } from '../server/http.js';
 
 export const uploadLifetimeMs = 24 * 60 * 60 * 1000;
 export const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -116,7 +116,7 @@ export const withUploadLock = <T>(
     const [result] = await tx.execute<{ locked: boolean }>(
       sql`select pg_try_advisory_xact_lock(230413, hashtext(${id})) as locked`,
     );
-    if (!result?.locked) throw new HttpError(423, 'Upload is busy');
+    if (!result?.locked) throw httpError(423, 'Upload is busy');
     return run(tx);
   });
 };
@@ -140,8 +140,8 @@ export const availableNote = async (db: Db | Tx, id: string) => {
     .select({ deletedAt: notes.deletedAt })
     .from(notes)
     .where(eq(notes.id, id));
-  if (!note) throw new HttpError(404, 'Note not found');
-  if (note.deletedAt) throw new HttpError(409, 'Note is in trash');
+  if (!note) throw httpError(404, 'Note not found');
+  if (note.deletedAt) throw httpError(409, 'Note is in trash');
 };
 
 export const sweepUploads = async (db: Db, store: Storage, now: Date) => {
@@ -173,8 +173,7 @@ export const sweepUploads = async (db: Db, store: Storage, now: Date) => {
           await rm(join(store.pending, path), { force: true });
       });
     } catch (error) {
-      if (!(error instanceof HttpError && error.statusCode === 423))
-        throw error;
+      if (!(isHttpError(error) && error.statusCode === 423)) throw error;
     }
   }
 };

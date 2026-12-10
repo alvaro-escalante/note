@@ -1,6 +1,6 @@
 import type { NoteBody } from '@note/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, ApiRepository, type Note } from '../../data/repository.js';
+import { apiError, ApiRepository, type Note } from '../../data/repository.js';
 import { Drafts, settleDraftsForSignOut } from './drafts.js';
 
 const id = 'a0cb9ca6-9791-4934-9555-36b169e8cad8';
@@ -123,7 +123,7 @@ it('drops a draft whose note no longer exists instead of retrying forever', asyn
   const repo = new ApiRepository();
   const update = vi
     .spyOn(repo, 'updateNote')
-    .mockRejectedValue(new ApiError(404, 'Note not found'));
+    .mockRejectedValue(apiError(404, 'Note not found'));
   const drafts = new Drafts(repo, vi.fn());
   drafts.edit(id, body('draft'));
   await vi.advanceTimersByTimeAsync(1000);

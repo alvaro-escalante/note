@@ -4,14 +4,14 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { RepositoryProvider } from '../../data/context.js';
 import { LocalRepository } from '../../data/localRepository.js';
-import { ApiError } from '../../data/repository.js';
 import { ListView } from './list-view.js';
+import { apiError } from '../../data/repository.js';
 
 const setup = async () => {
   const user = { id: crypto.randomUUID(), email: 'a@example.com' };
   const repo = new LocalRepository(
     {
-      me: vi.fn().mockRejectedValue(new ApiError(401, 'No cookie')),
+      me: vi.fn().mockRejectedValue(apiError(401, 'No cookie')),
       login: vi.fn().mockResolvedValue(user),
       logout: vi.fn().mockResolvedValue(undefined),
     },

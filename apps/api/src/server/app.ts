@@ -7,7 +7,7 @@ import { authRoutes } from '../auth/auth.js';
 import { attachmentRoutes } from '../attachments/attachments.js';
 import { registerCors } from './cors.js';
 import type { Db } from '../database/db.js';
-import { HttpError, setErrorHandler } from './http.js';
+import { httpError, setErrorHandler } from './http.js';
 import { metadataRoutes } from '../tags/tags-and-smart-folders.js';
 import { noteRoutes } from '../notes/notes.js';
 import { sidebarRoutes } from '../sidebar/sidebar.js';
@@ -15,11 +15,10 @@ import { syncRoutes } from '../sync/sync.js';
 import { registerWeb } from './web.js';
 
 const validateJson = (value: unknown, depth = 0): void => {
-  if (depth > 100)
-    throw new HttpError(400, 'Request exceeds maximum JSON nesting');
+  if (depth > 100) throw httpError(400, 'Request exceeds maximum JSON nesting');
   if (typeof value === 'string') {
     if (value.includes('\0') || /[\uD800-\uDFFF]/u.test(value))
-      throw new HttpError(400, 'Request contains invalid Unicode text');
+      throw httpError(400, 'Request contains invalid Unicode text');
   } else if (value !== null && typeof value === 'object') {
     for (const [key, child] of Object.entries(value)) {
       validateJson(key, depth + 1);

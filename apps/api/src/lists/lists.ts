@@ -1,7 +1,7 @@
 import type { SyncOperation } from '@note/shared';
 import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import type { Tx } from '../database/db.js';
-import { first, HttpError, synced } from '../server/http.js';
+import { first, httpError, synced } from '../server/http.js';
 import { folders, listItems, lists, purgedNotes } from '../database/schema.js';
 
 type Mutation<T> = T extends SyncOperation ? Omit<T, 'kind' | 'opId'> : never;
@@ -36,9 +36,9 @@ const purgeList = async (tx: Tx, id: string) => {
     .select({ deletedAt: lists.deletedAt })
     .from(lists)
     .where(eq(lists.id, id));
-  if (!row) throw new HttpError(404, 'List not found');
+  if (!row) throw httpError(404, 'List not found');
   if (!row.deletedAt)
-    throw new HttpError(409, 'Only a deleted list can be deleted for good');
+    throw httpError(409, 'Only a deleted list can be deleted for good');
   await tx.delete(listItems).where(eq(listItems.listId, id));
   await tx.delete(lists).where(eq(lists.id, id));
   await tx.insert(purgedNotes).values({ id });

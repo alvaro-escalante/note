@@ -1,8 +1,8 @@
 import { syncPullResponse, syncPushResponse } from '@note/shared';
 import type { ZodType } from 'zod';
 import { apiFetch } from './api.js';
-import { ApiError } from './repository.js';
 import type { SyncTransport } from './sync-engine.js';
+import { apiError } from './repository.js';
 
 const request = async <T>(
   path: string,
@@ -34,7 +34,7 @@ const request = async <T>(
       typeof payload.message === 'string'
         ? payload.message
         : `Sync request failed (${response.status}).`;
-    throw new ApiError(response.status, message);
+    throw apiError(response.status, message);
   }
   return schema.parse(payload);
 };

@@ -17,7 +17,7 @@ import { App } from './app.js';
 import { RepositoryProvider } from '../data/context.js';
 import { LocalRepository } from '../data/localRepository.js';
 import {
-  ApiError,
+  apiError,
   ApiRepository,
   type Folder,
   type Note,
@@ -285,7 +285,7 @@ describe('workspace', { timeout: 30_000 }, () => {
     mount(
       fake({
         me: async () => {
-          throw new ApiError(401, 'Sign in required');
+          throw apiError(401, 'Sign in required');
         },
         login,
         notes,

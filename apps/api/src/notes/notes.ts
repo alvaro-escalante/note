@@ -26,7 +26,7 @@ import {
 } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { write, type Db, type Tx } from '../database/db.js';
-import { first, HttpError, parse, synced } from '../server/http.js';
+import { first, httpError, parse, synced } from '../server/http.js';
 import { clampEditTime, derive } from './note-content.js';
 import {
   attachments,
@@ -256,7 +256,7 @@ export const mutateNote = async (
           .where(eq(purgedNotes.id, id))
       ).length
     ) {
-      throw new HttpError(409, 'Note ID was permanently deleted');
+      throw httpError(409, 'Note ID was permanently deleted');
     }
     await requireFolder(tx, folderId ?? null);
     const now = new Date();
@@ -354,7 +354,7 @@ export const mutateNote = async (
   const note = await readNote(tx, id);
   if (op.action === 'purge') {
     if (!note.deletedAt)
-      throw new HttpError(409, 'Only a deleted note can be deleted for good');
+      throw httpError(409, 'Only a deleted note can be deleted for good');
     await purgeNotes(tx, [id]);
     return { row: note, purged: true as const };
   }

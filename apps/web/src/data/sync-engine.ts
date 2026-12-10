@@ -4,9 +4,9 @@ import type {
   syncPushResponse,
 } from '@note/shared';
 import type { output } from 'zod';
-import { ApiError } from './repository.js';
 import { saveTiming } from './save-config.js';
 import { t } from '../shared/i18n/i18n.js';
+import { isApiError } from './repository.js';
 
 export type PullPage = output<typeof syncPullResponse>;
 export type PushResult = output<typeof syncPushResponse>;
@@ -224,7 +224,7 @@ export class SyncEngine<
             result = await this.transport.push(operations, signal);
           } catch (error) {
             if (
-              error instanceof ApiError &&
+              isApiError(error) &&
               error.status === 400 &&
               newerKinds.has(operation.kind)
             ) {
@@ -307,10 +307,7 @@ export class SyncEngine<
     } catch (error) {
       if (active.signal.aborted) {
         delay = 1000;
-      } else if (
-        error instanceof ApiError &&
-        [401, 403].includes(error.status)
-      ) {
+      } else if (isApiError(error) && [401, 403].includes(error.status)) {
         this.publish({
           status: 'auth',
           message: t('Sign in again to sync. Local changes are safe.'),

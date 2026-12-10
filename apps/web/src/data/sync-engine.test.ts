@@ -1,7 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createLeader } from './leader.js';
-import { ApiError } from './repository.js';
 import {
   SyncEngine,
   type Lead,
@@ -9,6 +8,7 @@ import {
   type SyncTransport,
 } from './sync-engine.js';
 import type { SyncOperation } from '@note/shared';
+import { apiError } from './repository.js';
 
 const id = '97cb9ca6-9791-4934-9555-36b169e8cad8';
 const operation = {
@@ -89,7 +89,7 @@ it('stops network retries on 401 until reauthentication', async () => {
   const { store, transport } = fixture();
   const push = vi
     .spyOn(transport, 'push')
-    .mockRejectedValueOnce(new ApiError(401, 'Expired'));
+    .mockRejectedValueOnce(apiError(401, 'Expired'));
   const engine = new SyncEngine(store, transport, lead, undefined, () => true);
   const stop = engine.start();
   await vi.advanceTimersByTimeAsync(0);
@@ -220,7 +220,7 @@ it('holds list changes a server without lists rejects and keeps syncing notes', 
   const transport: SyncTransport = {
     push: vi.fn(async (ops: SyncOperation[]) => {
       if (ops[0]!.kind === 'list')
-        throw new ApiError(400, 'operations.0.kind: Invalid discriminator');
+        throw apiError(400, 'operations.0.kind: Invalid discriminator');
       return { results: [{ opId: ops[0]!.opId, status: 'applied' as const }] };
     }),
     pull: async () => ({ changes: [], nextCursor: '1', hasMore: false }),

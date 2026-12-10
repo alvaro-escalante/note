@@ -1,8 +1,8 @@
-import { ApiError } from '../data/repository.js';
 import { t } from './i18n/i18n.js';
+import { isApiError } from '../data/repository.js';
 
 export const errorText = (error: unknown) =>
   error instanceof Error ? error.message : t('Something went wrong.');
 
 export const unauthorized = (error: unknown) =>
-  error instanceof ApiError && error.status === 401;
+  isApiError(error) && error.status === 401;

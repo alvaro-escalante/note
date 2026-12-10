@@ -30,7 +30,7 @@ import {
   summarize,
 } from './localProjection.js';
 import {
-  ApiError,
+  apiError,
   ApiRepository,
   type BulkNoteOperation,
   type NoteFilters,
@@ -42,7 +42,7 @@ type Scope = {
   db: LocalDatabase;
   session: LocalSession & { profile: NonNullable<LocalSession['profile']> };
 };
-const signIn = () => new ApiError(401, 'Sign in to open local notes');
+const signIn = () => apiError(401, 'Sign in to open local notes');
 const syncedKey = (kind: SyncChange['kind'], id: string) => `${kind}:${id}`;
 const rowId = (change: SyncChange) =>
   change.kind === 'settings' ? change.row.userId : change.row.id;
@@ -166,7 +166,7 @@ export class LocalRepository implements NotesRepository {
     const expected = (await this.getSession())?.revision;
     const profile = await this.auth.login(input);
     if (!(await this.activate(profile, expected)))
-      throw new ApiError(409, 'Local session changed; sign in again');
+      throw apiError(409, 'Local session changed; sign in again');
     return profile;
   }
 
@@ -358,7 +358,7 @@ export class LocalRepository implements NotesRepository {
                       ? view.listItems.has(target)
                       : view.smartFolders.has(target))
         )
-          throw new ApiError(409, 'This ID is already in use');
+          throw apiError(409, 'This ID is already in use');
         // A locked note only turns back into plain text through Remove Lock.
         // Any other plain edit (say, pending from before it was locked) is
         // dropped here, before it reaches the outbox.
@@ -714,7 +714,7 @@ export class LocalRepository implements NotesRepository {
     const seq = change.row.serverSeq;
     const key = syncedKey(change.kind, id);
     if (change.kind === 'settings' && id !== userId)
-      throw new ApiError(409, 'Settings belong to another account');
+      throw apiError(409, 'Settings belong to another account');
     if (change.kind === 'attachment') {
       const existing = await db.attachments.get(id);
       if (existing && !newer(seq, existing.serverSeq)) return;
@@ -840,10 +840,7 @@ export class LocalRepository implements NotesRepository {
                 result.current.kind === 'purgedNote'
               ))
           )
-            throw new ApiError(
-              409,
-              'Sync result does not match pending operation',
-            );
+            throw apiError(409, 'Sync result does not match pending operation');
           await this.storeChange(db, result.current, session.profile.id);
         }
         await db.outbox.delete(entry.order!);
@@ -876,15 +873,12 @@ export class LocalRepository implements NotesRepository {
       let last = '0';
       for (const change of data.changes) {
         if (!newer(change.row.serverSeq, last))
-          throw new ApiError(
-            409,
-            'Sync page is not ordered by server sequence',
-          );
+          throw apiError(409, 'Sync page is not ordered by server sequence');
         last = change.row.serverSeq;
         await this.storeChange(db, change, session.profile.id);
       }
       if (last !== data.nextCursor)
-        throw new ApiError(409, 'Sync page does not match its cursor');
+        throw apiError(409, 'Sync page does not match its cursor');
       await db.meta.bulkPut([
         { key: 'cursor', value: data.nextCursor },
         { key: 'remoteWrite', value: crypto.randomUUID() },

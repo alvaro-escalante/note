@@ -4,8 +4,8 @@ import Dexie from 'dexie';
 import type { NoteBody, SyncChange } from '@note/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LocalRepository } from './localRepository.js';
-import { ApiError } from './repository.js';
 import { createVerifier, lockBody } from '../features/lock/crypto.js';
+import { apiError } from './repository.js';
 
 const a = { id: crypto.randomUUID(), email: 'a@example.com' };
 const b = { id: crypto.randomUUID(), email: 'b@example.com' };
@@ -29,7 +29,7 @@ const names = new Set<string>();
 
 const open = (name = crypto.randomUUID()) => {
   const auth = {
-    me: vi.fn().mockRejectedValue(new ApiError(401, 'No cookie')),
+    me: vi.fn().mockRejectedValue(apiError(401, 'No cookie')),
     login: vi.fn().mockResolvedValue(a),
     logout: vi.fn().mockRejectedValue(new TypeError('Offline')),
   };

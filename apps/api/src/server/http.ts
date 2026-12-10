@@ -1,14 +1,18 @@
 import type { FastifyInstance } from 'fastify';
 import type { z } from 'zod';
 
-export class HttpError extends Error {
-  constructor(
-    public statusCode: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+export type HttpError = Error & { statusCode: number };
+
+const httpErrors = new WeakSet<Error>();
+
+export const httpError = (statusCode: number, message: string): HttpError => {
+  const error = Object.assign(new Error(message), { statusCode });
+  httpErrors.add(error);
+  return error;
+};
+
+export const isHttpError = (value: unknown): value is HttpError =>
+  value instanceof Error && httpErrors.has(value);
 
 export const parse = <T extends z.ZodType>(
   schema: T,
@@ -16,7 +20,7 @@ export const parse = <T extends z.ZodType>(
 ): z.output<T> => {
   const result = schema.safeParse(value);
   if (!result.success) {
-    throw new HttpError(
+    throw httpError(
       400,
       result.error.issues
         .map(
@@ -30,7 +34,7 @@ export const parse = <T extends z.ZodType>(
 
 export const first = <T>(rows: T[], resource: string): T => {
   const row = rows[0];
-  if (!row) throw new HttpError(404, `${resource} not found`);
+  if (!row) throw httpError(404, `${resource} not found`);
   return row;
 };
 

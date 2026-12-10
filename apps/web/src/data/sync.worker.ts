@@ -1,9 +1,9 @@
 import { setApiTarget } from './api.js';
 import { LocalRepository } from './localRepository.js';
-import { ApiError } from './repository.js';
 import { syncTransport } from './sync-transport.js';
 import type { PullPage, PushResult } from './sync-engine.js';
 import type { WorkerRequest, WorkerReply } from './sync-worker-contract.js';
+import { isApiError } from './repository.js';
 
 const active = new Map<number, AbortController>();
 let local: LocalRepository | undefined;
@@ -80,7 +80,7 @@ globalThis.onmessage = ({ data }: MessageEvent<WorkerRequest>) => {
           id,
           message:
             error instanceof Error ? error.message : 'Background sync failed.',
-          status: error instanceof ApiError ? error.status : undefined,
+          status: isApiError(error) ? error.status : undefined,
         }),
     )
     .finally(() => active.delete(id));

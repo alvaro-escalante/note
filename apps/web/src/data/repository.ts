@@ -160,14 +160,18 @@ export interface NotesRepository {
   deleteListItem?(id: string): Promise<void>;
 }
 
-export class ApiError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+export type ApiError = Error & { status: number };
+
+const apiErrors = new WeakSet<Error>();
+
+export const apiError = (status: number, message: string): ApiError => {
+  const error = Object.assign(new Error(message), { status });
+  apiErrors.add(error);
+  return error;
+};
+
+export const isApiError = (value: unknown): value is ApiError =>
+  value instanceof Error && apiErrors.has(value);
 
 const failure = z.object({ message: z.string() });
 const pathId = (id: string) => shared.id.parse(id);
@@ -203,7 +207,7 @@ export class ApiRepository implements NotesRepository {
       const payload = failure.safeParse(
         await response.json().catch(() => undefined),
       );
-      throw new ApiError(
+      throw apiError(
         response.status,
         payload.success
           ? payload.data.message

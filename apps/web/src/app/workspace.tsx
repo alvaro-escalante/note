@@ -26,7 +26,7 @@ import {
 } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  ApiError,
+  apiError,
   type Note,
   type NoteFilters,
   type NoteSummary,
@@ -252,10 +252,7 @@ export const LocalWorkspace = ({
               authError = false;
               await attachments.drain(signal);
               if (authError)
-                throw new ApiError(
-                  401,
-                  t('Sign in again to upload attachments.'),
-                );
+                throw apiError(401, t('Sign in again to upload attachments.'));
             },
           });
           setFailure(undefined);

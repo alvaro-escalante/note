@@ -2,7 +2,8 @@ import * as shared from '@note/shared';
 import type { LocalEntity, OutboxEntry, Profile } from './localDatabase.js';
 import { deriveContent, readContent } from './localContent.js';
 import {
-  ApiError,
+  apiError,
+  isApiError,
   type Folder,
   type List,
   type ListItem,
@@ -54,7 +55,7 @@ export const requireRow = <T extends { deletedAt: string | null }>(
 ) => {
   const row = rows.get(id);
   if (!row || (row.deletedAt && !allowDeleted))
-    throw new ApiError(404, `${name} not found`);
+    throw apiError(404, `${name} not found`);
   return row;
 };
 
@@ -133,7 +134,7 @@ export class LocalProjection {
       } catch (error) {
         // A remote change can invalidate a dependency. Keep the durable
         // operation so the server can settle it, but don't project it.
-        if (!(error instanceof ApiError)) throw error;
+        if (!isApiError(error)) throw error;
       }
     }
   }
@@ -148,7 +149,7 @@ export class LocalProjection {
       return { parentId, sectionId: this.section(sectionId ?? null) };
     const parent = requireRow(this.folders, parentId, 'Folder');
     if (sectionId !== undefined && sectionId !== parent.sectionId)
-      throw new ApiError(400, 'Parent is in a different section');
+      throw apiError(400, 'Parent is in a different section');
     return { parentId, sectionId: parent.sectionId };
   }
 
@@ -227,10 +228,7 @@ export class LocalProjection {
             for (const child of children.get(ancestor) ?? [])
               subtree.add(child);
           if (target.parentId && subtree.has(target.parentId))
-            throw new ApiError(
-              400,
-              'Cannot move a folder into its own subtree',
-            );
+            throw apiError(400, 'Cannot move a folder into its own subtree');
           assign(this.folders, id, { ...touch, ...target });
           subtree.delete(id);
           if (target.sectionId !== row.sectionId)
@@ -289,10 +287,7 @@ export class LocalProjection {
         );
         if (action === 'purge') {
           if (!row.deletedAt)
-            throw new ApiError(
-              409,
-              'Only a deleted note can be deleted for good',
-            );
+            throw apiError(409, 'Only a deleted note can be deleted for good');
           this.notes.delete(id);
           this.purgedNotes.add(id);
           return;
@@ -410,10 +405,7 @@ export class LocalProjection {
         );
         if (action === 'purge') {
           if (!list.deletedAt)
-            throw new ApiError(
-              409,
-              'Only a deleted list can be deleted for good',
-            );
+            throw apiError(409, 'Only a deleted list can be deleted for good');
           this.lists.delete(id);
           for (const item of [...this.listItems.values()])
             if (item.listId === id) this.listItems.delete(item.id);

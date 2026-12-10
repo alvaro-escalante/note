@@ -8,8 +8,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AttachmentPicker, attachmentExtension } from './editor.js';
 import { AttachmentService } from './service.js';
 import { type AttachmentDatabase } from './storage.js';
-import { AttachmentHttpError } from './transport.js';
 import { AttachmentsView } from './view.js';
+import { attachmentHttpError } from './transport.js';
 
 const noteId = 'c29b79b2-ecde-44e1-af8f-22ce262f1a82';
 const file = () =>
@@ -169,7 +169,7 @@ describe('persistent attachment queue', () => {
     const upload = vi
       .fn()
       .mockImplementationOnce(() => ({
-        result: Promise.reject(new AttachmentHttpError(401)),
+        result: Promise.reject(attachmentHttpError(401)),
         stop: async () => {},
       }))
       .mockImplementationOnce(() => ({

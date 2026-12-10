@@ -11,7 +11,6 @@ import { LocalRepository } from './data/localRepository.js';
 import { configureContentWorker } from './data/localContent.js';
 import { configureSearchWorker } from './data/search-client.js';
 import { setApiTarget } from './data/api.js';
-import { ApiError } from './data/repository.js';
 import { desktop, desktopAuth } from './platform/desktop.js';
 import { applyLanguage } from './shared/i18n/i18n.js';
 import {
@@ -28,6 +27,7 @@ import './platform/mac-shell.css';
 import './platform/mobile-shell.css';
 import { setSystemBarsStyle } from './platform/system-bars.js';
 import { t } from './shared/i18n/i18n.js';
+import { apiError } from './data/repository.js';
 
 configureContentWorker(
   () =>
@@ -95,7 +95,7 @@ const mount = async () => {
         await import('../../mobile/src/bridge.js')
       ).startMobile({
         setApiTarget,
-        unauthorized: (message) => new ApiError(401, message),
+        unauthorized: (message) => apiError(401, message),
         back: mobileBack,
       })
     : undefined;

@@ -4,7 +4,7 @@ import { and, desc, eq, gt } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { idParams, login } from '@note/shared';
 import { write, type Db } from '../database/db.js';
-import { first, HttpError, parse } from '../server/http.js';
+import { first, httpError, parse } from '../server/http.js';
 import { authTokens, sessions, users } from '../database/schema.js';
 
 const sessionAge = 30 * 24 * 60 * 60;
@@ -102,7 +102,7 @@ export const authRoutes = async (
       }
     }
     reply.header('www-authenticate', 'Bearer');
-    throw new HttpError(401, 'Authentication required');
+    throw httpError(401, 'Authentication required');
   };
   const verifyCredentials = async (request: FastifyRequest) => {
     const input = parse(login, request.body);
@@ -114,8 +114,7 @@ export const authRoutes = async (
       user?.passwordHash ?? dummyHash,
       input.password,
     );
-    if (!user || !matches)
-      throw new HttpError(401, 'Invalid email or password');
+    if (!user || !matches) throw httpError(401, 'Invalid email or password');
     return user;
   };
   const credentialLimit = app.rateLimit({ max: 5, timeWindow: '1 minute' });
@@ -216,7 +215,7 @@ export const authRoutes = async (
       .select(identity)
       .from(users)
       .where(eq(users.id, request.userId));
-    if (!user) throw new HttpError(401, 'Authentication required');
+    if (!user) throw httpError(401, 'Authentication required');
     return user;
   });
   return authenticate;
