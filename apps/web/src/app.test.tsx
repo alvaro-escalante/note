@@ -1111,6 +1111,48 @@ describe('workspace', { timeout: 30_000 }, () => {
     expect(screen.queryByRole('textbox', { name: 'Note body' })).toBeNull();
   });
 
+  it('goes back from a list to the note before it, with Notes selected in the column', async () => {
+    const folder = plans();
+    const all = [noteNamed('One', 1, folder.id)];
+    const list = {
+      ...section,
+      id: '00000000-0000-4000-8000-0000000000aa',
+      folderId: folder.id,
+      title: 'Compra',
+      pinned: false,
+      createdAt: section.updatedAt,
+    };
+    mount(
+      fake({
+        folders: async () => [folder],
+        note: async (id) => all.find((note) => note.id === id)!,
+        notes: async () => all,
+        backlinks: async () => [],
+        lists: async () => [{ ...list, total: 0, done: 0 }],
+        list: async () => ({ list, items: [] }),
+      }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /^Plans/ }));
+    await shown('One');
+    fireEvent.click(screen.getByRole('tab', { name: 'Lists' }));
+    await screen.findByRole('textbox', { name: 'List name' });
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await shown('One');
+    await vi.waitFor(() =>
+      expect(
+        screen
+          .getByRole('tab', { name: 'Notes' })
+          .getAttribute('aria-selected'),
+      ).toBe('true'),
+    );
+    expect(screen.queryByRole('textbox', { name: 'List name' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Forward' }));
+    await screen.findByRole('textbox', { name: 'List name' });
+    expect(
+      screen.getByRole('tab', { name: 'Lists' }).getAttribute('aria-selected'),
+    ).toBe('true');
+  });
+
   it('flushes pending edits on window blur and note switch before the draft timer', async () => {
     const note: Note = {
       ...section,

@@ -68,7 +68,13 @@ import { ResizableNoteList } from './resizable-note-list.js';
 import { Sidebar, type Scope } from './sidebar.js';
 import { DownloadToasts } from './downloads/toast.js';
 import { lastViewKey, readLastView, writeLastView } from './last-view.js';
-import { canGo, emptyHistory, step, visit } from './note-history.js';
+import {
+  canGo,
+  emptyHistory,
+  step,
+  visit,
+  type NoteHistory,
+} from './note-history.js';
 import { NoteRows, type RowPills } from './note-rows.js';
 import {
   applyPositions,
@@ -145,6 +151,11 @@ const ListView = lazy(() =>
   })),
 );
 const columnTabKey = 'notex:column-tab';
+/** Where the notes column was when a note or list opened; see note-history.ts. */
+type HistoryColumn = { scope: Scope; tab: 'notes' | 'lists' };
+const scopeId = (scope: Scope) => ('id' in scope ? scope.id : undefined);
+const sameScope = (a: Scope, b: Scope) =>
+  a.kind === b.kind && scopeId(a) === scopeId(b);
 // The release notes and their window load only when shown or checked.
 const loadWhatsNew = () => import('./whats-new/whats-new.js');
 const WhatsNewDialog = lazy(() =>
@@ -645,6 +656,7 @@ function Workspace({
   const history = useEditorHistory(
     workspaceMenuOpen && panes.mobile === 'editor',
   );
+
   const notes = useQuery({
     queryKey: ['notes', scope],
     enabled: !q,
@@ -792,29 +804,56 @@ function Workspace({
     },
     [navigate],
   );
-  // Back and Forward between the notes shown in this window, with the app
-  // bar arrows, Cmd+[ / Cmd+] and a mouse's side buttons; see
-  // note-history.ts. A note deleted since is skipped.
-  const [noteHistory, setNoteHistory] = useState(emptyHistory);
+  // Back and Forward between the notes and lists shown in this window, with
+  // the app bar arrows, Cmd+[ / Cmd+] and a mouse's side buttons; see
+  // note-history.ts. Each step also puts the notes column back as it was
+  // (folder, Notes | Lists), so the item shows selected there. One deleted
+  // since is skipped.
+  const [noteHistory, setNoteHistory] =
+    useState<NoteHistory<HistoryColumn>>(emptyHistory);
   const noteHistoryRef = useRef(noteHistory);
   noteHistoryRef.current = noteHistory;
+  const columnRef = useRef<HistoryColumn>({ scope, tab: columnTab });
+  columnRef.current = { scope, tab: columnTab };
   useEffect(() => {
-    if (noteId) setNoteHistory((current) => visit(current, noteId));
-  }, [noteId]);
+    const id = noteId ?? listId;
+    if (!id) return;
+    const entry = {
+      kind: noteId ? 'note' : 'list',
+      id,
+      column: columnRef.current,
+    } as const;
+    setNoteHistory((current) => visit(current, entry));
+  }, [noteId, listId]);
   const travel = useCallback(
     (by: -1 | 1) => {
-      void step(noteHistoryRef.current, by, (id) =>
-        repo.note(id).then(
-          (note) => !note.deletedAt,
+      void step(noteHistoryRef.current, by, ({ kind, id }) =>
+        (kind === 'note'
+          ? repo.note(id)
+          : (repo.list?.(id).then(({ list }) => list) ??
+            Promise.reject(new Error('No lists')))
+        ).then(
+          (item) => !item.deletedAt,
           () => false,
         ),
       ).then((next) => {
         if (!next) return;
+        const { kind, id, column } = next.entry;
         setNoteHistory(next.history);
-        openNote(next.id);
+        setSearch('');
+        setSearchPage(0);
+        setScope((current) =>
+          sameScope(current, column.scope) ? current : column.scope,
+        );
+        setColumnTab(column.tab);
+        localStorage.setItem(columnTabKey, column.tab);
+        if (kind === 'note') {
+          setReveal(id);
+          openNote(id);
+        } else openList(id);
       });
     },
-    [repo, openNote],
+    [repo, openNote, openList],
   );
   const travelRef = useRef(travel);
   travelRef.current = travel;
