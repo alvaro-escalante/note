@@ -2,7 +2,7 @@ import { Editor } from '@tiptap/core';
 import type { Content } from '@tiptap/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { collapsedKey } from './collapsed-store.js';
-import { extensions } from './extensions.js';
+import { extensions, headingRowAt } from './extensions.js';
 
 const mounted: { editor: Editor; element: HTMLElement }[] = [];
 
@@ -216,5 +216,55 @@ describe('remembered collapsed headings', () => {
         .setMeta('preventUpdate', true),
     );
     expect(expanded(editor, 'Guide')).toBe('false');
+  });
+});
+
+describe('clicking a heading row', () => {
+  const rowClick = (editor: Editor, text: string, onText: boolean) => {
+    const heading = Array.from(editor.view.dom.querySelectorAll('h2')).find(
+      (element) => element.textContent === text,
+    )!;
+    // jsdom has no layout: the text's line box is 0..100 x 0..20.
+    vi.spyOn(Range.prototype, 'getClientRects').mockReturnValue([
+      { left: 0, right: 100, top: 0, bottom: 20 },
+    ] as unknown as DOMRectList);
+    const event = new MouseEvent('mousedown', {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+      detail: 1,
+      clientX: onText ? 50 : 400,
+      clientY: 10,
+    });
+    heading.dispatchEvent(event);
+    vi.restoreAllMocks();
+    return event.defaultPrevented;
+  };
+
+  it('folds and unfolds the section when clicked away from the text', () => {
+    if (!('getClientRects' in Range.prototype))
+      Object.assign(Range.prototype, { getClientRects: () => [] });
+    const editor = mount(note);
+    expect(rowClick(editor, 'INFO', false)).toBe(true);
+    expect(expanded(editor, 'INFO')).toBe('false');
+    expect(rowClick(editor, 'INFO', false)).toBe(true);
+    expect(expanded(editor, 'INFO')).toBe('true');
+  });
+
+  it('leaves a click on the text to place the caret', () => {
+    if (!('getClientRects' in Range.prototype))
+      Object.assign(Range.prototype, { getClientRects: () => [] });
+    const editor = mount(note);
+    const heading = Array.from(editor.view.dom.querySelectorAll('h2')).find(
+      (element) => element.textContent === 'INFO',
+    )!;
+    vi.spyOn(Range.prototype, 'getClientRects').mockReturnValue([
+      { left: 0, right: 100, top: 0, bottom: 20 },
+    ] as unknown as DOMRectList);
+    const at = (clientX: number) =>
+      headingRowAt(editor.view, heading, { clientX, clientY: 10 });
+    expect(at(50)).toBeUndefined();
+    expect(at(400)).toBe(headingPos(editor, 'INFO'));
+    vi.restoreAllMocks();
   });
 });

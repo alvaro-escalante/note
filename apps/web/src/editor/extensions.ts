@@ -22,7 +22,7 @@ import {
   ReplaceAroundStep,
   ReplaceStep,
 } from '@tiptap/pm/transform';
-import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
 import { CodeBlock } from './code-block.js';
 import { CELL_MIN_WIDTH, TableColumns } from './table-columns.js';
@@ -476,6 +476,34 @@ function headingTextToggled(tr: Transaction): boolean {
 
 const collapseKey = new PluginKey<DecorationSet>('collapsibleHeadings');
 
+/**
+ * The heading whose row was clicked away from its text, by position, if
+ * any. The row is the heading's own block; a point inside the text's line
+ * boxes (the chevron included) is a click on the text.
+ */
+export function headingRowAt(
+  view: EditorView,
+  target: EventTarget | null,
+  { clientX, clientY }: { clientX: number; clientY: number },
+): number | undefined {
+  if (!(target instanceof Element) || target.closest('.heading-toggle'))
+    return undefined;
+  const element = target.closest('h2, h3, h4, h5, h6');
+  if (!element || element.parentElement !== view.dom) return undefined;
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  const onText = Array.from(range.getClientRects?.() ?? []).some(
+    (rect) =>
+      clientX >= rect.left - 2 &&
+      clientX <= rect.right + 2 &&
+      clientY >= rect.top - 2 &&
+      clientY <= rect.bottom + 2,
+  );
+  if (onText) return undefined;
+  const pos = view.posAtDOM(element, 0) - 1;
+  return view.state.doc.nodeAt(pos) ? pos : undefined;
+}
+
 // Top-level blocks hidden inside collapsed sections, by position.
 function hiddenBlocks(doc: PMNode, collapsed: Map<number, number>) {
   const hidden = new Set<number>();
@@ -712,7 +740,36 @@ const CollapsibleHeadings = Extension.create<
         const tr = newState.tr;
         return headingToBlankLine(tr, pos) === undefined ? null : tr;
       },
-      props: { decorations: (state) => plugin.getState(state) },
+      props: {
+        decorations: (state) => plugin.getState(state),
+        // A click or tap on a heading's row away from its text (the space
+        // to the right, or around it) folds or unfolds its section, like
+        // its chevron; clicks on the text still place the caret.
+        handleDOMEvents: {
+          mousedown(view, event) {
+            if (event.button !== 0 || event.shiftKey || event.detail > 1)
+              return false;
+            return toggleFromRow(view, event, event);
+          },
+          touchstart(_view, event) {
+            const touch = event.changedTouches[0];
+            rowTouch = touch && { x: touch.clientX, y: touch.clientY };
+            return false;
+          },
+          touchend(view, event) {
+            const touch = event.changedTouches[0];
+            const start = rowTouch;
+            rowTouch = undefined;
+            if (
+              !touch ||
+              !start ||
+              Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > 10
+            )
+              return false;
+            return toggleFromRow(view, event, touch);
+          },
+        },
+      },
       view: () => ({
         update(view) {
           if (!unsaved || !noteId) return;
@@ -721,6 +778,24 @@ const CollapsibleHeadings = Extension.create<
         },
       }),
     });
+    let rowTouch: { x: number; y: number } | undefined;
+    function toggleFromRow(
+      view: EditorView,
+      event: Event,
+      point: { clientX: number; clientY: number },
+    ) {
+      const pos = headingRowAt(view, event.target, point);
+      if (pos === undefined) return false;
+      const node = view.state.doc.nodeAt(pos);
+      if (!isCollapsibleHeading(node, pos)) return false;
+      if (!collapsed.has(pos) && isBlankHeading(node)) return false;
+      // No caret placement, and no on-screen keyboard on phones.
+      event.preventDefault();
+      if (!collapsed.delete(pos))
+        collapsed.set(pos, sectionEnd(view.state.doc, pos));
+      view.dispatch(view.state.tr.setMeta(collapseKey, true));
+      return true;
+    }
     function decorate(doc: PMNode) {
       const decorations: Decoration[] = [];
       let hiddenUntil = -1;
