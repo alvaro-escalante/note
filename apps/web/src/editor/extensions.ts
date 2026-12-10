@@ -25,6 +25,7 @@ import {
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
 import { CodeBlock } from './code-block.js';
+import { CELL_MIN_WIDTH, TableColumns } from './table-columns.js';
 import { SelectionPaint } from './selection-paint.js';
 import { selectionToText } from './markdown-serialize.js';
 import { readCollapsed, saveCollapsed } from './collapsed-store.js';
@@ -1060,7 +1061,11 @@ export function extensions(sortTasks: () => boolean, noteId?: string) {
       nested: true,
       HTMLAttributes: { 'data-type': 'taskItem' },
     }),
-    TableKit,
+    // Column edges can be dragged; the widths are saved on the cells.
+    TableKit.configure({
+      table: { resizable: true, cellMinWidth: CELL_MIN_WIDTH },
+    }),
+    TableColumns,
     NoteLink,
     SelectionPaint,
   ];

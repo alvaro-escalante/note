@@ -2723,6 +2723,29 @@ label.menu-item:hover {
   table-layout: fixed;
   border-collapse: collapse;
 }
+/* A table wider than the note scrolls sideways on its own. */
+.tiptap .tableWrapper {
+  overflow-x: auto;
+}
+/* Column edges: a thin accent bar while pointed at or dragged. */
+.tiptap .column-resize-handle {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  bottom: -1px;
+  width: 3px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.tiptap.resize-cursor {
+  cursor: col-resize;
+}
+/* Fit columns to content: each column as wide as its longest line, the
+   table no wider than the note. */
+.tiptap table[data-fit] {
+  width: auto;
+  table-layout: auto;
+}
 @media (width > 760px) {
   .tiptap .editor-attachment:has(img),
   .tiptap img {

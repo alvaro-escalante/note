@@ -24,6 +24,11 @@ import { spellChecker, type SpellingSettings } from './checker.js';
 import { LANGUAGE_NAMES, type SuggestionGroup } from './engine.js';
 import { noteChecksSpelling } from './extension.js';
 import { t } from '../i18n.js';
+import {
+  fitsContent,
+  tableAt,
+  toggleFitColumns,
+} from '../editor/table-columns.js';
 
 export type EditorMenuTarget = {
   point: { x: number; y: number };
@@ -113,6 +118,8 @@ export function EditorMenu({
   const flagStillThere = () =>
     flag && editor.state.doc.textBetween(flag.from, flag.to, '￼') === flag.word;
   const noteChecked = noteChecksSpelling(editor.state.doc);
+  const menuTable = target.table ? tableAt(editor.state) : undefined;
+  const fitting = !!menuTable && fitsContent(menuTable);
   const item = (label: string, action: () => unknown, disabled = false) => (
     <MenuItem key={label} disabled={disabled} onClick={act(action)}>
       {label}
@@ -247,6 +254,13 @@ export function EditorMenu({
           {item(t('Add column right'), () =>
             editor.chain().focus().addColumnAfter().run(),
           )}
+          <MenuItem
+            checked={fitting}
+            aria-pressed={fitting}
+            onClick={act(() => toggleFitColumns(editor.view))}
+          >
+            {t('Fit columns to content')}
+          </MenuItem>
           <MenuSeparator />
           {item(t('Remove row'), () =>
             editor.chain().focus().deleteRow().run(),
