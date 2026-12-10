@@ -744,11 +744,12 @@ const CollapsibleHeadings = Extension.create<
         decorations: (state) => plugin.getState(state),
         // A click or tap on a heading's row away from its text (the space
         // to the right, or around it) folds or unfolds its section, like
-        // its chevron; clicks on the text still place the caret.
+        // its chevron; clicks on the text still place the caret. It acts on
+        // the press itself, and every press counts: quick repeat clicks
+        // (a double click) fold and unfold again rather than select.
         handleDOMEvents: {
           mousedown(view, event) {
-            if (event.button !== 0 || event.shiftKey || event.detail > 1)
-              return false;
+            if (event.button !== 0 || event.shiftKey) return false;
             return toggleFromRow(view, event, event);
           },
           touchstart(_view, event) {

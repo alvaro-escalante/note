@@ -220,7 +220,12 @@ describe('remembered collapsed headings', () => {
 });
 
 describe('clicking a heading row', () => {
-  const rowClick = (editor: Editor, text: string, onText: boolean) => {
+  const rowClick = (
+    editor: Editor,
+    text: string,
+    onText: boolean,
+    detail = 1,
+  ) => {
     const heading = Array.from(editor.view.dom.querySelectorAll('h2')).find(
       (element) => element.textContent === text,
     )!;
@@ -232,7 +237,7 @@ describe('clicking a heading row', () => {
       bubbles: true,
       cancelable: true,
       button: 0,
-      detail: 1,
+      detail,
       clientX: onText ? 50 : 400,
       clientY: 10,
     });
@@ -247,7 +252,8 @@ describe('clicking a heading row', () => {
     const editor = mount(note);
     expect(rowClick(editor, 'INFO', false)).toBe(true);
     expect(expanded(editor, 'INFO')).toBe('false');
-    expect(rowClick(editor, 'INFO', false)).toBe(true);
+    // A quick second click (a double click) toggles again at once.
+    expect(rowClick(editor, 'INFO', false, 2)).toBe(true);
     expect(expanded(editor, 'INFO')).toBe('true');
   });
 
