@@ -36,6 +36,8 @@
   --task-ring: #757575;
   --task-checked: var(--gold);
   --selected: #e8e6e3;
+  /* Column lines in a table's header row, which --line would match. */
+  --table-header-line: rgba(0, 0, 0, 0.16);
   --sidebar-row-active: var(--selected);
   --selection: #eed5ae;
   --hover: #eeece8;
@@ -106,6 +108,7 @@
     --task-ring: #6b6b6b;
     --task-checked: var(--gold);
     --selected: #3d3b39;
+    --table-header-line: rgba(255, 255, 255, 0.2);
     --sidebar-row-active: #1a1a1a;
     --selection: #9c631c;
     --hover: #373533;
@@ -2780,6 +2783,9 @@ label.menu-item:hover {
 .tiptap th,
 .tiptap .selectedCell {
   background: var(--selected);
+}
+.tiptap th {
+  border-inline-color: var(--table-header-line);
 }
 .code-block {
   width: 100%;
