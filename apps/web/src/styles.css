@@ -3762,17 +3762,14 @@ button.upload-ring-retry-button {
 .attachment-image-frame > .attachment-image {
   cursor: zoom-in;
 }
-/* Moving an image: the grip, or the image while Cmd is held. */
+/* Moving an image: the grip, or the image itself in an editable note. */
 .attachment-image-move,
-:root[data-move-key] .tiptap .attachment-image-frame > .attachment-image {
+.tiptap[contenteditable='true'] .attachment-image-frame > .attachment-image {
   cursor: grab;
-}
-.attachment-image-move:active,
-:root[data-move-key]
-  .tiptap
-  .attachment-image-frame
-  > .attachment-image:active {
-  cursor: grabbing;
+
+  &:active {
+    cursor: grabbing;
+  }
 }
 .image-preview {
   position: fixed;

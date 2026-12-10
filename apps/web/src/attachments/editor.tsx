@@ -8,7 +8,8 @@ import { desktop } from '../desktop.js';
 import { startOutbound } from './drag-out.js';
 import { Paperclip } from 'lucide-react';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Plugin, PluginKey, type NodeSelection } from '@tiptap/pm/state';
+import type { EditorView } from '@tiptap/pm/view';
 import {
   NodeViewWrapper,
   ReactNodeViewRenderer,
@@ -109,20 +110,6 @@ export const downloadUrl = (
 const movesInNote = (target: EventTarget) =>
   target instanceof Element &&
   target.closest('.attachment-image-move') !== null;
-
-// While Cmd (Ctrl elsewhere) is held, images show the grab cursor.
-if (typeof window !== 'undefined') {
-  const track = (event: KeyboardEvent) =>
-    document.documentElement.toggleAttribute(
-      'data-move-key',
-      event.metaKey || event.ctrlKey,
-    );
-  window.addEventListener('keydown', track, true);
-  window.addEventListener('keyup', track, true);
-  window.addEventListener('blur', () =>
-    document.documentElement.removeAttribute('data-move-key'),
-  );
-}
 
 function useDragOut(
   service: AttachmentService,
@@ -394,6 +381,33 @@ export function attachmentExtension(options?: EditorAttachmentsOptions) {
               insertFiles(editor, options, files);
               return true;
             },
+            handleDOMEvents: {
+              // A move shows the move cursor, not the green "+" of a copy.
+              dragover(view, event) {
+                if (view.dragging?.move && event.dataTransfer)
+                  event.dataTransfer.dropEffect = 'move';
+                return false;
+              },
+              // Dropped where no line is, the browser would paste its own
+              // copy: the image moves to the end of the note instead.
+              drop(view, event) {
+                // ProseMirror keeps the dragged node's selection here.
+                const dragging = view.dragging as {
+                  move: boolean;
+                  node?: NodeSelection;
+                } | null;
+                const dragged = dragging?.node;
+                if (
+                  !dragging?.move ||
+                  dragged?.node.type.name !== 'attachment' ||
+                  view.posAtCoords({ left: event.clientX, top: event.clientY })
+                )
+                  return false;
+                event.preventDefault();
+                moveToEnd(view, dragged.from, dragged.node);
+                return true;
+              },
+            },
             handleDrop(view, event, _slice, moved) {
               const files = transferFiles(event.dataTransfer);
               if (!options || !view.editable || moved || !files.length)
@@ -431,6 +445,22 @@ function belowTitle(doc: PMNode, range: Range): Range {
   const title = doc.firstChild;
   if (!title || range.from >= title.nodeSize) return range;
   return { from: title.nodeSize, to: Math.max(title.nodeSize, range.to) };
+}
+
+// Moves an image to a line of its own at the end of the note.
+function moveToEnd(view: EditorView, from: number, node: PMNode) {
+  const tr = view.state.tr.delete(from, from + node.nodeSize);
+  const { doc } = tr;
+  const { schema } = view.state;
+  const last = doc.lastChild;
+  const { hardBreak, paragraph } = schema.nodes;
+  if (!last || !hardBreak || !paragraph) return;
+  const end = doc.content.size;
+  if (last.isTextblock && !last.type.spec.code && doc.childCount > 1) {
+    const content = last.content.size ? [hardBreak.create(), node] : [node];
+    tr.insert(end - 1, content);
+  } else tr.insert(end, paragraph.create(null, node));
+  view.dispatch(tr.setMeta('uiEvent', 'drop').scrollIntoView());
 }
 
 function insertFiles(
