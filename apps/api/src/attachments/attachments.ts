@@ -5,9 +5,9 @@ import { TextDecoder } from 'node:util';
 import { DataStore, Server, Upload as TusUpload } from '@tus/server';
 import { eq, isNull, and, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { Db, Tx } from './db.js';
-import { HttpError, synced } from './http.js';
-import { attachments } from './schema.js';
+import type { Db, Tx } from '../database/db.js';
+import { HttpError, synced } from '../server/http.js';
+import { attachments } from '../database/schema.js';
 import {
   availableNote,
   hashPayload,
@@ -22,7 +22,7 @@ import {
   withUploadLock,
   type Storage,
   type Upload,
-} from './attachments-storage.js';
+} from './storage.js';
 
 const tus = '1.0.0';
 const binary = 'application/offset+octet-stream';

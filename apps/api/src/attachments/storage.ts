@@ -11,9 +11,9 @@ import {
 } from 'node:fs/promises';
 import { join } from 'node:path';
 import { eq, sql } from 'drizzle-orm';
-import { write, type Db, type Tx } from './db.js';
-import { HttpError } from './http.js';
-import { attachments, notes } from './schema.js';
+import { write, type Db, type Tx } from '../database/db.js';
+import { HttpError } from '../server/http.js';
+import { attachments, notes } from '../database/schema.js';
 
 export const uploadLifetimeMs = 24 * 60 * 60 * 1000;
 export const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;

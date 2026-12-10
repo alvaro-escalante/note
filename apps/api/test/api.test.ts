@@ -12,10 +12,10 @@ import { desc, eq, sql } from 'drizzle-orm';
 import type { FastifyInstance, HTTPMethods } from 'fastify';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { buildApp } from '../src/app.js';
-import { bootstrapAdmin } from '../src/auth.js';
-import { connect, migrateDatabase } from '../src/db.js';
-import { maintain } from '../src/maintenance.js';
+import { buildApp } from '../src/server/app.js';
+import { bootstrapAdmin } from '../src/auth/auth.js';
+import { connect, migrateDatabase } from '../src/database/db.js';
+import { maintain } from '../src/database/maintenance.js';
 import {
   attachments,
   authTokens,
@@ -25,7 +25,7 @@ import {
   sections,
   userSettings,
   users,
-} from '../src/schema.js';
+} from '../src/database/schema.js';
 
 const email = 'admin@example.test';
 const password = randomBytes(24).toString('hex');

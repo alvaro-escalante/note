@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { syncChange } from '@note/shared';
-import { withoutPosition } from '../src/sync.js';
+import { withoutPosition } from '../src/sync/sync.js';
 
 const at = '2026-12-07T00:00:00.000Z';
 const synced = { version: 1, serverSeq: '1', updatedAt: at, deletedAt: null };

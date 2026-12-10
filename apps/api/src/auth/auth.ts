@@ -3,9 +3,9 @@ import argon2 from 'argon2';
 import { and, desc, eq, gt } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { idParams, login } from '@note/shared';
-import { write, type Db } from './db.js';
-import { first, HttpError, parse } from './http.js';
-import { authTokens, sessions, users } from './schema.js';
+import { write, type Db } from '../database/db.js';
+import { first, HttpError, parse } from '../server/http.js';
+import { authTokens, sessions, users } from '../database/schema.js';
 
 const sessionAge = 30 * 24 * 60 * 60;
 const bearerAgeMs = 365 * 24 * 60 * 60 * 1000;

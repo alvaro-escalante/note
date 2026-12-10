@@ -10,17 +10,17 @@ import {
 } from '@note/shared';
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { write, type Db, type Tx } from './db.js';
-import { HttpError, parse, synced } from './http.js';
+import { write, type Db, type Tx } from '../database/db.js';
+import { HttpError, parse, synced } from '../server/http.js';
 import {
   mutateNoteTag,
   mutateSmartFolder,
   mutateTag,
   updateSettings,
-} from './metadata.js';
-import { mutateList, mutateListItem } from './lists.js';
-import { hashJson } from './note-content.js';
-import { mutateNote, noteDetail, readNote } from './notes.js';
+} from '../tags/tags-and-smart-folders.js';
+import { mutateList, mutateListItem } from '../lists/lists.js';
+import { hashJson } from '../notes/note-content.js';
+import { mutateNote, noteDetail, readNote } from '../notes/notes.js';
 import {
   attachments,
   folders,
@@ -33,8 +33,8 @@ import {
   syncOperations,
   tags,
   userSettings,
-} from './schema.js';
-import { mutateFolder, mutateSection } from './sidebar.js';
+} from '../database/schema.js';
+import { mutateFolder, mutateSection } from '../sidebar/sidebar.js';
 
 const tables = {
   section: sections,

@@ -1,8 +1,8 @@
 import type { SyncOperation } from '@note/shared';
 import { and, eq, isNotNull, isNull } from 'drizzle-orm';
-import type { Tx } from './db.js';
-import { first, HttpError, synced } from './http.js';
-import { folders, listItems, lists, purgedNotes } from './schema.js';
+import type { Tx } from '../database/db.js';
+import { first, HttpError, synced } from '../server/http.js';
+import { folders, listItems, lists, purgedNotes } from '../database/schema.js';
 
 type Mutation<T> = T extends SyncOperation ? Omit<T, 'kind' | 'opId'> : never;
 type ListOp = Mutation<Extract<SyncOperation, { kind: 'list' }>>;

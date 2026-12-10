@@ -25,8 +25,8 @@ import {
   type SQL,
 } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import { write, type Db, type Tx } from './db.js';
-import { first, HttpError, parse, synced } from './http.js';
+import { write, type Db, type Tx } from '../database/db.js';
+import { first, HttpError, parse, synced } from '../server/http.js';
 import { clampEditTime, derive } from './note-content.js';
 import {
   attachments,
@@ -37,8 +37,8 @@ import {
   noteTags,
   purgedNotes,
   smartFolders,
-} from './schema.js';
-import { requireFolder } from './sidebar.js';
+} from '../database/schema.js';
+import { requireFolder } from '../sidebar/sidebar.js';
 
 const revisionLimit = 20;
 const burstMs = 30_000;

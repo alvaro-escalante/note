@@ -24,7 +24,9 @@ export async function migrateDatabase(url: string) {
     // A dedicated connection holds the lock across the migrator's transactions.
     await client`select pg_advisory_lock(230412, 1)`;
     await migrate(drizzle(client), {
-      migrationsFolder: fileURLToPath(new URL('../drizzle/', import.meta.url)),
+      migrationsFolder: fileURLToPath(
+        new URL('../../drizzle/', import.meta.url),
+      ),
     });
   } finally {
     await client.end();

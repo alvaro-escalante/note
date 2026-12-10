@@ -6,11 +6,11 @@ import { eq } from 'drizzle-orm';
 import type { FastifyInstance, HTTPMethods } from 'fastify';
 import postgres from 'postgres';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { buildApp } from '../src/app.js';
-import { bootstrapAdmin } from '../src/auth.js';
-import { connect, migrateDatabase } from '../src/db.js';
-import { maintain } from '../src/maintenance.js';
-import { notes, purgedNotes } from '../src/schema.js';
+import { buildApp } from '../src/server/app.js';
+import { bootstrapAdmin } from '../src/auth/auth.js';
+import { connect, migrateDatabase } from '../src/database/db.js';
+import { maintain } from '../src/database/maintenance.js';
+import { notes, purgedNotes } from '../src/database/schema.js';
 
 const database = `notex_attachments_${randomBytes(8).toString('hex')}`;
 const adminUrl =

@@ -10,11 +10,17 @@ import {
 } from '@note/shared';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import { write, type Db, type Tx } from './db.js';
-import { first, parse, synced } from './http.js';
-import { liveNote } from './notes.js';
-import { notes, noteTags, smartFolders, tags, userSettings } from './schema.js';
-import { requireSection } from './sidebar.js';
+import { write, type Db, type Tx } from '../database/db.js';
+import { first, parse, synced } from '../server/http.js';
+import { liveNote } from '../notes/notes.js';
+import {
+  notes,
+  noteTags,
+  smartFolders,
+  tags,
+  userSettings,
+} from '../database/schema.js';
+import { requireSection } from '../sidebar/sidebar.js';
 
 const activeTag = (id: string) => and(eq(tags.id, id), isNull(tags.deletedAt));
 const activeSmartFolder = (id: string) =>

@@ -3,15 +3,15 @@ import compress from '@fastify/compress';
 import rateLimit from '@fastify/rate-limit';
 import { sql } from 'drizzle-orm';
 import Fastify, { LogController } from 'fastify';
-import { authRoutes } from './auth.js';
-import { attachmentRoutes } from './attachments.js';
+import { authRoutes } from '../auth/auth.js';
+import { attachmentRoutes } from '../attachments/attachments.js';
 import { registerCors } from './cors.js';
-import type { Db } from './db.js';
+import type { Db } from '../database/db.js';
 import { HttpError, setErrorHandler } from './http.js';
-import { metadataRoutes } from './metadata.js';
-import { noteRoutes } from './notes.js';
-import { sidebarRoutes } from './sidebar.js';
-import { syncRoutes } from './sync.js';
+import { metadataRoutes } from '../tags/tags-and-smart-folders.js';
+import { noteRoutes } from '../notes/notes.js';
+import { sidebarRoutes } from '../sidebar/sidebar.js';
+import { syncRoutes } from '../sync/sync.js';
 import { registerWeb } from './web.js';
 
 function validateJson(value: unknown, depth = 0): void {

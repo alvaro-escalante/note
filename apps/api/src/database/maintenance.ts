@@ -1,7 +1,7 @@
 import { and, eq, lte, notExists } from 'drizzle-orm';
-import { storage, sweepBlobs, sweepUploads } from './attachments-storage.js';
+import { storage, sweepBlobs, sweepUploads } from '../attachments/storage.js';
 import { write, type Db } from './db.js';
-import { purgeNotes } from './notes.js';
+import { purgeNotes } from '../notes/notes.js';
 import { attachments, authTokens, notes, sessions } from './schema.js';
 
 const dayMs = 86_400_000;

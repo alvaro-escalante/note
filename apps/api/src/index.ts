@@ -1,9 +1,9 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { buildApp } from './app.js';
-import { bootstrapAdmin } from './auth.js';
-import { loadConfig } from './config.js';
-import { connect, migrateDatabase } from './db.js';
-import { maintain } from './maintenance.js';
+import { buildApp } from './server/app.js';
+import { bootstrapAdmin } from './auth/auth.js';
+import { loadConfig } from './server/config.js';
+import { connect, migrateDatabase } from './database/db.js';
+import { maintain } from './database/maintenance.js';
 
 async function main() {
   const env = loadConfig();

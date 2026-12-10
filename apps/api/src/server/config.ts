@@ -24,7 +24,7 @@ const config = z.object({
 export function loadConfig() {
   if (process.env.NODE_ENV !== 'production') {
     try {
-      loadEnvFile(fileURLToPath(new URL('../../../.env', import.meta.url)));
+      loadEnvFile(fileURLToPath(new URL('../../../../.env', import.meta.url)));
     } catch (error) {
       if (!(
         error instanceof Error &&
@@ -41,7 +41,7 @@ export function loadConfig() {
     );
   }
   const { ATTACHMENTS_DIR, WEB_DIST_DIR, ...env } = result.data;
-  const root = fileURLToPath(new URL('../../../', import.meta.url));
+  const root = fileURLToPath(new URL('../../../../', import.meta.url));
   return {
     ...env,
     ATTACHMENTS_DIR: resolve(

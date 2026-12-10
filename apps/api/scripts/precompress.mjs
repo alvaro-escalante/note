@@ -1,6 +1,6 @@
 /* global console, process */
 // Writes .br and .gz next to each built web file so the API serves them
-// without compressing on every request (see src/web.ts, preCompressed).
+// without compressing on every request (see src/server/web.ts, preCompressed).
 // Usage: node apps/api/scripts/precompress.mjs apps/web/dist
 import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';

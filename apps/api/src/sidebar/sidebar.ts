@@ -10,9 +10,15 @@ import {
 } from '@note/shared';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import { write, type Db, type Tx } from './db.js';
-import { first, HttpError, parse, synced } from './http.js';
-import { folders, lists, notes, sections, smartFolders } from './schema.js';
+import { write, type Db, type Tx } from '../database/db.js';
+import { first, HttpError, parse, synced } from '../server/http.js';
+import {
+  folders,
+  lists,
+  notes,
+  sections,
+  smartFolders,
+} from '../database/schema.js';
 
 const activeSection = (id: string) =>
   and(eq(sections.id, id), isNull(sections.deletedAt));
