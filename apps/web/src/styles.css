@@ -2810,7 +2810,7 @@ label.menu-item:hover {
   border: 0;
   border-inline-end: 1px solid var(--line);
   border-block-end: 1px solid var(--line);
-  padding: 0.35rem;
+  padding: 0.35rem 0.75rem;
   position: relative;
   /* Headings line up with the body cells (browsers center th). */
   text-align: start;
@@ -2840,7 +2840,6 @@ label.menu-item:hover {
   background: var(--selected);
 }
 .tiptap th {
-  padding-inline: 0.75rem;
   border-inline-end-color: var(--table-header-line);
 }
 .code-block {
