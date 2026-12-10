@@ -30,13 +30,13 @@ const opaque = 'application/octet-stream';
 type Header = string | string[] | undefined;
 type Attachment = typeof attachments.$inferSelect;
 
-function uuid(value: Header) {
+const uuid = (value: Header) => {
   if (typeof value !== 'string' || !uuidPattern.test(value))
     throw new HttpError(400, 'Invalid UUID');
   return value.toLowerCase();
-}
+};
 
-function uint(value: Header) {
+const uint = (value: Header) => {
   if (
     typeof value !== 'string' ||
     !/^[0-9]+$/.test(value) ||
@@ -44,9 +44,9 @@ function uint(value: Header) {
   )
     throw new HttpError(400, 'Invalid upload length or offset');
   return Number(value);
-}
+};
 
-function cleanName(value: string) {
+const cleanName = (value: string) => {
   return (
     Array.from(
       value
@@ -59,9 +59,9 @@ function cleanName(value: string) {
       .join('')
       .replace(/^\.+$/, '') || 'attachment'
   );
-}
+};
 
-function parseMetadata(header: Header) {
+const parseMetadata = (header: Header) => {
   if (typeof header !== 'string')
     throw new HttpError(400, 'Upload-Metadata is required');
   const fields = new Map<string, string>();
@@ -90,20 +90,20 @@ function parseMetadata(header: Header) {
       ? mime
       : opaque,
   };
-}
+};
 
-function uploadMetadata(
+const uploadMetadata = (
   upload: Pick<Upload, 'id' | 'noteId' | 'originalName' | 'mime'>,
-) {
+) => {
   return {
     attachmentId: upload.id,
     noteId: upload.noteId,
     filename: upload.originalName,
     filetype: upload.mime,
   };
-}
+};
 
-async function activeUpload(store: Storage, id: string, owner: string) {
+const activeUpload = async (store: Storage, id: string, owner: string) => {
   const upload = await readUpload(store, id);
   if (!upload || upload.owner !== owner)
     throw new HttpError(404, 'Upload not found');
@@ -112,17 +112,17 @@ async function activeUpload(store: Storage, id: string, owner: string) {
     throw new HttpError(410, 'Upload expired');
   }
   return upload;
-}
+};
 
-async function attachment(db: Db | Tx, id: string) {
+const attachment = async (db: Db | Tx, id: string) => {
   const [row] = await db
     .select()
     .from(attachments)
     .where(eq(attachments.id, id));
   return row;
-}
+};
 
-async function finalize(tx: Tx, store: Storage, upload: Upload) {
+const finalize = async (tx: Tx, store: Storage, upload: Upload) => {
   const result = await hashPayload(store.payload(upload.id), upload.mime);
   // Same commit ordering as every other synchronized write, and mutually
   // exclusive with content-addressed blob collection.
@@ -148,14 +148,14 @@ async function finalize(tx: Tx, store: Storage, upload: Upload) {
     ...result,
     serverSeq: sql`nextval('server_change_seq')`,
   });
-}
+};
 
-async function transfer(
+const transfer = async (
   payload: Readable,
   path: string,
   offset: number,
   remaining: number,
-) {
+) => {
   const file = await open(path, 'r+');
   let written = 0;
   try {
@@ -184,9 +184,9 @@ async function transfer(
   } finally {
     await file.close();
   }
-}
+};
 
-function tusServer(store: Storage, maxSize: number) {
+const tusServer = (store: Storage, maxSize: number) => {
   const running = new AsyncLocalStorage<{
     tx: Tx;
     owner: string;
@@ -318,9 +318,9 @@ function tusServer(store: Storage, maxSize: number) {
     },
   });
   return { server, running };
-}
+};
 
-export function byteRange(header: Header, size: number) {
+export const byteRange = (header: Header, size: number) => {
   if (typeof header !== 'string') return undefined;
   const match = /^bytes=(\d*)-(\d*)$/i.exec(header);
   if (!match || (!match[1] && !match[2])) return undefined;
@@ -337,14 +337,14 @@ export function byteRange(header: Header, size: number) {
   const end = match[2] ? BigInt(match[2]) : length - 1n;
   if (start >= length || end < start) return null;
   return { start: Number(start), end: end < length ? Number(end) : size - 1 };
-}
+};
 
-async function serve(
+const serve = async (
   store: Storage,
   row: Attachment,
   request: FastifyRequest,
   reply: FastifyReply,
-) {
+) => {
   const inline = isInlineType(row.mime);
   const name = encodeURIComponent(cleanName(row.originalName)).replace(
     /['()*]/g,
@@ -392,14 +392,14 @@ async function serve(
     return reply.send();
   }
   return reply.send(file.createReadStream(range));
-}
+};
 
-export async function attachmentRoutes(
+export const attachmentRoutes = async (
   app: FastifyInstance,
   db: Db,
   authenticate: (request: FastifyRequest, reply: FastifyReply) => Promise<void>,
   options: { directory: string; maxUploadBytes: number },
-) {
+) => {
   const { maxUploadBytes } = options;
   const store = storage(options.directory);
   await store.prepare();
@@ -460,7 +460,7 @@ export async function attachmentRoutes(
         done(null, undefined);
       });
       const { server, running } = tusServer(store, maxUploadBytes);
-      async function handle(request: FastifyRequest, reply: FastifyReply) {
+      const handle = async (request: FastifyRequest, reply: FastifyReply) => {
         try {
           const method = request.method;
           const headers = new Headers();
@@ -523,7 +523,7 @@ export async function attachmentRoutes(
         } finally {
           request.raw.resume();
         }
-      }
+      };
 
       uploads.route({
         method: ['POST', 'OPTIONS'],
@@ -537,4 +537,4 @@ export async function attachmentRoutes(
       });
     });
   });
-}
+};

@@ -32,7 +32,7 @@ export const candidates = async (directory) =>
     )
     .sort();
 
-async function exists(path) {
+const exists = async (path) => {
   try {
     await lstat(path);
     return true;
@@ -40,9 +40,9 @@ async function exists(path) {
     if (error.code === 'ENOENT') return false;
     throw error;
   }
-}
+};
 
-async function newestDmg(dir) {
+const newestDmg = async (dir) => {
   let latest;
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     if (
@@ -65,9 +65,9 @@ async function newestDmg(dir) {
       `No ${APP_NAME} universal DMG in ${releaseDir}. Build it first.`,
     );
   return latest.path;
-}
+};
 
-async function quitNotex(checkInterrupted) {
+const quitNotex = async (checkInterrupted) => {
   const running = async () => {
     const { stdout } = await exec('/usr/bin/lsappinfo', [
       'find',
@@ -87,9 +87,14 @@ async function quitNotex(checkInterrupted) {
     await sleep(200);
   }
   throw new Error(`${APP_NAME} is still running. Quit it before installing.`);
-}
+};
 
-export async function copyApp(source, directory, replacing, checkInterrupted) {
+export const copyApp = async (
+  source,
+  directory,
+  replacing,
+  checkInterrupted,
+) => {
   const staging = await mkdtemp(join(directory, '.notex-install-'));
   const stagedApp = join(staging, 'incoming.app');
   const backups = [];
@@ -138,7 +143,7 @@ export async function copyApp(source, directory, replacing, checkInterrupted) {
   } finally {
     if (!preserveBackup) await rm(staging, { recursive: true });
   }
-}
+};
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url)
   await desktopMain(async (args) => {

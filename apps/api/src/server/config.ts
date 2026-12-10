@@ -21,7 +21,7 @@ const config = z.object({
   NODE_ENV: z.string().optional(),
 });
 
-export function loadConfig() {
+export const loadConfig = () => {
   if (process.env.NODE_ENV !== 'production') {
     try {
       loadEnvFile(fileURLToPath(new URL('../../../../.env', import.meta.url)));
@@ -53,4 +53,4 @@ export function loadConfig() {
     ),
     WEB_DIST_DIR: WEB_DIST_DIR ? resolve(root, WEB_DIST_DIR) : undefined,
   };
-}
+};

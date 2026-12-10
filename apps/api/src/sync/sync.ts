@@ -52,7 +52,7 @@ type Kind = keyof typeof tables;
 
 // Fastify serializes Date fields with Date.toJSON. Do that explicitly here
 // so the same helpers are typed against the JSON wire contract.
-function wire<T extends { serverSeq: string }>(row: T) {
+const wire = <T extends { serverSeq: string }>(row: T) => {
   return Object.fromEntries(
     Object.entries<unknown>(row).map(([key, value]) => [
       key,
@@ -65,13 +65,13 @@ function wire<T extends { serverSeq: string }>(row: T) {
         : V
       : never;
   };
-}
+};
 
-async function readChanges(
+const readChanges = async (
   tx: Tx,
   kind: Kind,
   ids: string[],
-): Promise<SyncChange[]> {
+): Promise<SyncChange[]> => {
   if (!ids.length) return [];
   switch (kind) {
     case 'section':
@@ -121,15 +121,15 @@ async function readChanges(
         await tx.select().from(purgedNotes).where(inArray(purgedNotes.id, ids))
       ).map((row) => ({ kind, row: synced(row) }));
   }
-}
+};
 
-async function pull(
+const pull = async (
   db: Db,
   userId: string,
   cursor: string,
   limit: number,
   progress: boolean,
-): Promise<SyncPullResponse> {
+): Promise<SyncPullResponse> => {
   return db.transaction(
     async (tx) => {
       const kinds = Object.keys(tables) as Kind[];
@@ -195,13 +195,13 @@ async function pull(
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' },
   );
-}
+};
 
-async function apply(
+const apply = async (
   tx: Tx,
   op: SyncOperation,
   userId: string,
-): Promise<Pick<SyncPushResult, 'current' | 'message' | 'status'>> {
+): Promise<Pick<SyncPushResult, 'current' | 'message' | 'status'>> => {
   switch (op.kind) {
     case 'section':
       return {
@@ -282,18 +282,18 @@ async function apply(
         : { status: 'applied', current };
     }
   }
-}
+};
 
-async function currentChange(tx: Tx, op: SyncOperation, userId: string) {
+const currentChange = async (tx: Tx, op: SyncOperation, userId: string) => {
   const [current] = await readChanges(tx, op.kind, [
     op.kind === 'settings' ? userId : op.id,
   ]);
   if (current || (op.kind !== 'note' && op.kind !== 'list')) return current;
   const [purged] = await readChanges(tx, 'purgedNote', [op.id]);
   return purged;
-}
+};
 
-function rejection(error: unknown) {
+const rejection = (error: unknown) => {
   if (
     error instanceof HttpError &&
     error.statusCode >= 400 &&
@@ -309,13 +309,13 @@ function rejection(error: unknown) {
   )
     return 'ID already exists';
   return undefined;
-}
+};
 
-async function perform(
+const perform = async (
   db: Db,
   userId: string,
   op: SyncOperation,
-): Promise<SyncPushResult> {
+): Promise<SyncPushResult> => {
   return write(db, async (tx) => {
     const { opId } = op;
     const digest = hashJson(op);
@@ -366,16 +366,16 @@ async function perform(
     });
     return result;
   });
-}
+};
 
-function assertAccount(request: FastifyRequest) {
+const assertAccount = (request: FastifyRequest) => {
   const account = request.headers['x-notex-account'];
   if (account !== undefined && parse(id, account) !== request.userId)
     throw new HttpError(
       403,
       'Sync account does not match the authenticated user',
     );
-}
+};
 
 /**
  * Apps from before manual order read sync rows strictly and would stop
@@ -384,15 +384,15 @@ function assertAccount(request: FastifyRequest) {
  */
 const knowsManualOrder = (request: FastifyRequest) =>
   request.headers['x-notex-manual-order'] === '1';
-export function withoutPosition(change: SyncChange): SyncChange {
+export const withoutPosition = (change: SyncChange): SyncChange => {
   if (change.kind !== 'note' && change.kind !== 'list') return change;
   if (!('position' in change.row)) return change;
   const row = { ...change.row };
   delete row.position;
   return { ...change, row } as SyncChange;
-}
+};
 
-export function syncRoutes(app: FastifyInstance, db: Db) {
+export const syncRoutes = (app: FastifyInstance, db: Db) => {
   app.get('/sync/pull', async (request, reply) => {
     reply.header('cache-control', 'no-store');
     assertAccount(request);
@@ -424,4 +424,4 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
       ),
     };
   });
-}
+};

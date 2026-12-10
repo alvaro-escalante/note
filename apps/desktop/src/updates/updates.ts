@@ -1,9 +1,9 @@
 import type { DesktopUpdate } from '../shared/contract.js';
 
-export function desktopUpdates(
+export const desktopUpdates = (
   install: () => void,
   notify: (update: DesktopUpdate) => void,
-) {
+) => {
   let state: DesktopUpdate = { status: 'idle' };
   const set = (next: DesktopUpdate) => {
     state = next;
@@ -35,4 +35,4 @@ export function desktopUpdates(
         set({ status: 'ready', version: state.version });
     },
   };
-}
+};

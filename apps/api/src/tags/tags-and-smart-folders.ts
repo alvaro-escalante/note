@@ -27,10 +27,10 @@ const activeSmartFolder = (id: string) =>
   and(eq(smartFolders.id, id), isNull(smartFolders.deletedAt));
 type Mutation<T> = T extends SyncOperation ? Omit<T, 'kind' | 'opId'> : never;
 
-export async function mutateTag(
+export const mutateTag = async (
   tx: Tx,
   op: Mutation<Extract<SyncOperation, { kind: 'tag' }>>,
-) {
+) => {
   const { id } = op;
   if (op.action === 'create')
     return synced(
@@ -62,14 +62,14 @@ export async function mutateTag(
     await tx.delete(noteTags).where(eq(noteTags.tagId, id));
   }
   return synced(row);
-}
+};
 
-export async function mutateNoteTag(
+export const mutateNoteTag = async (
   tx: Tx,
   id: string,
   tagId: string,
   attached: boolean,
-) {
+) => {
   first(
     await tx.select({ id: notes.id }).from(notes).where(liveNote(id)),
     'Note',
@@ -94,12 +94,12 @@ export async function mutateNoteTag(
       .update(notes)
       .set({ updatedAt: sql`clock_timestamp()` })
       .where(eq(notes.id, id));
-}
+};
 
-export async function mutateSmartFolder(
+export const mutateSmartFolder = async (
   tx: Tx,
   op: Mutation<Extract<SyncOperation, { kind: 'smartFolder' }>>,
-) {
+) => {
   const { id } = op;
   if (op.action === 'create') {
     await requireSection(tx, op.input.sectionId ?? null);
@@ -125,13 +125,13 @@ export async function mutateSmartFolder(
       'Smart folder',
     ),
   );
-}
+};
 
-export async function updateSettings(
+export const updateSettings = async (
   tx: Tx,
   userId: string,
   input: Extract<SyncOperation, { kind: 'settings' }>['input'],
-) {
+) => {
   const { data } = input;
   return synced(
     first(
@@ -143,9 +143,9 @@ export async function updateSettings(
       'Settings',
     ),
   );
-}
+};
 
-export function metadataRoutes(app: FastifyInstance, db: Db) {
+export const metadataRoutes = (app: FastifyInstance, db: Db) => {
   app.get('/tags', async () =>
     (
       await db
@@ -240,4 +240,4 @@ export function metadataRoutes(app: FastifyInstance, db: Db) {
     const input = parse(settingsUpdate, request.body);
     return write(db, (tx) => updateSettings(tx, request.userId, input));
   });
-}
+};

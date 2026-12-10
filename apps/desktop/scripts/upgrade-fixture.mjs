@@ -1,5 +1,5 @@
 // Serialized into the renderer of the disposable smoke profile.
-export async function upgradeFixture(database, fixture, seed = false) {
+export const upgradeFixture = async (database, fixture, seed = false) => {
   const storage = globalThis.indexedDB;
   if (!(await storage.databases()).some(({ name }) => name === database))
     return null;
@@ -97,4 +97,4 @@ export async function upgradeFixture(database, fixture, seed = false) {
     blob: await pending?.blob?.text(),
     uploadState: pending?.state,
   };
-}
+};

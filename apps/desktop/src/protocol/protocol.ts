@@ -43,12 +43,12 @@ const apiCsp = "sandbox; default-src 'none'; frame-ancestors 'none'";
 
 const idAt = (path: string, prefix: string) =>
   path.startsWith(prefix) && isId(path.slice(prefix.length));
-function apiMethods(path: string) {
+const apiMethods = (path: string) => {
   if (path === '/sync/pull' || path === '/attachments/config') return ['GET'];
   if (path === '/sync/push' || path === '/uploads') return ['POST'];
   if (idAt(path, '/uploads/')) return ['HEAD', 'PATCH', 'DELETE'];
   if (idAt(path, '/attachments/')) return ['GET', 'HEAD'];
-}
+};
 const apiPaths = /^\/(?:sync|uploads|attachments|auth|me)(?:\/|$)/;
 const requestHeaders = [
   'content-type',
@@ -94,14 +94,14 @@ const errorResponse = (status: number, message: string) =>
     },
   });
 
-export function appProtocol(options: {
+export const appProtocol = (options: {
   webRoot: string;
   devOrigin?: string;
   /** Fonts read from this Mac, keyed by their `/system-fonts/…` path. */
   systemFonts?: Readonly<Record<string, string>>;
   api(): { origin: string; token?: string };
   fetch?: typeof fetch;
-}) {
+}) => {
   const request = options.fetch ?? fetch;
   return async (incoming: Request): Promise<Response> => {
     const url = new URL(incoming.url);
@@ -265,4 +265,4 @@ export function appProtocol(options: {
       return errorResponse(404, 'Not found');
     }
   };
-}
+};

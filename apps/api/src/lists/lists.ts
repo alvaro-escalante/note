@@ -15,7 +15,7 @@ const activeItem = (id: string) =>
 const date = (value: string | null | undefined) =>
   value === undefined ? undefined : value === null ? null : new Date(value);
 
-async function requireFolder(tx: Tx, id: string | null | undefined) {
+const requireFolder = async (tx: Tx, id: string | null | undefined) => {
   if (!id) return;
   first(
     await tx
@@ -24,14 +24,14 @@ async function requireFolder(tx: Tx, id: string | null | undefined) {
       .where(and(eq(folders.id, id), isNull(folders.deletedAt))),
     'Folder',
   );
-}
+};
 
 /**
  * Removes a deleted list and its items for good. The tombstone shares the
  * purged-notes table (ids are UUIDs), so every client version already knows
  * how to read it.
  */
-async function purgeList(tx: Tx, id: string) {
+const purgeList = async (tx: Tx, id: string) => {
   const [row] = await tx
     .select({ deletedAt: lists.deletedAt })
     .from(lists)
@@ -42,9 +42,9 @@ async function purgeList(tx: Tx, id: string) {
   await tx.delete(listItems).where(eq(listItems.listId, id));
   await tx.delete(lists).where(eq(lists.id, id));
   await tx.insert(purgedNotes).values({ id });
-}
+};
 
-export async function mutateList(tx: Tx, op: ListOp) {
+export const mutateList = async (tx: Tx, op: ListOp) => {
   const { id } = op;
   if (op.action === 'purge') {
     await purgeList(tx, id);
@@ -84,9 +84,9 @@ export async function mutateList(tx: Tx, op: ListOp) {
       'List',
     ),
   );
-}
+};
 
-export async function mutateListItem(tx: Tx, op: ListItemOp) {
+export const mutateListItem = async (tx: Tx, op: ListItemOp) => {
   const { id } = op;
   if (op.action === 'create') {
     first(
@@ -117,4 +117,4 @@ export async function mutateListItem(tx: Tx, op: ListItemOp) {
       'List item',
     ),
   );
-}
+};

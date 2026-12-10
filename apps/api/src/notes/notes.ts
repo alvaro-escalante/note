@@ -69,14 +69,14 @@ export const noteDetail = {
   bodyText: notes.bodyText,
 };
 
-function matchTag(db: Db, tag: string) {
+const matchTag = (db: Db, tag: string) => {
   return exists(
     db
       .select({ tagId: noteTags.tagId })
       .from(noteTags)
       .where(and(eq(noteTags.noteId, notes.id), eq(noteTags.tagId, tag))),
   );
-}
+};
 
 const sortBy = {
   edited: desc(notes.editedAt),
@@ -87,7 +87,7 @@ const tsQuery = (text: string) =>
   sql`websearch_to_tsquery('simple'::regconfig, ${text})`;
 const matchText = (query: SQL) => sql`${notes.searchVector} @@ ${query}`;
 
-async function listNotes(db: Db, input: NoteList, filter?: SmartFilter) {
+const listNotes = async (db: Db, input: NoteList, filter?: SmartFilter) => {
   const { sectionId, folderId, tagId, pinned, deleted, sort, limit, offset } =
     input;
   const where: (SQL | undefined)[] = [
@@ -126,17 +126,17 @@ async function listNotes(db: Db, input: NoteList, filter?: SmartFilter) {
       .limit(limit)
       .offset(offset)
   ).map(synced);
-}
+};
 
 const newestRevisions = [desc(noteRevisions.createdAt), desc(noteRevisions.id)];
 
-async function insertRevision(
+const insertRevision = async (
   tx: Tx,
   noteId: string,
   body: NoteBody,
   editedAt: Date,
   superseded = false,
-) {
+) => {
   await tx.insert(noteRevisions).values({ noteId, body, editedAt, superseded });
   const overflow = tx
     .select({ id: noteRevisions.id })
@@ -147,13 +147,13 @@ async function insertRevision(
   await tx
     .delete(noteRevisions)
     .where(sql`${noteRevisions.id} in (${overflow})`);
-}
+};
 
 // A locked note's body is ciphertext (the web app's lock/crypto.ts). Once a
 // note is locked, its older plain-text revisions are deleted, so the server
 // keeps no readable copy of it.
 const isLocked = isLockedNoteBody;
-async function purgePlainRevisions(tx: Tx, noteId: string) {
+const purgePlainRevisions = async (tx: Tx, noteId: string) => {
   await tx
     .delete(noteRevisions)
     .where(
@@ -162,16 +162,16 @@ async function purgePlainRevisions(tx: Tx, noteId: string) {
         sql`not coalesce(${noteRevisions.body} -> 'attrs' ? 'locked', false)`,
       ),
     );
-}
+};
 
-async function recordSave(
+const recordSave = async (
   tx: Tx,
   noteId: string,
   body: NoteBody,
   links: string[],
   editedAt: Date,
   now: Date,
-) {
+) => {
   await tx.delete(noteLinks).where(eq(noteLinks.fromNoteId, noteId));
   const targets = links.filter((target) => target !== noteId);
   if (targets.length) {
@@ -200,16 +200,16 @@ async function recordSave(
   } else {
     await insertRevision(tx, noteId, body, editedAt);
   }
-}
+};
 
-export async function readNote(db: Db | Tx, id: string) {
+export const readNote = async (db: Db | Tx, id: string) => {
   return synced(
     first(
       await db.select(noteDetail).from(notes).where(eq(notes.id, id)),
       'Note',
     ),
   );
-}
+};
 
 type NoteMutation =
   | Omit<
@@ -227,7 +227,7 @@ type NoteMutation =
  * too. Returns the attachment hashes whose bytes may now be unreferenced;
  * maintenance sweeps those files.
  */
-export async function purgeNotes(tx: Tx, ids: string[]) {
+export const purgeNotes = async (tx: Tx, ids: string[]) => {
   if (!ids.length) return [];
   const retired = await tx
     .delete(attachments)
@@ -237,13 +237,13 @@ export async function purgeNotes(tx: Tx, ids: string[]) {
   await tx.insert(purgedNotes).values(ids.map((id) => ({ id })));
   await tx.delete(notes).where(inArray(notes.id, ids));
   return retired.map(({ sha256 }) => sha256);
-}
+};
 
-export async function mutateNote(
+export const mutateNote = async (
   tx: Tx,
   op: NoteMutation,
   preserveDisplaced = false,
-) {
+) => {
   const { id } = op;
   if (op.action === 'create') {
     const { editedAt, body, folderId, pinned, position } = op.input;
@@ -369,9 +369,9 @@ export async function mutateNote(
     return { row: note };
   }
   return { row: await readNote(tx, id) };
-}
+};
 
-export function noteRoutes(app: FastifyInstance, db: Db) {
+export const noteRoutes = (app: FastifyInstance, db: Db) => {
   app.get('/notes', async (request) =>
     listNotes(db, parse(noteList, request.query)),
   );
@@ -457,4 +457,4 @@ export function noteRoutes(app: FastifyInstance, db: Db) {
       folder.filter,
     );
   });
-}
+};

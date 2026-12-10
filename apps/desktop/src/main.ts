@@ -124,7 +124,7 @@ app.setName(APP_NAME);
 const preferencesPath = join(data, 'preferences.json');
 const windowPath = join(data, 'window.json');
 
-async function start() {
+const start = async () => {
   setLanguage(app.getPreferredSystemLanguages());
   if (app.isPackaged) await backupProfile(data, APP_NAME, app.getVersion());
   const preferences = { current: loadPreferences(preferencesPath) };
@@ -574,7 +574,7 @@ async function start() {
     ]),
   );
 
-  function trusted(event: IpcMainEvent | IpcMainInvokeEvent) {
+  const trusted = (event: IpcMainEvent | IpcMainInvokeEvent) => {
     const frame = event.senderFrame;
     return (
       frame &&
@@ -582,10 +582,10 @@ async function start() {
       frame === event.sender.mainFrame &&
       isAppUrl(new URL(frame.url))
     );
-  }
+  };
   // Serialize credential and server changes; a login can never cross an origin switch.
   let tail = Promise.resolve();
-  function handle(channel: string, operation: (input: unknown) => unknown) {
+  const handle = (channel: string, operation: (input: unknown) => unknown) => {
     ipcMain.handle(`notex:${channel}`, (event, input: unknown) => {
       if (!trusted(event)) throw new Error('Untrusted desktop frame.');
       const next = tail.then(() => operation(input));
@@ -595,7 +595,7 @@ async function start() {
       );
       return next;
     });
-  }
+  };
   handle('settings', settings);
   handle('profile', auth.profile);
   handle('update-status', updates.status);
@@ -851,7 +851,7 @@ async function start() {
       clearInterval(interval);
     });
   }
-}
+};
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else

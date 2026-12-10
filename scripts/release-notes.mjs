@@ -13,7 +13,7 @@ const next = /^## Next[ \t]*\n([\s\S]*?)(?=^## |(?![\s\S]))/m;
  * Renames "## Next" to "## Note <version> · <date>" and starts an empty
  * "## Next" above it. Returns undefined when Next has no notes (nothing to stamp).
  */
-export function stampReleaseNotes(text, version, date) {
+export const stampReleaseNotes = (text, version, date) => {
   const match = next.exec(text);
   const body = match?.[1].replace(/<!--[\s\S]*?-->/g, '').trim();
   if (!match || !body) return undefined;
@@ -24,27 +24,27 @@ export function stampReleaseNotes(text, version, date) {
   )
     .replace(/\n{3,}/g, '\n\n')
     .replace(/\n*$/, '\n');
-}
+};
 
 /** Stamps one release notes file in place; true when it changed. */
-function stampFile(file, version, date) {
+const stampFile = (file, version, date) => {
   const path = resolve(root, file);
   const stamped = stampReleaseNotes(readFileSync(path, 'utf8'), version, date);
   if (stamped === undefined) return false;
   writeFileSync(path, stamped);
   return true;
-}
+};
 
 /**
  * Stamps the English and Spanish release notes in place. Returns which of
  * them had notes under "## Next".
  */
-export function stampReleaseNotesFile(
+export const stampReleaseNotesFile = (
   version,
   date = new Date().toLocaleDateString('sv-SE'),
-) {
+) => {
   return {
     en: stampFile(releaseNotes, version, date),
     es: stampFile(releaseNotesEs, version, date),
   };
-}
+};

@@ -51,12 +51,12 @@ const editTime = (offset = 0) =>
 const login = (payload: object, remoteAddress?: string) =>
   app!.inject({ method: 'POST', url: '/auth/login', payload, remoteAddress });
 
-async function request(
+const request = async (
   method: HTTPMethods,
   url: string,
   payload?: object,
   status = 200,
-) {
+) => {
   const response = await app!.inject({
     method,
     url,
@@ -65,12 +65,12 @@ async function request(
   });
   expect(response.statusCode, response.body).toBe(status);
   return response;
-}
+};
 
-async function makeNote(
+const makeNote = async (
   text: string,
   placement: { folderId?: string; pinned?: boolean } = {},
-) {
+) => {
   const id = randomUUID();
   await request(
     'POST',
@@ -79,7 +79,7 @@ async function makeNote(
     201,
   );
   return id;
-}
+};
 
 beforeAll(async () => {
   await admin`create database ${admin(dbName)}`;
@@ -109,7 +109,7 @@ afterAll(async () => {
   }
 });
 
-function registerSyncTests() {
+const registerSyncTests = () => {
   describe('sync API', () => {
     const pullPath = '/sync/pull';
     const pushPath = '/sync/push';
@@ -546,7 +546,7 @@ function registerSyncTests() {
       ]);
     });
   });
-}
+};
 
 describe('Phase 1 API on PostgreSQL', () => {
   it('issues hash-only bearer credentials, lists metadata, expires and revokes tokens', async () => {

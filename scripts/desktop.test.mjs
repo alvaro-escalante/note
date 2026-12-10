@@ -170,7 +170,7 @@ const steps = [
   [`git ls-remote --exit-code --refs origin ${ref}`, { status: 2 }],
 ];
 
-function commands(expected) {
+const commands = (expected) => {
   const pending = [...expected];
   return {
     run(program, args, { allowed = [0] } = {}) {
@@ -186,7 +186,7 @@ function commands(expected) {
       assert.deepEqual(pending, []);
     },
   };
-}
+};
 
 test('preflight performs only read operations before local release preparation', () => {
   const { run, done } = commands(steps);

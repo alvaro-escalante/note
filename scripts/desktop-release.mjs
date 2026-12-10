@@ -21,7 +21,7 @@ import {
   stampReleaseNotesFile,
 } from './release-notes.mjs';
 
-export function releaseOptions(args) {
+export const releaseOptions = (args) => {
   const options = { bump: undefined, push: false, dryRun: false };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
@@ -38,22 +38,22 @@ export function releaseOptions(args) {
     }
   }
   return options;
-}
+};
 
 const git = (args, options) => command('git', args, options);
 const gh = (args, options) => command('gh', args, options);
 const captured = { capture: true };
 
-function githubRepo(url) {
+const githubRepo = (url) => {
   const match =
     /^(?:https:\/\/github\.com\/|ssh:\/\/git@github\.com\/|git@github\.com:)([a-z\d-]+\/[\w.-]+)$/i.exec(
       url,
     );
   if (!match) throw new Error('origin must point to a github.com repository.');
   return match[1].replace(/\.git$/i, '');
-}
+};
 
-function assertNoRelease(repo, tag, call = command) {
+const assertNoRelease = (repo, tag, call = command) => {
   const { out } = call(
     'gh',
     [
@@ -71,9 +71,9 @@ function assertNoRelease(repo, tag, call = command) {
     throw new Error(
       `A GitHub Release for ${tag} already exists (possibly a draft).`,
     );
-}
+};
 
-export function preflight(tag, push, call = command) {
+export const preflight = (tag, push, call = command) => {
   const runGit = (args, options = captured) => call('git', args, options);
   if (
     runGit([
@@ -133,9 +133,9 @@ export function preflight(tag, push, call = command) {
     throw new Error(`Tag ${tag} already exists on origin.`);
   if (push) assertNoRelease(repo, tag, call);
   return repo;
-}
+};
 
-function pushCommand(tag) {
+const pushCommand = (tag) => {
   return [
     'push',
     '--atomic',
@@ -144,23 +144,23 @@ function pushCommand(tag) {
     'refs/heads/main:refs/heads/main',
     `refs/tags/${tag}:refs/tags/${tag}`,
   ];
-}
+};
 
 const checks = ['lint', 'test', 'build'];
 
 // One universal DMG runs on Intel and Apple Silicon, and one APK on Android,
 // both with the same version. dist:desktop and dist:android write each
 // .sha256 and remove older builds once the new one succeeds.
-export function releasePackages(version) {
+export const releasePackages = (version) => {
   return {
     dmgs: [join(releaseDir, universalDmg(version))],
     apks: [join(releaseDir, androidApk(version))],
     buildArgs: ['dist:desktop', '--publish', 'never'],
     androidArgs: ['dist:android'],
   };
-}
+};
 
-async function release(args) {
+const release = async (args) => {
   const { bump, push, dryRun } = releaseOptions(args);
   const current = readVersion();
   const version = bump === undefined ? current : nextVersion(current, bump);
@@ -279,7 +279,7 @@ async function release(args) {
   // A concurrent publisher may have made a release since the preflight.
   assertNoRelease(repo, tag);
   gh(create);
-}
+};
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
   await desktopMain(release);

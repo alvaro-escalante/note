@@ -25,18 +25,18 @@ export const universalApp = join(
   `${APP_NAME}.app`,
 );
 
-export async function sha256(path) {
+export const sha256 = async (path) => {
   const hash = createHash('sha256');
   for await (const chunk of createReadStream(path)) hash.update(chunk);
   return hash.digest('hex');
-}
+};
 
 /**
  * Removes older build output from `dir`, keeping `dmg` (a file name) and its
  * .sha256 and .blockmap. Only DMG files and the electron-builder `mac*`
  * folders directly inside `dir` are removed; symlinks are never followed.
  */
-export async function pruneOldBuilds(dir, dmg) {
+export const pruneOldBuilds = async (dir, dmg) => {
   const keep = new Set([dmg, `${dmg}.sha256`, `${dmg}.blockmap`]);
   const removed = [];
   for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -52,10 +52,10 @@ export async function pruneOldBuilds(dir, dmg) {
     removed.push(entry.name);
   }
   return removed.sort();
-}
+};
 
 /** Checks the built app: both architectures, and a valid ad-hoc signature. */
-export function verifyApp(app) {
+export const verifyApp = (app) => {
   const executable = join(app, 'Contents', 'MacOS', APP_NAME);
   const archs = command('lipo', ['-archs', executable], {
     capture: true,
@@ -66,9 +66,9 @@ export function verifyApp(app) {
     );
   command('codesign', ['--verify', '--deep', '--verbose=1', app]);
   return archs;
-}
+};
 
-export async function distDesktop(args = []) {
+export const distDesktop = async (args = []) => {
   const version = readVersion();
   const dir = join(root, releaseDir);
   command('pnpm', ['build:desktop']);
@@ -92,7 +92,7 @@ export async function distDesktop(args = []) {
         : 'No older builds to remove.'),
   );
   return { dmg, size: info.size, checksum };
-}
+};
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
   await desktopMain(distDesktop);

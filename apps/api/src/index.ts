@@ -5,7 +5,7 @@ import { loadConfig } from './server/config.js';
 import { connect, migrateDatabase } from './database/db.js';
 import { maintain } from './database/maintenance.js';
 
-async function main() {
+const main = async () => {
   const env = loadConfig();
   for (let attempt = 0; ; attempt++) {
     try {
@@ -79,7 +79,7 @@ async function main() {
     await close();
     throw error;
   }
-}
+};
 
 main().catch((error: unknown) => {
   if (

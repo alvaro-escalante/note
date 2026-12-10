@@ -23,7 +23,7 @@ const builtApk =
   'apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk';
 
 /** Removes APKs (and their .sha256) other than `apk` from `dir`. */
-export async function pruneOldApks(dir, apk) {
+export const pruneOldApks = async (dir, apk) => {
   const keep = new Set([apk, `${apk}.sha256`]);
   const removed = [];
   for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -37,9 +37,9 @@ export async function pruneOldApks(dir, apk) {
     removed.push(entry.name);
   }
   return removed.sort();
-}
+};
 
-export async function distAndroid() {
+export const distAndroid = async () => {
   const version = readVersion();
   const dir = join(root, releaseDir);
   const source = join(root, builtApk);
@@ -64,7 +64,7 @@ export async function distAndroid() {
         : 'No older APKs to remove.'),
   );
   return { apk, size, checksum };
-}
+};
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
   await desktopMain(distAndroid);

@@ -173,7 +173,7 @@ let child = launch();
 let exited = once(child, 'exit');
 let socket;
 let browserEndpoint;
-async function until(description, probe) {
+const until = async (description, probe) => {
   const end = Date.now() + 25_000;
   while (Date.now() < end) {
     if (child.exitCode !== null) throw new Error(`${APP_NAME} exited early.`);
@@ -182,8 +182,8 @@ async function until(description, probe) {
     await delay(100);
   }
   throw new Error(`Timed out waiting for ${description}.`);
-}
-async function attach() {
+};
+const attach = async () => {
   const port = await until('DevTools port', async () => {
     const file = await readFile(
       join(profile, 'DevToolsActivePort'),
@@ -204,8 +204,8 @@ async function attach() {
   });
   socket = new globalThis.WebSocket(page.webSocketDebuggerUrl);
   await Promise.race([once(socket, 'open'), exited]);
-}
-async function quit() {
+};
+const quit = async () => {
   socket.close();
   const browser = new globalThis.WebSocket(browserEndpoint);
   await once(browser, 'open');
@@ -221,25 +221,25 @@ async function quit() {
     browser.close();
   }
   await rm(join(profile, 'DevToolsActivePort'), { force: true });
-}
-async function restart() {
+};
+const restart = async () => {
   await quit();
   child = launch();
   exited = once(child, 'exit');
   await attach();
-}
+};
 try {
   await attach();
   let serial = 0;
   const command = async (method, params = {}) => {
     const id = ++serial;
     const reply = new Promise((resolve) => {
-      function receive(event) {
+      const receive = (event) => {
         const message = JSON.parse(event.data);
         if (message.id !== id) return;
         socket.removeEventListener('message', receive);
         resolve(message);
-      }
+      };
       socket.addEventListener('message', receive);
     });
     socket.send(

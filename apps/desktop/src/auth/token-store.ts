@@ -14,7 +14,7 @@ interface Encryption {
   decryptString(value: Buffer): string;
 }
 
-export function writePrivate(path: string, value: string | Buffer) {
+export const writePrivate = (path: string, value: string | Buffer) => {
   const tmp = `${path}.tmp`;
   rmSync(tmp, { force: true });
   try {
@@ -23,11 +23,11 @@ export function writePrivate(path: string, value: string | Buffer) {
   } finally {
     rmSync(tmp, { force: true });
   }
-}
+};
 
-export function isMissing(error: unknown) {
+export const isMissing = (error: unknown) => {
   return error instanceof Error && 'code' in error && error.code === 'ENOENT';
-}
+};
 
 export const isId = (value: unknown): value is string =>
   typeof value === 'string' &&

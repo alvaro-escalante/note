@@ -11,7 +11,7 @@ export const manifest = 'apps/desktop/package.json';
 export const releaseDir = 'apps/desktop/dist/release';
 export const dmgName = (version, arch) => `${APP_NAME}-${version}-${arch}.dmg`;
 
-export function versionParts(version) {
+export const versionParts = (version) => {
   const parts =
     typeof version === 'string' &&
     version.trim() === version &&
@@ -22,9 +22,9 @@ export function versionParts(version) {
       'Expected a version in x.y.z form (non-negative integers).',
     );
   return parts;
-}
+};
 
-export function nextVersion(current, bump = 'patch') {
+export const nextVersion = (current, bump = 'patch') => {
   const previous = versionParts(current);
   const index = ['major', 'minor', 'patch'].indexOf(bump);
   const next =
@@ -41,17 +41,17 @@ export function nextVersion(current, bump = 'patch') {
       );
   }
   return next;
-}
+};
 
-export function readVersion(
+export const readVersion = (
   json = readFileSync(resolve(root, manifest), 'utf8'),
-) {
+) => {
   const { version } = JSON.parse(json);
   versionParts(version);
   return version;
-}
+};
 
-export function bumpVersion(bump) {
+export const bumpVersion = (bump) => {
   const path = resolve(root, manifest);
   const json = readFileSync(path, 'utf8');
   const current = readVersion(json);
@@ -66,13 +66,13 @@ export function bumpVersion(bump) {
     writeFileSync(path, updated);
   }
   console.log(`Desktop version: ${current} -> ${next}`);
-}
+};
 
-export function command(
+export const command = (
   program,
   args,
   { capture = false, allowed = [0] } = {},
-) {
+) => {
   const result = spawnSync(program, args, {
     cwd: root,
     encoding: 'utf8',
@@ -93,9 +93,9 @@ export function command(
       `${program} ${args.join(' ')} failed (${result.signal ?? `exit ${result.status}`}).`,
     );
   return { status: result.status, out: result.stdout?.trim() ?? '' };
-}
+};
 
-export async function desktopMain(run) {
+export const desktopMain = async (run) => {
   try {
     if (process.platform !== 'darwin')
       throw new Error('Desktop release helpers require macOS.');
@@ -105,4 +105,4 @@ export async function desktopMain(run) {
     console.error(error.message);
     process.exitCode = 1;
   }
-}
+};

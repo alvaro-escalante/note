@@ -25,7 +25,7 @@ const activeSection = (id: string) =>
 export const activeFolder = (id: string) =>
   and(eq(folders.id, id), isNull(folders.deletedAt));
 
-export async function requireSection(tx: Tx, id: string | null) {
+export const requireSection = async (tx: Tx, id: string | null) => {
   if (id)
     first(
       await tx
@@ -34,21 +34,21 @@ export async function requireSection(tx: Tx, id: string | null) {
         .where(activeSection(id)),
       'Section',
     );
-}
+};
 
-export async function requireFolder(tx: Tx, id: string | null) {
+export const requireFolder = async (tx: Tx, id: string | null) => {
   if (id)
     first(
       await tx.select({ id: folders.id }).from(folders).where(activeFolder(id)),
       'Folder',
     );
-}
+};
 
-async function placement(
+const placement = async (
   tx: Tx,
   parentId: string | null,
   sectionId?: string | null,
-) {
+) => {
   if (parentId) {
     const parent = first(
       await tx.select().from(folders).where(activeFolder(parentId)),
@@ -61,7 +61,7 @@ async function placement(
   }
   await requireSection(tx, sectionId ?? null);
   return { parentId, sectionId: sectionId ?? null };
-}
+};
 
 type Mutation<K extends SyncOperation['kind']> = WithoutEnvelope<
   Extract<SyncOperation, { kind: K }>
@@ -70,7 +70,7 @@ type WithoutEnvelope<T> = T extends SyncOperation
   ? Omit<T, 'kind' | 'opId'>
   : never;
 
-export async function mutateSection(tx: Tx, op: Mutation<'section'>) {
+export const mutateSection = async (tx: Tx, op: Mutation<'section'>) => {
   const { id } = op;
   if (op.action === 'create')
     return synced(
@@ -101,9 +101,9 @@ export async function mutateSection(tx: Tx, op: Mutation<'section'>) {
       .where(eq(smartFolders.sectionId, id));
   }
   return synced(row);
-}
+};
 
-export async function mutateFolder(tx: Tx, op: Mutation<'folder'>) {
+export const mutateFolder = async (tx: Tx, op: Mutation<'folder'>) => {
   const { id } = op;
   if (op.action === 'create') {
     const { parentId, sectionId, ...input } = op.input;
@@ -179,12 +179,12 @@ export async function mutateFolder(tx: Tx, op: Mutation<'folder'>) {
       .where(eq(lists.folderId, id));
   }
   return synced(row);
-}
+};
 
 type Folder = ReturnType<typeof synced<typeof folders.$inferSelect>>;
 type FolderNode = Folder & { children: FolderNode[] };
 
-export function sidebarRoutes(app: FastifyInstance, db: Db) {
+export const sidebarRoutes = (app: FastifyInstance, db: Db) => {
   app.get('/sections', async () =>
     (
       await db
@@ -250,4 +250,4 @@ export function sidebarRoutes(app: FastifyInstance, db: Db) {
     const input = parse(folderPlacement, request.body);
     return write(db, (tx) => mutateFolder(tx, { id, action: 'move', input }));
   });
-}
+};

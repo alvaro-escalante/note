@@ -36,7 +36,7 @@ const exposeHeaders = [
   'retry-after',
 ].join(', ');
 
-export function registerCors(app: FastifyInstance, origins = appOrigins) {
+export const registerCors = (app: FastifyInstance, origins = appOrigins) => {
   app.addHook('onRequest', async (request, reply) => {
     const origin = request.headers.origin;
     if (!origin || !origins.includes(origin)) return;
@@ -56,4 +56,4 @@ export function registerCors(app: FastifyInstance, origins = appOrigins) {
       return reply.code(204).send();
     }
   });
-}
+};

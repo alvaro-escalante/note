@@ -6,7 +6,11 @@ import { attachments, authTokens, notes, sessions } from './schema.js';
 
 const dayMs = 86_400_000;
 
-export async function maintain(db: Db, now = new Date(), directory?: string) {
+export const maintain = async (
+  db: Db,
+  now = new Date(),
+  directory?: string,
+) => {
   const store = directory === undefined ? undefined : storage(directory);
   if (store) await store.prepare();
   const cutoff = new Date(now.getTime() - 30 * dayMs);
@@ -48,4 +52,4 @@ export async function maintain(db: Db, now = new Date(), directory?: string) {
     await sweepBlobs(db, store, now, retired);
   }
   return count;
-}
+};

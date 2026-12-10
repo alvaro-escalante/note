@@ -21,7 +21,7 @@ export const debugApk = join(
 const mtime = (path) => statSync(path, { throwIfNoEntry: false })?.mtimeMs;
 
 /** The most recently built APK, release or debug; undefined if none. */
-export function newestApk(dir = join(root, releaseDir), debug = debugApk) {
+export const newestApk = (dir = join(root, releaseDir), debug = debugApk) => {
   let names = [];
   try {
     names = readdirSync(dir);
@@ -41,26 +41,26 @@ export function newestApk(dir = join(root, releaseDir), debug = debugApk) {
     .filter(({ time }) => time !== undefined)
     .sort((a, b) => b.time - a.time);
   return found[0]?.path;
-}
+};
 
 /** adb from ANDROID_HOME, else the SDK Android Studio installs. */
-export function adbPath(env = process.env, home = homedir()) {
+export const adbPath = (env = process.env, home = homedir()) => {
   const sdk = env.ANDROID_HOME || join(home, 'Library/Android/sdk');
   return join(sdk, 'platform-tools', 'adb');
-}
+};
 
 /** True when exactly one phone is ready over USB. */
-export function phoneConnected(run = spawnSync, adb = adbPath()) {
+export const phoneConnected = (run = spawnSync, adb = adbPath()) => {
   const result = run(adb, ['-d', 'get-state'], { encoding: 'utf8' });
   return result.status === 0 && result.stdout?.trim() === 'device';
-}
+};
 
-export function main(
+export const main = (
   command,
   run = spawnSync,
   adb = adbPath(),
   apk = command === 'install' ? newestApk() : undefined,
-) {
+) => {
   if (!phoneConnected(run, adb)) {
     console.error(noPhone);
     return 1;
@@ -79,7 +79,7 @@ export function main(
   }
   console.error('Usage: node scripts/android.mjs check|install');
   return 2;
-}
+};
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href)
   process.exitCode = main(process.argv[2]);

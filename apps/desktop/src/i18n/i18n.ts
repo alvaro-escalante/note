@@ -62,15 +62,15 @@ const es: Record<string, string> = {
 
 let spanish = false;
 
-export function setLanguage(preferred: readonly string[]) {
+export const setLanguage = (preferred: readonly string[]) => {
   spanish = !!preferred[0]?.toLowerCase().startsWith('es');
-}
+};
 
-export function t(text: string, values?: Record<string, string | number>) {
+export const t = (text: string, values?: Record<string, string | number>) => {
   const out = (spanish && es[text]) || text;
   return values
     ? out.replace(/\{(\w+)\}/g, (match, name: string) =>
         name in values ? String(values[name]) : match,
       )
     : out;
-}
+};

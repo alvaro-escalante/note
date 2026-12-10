@@ -41,7 +41,7 @@ class HttpError extends Error {
   }
 }
 
-async function load(): Promise<Credential | undefined> {
+const load = async (): Promise<Credential | undefined> => {
   try {
     const { value } = await SecureStoragePlugin.get({ key });
     const parsed: unknown = JSON.parse(value);
@@ -61,9 +61,9 @@ async function load(): Promise<Credential | undefined> {
   } catch {
     /* No stored credential. */
   }
-}
+};
 
-function request(path: string, init: RequestInit) {
+const request = (path: string, init: RequestInit) => {
   return fetch(new URL(path, serverOrigin), {
     ...init,
     credentials: 'omit',
@@ -75,7 +75,7 @@ function request(path: string, init: RequestInit) {
       'Could not reach the notes server. Check your connection.',
     );
   });
-}
+};
 
 const revoke = (credential: Credential) =>
   request(`/auth/tokens/${credential.id}`, {
@@ -88,12 +88,12 @@ const revoke = (credential: Credential) =>
  * Keystore-backed secure storage; the profile is read locally so the app
  * opens offline.
  */
-export async function startMobile(options: {
+export const startMobile = async (options: {
   setApiTarget(target?: { origin: string; token: string }): void;
   unauthorized(message: string): Error;
   /** Returns false when there is nothing left to go back to. */
   back(): boolean;
-}) {
+}) => {
   let credential = await load();
   const apply = () =>
     options.setApiTarget(
@@ -172,4 +172,4 @@ export async function startMobile(options: {
       }).catch(() => {});
     },
   };
-}
+};

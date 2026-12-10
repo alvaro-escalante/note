@@ -24,11 +24,11 @@ declare module 'fastify' {
   }
 }
 
-export async function bootstrapAdmin(
+export const bootstrapAdmin = async (
   db: Db,
   email?: string,
   password?: string,
-) {
+) => {
   await write(db, async (tx) => {
     if ((await tx.select({ id: users.id }).from(users).limit(1)).length > 0)
       return;
@@ -39,13 +39,13 @@ export async function bootstrapAdmin(
       passwordHash: await argon2.hash(password),
     });
   });
-}
+};
 
-export async function authRoutes(
+export const authRoutes = async (
   app: FastifyInstance,
   db: Db,
   secure: boolean,
-) {
+) => {
   const cookieName = secure ? '__Host-notex' : 'notex-local';
   const cookieOptions = {
     httpOnly: true,
@@ -220,4 +220,4 @@ export async function authRoutes(
     return user;
   });
   return authenticate;
-}
+};

@@ -12,7 +12,7 @@ export const defaults: Preferences = {
   askWhereToSave: false,
 };
 
-export function parseOrigin(value: string) {
+export const parseOrigin = (value: string) => {
   let url: URL;
   try {
     url = new URL(value.trim());
@@ -32,9 +32,9 @@ export function parseOrigin(value: string) {
       'Use an HTTPS server URL without a path, query or credentials. HTTP is allowed only on loopback.',
     );
   return url.origin;
-}
+};
 
-export function parsePreferences(value: unknown): Preferences {
+export const parsePreferences = (value: unknown): Preferences => {
   if (
     !value ||
     typeof value !== 'object' ||
@@ -83,13 +83,13 @@ export function parsePreferences(value: unknown): Preferences {
     downloadFolder,
     askWhereToSave,
   };
-}
+};
 
-export function loadPreferences(path: string): Preferences {
+export const loadPreferences = (path: string): Preferences => {
   try {
     return parsePreferences(JSON.parse(readFileSync(path, 'utf8')));
   } catch (error) {
     if (isMissing(error)) return defaults;
     throw new Error('Could not read desktop preferences.', { cause: error });
   }
-}
+};

@@ -54,7 +54,7 @@ export interface Upload {
   expires: number;
 }
 
-export function storage(directory: string) {
+export const storage = (directory: string) => {
   const pending = join(directory, 'pending');
   const blobs = join(directory, 'blobs');
   return {
@@ -73,21 +73,21 @@ export function storage(directory: string) {
         mkdir(blobs, { recursive: true, mode: 0o700 }),
       ]),
   };
-}
+};
 export type Storage = ReturnType<typeof storage>;
 export const missing = (error: unknown) =>
   error instanceof Error && 'code' in error && error.code === 'ENOENT';
 
-export async function readUpload(store: Storage, id: string) {
+export const readUpload = async (store: Storage, id: string) => {
   try {
     return JSON.parse(await readFile(store.metadata(id), 'utf8')) as Upload;
   } catch (error) {
     if (missing(error)) return undefined;
     throw error;
   }
-}
+};
 
-export async function saveUpload(store: Storage, upload: Upload) {
+export const saveUpload = async (store: Storage, upload: Upload) => {
   const staging = join(store.pending, `${upload.id}.${randomUUID()}.new`);
   try {
     await writeFile(staging, JSON.stringify(upload), {
@@ -99,19 +99,19 @@ export async function saveUpload(store: Storage, upload: Upload) {
   } finally {
     await rm(staging, { force: true });
   }
-}
+};
 
-export async function removeUpload(store: Storage, id: string) {
+export const removeUpload = async (store: Storage, id: string) => {
   await rm(store.metadata(id), { force: true });
   await rm(store.payload(id), { force: true });
-}
+};
 
 // Keep transfer I/O out of the global sequence lock, while serializing each upload across API workers.
-export function withUploadLock<T>(
+export const withUploadLock = <T>(
   db: Db,
   id: string,
   run: (tx: Tx) => Promise<T>,
-) {
+) => {
   return db.transaction(async (tx) => {
     const [result] = await tx.execute<{ locked: boolean }>(
       sql`select pg_try_advisory_xact_lock(230413, hashtext(${id})) as locked`,
@@ -119,9 +119,9 @@ export function withUploadLock<T>(
     if (!result?.locked) throw new HttpError(423, 'Upload is busy');
     return run(tx);
   });
-}
+};
 
-export async function hashPayload(path: string, declaredMime: string) {
+export const hashPayload = async (path: string, declaredMime: string) => {
   const hash = createHash('sha256');
   let head = Buffer.alloc(0);
   for await (const chunk of createReadStream(path) as AsyncIterable<Buffer>) {
@@ -133,18 +133,18 @@ export async function hashPayload(path: string, declaredMime: string) {
   const mime =
     check && !check(head) ? 'application/octet-stream' : declaredMime;
   return { sha256: hash.digest('hex'), mime };
-}
+};
 
-export async function availableNote(db: Db | Tx, id: string) {
+export const availableNote = async (db: Db | Tx, id: string) => {
   const [note] = await db
     .select({ deletedAt: notes.deletedAt })
     .from(notes)
     .where(eq(notes.id, id));
   if (!note) throw new HttpError(404, 'Note not found');
   if (note.deletedAt) throw new HttpError(409, 'Note is in trash');
-}
+};
 
-export async function sweepUploads(db: Db, store: Storage, now: Date) {
+export const sweepUploads = async (db: Db, store: Storage, now: Date) => {
   const paths = await readdir(store.pending);
   const ids = new Map<string, string[]>();
   for (const path of paths) {
@@ -177,14 +177,14 @@ export async function sweepUploads(db: Db, store: Storage, now: Date) {
         throw error;
     }
   }
-}
+};
 
-export async function sweepBlobs(
+export const sweepBlobs = async (
   db: Db,
   store: Storage,
   now: Date,
   retired: string[],
-) {
+) => {
   const candidates = new Set(retired);
   for (const sha of await readdir(store.blobs)) {
     if (!shaPattern.test(sha)) continue;
@@ -210,4 +210,4 @@ export async function sweepBlobs(
       if (!reference) await rm(store.blob(sha), { force: true });
     });
   }
-}
+};

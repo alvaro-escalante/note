@@ -6,7 +6,7 @@ import { extname, join, sep } from 'node:path';
 const apiPath =
   /^\/(?:auth|health|me|sections|folders|notes|tags|smart-folders|search|settings|sync|uploads|attachments)(?:\/|$)/;
 
-export async function registerWeb(app: FastifyInstance, root: string) {
+export const registerWeb = async (app: FastifyInstance, root: string) => {
   try {
     await access(join(root, 'index.html'), constants.R_OK);
   } catch (cause) {
@@ -59,4 +59,4 @@ export async function registerWeb(app: FastifyInstance, root: string) {
       statusCode: 404,
     });
   });
-}
+};

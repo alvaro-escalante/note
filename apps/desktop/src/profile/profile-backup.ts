@@ -14,12 +14,12 @@ import { isMissing, writePrivate } from '../auth/token-store.js';
 const storage = ['IndexedDB', 'Local Storage'];
 const limit = 1_000_000_000;
 
-export async function backupProfile(
+export const backupProfile = async (
   profile: string,
   name: string,
   version: string,
   maxBytes = limit,
-) {
+) => {
   const marker = join(profile, 'last-run.json');
   const current = JSON.stringify({ name, version });
   const previous = await readFile(marker, 'utf8').catch((error: unknown) => {
@@ -28,7 +28,7 @@ export async function backupProfile(
   if (current === previous) return;
 
   let bytes = 0;
-  async function measure(path: string): Promise<void> {
+  const measure = async (path: string): Promise<void> => {
     const info = await lstat(path);
     if (info.isDirectory()) {
       for (const entry of await readdir(path)) {
@@ -40,7 +40,7 @@ export async function backupProfile(
       throw new Error(
         'Unexpected non-regular entry in desktop profile storage.',
       );
-  }
+  };
 
   const folders: string[] = [];
   for (const folder of storage) {
@@ -91,4 +91,4 @@ export async function backupProfile(
       await rm(join(parent, backup), { recursive: true });
   }
   writePrivate(marker, current);
-}
+};

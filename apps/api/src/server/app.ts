@@ -14,7 +14,7 @@ import { sidebarRoutes } from '../sidebar/sidebar.js';
 import { syncRoutes } from '../sync/sync.js';
 import { registerWeb } from './web.js';
 
-function validateJson(value: unknown, depth = 0): void {
+const validateJson = (value: unknown, depth = 0): void => {
   if (depth > 100)
     throw new HttpError(400, 'Request exceeds maximum JSON nesting');
   if (typeof value === 'string') {
@@ -26,9 +26,9 @@ function validateJson(value: unknown, depth = 0): void {
       validateJson(child, depth + 1);
     }
   }
-}
+};
 
-export async function buildApp(
+export const buildApp = async (
   db: Db,
   options: {
     secret: string;
@@ -37,7 +37,7 @@ export async function buildApp(
     webDistDir?: string;
     attachments?: { directory: string; maxUploadBytes: number };
   },
-) {
+) => {
   const app = Fastify({
     logger: options.logger ?? false,
     logController: new LogController({ disableRequestLogging: true }),
@@ -82,4 +82,4 @@ export async function buildApp(
   });
   if (options.webDistDir) await registerWeb(app, options.webDistDir);
   return app;
-}
+};

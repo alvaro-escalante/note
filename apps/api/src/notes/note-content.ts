@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { id, type Json, type NoteBody, type TipTapNode } from '@note/shared';
 
-function canonical(value: Json): string {
+const canonical = (value: Json): string => {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
   if (value !== null && typeof value === 'object') {
     return `{${Object.keys(value)
@@ -10,13 +10,13 @@ function canonical(value: Json): string {
       .join(',')}}`;
   }
   return JSON.stringify(value);
-}
+};
 
-export function hashJson(value: Json) {
+export const hashJson = (value: Json) => {
   return createHash('sha256').update(canonical(value)).digest('hex');
-}
+};
 
-export function derive(body: NoteBody) {
+export const derive = (body: NoteBody) => {
   const links = new Set<string>();
   const link = (target: unknown) => {
     const parsed = id.safeParse(target);
@@ -27,7 +27,7 @@ export function derive(body: NoteBody) {
       link(value.slice('notex://note/'.length));
     }
   };
-  function render(node: TipTapNode): string {
+  const render = (node: TipTapNode): string => {
     if (node.type === 'noteLink') link(node.attrs?.noteId);
     for (const mark of node.marks ?? []) {
       if (mark.type === 'link') href(mark.attrs?.href);
@@ -54,7 +54,7 @@ export function derive(body: NoteBody) {
         ? '\t'
         : '\n';
     return children.join(separator);
-  }
+  };
   const bodyText = render(body).replace(/\r\n?/g, '\n');
   return {
     bodyText,
@@ -62,8 +62,8 @@ export function derive(body: NoteBody) {
     bodyHash: hashJson(body),
     links: [...links],
   };
-}
+};
 
-export function clampEditTime(editedAt: string, now: Date) {
+export const clampEditTime = (editedAt: string, now: Date) => {
   return new Date(Math.min(Date.parse(editedAt), now.getTime()));
-}
+};

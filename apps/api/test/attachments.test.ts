@@ -40,16 +40,16 @@ const metadata = (
     .map(([key, value]) => `${key} ${Buffer.from(value).toString('base64')}`)
     .join(',');
 
-function inject(
+const inject = (
   method: HTTPMethods,
   url: string,
   headers: Record<string, string> = {},
   payload?: Buffer,
-) {
+) => {
   return app!.inject({ method, url, headers: { cookie, ...headers }, payload });
-}
+};
 
-async function note() {
+const note = async () => {
   const id = randomUUID();
   await db.insert(notes).values({
     id,
@@ -60,7 +60,7 @@ async function note() {
     editedAt: new Date(),
   });
   return id;
-}
+};
 
 const create = (
   id: string,

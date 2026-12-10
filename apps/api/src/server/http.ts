@@ -10,10 +10,10 @@ export class HttpError extends Error {
   }
 }
 
-export function parse<T extends z.ZodType>(
+export const parse = <T extends z.ZodType>(
   schema: T,
   value: unknown,
-): z.output<T> {
+): z.output<T> => {
   const result = schema.safeParse(value);
   if (!result.success) {
     throw new HttpError(
@@ -26,19 +26,19 @@ export function parse<T extends z.ZodType>(
     );
   }
   return result.data;
-}
+};
 
-export function first<T>(rows: T[], resource: string): T {
+export const first = <T>(rows: T[], resource: string): T => {
   const row = rows[0];
   if (!row) throw new HttpError(404, `${resource} not found`);
   return row;
-}
+};
 
-export function synced<T extends { serverSeq: bigint }>(row: T) {
+export const synced = <T extends { serverSeq: bigint }>(row: T) => {
   return { ...row, serverSeq: row.serverSeq.toString() };
-}
+};
 
-export function setErrorHandler(app: FastifyInstance) {
+export const setErrorHandler = (app: FastifyInstance) => {
   app.setErrorHandler((error: Error, request, reply) => {
     const cause = error.cause;
     if (
@@ -64,4 +64,4 @@ export function setErrorHandler(app: FastifyInstance) {
     );
     return reply.code(500).send({ message: 'Internal server error' });
   });
-}
+};
