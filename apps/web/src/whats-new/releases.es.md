@@ -19,6 +19,7 @@ Volver atrás más fácil, y mejores vistas previas en el móvil
 - En Adjuntos, toca la miniatura de una imagen para verla a tamaño completo ahí mismo.
 - Solo -> se convierte en flecha; --> se queda como lo escribiste.
 - Haz clic o toca en cualquier parte de la fila de un encabezado, fuera del texto, para plegar o desplegar su sección.
+- En una tabla, Retroceso en una fila vacía elimina la fila.
 
 ## Note 1.9.0 · 2026-12-10
 

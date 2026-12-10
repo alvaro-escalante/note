@@ -149,6 +149,7 @@ export const TableColumns = Extension.create({
     return {
       'Mod-Enter': () => addAndEnter(this.editor, 'row'),
       'Alt-Enter': () => addAndEnter(this.editor, 'column'),
+      Backspace: () => deleteEmptyRow(this.editor),
     };
   },
   addGlobalAttributes() {
@@ -219,5 +220,51 @@ export function addAndEnter(editor: Editor, add: 'row' | 'column'): boolean {
   const offset = map.map[row * map.width + column];
   if (offset !== undefined)
     editor.commands.setTextSelection(next.pos + 1 + offset + 2);
+  return true;
+}
+
+const isEmptyCell = (cell: PMNode) => {
+  let empty = true;
+  cell.descendants((node) => {
+    if (node.isText || node.isAtom) empty = false;
+    return empty;
+  });
+  return empty;
+};
+
+/**
+ * Backspace in a body row with nothing in any of its cells removes the row
+ * and puts the caret at the end of the cell above. The heading row and a
+ * table's only row stay.
+ */
+export function deleteEmptyRow(editor: Editor): boolean {
+  const { state } = editor;
+  const { $from, empty } = state.selection;
+  if (!empty) return false;
+  const table = tableAt(state);
+  if (!table) return false;
+  let depth = $from.depth;
+  while (depth > 0 && $from.node(depth).type.spec.tableRole !== 'row') depth--;
+  if (depth === 0) return false;
+  const row = $from.node(depth);
+  const rowIndex = $from.index(depth - 1);
+  if (rowIndex === 0 || table.node.childCount < 2) return false;
+  let blank = true;
+  row.forEach((cell) => {
+    blank &&= isEmptyCell(cell);
+  });
+  if (!blank) return false;
+  const column = TableMap.get(table.node).findCell(
+    $from.before(depth + 1) - table.pos - 1,
+  ).left;
+  if (!editor.commands.deleteRow()) return false;
+  const next = tableAt(editor.state, table.pos + 1);
+  if (!next) return true;
+  const map = TableMap.get(next.node);
+  const offset = map.map[(rowIndex - 1) * map.width + column];
+  if (offset === undefined) return true;
+  const cellPos = next.pos + 1 + offset;
+  const cell = editor.state.doc.nodeAt(cellPos);
+  if (cell) editor.commands.setTextSelection(cellPos + cell.nodeSize - 2);
   return true;
 }

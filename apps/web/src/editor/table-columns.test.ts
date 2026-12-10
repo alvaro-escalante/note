@@ -5,6 +5,7 @@ import { TableMap } from '@tiptap/pm/tables';
 import {
   addAndEnter,
   CELL_MIN_WIDTH,
+  deleteEmptyRow,
   fitsContent,
   freezeColumns,
   setColumnWidths,
@@ -87,4 +88,29 @@ it('Cmd+Enter adds a row below, Option+Enter a column right, caret in it', () =>
   expect(map().width).toBe(3);
   editor.commands.setTextSelection(1);
   expect(addAndEnter(editor, 'row')).toBe(false);
+});
+
+it('Backspace in an empty row removes it, caret at the end of the cell above', () => {
+  const editor = mount();
+  let at = 0;
+  editor.state.doc.descendants((node, pos) => {
+    if (node.isText && node.text === 'a') at = pos + 1;
+  });
+  editor.commands.setTextSelection(at);
+  expect(addAndEnter(editor, 'row')).toBe(true);
+  const height = () => TableMap.get(tableAt(editor.state)!.node).height;
+  expect(height()).toBe(3);
+  expect(deleteEmptyRow(editor)).toBe(true);
+  expect(height()).toBe(2);
+  expect(editor.state.selection.$from.parent.textContent).toBe('a');
+  expect(editor.state.selection.$from.parentOffset).toBe(1);
+  // A row with text, and the heading row, are not removed.
+  expect(deleteEmptyRow(editor)).toBe(false);
+  let heading = 0;
+  editor.state.doc.descendants((node, pos) => {
+    if (node.isText && node.text === 'Name') heading = pos;
+  });
+  editor.commands.setTextSelection(heading);
+  expect(deleteEmptyRow(editor)).toBe(false);
+  expect(height()).toBe(2);
 });

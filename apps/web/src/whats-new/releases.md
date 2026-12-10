@@ -28,6 +28,7 @@ Smoother going back, and better previews on the phone
 - In Attachments, tap an image's thumbnail to see it full size right there.
 - Only -> turns into an arrow; --> stays as you typed it.
 - Click or tap anywhere on a heading's row, away from its text, to fold or unfold its section.
+- In a table, Backspace in an empty row removes the row.
 
 ## Note 1.9.0 · 2026-12-10
 
