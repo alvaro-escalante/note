@@ -1,6 +1,6 @@
 import branding from '../../../desktop/src/branding.json' with { type: 'json' };
 import { useEffect, useRef, useState } from 'react';
-import { dropOutbound, outboundActive } from './drag-out.js';
+import { dropOutbound, localDragActive, outboundActive } from './drag-out.js';
 import { t } from '../i18n.js';
 
 export const ATTACH_FILES_EVENT = 'notex:attach-files';
@@ -21,8 +21,9 @@ export function dispatchAttachFiles(files: File[]): void {
 }
 
 export function hasFiles(event: DragEvent): boolean {
-  // An image dragged out of a note and back in is a move, not an upload.
-  if (outboundActive()) return false;
+  // An image dragged out of a note and back in, or within the note, is a
+  // move, not an upload.
+  if (outboundActive() || localDragActive()) return false;
   return Array.from(event.dataTransfer?.types ?? []).includes('Files');
 }
 

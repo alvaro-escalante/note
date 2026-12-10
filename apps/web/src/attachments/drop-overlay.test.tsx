@@ -69,6 +69,22 @@ describe('DropOverlay', () => {
     expect(onFiles).toHaveBeenCalledWith([file]);
   });
 
+  it('leaves an image dragged within the window to the note, as a move', () => {
+    const onFiles = vi.fn();
+    render(<DropOverlay title="Plan" onFiles={onFiles} />);
+    const image = document.createElement('img');
+    document.body.append(image);
+    const file = new File(['a'], 'a.png');
+    image.dispatchEvent(new Event('dragstart', { bubbles: true }));
+    drag('dragenter', ['Files'], [file]);
+    expect(overlay()).toBeNull();
+    const event = drag('drop', ['Files'], [file]);
+    expect(event.defaultPrevented).toBe(false);
+    expect(onFiles).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('dragend'));
+    image.remove();
+  });
+
   it('hides on Escape and on dragend', () => {
     render(<DropOverlay title="Plan" onFiles={() => {}} />);
     drag('dragenter');

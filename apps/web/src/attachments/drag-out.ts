@@ -12,16 +12,32 @@ export const startOutbound = (drag: Outbound) => {
 };
 export const outboundActive = () => current !== undefined;
 
+// A drag that started in this window, such as an image moved within a note.
+// Chromium lists a dragged image as a file too, so without this its drop
+// would upload a copy instead of moving it.
+let local = false;
+export const localDragActive = () => local;
+
 // The drag is over once the mouse is free again over the window.
 if (typeof window !== 'undefined') {
-  window.addEventListener('pointerdown', () => (current = undefined), true);
+  const over = () => {
+    current = undefined;
+    local = false;
+  };
+  window.addEventListener('pointerdown', over, true);
   window.addEventListener(
     'pointermove',
     (event) => {
-      if (event.buttons === 0) current = undefined;
+      if (event.buttons === 0) over();
     },
     true,
   );
+  // Bubble phase: after the page's own handlers, so a drag handed to the
+  // system (to Finder) is not counted.
+  window.addEventListener('dragstart', (event) => {
+    if (!event.defaultPrevented) local = true;
+  });
+  window.addEventListener('dragend', () => (local = false), true);
 }
 
 /** Handles the drop of an outbound drag; true when it was one. */
