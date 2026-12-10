@@ -4,8 +4,9 @@ import type { ListSummary } from '../../data/repository.js';
 import { MenuItem, MoreButton } from '../../shared/menu/menu.js';
 import { NoteMenu, type NoteMenuTarget } from '../notes/note-menu.js';
 import { t } from '../../shared/i18n/i18n.js';
-import { dragOffset, useRowReorder } from '../notes/row-reorder.js';
+import { useRowReorder } from '../notes/hooks/use-row-reorder.js';
 import './lists.css';
+import { dragOffset } from '../notes/row-drag.js';
 
 export function listProgress(list: Pick<ListSummary, 'total' | 'done'>) {
   if (!list.total) return t('No items');

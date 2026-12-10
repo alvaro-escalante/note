@@ -7,11 +7,11 @@ import {
   RING_DELAY_MS,
   UploadProgressStore,
   percent,
-  useRingVisible,
-  useUploadProgress,
 } from './progress.js';
 import { ProgressRing, ringGeometry } from './progress-ring.js';
 import { UploadIndicator } from './upload-indicator.js';
+import { useUploadProgress } from './hooks/use-upload-progress.js';
+import { useRingVisible } from './hooks/use-ring-visible.js';
 
 beforeEach(() => {
   vi.useFakeTimers();

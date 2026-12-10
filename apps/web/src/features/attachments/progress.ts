@@ -1,5 +1,3 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
-
 export type UploadStatus = 'wait' | 'uploading' | 'retry' | 'err' | 'done';
 
 export interface UploadProgress {
@@ -112,37 +110,6 @@ export class UploadProgressStore {
 }
 
 export const uploadProgress = new UploadProgressStore();
-
-export function useUploadProgress(
-  id: string,
-  store: UploadProgressStore = uploadProgress,
-) {
-  return useSyncExternalStore(
-    (listener) => store.subscribe(id, listener),
-    () => store.get(id),
-  );
-}
-
-export function useUploadList(store: UploadProgressStore = uploadProgress) {
-  return useSyncExternalStore(store.subscribeAll, store.list);
-}
-
-// The ring is only worth showing for uploads that are not instant.
-export function useRingVisible(progress?: UploadProgress) {
-  const startedAt = progress?.startedAt;
-  const elapsed = () =>
-    startedAt !== undefined && Date.now() - startedAt > RING_DELAY_MS;
-  const [visible, setVisible] = useState(elapsed);
-  useEffect(() => {
-    if (startedAt === undefined) return setVisible(false);
-    const remaining = RING_DELAY_MS - (Date.now() - startedAt);
-    if (remaining < 0) return setVisible(true);
-    setVisible(false);
-    const timer = setTimeout(() => setVisible(true), remaining + 1);
-    return () => clearTimeout(timer);
-  }, [startedAt]);
-  return visible;
-}
 
 export function percent(progress: { sent: number; size: number }) {
   if (!progress.size) return 0;

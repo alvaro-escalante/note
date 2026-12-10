@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { downloadUrl } from './editor.js';
+import { downloadUrl } from './drag-out.js';
 
 it('builds a Chromium DownloadURL with a safe file name', () => {
   expect(

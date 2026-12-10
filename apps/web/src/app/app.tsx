@@ -40,7 +40,6 @@ import {
   useNavigate,
   useParams,
 } from 'react-router-dom';
-import { useRepository } from '../data/context.js';
 import {
   ApiError,
   type Folder,
@@ -94,7 +93,7 @@ import {
   type DeleteRequest,
 } from '../features/notes/confirm-delete.js';
 import { EditorSkeleton, NoteListSkeleton } from './note-skeleton.js';
-import { useSync, type SyncRuntime } from '../data/use-sync.js';
+import { useSync, type SyncRuntime } from '../data/hooks/use-sync.js';
 import { AttachmentsIcon } from '../features/attachments/attachments-icon.js';
 import { AttachmentService } from '../features/attachments/service.js';
 import {
@@ -108,13 +107,8 @@ import {
 } from '../features/attachments/storage.js';
 import type { LocalRepository } from '../data/localRepository.js';
 import { desktop } from '../platform/desktop.js';
-import { useDarkSystemBars } from '../platform/system-bars.js';
 import { DesktopUpdateBanner } from '../platform/desktop-update.js';
 import { ToolbarPopover } from './toolbar.js';
-import {
-  useEditorHistory,
-  useEditorUndo,
-} from '../features/editor/active-editor.js';
 import {
   readSpelling,
   spellChecker,
@@ -132,6 +126,10 @@ import {
   startupAction,
   usedBefore,
 } from '../features/whats-new/releases.js';
+import { useRepository } from '../data/hooks/use-repository.js';
+import { useDarkSystemBars } from '../platform/hooks/use-dark-system-bars.js';
+import { useEditorHistory } from '../features/editor/hooks/use-editor-history.js';
+import { useEditorUndo } from '../features/editor/hooks/use-editor-undo.js';
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : t('Something went wrong.');

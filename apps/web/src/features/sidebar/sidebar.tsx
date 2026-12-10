@@ -26,7 +26,6 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
-import { useRepository } from '../../data/context.js';
 import { folderThumbnail } from './folder-image.js';
 import { MenuItem, MoreButton } from '../../shared/menu/menu.js';
 import type {
@@ -36,6 +35,7 @@ import type {
   Tag,
 } from '../../data/repository.js';
 import { t } from '../../shared/i18n/i18n.js';
+import { useRepository } from '../../data/hooks/use-repository.js';
 
 type EntityKind = 'section' | 'folder' | 'tag' | 'smart';
 const createIcons = {

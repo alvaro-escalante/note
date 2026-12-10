@@ -3,10 +3,10 @@ import { ringGeometry } from './progress-ring.js';
 import {
   percent,
   uploadProgress,
-  useUploadList,
   type UploadProgressStore,
 } from './progress.js';
 import { t } from '../../shared/i18n/i18n.js';
+import { useUploadList } from './hooks/use-upload-list.js';
 
 const statusText = {
   wait: t('Waiting for connection'),

@@ -1,5 +1,6 @@
 import type { Editor } from '@tiptap/core';
 import type { EditorView } from '@tiptap/pm/view';
+import type { AttachmentItem } from './storage.js';
 
 // An image dragged out of a note to Finder on the Mac. macOS owns that drag,
 // so if it comes back into the window it arrives as a file drop: instead of
@@ -83,3 +84,12 @@ export function dropOutbound(event: DragEvent) {
   }
   return true;
 }
+
+/** Chromium's DownloadURL drag format: "mime:name:url". */
+export const downloadUrl = (
+  item: Pick<AttachmentItem, 'mime' | 'originalName'>,
+  url: string,
+) =>
+  `${item.mime || 'application/octet-stream'}:${
+    item.originalName.replace(/[:\\/]/g, '-') || 'image'
+  }:${url}`;

@@ -9,16 +9,15 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRepository } from '../../data/context.js';
 import type { ListItem } from '../../data/repository.js';
 import { MenuItem } from '../../shared/menu/menu.js';
 import { NoteMenu, type NoteMenuTarget } from '../notes/note-menu.js';
 import { t } from '../../shared/i18n/i18n.js';
 import { nextPosition, placeItem } from './order.js';
 import './lists.css';
+import { useRepository } from '../../data/hooks/use-repository.js';
+import { holdMs } from '../notes/row-drag.js';
 
-/** Touch: hold this long, then drag, to reorder. */
-const holdMs = 380;
 /** Mouse: drag this far to start reordering. */
 const dragSlop = 5;
 /** Touch: moving this far before the hold ends is a scroll. */

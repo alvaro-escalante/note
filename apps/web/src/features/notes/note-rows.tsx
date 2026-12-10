@@ -17,7 +17,8 @@ import { t } from '../../shared/i18n/i18n.js';
 import { LockIcon } from '../lock/lock-icon.js';
 import { PencilIcon } from './pencil-icon.js';
 import { lockSession } from '../lock/session.js';
-import { dragOffset, useRowReorder } from './row-reorder.js';
+import { useRowReorder } from './hooks/use-row-reorder.js';
+import { dragOffset } from './row-drag.js';
 
 /** A locked note's padlock: open while its text is showing. */
 function RowLock({ id }: { id: string }) {

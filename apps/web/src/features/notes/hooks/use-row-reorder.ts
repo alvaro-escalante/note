@@ -6,9 +6,8 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from 'react';
+import { holdMs, type RowDrag } from '../row-drag.js';
 
-/** Touch: hold this long to lift a row (or, with no reordering, to pick it). */
-export const holdMs = 380;
 /** Mouse: drag this far to start reordering. */
 const dragSlop = 5;
 /** Touch: moving this far before the hold ends is a scroll. */
@@ -37,22 +36,13 @@ type Press = {
   dy: number;
 };
 
-export type RowDrag = {
-  id: string;
-  from: number;
-  to: number;
-  dy: number;
-  /** One row's height, gap included. */
-  step: number;
-};
-
 /**
  * Drag to reorder a column of equal rows (notes, lists): mouse drags at
  * once, touch holds first and then drags. A touch hold released without
  * moving calls `hold` instead, which picks the row as before. Rows are
  * measured once per drag, so this works for virtual rows not rendered yet.
  */
-export function useRowReorder({
+export const useRowReorder = ({
   list,
   count,
   enabled,
@@ -68,7 +58,7 @@ export function useRowReorder({
   bounds?: (from: number) => [number, number];
   move: (id: string, from: number, to: number) => void;
   hold?: (id: string) => void;
-}) {
+}) => {
   const [drag, setDrag] = useState<RowDrag>();
   const press = useRef<Press | undefined>(undefined);
   const swallow = useRef(false);
@@ -248,13 +238,4 @@ export function useRowReorder({
       [],
     ),
   };
-}
-
-/** How far the row at `index` moves while `drag` is on. */
-export function dragOffset(drag: RowDrag | undefined, index: number) {
-  if (!drag) return 0;
-  if (index === drag.from) return drag.dy;
-  if (drag.from < index && index <= drag.to) return -drag.step;
-  if (drag.to <= index && index < drag.from) return drag.step;
-  return 0;
-}
+};

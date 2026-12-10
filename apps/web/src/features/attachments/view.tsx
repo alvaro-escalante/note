@@ -1,7 +1,6 @@
 import {
   useCallback,
   useEffect,
-  useRef,
   useState,
   type KeyboardEvent,
   type ReactNode,
@@ -19,7 +18,6 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { desktop } from '../../platform/desktop.js';
 import { FileGlyph } from './file-glyph.js';
 import {
   FILE_KIND_COLOR,
@@ -28,49 +26,25 @@ import {
   formatFileSize,
 } from './file-type.js';
 import { ProgressRing, type RingKind } from './progress-ring.js';
-import {
-  formatMegabytes,
-  percent,
-  useRingVisible,
-  useUploadProgress,
-} from './progress.js';
+import { formatMegabytes, percent } from './progress.js';
 import { type AttachmentEntry, type AttachmentService } from './service.js';
 import {
   detachBlob,
   isPreviewable,
-  MAX_CACHED_ATTACHMENT_BYTES,
   MAX_IMAGE_PREVIEW_BYTES,
   type AttachmentItem,
 } from './storage.js';
 import { attachmentHref } from './href.js';
-import { isLockedBody } from '../lock/crypto.js';
-import { saveBlob } from '../downloads/save.js';
-import { trackDownload } from '../downloads/toast.js';
 import { t } from '../../shared/i18n/i18n.js';
 import { copyToClipboard } from '../../platform/clipboard.js';
 import { ImagePreview } from './image-preview.js';
-
-export function useAttachmentEntries(
-  service: AttachmentService,
-  noteId?: string,
-  onError?: (error: unknown) => void,
-) {
-  const [snapshot, setSnapshot] = useState<{
-    service: AttachmentService;
-    noteId?: string;
-    entries: AttachmentEntry[];
-  }>();
-  useEffect(() => {
-    const subscription = service.observe(noteId).subscribe({
-      next: (entries) => setSnapshot({ service, noteId, entries }),
-      error: onError,
-    });
-    return () => subscription.unsubscribe();
-  }, [service, noteId, onError]);
-  return snapshot?.service === service && snapshot.noteId === noteId
-    ? snapshot.entries
-    : undefined;
-}
+import { useUploadProgress } from './hooks/use-upload-progress.js';
+import { useRingVisible } from './hooks/use-ring-visible.js';
+import { useImageClick } from './hooks/use-image-click.js';
+import { useAttachmentDownload } from './hooks/use-attachment-download.js';
+import { usePopover } from './hooks/use-popover.js';
+import { useStillAttached } from './hooks/use-still-attached.js';
+import { useAttachmentEntries } from './hooks/use-attachment-entries.js';
 
 export function AttachmentImage({
   service,
@@ -112,67 +86,6 @@ export function AttachmentImage({
   const src =
     image?.id === id && image.service === service ? image.url : undefined;
   return src ? <img src={src} alt="" className={className} /> : null;
-}
-
-/** Calls open when the image itself is clicked or tapped, not its buttons.
- * A drag that moves the image never fires a click. */
-function useImageClick(open: (() => void) | undefined) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const openRef = useRef(open);
-  openRef.current = open;
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const click = (event: MouseEvent) => {
-      const target = event.target as Element | null;
-      // Cmd-click (Ctrl elsewhere) is for moving the image, not viewing it.
-      if (
-        !openRef.current ||
-        event.metaKey ||
-        event.ctrlKey ||
-        target?.closest('.attachment-image-actions')
-      )
-        return;
-      openRef.current();
-    };
-    element.addEventListener('click', click);
-    return () => element.removeEventListener('click', click);
-  }, []);
-  return ref;
-}
-
-/** Starts a download on the shared download card; it carries on when the
- * view closes. A browser streams a large file itself. */
-function useAttachmentDownload(
-  service: AttachmentService,
-  item: AttachmentItem,
-  href: string | undefined,
-) {
-  const [downloading, setDownloading] = useState(false);
-  const startDownload = () => {
-    if (!href || downloading) return;
-    if (!desktop?.saveDownload && item.size > MAX_CACHED_ATTACHMENT_BYTES) {
-      const link = document.createElement('a');
-      link.href = href;
-      link.download = item.originalName;
-      link.click();
-      return;
-    }
-    setDownloading(true);
-    void trackDownload(item.originalName, async (progress) => {
-      const blob = await service.downloadFile(
-        item,
-        new AbortController().signal,
-        progress,
-      );
-      if (!blob)
-        throw new Error(t('This attachment is not available on this device.'));
-      return saveBlob(item.originalName, blob);
-    })
-      .catch(() => undefined)
-      .finally(() => setDownloading(false));
-  };
-  return { downloading, startDownload };
 }
 
 export function AttachmentCard({
@@ -528,29 +441,6 @@ function IconButton({
   );
 }
 
-function usePopover() {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: Event) => {
-      if (
-        event instanceof KeyboardEvent
-          ? event.key === 'Escape'
-          : !root.current?.contains(event.target as Node)
-      )
-        setOpen(false);
-    };
-    document.addEventListener('pointerdown', close);
-    document.addEventListener('keydown', close);
-    return () => {
-      document.removeEventListener('pointerdown', close);
-      document.removeEventListener('keydown', close);
-    };
-  }, [open]);
-  return { open, setOpen, root };
-}
-
 function InfoButton({
   item,
   type,
@@ -655,55 +545,6 @@ function MoreButton({
       )}
     </span>
   );
-}
-
-/**
- * The attachments that a note still shows. A file removed from a note stays
- * stored (an older revision can bring it back) but leaves this list. Uploads
- * in progress and locked notes, whose text can't be read, keep theirs.
- */
-function useStillAttached(
-  entries: AttachmentEntry[] | undefined,
-  noteBody?: (noteId: string) => Promise<unknown>,
-) {
-  const [bodies, setBodies] = useState<{
-    key: string;
-    text: Map<string, string | undefined>;
-  }>();
-  const noteIds = [...new Set(entries?.map(({ item }) => item.noteId))].sort();
-  const key = entries
-    ? `${noteIds.join()}|${entries.map(({ item }) => item.id).join()}`
-    : '';
-  useEffect(() => {
-    if (!noteBody || !entries) return;
-    let current = true;
-    void Promise.all(
-      noteIds.map(async (id) => {
-        try {
-          const body = await noteBody(id);
-          return [
-            id,
-            isLockedBody(body as never) ? undefined : JSON.stringify(body),
-          ] as const;
-        } catch {
-          return [id, undefined] as const;
-        }
-      }),
-    ).then((pairs) => {
-      if (current) setBodies({ key, text: new Map(pairs) });
-    });
-    return () => {
-      current = false;
-    };
-    // The key covers every note and attachment in the list.
-  }, [key, noteBody]);
-  if (!entries) return undefined;
-  if (!noteBody) return entries;
-  if (bodies?.key !== key) return undefined;
-  return entries.filter(({ item, available }) => {
-    const text = bodies.text.get(item.noteId);
-    return !available || text === undefined || text.includes(item.id);
-  });
 }
 
 function AttachmentRow({
