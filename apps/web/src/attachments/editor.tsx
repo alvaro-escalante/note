@@ -104,6 +104,26 @@ export const downloadUrl = (
     item.originalName.replace(/[:\\/]/g, '-') || 'image'
   }:${url}`;
 
+// The move grip, or Cmd (Ctrl elsewhere) held, moves an image within the
+// note instead of dragging it out to Finder.
+const movesInNote = (target: EventTarget) =>
+  target instanceof Element &&
+  target.closest('.attachment-image-move') !== null;
+
+// While Cmd (Ctrl elsewhere) is held, images show the grab cursor.
+if (typeof window !== 'undefined') {
+  const track = (event: KeyboardEvent) =>
+    document.documentElement.toggleAttribute(
+      'data-move-key',
+      event.metaKey || event.ctrlKey,
+    );
+  window.addEventListener('keydown', track, true);
+  window.addEventListener('keyup', track, true);
+  window.addEventListener('blur', () =>
+    document.documentElement.removeAttribute('data-move-key'),
+  );
+}
+
 function useDragOut(
   service: AttachmentService,
   item: AttachmentItem,
@@ -144,7 +164,7 @@ function useDragOut(
     // Fetch the original as soon as the mouse goes down, so it is ready
     // by the time the drag starts.
     onPointerDown: (event: ReactPointerEvent) => {
-      if (event.metaKey || event.ctrlKey) return;
+      if (event.metaKey || event.ctrlKey || movesInNote(event.target)) return;
       held.current = true;
       window.addEventListener('pointerup', () => (held.current = false), {
         once: true,
@@ -158,6 +178,7 @@ function useDragOut(
       if (
         event.metaKey ||
         event.ctrlKey ||
+        movesInNote(event.target) ||
         (event.target as HTMLElement).closest?.('.attachment-resize-handle')
       )
         return;
@@ -228,6 +249,7 @@ function AttachmentNodeView({
         controls={editor.isEditable}
         onError={onError}
         onRemove={editor.isEditable ? deleteNode : undefined}
+        movable={image && editor.isEditable}
         noteTitle={() => editor.state.doc.firstChild?.textContent || 'Untitled'}
       />
       {image && editor.isEditable && (

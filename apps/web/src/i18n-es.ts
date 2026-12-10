@@ -189,6 +189,7 @@ export const es: Record<string, string> = {
   'Add column left': 'Añadir columna a la izquierda',
   'Add column right': 'Añadir columna a la derecha',
   'Fit columns to content': 'Ajustar columnas al contenido',
+  'Drag to move': 'Arrastra para mover',
   'Insert table, {cols} columns by {rows} rows':
     'Insertar tabla de {cols} columnas por {rows} filas',
   'Remove row': 'Quitar fila',

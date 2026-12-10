@@ -15,6 +15,7 @@ import {
   MoreHorizontal,
   Pause,
   Play,
+  Move,
   Trash2,
   X,
 } from 'lucide-react';
@@ -180,6 +181,7 @@ export function AttachmentCard({
   controls = true,
   onError,
   onRemove,
+  movable = false,
   noteTitle,
 }: {
   service: AttachmentService;
@@ -187,6 +189,8 @@ export function AttachmentCard({
   controls?: boolean;
   onError?(error: unknown): void;
   onRemove?(): void;
+  /** Shows a grip that drags the image to another place in the note. */
+  movable?: boolean;
   noteTitle?: () => string;
 }) {
   const { item, pending, available } = entry;
@@ -262,6 +266,17 @@ export function AttachmentCard({
           {showRing && <span className="attachment-image-ring">{ring}</span>}
           {(href || (controls && onRemove)) && (
             <span className="attachment-image-actions">
+              {movable && (
+                // Not a button: pressing and dragging it drags the whole
+                // image (its node view is the drag source).
+                <span
+                  className="attachment-image-action attachment-image-move"
+                  title={t('Drag to move')}
+                  aria-hidden="true"
+                >
+                  <Move size={16} />
+                </span>
+              )}
               {href && (
                 <button
                   type="button"
