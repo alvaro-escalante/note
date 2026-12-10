@@ -2841,6 +2841,8 @@ label.menu-item:hover {
 }
 .tiptap th {
   border-inline-end-color: var(--table-header-line);
+  /* Trial: the selected note's colour, which follows the theme and accent. */
+  background: var(--note-row-selected);
 }
 .code-block {
   width: 100%;
