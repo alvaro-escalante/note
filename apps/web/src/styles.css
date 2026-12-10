@@ -40,8 +40,6 @@
   --selection: #eed5ae;
   --hover: #eeece8;
   --format-hover: #ededed;
-  /* Aa menu group lines: unlike --line, they stand out from a highlighted row. */
-  --format-line: rgba(0, 0, 0, 0.16);
   --capsule: #fff;
   --monostyled-bg: #ededed;
   --code: #f6f5f3;
@@ -112,7 +110,6 @@
     --selection: #9c631c;
     --hover: #373533;
     --format-hover: #3d3d3d;
-    --format-line: rgba(255, 255, 255, 0.2);
     --capsule: #323130;
     --monostyled-bg: #404040;
     --code: #272625;
@@ -1405,13 +1402,8 @@ label.menu-item:hover {
   font-weight: 600;
 }
 .format-lists {
-  border-top: 1px solid var(--format-line);
+  border-top: 1px solid var(--line);
   padding-top: var(--space-1);
-}
-/* The headings, Title to Small heading, are a group of their own. */
-.format-styles button:nth-child(5) {
-  margin-top: var(--space-1);
-  border-top: 1px solid var(--format-line);
 }
 /* New table size: a grid of cells, lit up to the one pointed at */
 .table-picker-caption {
@@ -1448,7 +1440,7 @@ label.menu-item:hover {
 .format-marks {
   display: flex;
   justify-content: space-between;
-  border-bottom: 1px solid var(--format-line);
+  border-bottom: 1px solid var(--line);
   padding-bottom: var(--space-1);
 }
 .format-marks button {
