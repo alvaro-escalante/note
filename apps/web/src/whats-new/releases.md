@@ -15,6 +15,23 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+Better images and tables, and text that fits your screen
+
+- Text size now scales the whole app on a computer, from 14 to 17 px. Each screen remembers its own size.
+- Text is sharper on 1080p screens, and list titles are a little smaller there.
+- Click an image to see it full size. Drag it to move it anywhere in the note.
+- Images show at their own size, at most half the window tall and half the note wide.
+- Click below an image, or below the last line, to start typing there.
+- Back and Forward arrows (Cmd+[ and Cmd+]) return to the notes you had open.
+- Typing -> makes an arrow ➔.
+- Pick a new table's size on a grid from Aa > Table.
+- Right-click a table to add or remove rows and columns, or fit the columns to their content.
+- Drag a column's edge to resize it.
+- In a table, Cmd+Enter adds a row below and Option+Enter adds a column to the right.
+- Tables have rounded corners like code blocks, with column lines in the headings.
+- Arrow keys now move in and out of code blocks.
+- Backspace below a code block no longer pulls the next line into the code.
+
 ## Note 1.8.4 · 2026-12-08
 
 Tidier code blocks and tables
