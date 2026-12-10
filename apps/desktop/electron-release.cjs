@@ -2,7 +2,7 @@
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { build } = require('./package.json');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { APP_NAME } = require('./src/branding.json');
+const { APP_NAME } = require('./src/shared/branding.json');
 
 const feed = process.env.NOTEX_UPDATE_URL;
 const url = feed && URL.parse(feed);

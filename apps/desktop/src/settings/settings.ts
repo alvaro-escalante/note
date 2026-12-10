@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
-import type { Preferences } from './contract.js';
-import { isMissing } from './token-store.js';
-import { t } from './i18n.js';
+import type { Preferences } from '../shared/contract.js';
+import { isMissing } from '../auth/token-store.js';
+import { t } from '../i18n/i18n.js';
 
 export const defaults: Preferences = {
   apiOrigin: 'https://notes.alvaro-naves.net',

@@ -1,4 +1,4 @@
-import branding from '../../../../desktop/src/branding.json' with { type: 'json' };
+import branding from '../../../../desktop/src/shared/branding.json' with { type: 'json' };
 import { useEffect, useRef, useState } from 'react';
 import { dropOutbound, localDragActive, outboundActive } from './drag-out.js';
 import { t } from '../../shared/i18n/i18n.js';

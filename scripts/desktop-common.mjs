@@ -3,7 +3,7 @@ import console from 'node:console';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import process from 'node:process';
-import branding from '../apps/desktop/src/branding.json' with { type: 'json' };
+import branding from '../apps/desktop/src/shared/branding.json' with { type: 'json' };
 
 export const { APP_NAME } = branding;
 export const root = resolve(import.meta.dirname, '..');

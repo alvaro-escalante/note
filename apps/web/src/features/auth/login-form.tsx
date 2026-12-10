@@ -1,4 +1,4 @@
-import branding from '../../../../desktop/src/branding.json' with { type: 'json' };
+import branding from '../../../../desktop/src/shared/branding.json' with { type: 'json' };
 import { useMutation } from '@tanstack/react-query';
 import { Lock, Mail } from 'lucide-react';
 import { desktop } from '../../platform/desktop.js';

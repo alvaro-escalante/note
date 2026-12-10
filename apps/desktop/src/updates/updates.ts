@@ -1,4 +1,4 @@
-import type { DesktopUpdate } from './contract.js';
+import type { DesktopUpdate } from '../shared/contract.js';
 
 export function desktopUpdates(
   install: () => void,

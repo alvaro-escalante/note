@@ -5,7 +5,7 @@ import type {
   DesktopBridge,
   DesktopCommand,
   DesktopUpdate,
-} from './contract.js';
+} from './shared/contract.js';
 
 const { contextBridge, ipcRenderer } = electron;
 const bridge: DesktopBridge = {

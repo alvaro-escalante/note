@@ -11,8 +11,8 @@ COPY apps/mobile/package.json apps/mobile/
 RUN pnpm --filter @note/api... --filter @note/web... --filter @note/mobile install --frozen-lockfile
 COPY packages/shared packages/shared
 COPY apps/mobile/src apps/mobile/src
-COPY apps/desktop/src/contract.ts apps/desktop/src/contract.ts
-COPY apps/desktop/src/branding.json apps/desktop/src/branding.json
+COPY apps/desktop/src/shared/contract.ts apps/desktop/src/shared/contract.ts
+COPY apps/desktop/src/shared/branding.json apps/desktop/src/shared/branding.json
 COPY apps/api apps/api
 COPY apps/web apps/web
 RUN pnpm --filter @note/api... --filter @note/web... build

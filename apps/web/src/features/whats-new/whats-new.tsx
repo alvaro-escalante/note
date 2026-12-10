@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
-import branding from '../../../../desktop/src/branding.json' with { type: 'json' };
+import branding from '../../../../desktop/src/shared/branding.json' with { type: 'json' };
 import { locale, t } from '../../shared/i18n/i18n.js';
 import notes from './releases.md?raw';
 import notesEs from './releases.es.md?raw';

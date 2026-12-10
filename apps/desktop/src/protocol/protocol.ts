@@ -1,6 +1,6 @@
 import { readFile, realpath, stat } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
-import { isId } from './token-store.js';
+import { isId } from '../auth/token-store.js';
 
 export const appOrigin = 'app://notex';
 export const isAppUrl = (url: URL) =>

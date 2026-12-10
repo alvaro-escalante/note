@@ -11,12 +11,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
-import type { DesktopBridge } from './contract.js';
-import { appProtocol } from './protocol.js';
-import { parsePreferences, defaults } from './settings.js';
-import { TokenStore } from './token-store.js';
-import { desktopUpdates } from './updates.js';
-import { hideOnClose, quitWhenAllClosed } from './window-lifecycle.js';
+import type { DesktopBridge } from '../shared/contract.js';
+import { appProtocol } from '../protocol/protocol.js';
+import { parsePreferences, defaults } from '../settings/settings.js';
+import { TokenStore } from '../auth/token-store.js';
+import { desktopUpdates } from '../updates/updates.js';
+import { hideOnClose, quitWhenAllClosed } from '../window/window-lifecycle.js';
 
 const id = '18ec3033-a88f-40f3-af2a-4228c46f9352';
 const token = 'A'.repeat(43);
@@ -221,7 +221,7 @@ test('preload exposes named operations only and never passes the IPC event to th
   let subscribed: ((event: object, command: string) => void) | undefined;
   const calls: unknown[][] = [];
   runInNewContext(
-    await readFile(new URL('./preload.cjs', import.meta.url), 'utf8'),
+    await readFile(new URL('../preload.cjs', import.meta.url), 'utf8'),
     {
       exports: {},
       require(name: string) {

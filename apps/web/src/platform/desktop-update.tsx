@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { DesktopUpdate } from '../../../desktop/src/contract.js';
+import type { DesktopUpdate } from '../../../desktop/src/shared/contract.js';
 import { desktop } from './desktop.js';
 import type { Drafts } from '../features/editor/drafts.js';
 import { t } from '../shared/i18n/i18n.js';
@@ -87,4 +87,4 @@ export function DesktopUpdateBanner({ drafts }: { drafts?: Drafts }) {
     </aside>
   );
 }
-import branding from '../../../desktop/src/branding.json' with { type: 'json' };
+import branding from '../../../desktop/src/shared/branding.json' with { type: 'json' };

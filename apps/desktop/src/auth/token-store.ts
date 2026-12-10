@@ -1,6 +1,6 @@
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import branding from './branding.json' with { type: 'json' };
-import type { Profile } from './contract.js';
+import branding from '../shared/branding.json' with { type: 'json' };
+import type { Profile } from '../shared/contract.js';
 
 export interface Credential {
   id: string;

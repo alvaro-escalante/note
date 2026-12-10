@@ -3,7 +3,7 @@
 const { execFileSync } = require('node:child_process');
 const { join } = require('node:path');
 const { build } = require('./package.json');
-const { APP_NAME } = require('./src/branding.json');
+const { APP_NAME } = require('./src/shared/branding.json');
 
 module.exports = {
   ...build,

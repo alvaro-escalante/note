@@ -32,21 +32,26 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { basename, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import branding from './branding.json' with { type: 'json' };
-import { backupProfile } from './profile-backup.js';
-import { DesktopAuth } from './auth.js';
+import branding from './shared/branding.json' with { type: 'json' };
+import { backupProfile } from './profile/profile-backup.js';
+import { DesktopAuth } from './auth/auth.js';
 import {
   desktopQuitGraceMs,
   downloadCancelled,
   type DesktopCommand,
   type DesktopSync,
-} from './contract.js';
-import { appOrigin, appProtocol, isAppUrl, isPage } from './protocol.js';
-import { loadPreferences, parsePreferences } from './settings.js';
-import { isMissing, TokenStore, writePrivate } from './token-store.js';
-import { desktopUpdates } from './updates.js';
-import { hideOnClose, quitWhenAllClosed } from './window-lifecycle.js';
-import { setLanguage, t } from './i18n.js';
+} from './shared/contract.js';
+import {
+  appOrigin,
+  appProtocol,
+  isAppUrl,
+  isPage,
+} from './protocol/protocol.js';
+import { loadPreferences, parsePreferences } from './settings/settings.js';
+import { isMissing, TokenStore, writePrivate } from './auth/token-store.js';
+import { desktopUpdates } from './updates/updates.js';
+import { hideOnClose, quitWhenAllClosed } from './window/window-lifecycle.js';
+import { setLanguage, t } from './i18n/i18n.js';
 
 const safeFileName = (name: string) =>
   basename(name)

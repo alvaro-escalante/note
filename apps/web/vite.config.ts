@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
-import branding from '../desktop/src/branding.json' with { type: 'json' };
+import branding from '../desktop/src/shared/branding.json' with { type: 'json' };
 
 const api =
   '^/(?:auth|health|me|sections|folders|notes|tags|smart-folders|search|settings|sync|uploads|attachments)(?:[/?]|$)';

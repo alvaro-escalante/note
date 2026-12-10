@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type {
   DesktopSettings,
   Preferences,
-} from '../../../../desktop/src/contract.js';
+} from '../../../../desktop/src/shared/contract.js';
 import { desktop } from '../../platform/desktop.js';
 import { folderName } from '../downloads/toast.js';
 import { t } from '../../shared/i18n/i18n.js';

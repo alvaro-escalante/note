@@ -9,7 +9,7 @@ import {
   rm,
 } from 'node:fs/promises';
 import { join } from 'node:path';
-import { isMissing, writePrivate } from './token-store.js';
+import { isMissing, writePrivate } from '../auth/token-store.js';
 
 const storage = ['IndexedDB', 'Local Storage'];
 const limit = 1_000_000_000;

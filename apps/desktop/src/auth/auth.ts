@@ -1,5 +1,5 @@
 import { isId, isProfile, isToken, TokenStore } from './token-store.js';
-import { t } from './i18n.js';
+import { t } from '../i18n/i18n.js';
 
 export class DesktopAuth {
   constructor(

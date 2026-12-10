@@ -19,7 +19,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { URL } from 'node:url';
 import { seedProfile } from './profile-seed.mjs';
 import { upgradeFixture } from './upgrade-fixture.mjs';
-import branding from '../src/branding.json' with { type: 'json' };
+import branding from '../src/shared/branding.json' with { type: 'json' };
 
 const { APP_NAME } = branding;
 const dev = process.argv[2] === '--dev';
