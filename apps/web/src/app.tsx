@@ -789,7 +789,9 @@ function Workspace({
   // scope picked in the sidebar, or nothing.
   const openFirstIn = useRef<Scope | 'startup' | undefined>('startup');
   // The note open before Attachments, for its Back button.
-  const attachmentsReturn = useRef<string | undefined>(undefined);
+  const attachmentsReturn = useRef<
+    { path: string; pane: typeof panes.mobile } | undefined
+  >(undefined);
   // A note to scroll to in the notes column (opened from Attachments).
   const [reveal, setReveal] = useState<string>();
   useEffect(() => {
@@ -1041,9 +1043,19 @@ function Workspace({
   newNoteRef.current = newNote;
   const openAttachments = () => {
     openFirstIn.current = undefined;
-    if (kind !== 'attachments') attachmentsReturn.current = noteId;
+    attachmentsReturn.current = {
+      path: noteId ? notePath(noteId) : listId ? `/app/list/${listId}` : '/app',
+      pane: panes.mobile,
+    };
     navigate('/app/attachments');
     panes.show('editor');
+  };
+  // Back from Attachments (its back button, or the Attachments icon again)
+  // returns to the note, list or column shown before it opened.
+  const closeAttachments = () => {
+    const previous = attachmentsReturn.current;
+    navigate(previous?.path ?? '/app');
+    panes.show(previous?.pane ?? 'list');
   };
   // A note or list made here and left without anything in it is not kept:
   // once it is no longer on screen it is deleted for good (Recently Deleted
@@ -1928,7 +1940,9 @@ function Workspace({
               aria-label={t('Attachments')}
               title={t('Attachments')}
               aria-pressed={kind === 'attachments'}
-              onClick={openAttachments}
+              onClick={
+                kind === 'attachments' ? closeAttachments : openAttachments
+              }
             >
               <AttachmentsIcon />
             </button>
@@ -2340,14 +2354,7 @@ function Workspace({
               <AttachmentsView
                 service={attachments}
                 openNote={openAttachmentNote}
-                back={() => {
-                  const previous = attachmentsReturn.current;
-                  if (previous) openNote(previous);
-                  else {
-                    navigate('/app');
-                    panes.show('list');
-                  }
-                }}
+                back={closeAttachments}
                 loading={attachmentNotes.isPending}
                 notes={attachmentTitles}
                 noteBody={attachmentNoteBody}
