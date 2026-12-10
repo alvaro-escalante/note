@@ -5,7 +5,7 @@ import { t } from '../../shared/i18n/i18n.js';
 const size = 112;
 
 /** Crop an image file to a centred square thumbnail data URL. */
-export async function folderThumbnail(file: File): Promise<string> {
+export const folderThumbnail = async (file: File): Promise<string> => {
   if (!file.type.startsWith('image/'))
     throw new Error(t('Choose an image file for the folder.'));
   let bitmap: ImageBitmap;
@@ -38,4 +38,4 @@ export async function folderThumbnail(file: File): Promise<string> {
   if (url.length > folderImageMaxLength)
     throw new Error(t('This image is too large to use as a folder cover.'));
   return url;
-}
+};

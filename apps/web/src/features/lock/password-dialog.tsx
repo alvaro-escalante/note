@@ -19,7 +19,7 @@ export const ATTACHMENTS_NOTICE =
   "Images and files in this note aren't encrypted.";
 
 /** The lock password dialog: create the password, or type it. */
-export function LockPasswordDialog({ prompt }: { prompt: LockPrompt }) {
+export const LockPasswordDialog = ({ prompt }: { prompt: LockPrompt }) => {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
   const [error, setError] = useState('');
@@ -158,4 +158,4 @@ export function LockPasswordDialog({ prompt }: { prompt: LockPrompt }) {
       </form>
     </dialog>
   );
-}
+};

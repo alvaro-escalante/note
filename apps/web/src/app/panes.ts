@@ -20,7 +20,7 @@ const isLayout = (value: unknown): value is Layout =>
 export const clampListWidth = (width: number, max = maxListWidth) =>
   Math.max(minListWidth, Math.min(max, Math.round(width)));
 
-export function readPanes(): Preferences {
+export const readPanes = (): Preferences => {
   const defaults = {
     sidebar: true,
     list: true,
@@ -53,16 +53,16 @@ export function readPanes(): Preferences {
   } catch {
     return defaults;
   }
-}
+};
 
-function persist(prefs: Preferences) {
+const persist = (prefs: Preferences) => {
   try {
     localStorage.setItem(key, JSON.stringify(prefs));
   } catch {
     /* Private or restricted storage: keep preferences in memory. */
   }
   return prefs;
-}
+};
 
 /** Phone screens, from the outside in: folders, then notes, then a note. */
 const depth: Record<Pane, number> = { sidebar: 0, list: 1, editor: 2 };
@@ -72,7 +72,7 @@ const depth: Record<Pane, number> = { sidebar: 0, list: 1, editor: 2 };
  * or a note, from the left coming back. Elsewhere (and with reduced motion,
  * or a browser without view transitions) the change is immediate.
  */
-function slide(from: Pane, to: Pane, update: () => void) {
+const slide = (from: Pane, to: Pane, update: () => void) => {
   const doc = typeof document === 'undefined' ? undefined : document;
   if (
     !doc?.startViewTransition ||
@@ -88,7 +88,7 @@ function slide(from: Pane, to: Pane, update: () => void) {
     sliding -= 1;
     if (!sliding) delete root.dataset.slide;
   });
-}
+};
 let sliding = 0;
 
 export const usePanes = create<

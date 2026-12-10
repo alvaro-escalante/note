@@ -39,18 +39,18 @@ const bookmarks = new PluginKey<Map<symbol, Range>>('attachmentInsertion');
 // so they scale with the window. No width at all is the default: half the
 // column (styles/editor-tables-images.css).
 const MIN_WIDTH = 10;
-export function imageWidth(value: unknown) {
+export const imageWidth = (value: unknown) => {
   const width = Math.round(Number(value));
   return width >= MIN_WIDTH && width <= 100 ? width : null;
-}
+};
 
-function ResizeHandle({
+const ResizeHandle = ({
   column,
   onResize,
 }: {
   column: () => HTMLElement;
   onResize(width: number | null, frame: HTMLElement | null): void;
-}) {
+}) => {
   return (
     <span
       className="attachment-resize-handle"
@@ -90,16 +90,16 @@ function ResizeHandle({
       }}
     />
   );
-}
+};
 
-function AttachmentNodeView({
+const AttachmentNodeView = ({
   node,
   extension,
   editor,
   deleteNode,
   updateAttributes,
   getPos,
-}: NodeViewProps) {
+}: NodeViewProps) => {
   const { service, noteId, onError } =
     extension.options as EditorAttachmentsOptions;
   const item: AttachmentItem = {
@@ -159,17 +159,17 @@ function AttachmentNodeView({
       )}
     </NodeViewWrapper>
   );
-}
+};
 
-function transferFiles(transfer: DataTransfer | null) {
+const transferFiles = (transfer: DataTransfer | null) => {
   if (!transfer) return [];
   if (transfer.files.length) return Array.from(transfer.files);
   return Array.from(transfer.items ?? []).flatMap(
     (item) => item.getAsFile() ?? [],
   );
-}
+};
 
-export function attachmentExtension(options?: EditorAttachmentsOptions) {
+export const attachmentExtension = (options?: EditorAttachmentsOptions) => {
   return Node.create({
     name: 'attachment',
     group: 'inline',
@@ -325,7 +325,7 @@ export function attachmentExtension(options?: EditorAttachmentsOptions) {
       ];
     },
   });
-}
+};
 
 // Images and files never go in the title, or above it. A place there
 // becomes the start of the line below the title.
@@ -336,24 +336,24 @@ const attachmentsIn = (node: PMNode | null) => {
   });
   return count;
 };
-function belowTitle(doc: PMNode, range: Range): Range {
+const belowTitle = (doc: PMNode, range: Range): Range => {
   const title = doc.firstChild;
   if (!title || range.from >= title.nodeSize) return range;
   return { from: title.nodeSize, to: Math.max(title.nodeSize, range.to) };
-}
+};
 
 // The image being moved: ProseMirror keeps its selection while dragging.
-function movedImage(view: EditorView) {
+const movedImage = (view: EditorView) => {
   const dragging = view.dragging as { node?: NodeSelection } | null;
   const selection = dragging?.node ?? view.state.selection;
   if (!(selection instanceof NodeSelection)) return undefined;
   if (selection.node.type.name !== 'attachment') return undefined;
   return selection;
-}
+};
 
 // ProseMirror moves the image itself only when the drop is on a line of
 // the note below the title.
-function dropsOnText(view: EditorView, event: globalThis.DragEvent) {
+const dropsOnText = (view: EditorView, event: globalThis.DragEvent) => {
   if (
     !(event.target instanceof globalThis.Node) ||
     !view.dom.contains(event.target)
@@ -361,10 +361,15 @@ function dropsOnText(view: EditorView, event: globalThis.DragEvent) {
     return false;
   const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
   return !!at && at.pos >= (view.state.doc.firstChild?.nodeSize ?? 0);
-}
+};
 
 // Moves an image to a line of its own just below the title, or at the end.
-function moveImage(view: EditorView, from: number, node: PMNode, top: boolean) {
+const moveImage = (
+  view: EditorView,
+  from: number,
+  node: PMNode,
+  top: boolean,
+) => {
   const tr = view.state.tr.delete(from, from + node.nodeSize);
   const { doc } = tr;
   const { hardBreak, paragraph } = view.state.schema.nodes;
@@ -382,7 +387,7 @@ function moveImage(view: EditorView, from: number, node: PMNode, top: boolean) {
       paragraph.create(null, node),
     );
   view.dispatch(tr.setMeta('uiEvent', 'drop').scrollIntoView());
-}
+};
 
 // Dropped above the title, below the last line or anywhere off the note's
 // lines, the browser would paste its own copy (the green "+"). The image
@@ -417,12 +422,12 @@ if (typeof window !== 'undefined') {
   );
 }
 
-function insertFiles(
+const insertFiles = (
   editor: import('@tiptap/core').Editor,
   options: EditorAttachmentsOptions,
   files: readonly File[],
   range: Range = editor.state.selection,
-) {
+) => {
   const token = Symbol();
   editor.view.dispatch(editor.state.tr.setMeta(bookmarks, { token, range }));
   void options.service
@@ -456,13 +461,13 @@ function insertFiles(
       if (!editor.isDestroyed)
         editor.view.dispatch(editor.state.tr.setMeta(bookmarks, { token }));
     });
-}
+};
 
-export function AttachmentPicker({
+export const AttachmentPicker = ({
   editor,
 }: {
   editor: import('@tiptap/core').Editor | null;
-}) {
+}) => {
   return (
     <label className="attachment-picker toolbar-icon" title={t('Attach files')}>
       <Paperclip aria-hidden="true" />
@@ -479,6 +484,6 @@ export function AttachmentPicker({
       />
     </label>
   );
-}
+};
 
 export { attachmentHref };

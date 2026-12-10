@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { LockPasswordInput } from './password-input.js';
 
-function Field({ create }: { create?: boolean }) {
+const Field = ({ create }: { create?: boolean }) => {
   const [value, setValue] = useState('');
   return (
     <LockPasswordInput
@@ -13,7 +13,7 @@ function Field({ create }: { create?: boolean }) {
       onChange={setValue}
     />
   );
-}
+};
 
 afterEach(cleanup);
 

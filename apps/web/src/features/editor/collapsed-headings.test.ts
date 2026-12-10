@@ -27,7 +27,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-function mount(content: Content, noteId = 'note-1') {
+const mount = (content: Content, noteId = 'note-1') => {
   const element = document.createElement('div');
   document.body.append(element);
   const editor = new Editor({
@@ -38,16 +38,16 @@ function mount(content: Content, noteId = 'note-1') {
   });
   mounted.push({ editor, element });
   return editor;
-}
+};
 
-function unmount(editor: Editor) {
+const unmount = (editor: Editor) => {
   const index = mounted.findIndex((entry) => entry.editor === editor);
   const [entry] = mounted.splice(index, 1);
   entry!.editor.destroy();
   entry!.element.remove();
-}
+};
 
-function key(editor: Editor, value: string) {
+const key = (editor: Editor, value: string) => {
   return !editor.view.dom.dispatchEvent(
     new KeyboardEvent('keydown', {
       key: value,
@@ -55,9 +55,9 @@ function key(editor: Editor, value: string) {
       cancelable: true,
     }),
   );
-}
+};
 
-function headingPos(editor: Editor, text: string) {
+const headingPos = (editor: Editor, text: string) => {
   let found = -1;
   editor.state.doc.forEach((node, pos) => {
     if (found < 0 && node.type.name === 'heading' && node.textContent === text)
@@ -65,23 +65,23 @@ function headingPos(editor: Editor, text: string) {
   });
   if (found < 0) throw new Error(`Expected a heading "${text}"`);
   return found;
-}
+};
 
-function toggle(editor: Editor, text: string) {
+const toggle = (editor: Editor, text: string) => {
   const heading = Array.from(editor.view.dom.querySelectorAll('h2, h3')).find(
     (element) => element.textContent === text,
   );
   heading!.querySelector<HTMLButtonElement>('.heading-toggle')!.click();
-}
+};
 
-function expanded(editor: Editor, text: string) {
+const expanded = (editor: Editor, text: string) => {
   const heading = Array.from(editor.view.dom.querySelectorAll('h2, h3')).find(
     (element) => element.textContent === text,
   );
   return heading!
     .querySelector('.heading-toggle')!
     .getAttribute('aria-expanded');
-}
+};
 
 const caretAtStart = (editor: Editor, text: string) =>
   editor.commands.setTextSelection(headingPos(editor, text) + 1);

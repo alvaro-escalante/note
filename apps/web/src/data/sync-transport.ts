@@ -4,13 +4,13 @@ import { apiFetch } from './api.js';
 import { ApiError } from './repository.js';
 import type { SyncTransport } from './sync-engine.js';
 
-async function request<T>(
+const request = async <T>(
   path: string,
   schema: ZodType<T>,
   signal: AbortSignal,
   account: string,
   body?: unknown,
-) {
+) => {
   const response = await apiFetch(path, {
     credentials: 'include',
     signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
@@ -37,7 +37,7 @@ async function request<T>(
     throw new ApiError(response.status, message);
   }
   return schema.parse(payload);
-}
+};
 
 export const syncTransport = (account: string): SyncTransport => ({
   pull: (cursor, signal) =>

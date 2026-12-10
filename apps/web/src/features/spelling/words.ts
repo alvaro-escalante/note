@@ -83,7 +83,7 @@ const HYPHEN = /[-‐–—]/u;
 const LETTERS = /^[\p{L}\p{M}']+$/u;
 const UPPER = /\p{Lu}/u;
 
-function startsSentence(text: string, index: number) {
+const startsSentence = (text: string, index: number) => {
   for (let i = index - 1; i >= 0; i--) {
     const char = text[i]!;
     if (char === '\n') return true;
@@ -95,18 +95,18 @@ function startsSentence(text: string, index: number) {
     return false;
   }
   return true;
-}
+};
 
-function checkable(word: string, sentenceStart: boolean) {
+const checkable = (word: string, sentenceStart: boolean) => {
   if ([...word.replaceAll("'", '')].length < 3) return false;
   if (word === word.toUpperCase()) return false;
   if (UPPER.test(word.slice(1))) return false;
   if (UPPER.test(word[0]!) && !sentenceStart) return false;
   return true;
-}
+};
 
 /** The words worth checking in `text`, with their offsets. */
-export function candidates(text: string): Token[] {
+export const candidates = (text: string): Token[] => {
   const tokens: Token[] = [];
   for (const match of text.matchAll(/[^\s￼]+/gu)) {
     let chunk = match[0];
@@ -132,4 +132,4 @@ export function candidates(text: string): Token[] {
     }
   }
   return tokens;
-}
+};

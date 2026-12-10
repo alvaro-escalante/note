@@ -11,7 +11,7 @@ const base = {
 
 const cutout = { stroke: 'var(--paper)' };
 
-export function ChecklistIcon() {
+export const ChecklistIcon = () => {
   return (
     <svg {...base}>
       <circle cx="5" cy="6.5" r="3.75" fill="currentColor" stroke="none" />
@@ -20,9 +20,9 @@ export function ChecklistIcon() {
       <path d="M11.5 6.5h10M11.5 17.5h10" />
     </svg>
   );
-}
+};
 
-export function AddLinkIcon() {
+export const AddLinkIcon = () => {
   return (
     <svg {...base}>
       <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
@@ -42,11 +42,11 @@ export function AddLinkIcon() {
       />
     </svg>
   );
-}
+};
 
 // Code block: a </> glyph tucked into the open top-left corner of a
 // rounded frame, so neither part is squeezed inside the other.
-export function CodeBlockIcon() {
+export const CodeBlockIcon = () => {
   return (
     <svg {...base}>
       <path
@@ -59,10 +59,10 @@ export function CodeBlockIcon() {
       />
     </svg>
   );
-}
+};
 
 // Markdown download: the M-and-arrow mark inside the same soft squircle.
-export function MarkdownIcon() {
+export const MarkdownIcon = () => {
   return (
     <svg {...base}>
       <rect
@@ -77,10 +77,10 @@ export function MarkdownIcon() {
       <path d="M16.25 9v5.75m-2.25-2.25 2.25 2.5 2.25-2.5" strokeWidth="1.6" />
     </svg>
   );
-}
+};
 
 // PDF download: a page with a folded corner and a downward arrow.
-export function PdfIcon() {
+export const PdfIcon = () => {
   return (
     <svg {...base}>
       <path
@@ -91,4 +91,4 @@ export function PdfIcon() {
       <path d="M12 10.75v5.5m-2.25-2.25L12 16.25 14.25 14" strokeWidth="1.6" />
     </svg>
   );
-}
+};

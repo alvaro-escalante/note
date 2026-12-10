@@ -16,7 +16,7 @@ import {
 } from './panes.js';
 import { t } from '../shared/i18n/i18n.js';
 
-export function ResizableNoteList({
+export const ResizableNoteList = ({
   hidden,
   editorRef,
   children,
@@ -24,7 +24,7 @@ export function ResizableNoteList({
   hidden: boolean;
   editorRef: RefObject<HTMLElement | null>;
   children: ReactNode;
-}) {
+}) => {
   const id = useId();
   const listRef = useRef<HTMLElement>(null);
   const listWidth = usePanes((panes) => panes.listWidth);
@@ -84,11 +84,11 @@ export function ResizableNoteList({
     return () => observer.disconnect();
   }, [editorRef, hidden, measure]);
 
-  function cancelDrag(pointerId: number) {
+  const cancelDrag = (pointerId: number) => {
     if (drag.current?.pointerId !== pointerId) return;
     drag.current = null;
     setPreview(undefined);
-  }
+  };
 
   return (
     <>
@@ -187,4 +187,4 @@ export function ResizableNoteList({
       )}
     </>
   );
-}
+};

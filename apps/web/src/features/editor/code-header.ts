@@ -65,7 +65,7 @@ const options = [
     })),
 ];
 
-function languageLabel(name: string) {
+const languageLabel = (name: string) => {
   const graphic = document.createElement('span');
   graphic.className = 'code-icon';
   graphic.setAttribute('aria-hidden', 'true');
@@ -76,9 +76,9 @@ function languageLabel(name: string) {
   label.className = 'code-language-name';
   label.textContent = name;
   return [graphic, label];
-}
+};
 
-export function createCodeHeader({
+export const createCodeHeader = ({
   changeLanguage,
   readCode,
   readHtml,
@@ -92,7 +92,7 @@ export function createCodeHeader({
   focusEditor: () => void;
   /** Deletes the whole code block as one undoable edit. */
   removeBlock: () => void;
-}) {
+}) => {
   const bar = document.createElement('div');
   bar.className = 'code-bar';
   const picker = document.createElement('button');
@@ -153,16 +153,16 @@ export function createCodeHeader({
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
   let copyRequest = 0;
 
-  function close(restoreFocus: boolean) {
+  const close = (restoreFocus: boolean) => {
     if (popup.hidden) return;
     popup.hidden = true;
     picker.setAttribute('aria-expanded', 'false');
     search.setAttribute('aria-expanded', 'false');
     search.removeAttribute('aria-activedescendant');
     if (restoreFocus) focusEditor();
-  }
+  };
 
-  function activate(index: number) {
+  const activate = (index: number) => {
     rows[active]?.removeAttribute('data-active');
     active = index;
     const row = rows[active];
@@ -177,9 +177,9 @@ export function createCodeHeader({
     if (bounds.top < visible.top) list.scrollTop -= visible.top - bounds.top;
     if (bounds.bottom > visible.bottom)
       list.scrollTop += bounds.bottom - visible.bottom;
-  }
+  };
 
-  function renderOptions(initial = false) {
+  const renderOptions = (initial = false) => {
     const query = search.value.trim().toLowerCase();
     const matches = options.filter(({ name, terms }) =>
       [name, ...terms].some((term) => term.toLowerCase().includes(query)),
@@ -202,9 +202,9 @@ export function createCodeHeader({
     active = -1;
     const current = matches.findIndex(({ name }) => name === selected);
     activate(rows.length ? (initial && current >= 0 ? current : 0) : -1);
-  }
+  };
 
-  function open() {
+  const open = () => {
     if (!popup.hidden) return;
     search.value = '';
     popup.hidden = false;
@@ -222,7 +222,7 @@ export function createCodeHeader({
     );
     search.focus({ preventScroll: true });
     renderOptions(true);
-  }
+  };
 
   picker.addEventListener('click', () => (popup.hidden ? open() : close(true)));
   picker.addEventListener('keydown', (event) => {
@@ -259,12 +259,12 @@ export function createCodeHeader({
     if (!popup.contains(event.relatedTarget as Node | null)) close(false);
   });
 
-  function resetCopy() {
+  const resetCopy = () => {
     clearTimeout(copyTimer);
     copy.innerHTML = clipboard;
     copy.removeAttribute('data-copied');
     status.textContent = '';
-  }
+  };
   copy.addEventListener('click', async () => {
     const ticket = ++copyRequest;
     resetCopy();
@@ -302,4 +302,4 @@ export function createCodeHeader({
       clearTimeout(copyTimer);
     },
   };
-}
+};

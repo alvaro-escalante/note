@@ -24,7 +24,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function mount(content: JSONContent | string) {
+const mount = (content: JSONContent | string) => {
   const editor = new Editor({
     element: document.createElement('div'),
     extensions: [...extensions(() => false), attachmentExtension()],
@@ -33,7 +33,7 @@ function mount(content: JSONContent | string) {
   });
   mounted.push(editor);
   return editor;
-}
+};
 
 const text = (value: string, marks?: string[]) => ({
   type: 'text',

@@ -13,7 +13,7 @@ const entity = new Set(['section', 'folder', 'tag', 'smart']);
 
 export const lastViewKey = (account: string) => `notex-last-view:${account}`;
 
-function parseScope(scope: unknown): Scope | undefined {
+const parseScope = (scope: unknown): Scope | undefined => {
   if (!scope || typeof scope !== 'object') return undefined;
   const { kind, id } = scope as { kind?: unknown; id?: unknown };
   const valid =
@@ -21,9 +21,9 @@ function parseScope(scope: unknown): Scope | undefined {
     (builtin.has(kind) || (entity.has(kind) && typeof id === 'string'));
   if (!valid) return undefined;
   return (builtin.has(kind) ? { kind } : { kind, id }) as Scope;
-}
+};
 
-export function readLastView(key: string): LastView | undefined {
+export const readLastView = (key: string): LastView | undefined => {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(key) ?? 'null');
     if (!raw || typeof raw !== 'object') return undefined;
@@ -37,9 +37,9 @@ export function readLastView(key: string): LastView | undefined {
   } catch {
     return undefined;
   }
-}
+};
 
-export function writeLastView(key: string, view: LastView) {
+export const writeLastView = (key: string, view: LastView) => {
   try {
     localStorage.setItem(
       key,
@@ -48,4 +48,4 @@ export function writeLastView(key: string, view: LastView) {
   } catch {
     // Storage full or unavailable: the next launch opens All Notes.
   }
-}
+};

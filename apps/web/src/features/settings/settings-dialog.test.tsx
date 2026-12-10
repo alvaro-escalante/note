@@ -4,13 +4,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { SettingsDialog } from './settings-dialog.js';
 import type { SpellingSettings } from '../spelling/checker.js';
 
-function Harness({
+const Harness = ({
   words,
   close = () => {},
 }: {
   words: string[];
   close?: () => void;
-}) {
+}) => {
   const [spelling, setSpelling] = useState<SpellingSettings>({
     enabled: true,
     languages: ['en'],
@@ -26,7 +26,7 @@ function Harness({
       close={close}
     />
   );
-}
+};
 
 const dialog = () => screen.getByRole('dialog', { name: 'Settings' });
 

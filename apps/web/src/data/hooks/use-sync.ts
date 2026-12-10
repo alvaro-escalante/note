@@ -37,11 +37,11 @@ const localKeys = new Set([
   'note-pending',
 ]);
 
-export function useSync(
+export const useSync = (
   runtime?: SyncRuntime,
   uploads?: (signal: AbortSignal) => Promise<void>,
   flushDrafts?: () => Promise<void>,
-) {
+) => {
   const client = useQueryClient();
   const [storageWarning, setStorageWarning] = useState('');
   const background = useMemo(
@@ -149,4 +149,4 @@ export function useSync(
     };
   }, [client, engine, runtime, flushDrafts, background]);
   return { engine, state, storageWarning };
-}
+};

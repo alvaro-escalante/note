@@ -10,40 +10,40 @@ let undoDepth: ((state: EditorState) => number) | undefined;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
 
-export function setActiveEditor(
+export const setActiveEditor = (
   editor: Editor | undefined,
   depth?: (state: EditorState) => number,
-) {
+) => {
   if (active === editor) return;
   active?.off('transaction', notify);
   active = editor;
   undoDepth = editor ? depth : undefined;
   active?.on('transaction', notify);
   notify();
-}
+};
 
-export function clearActiveEditor(editor: Editor) {
+export const clearActiveEditor = (editor: Editor) => {
   if (active === editor) setActiveEditor(undefined);
-}
+};
 
-export function subscribeActiveEditor(listener: () => void) {
+export const subscribeActiveEditor = (listener: () => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
-}
+};
 
 // Read only while the menu is open, so typing never runs these checks.
-export function historySnapshot() {
+export const historySnapshot = () => {
   if (!active || active.isDestroyed || !active.isEditable) return 'none';
   const can = active.can();
   return `${can.undo() ? 'u' : ''}${can.redo() ? 'r' : ''}`;
-}
+};
 
 // The phone app bar's Undo button. Only on the phone editor screen, and
 // cheap: the history's step count, no trial run of the command per keystroke.
-export function undoSnapshot() {
+export const undoSnapshot = () => {
   if (!active || active.isDestroyed || !active.isEditable) return 'none';
   return (undoDepth?.(active.state) ?? 1) > 0 ? 'u' : '';
-}
+};
 
 export const undoActiveEditor = () => !!active?.chain().undo().run();
 export const redoActiveEditor = () => !!active?.chain().redo().run();

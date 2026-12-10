@@ -4,7 +4,7 @@ import { desktop } from './desktop.js';
 import type { Drafts } from '../features/editor/drafts.js';
 import { t } from '../shared/i18n/i18n.js';
 
-export function DesktopUpdateBanner({ drafts }: { drafts?: Drafts }) {
+export const DesktopUpdateBanner = ({ drafts }: { drafts?: Drafts }) => {
   const [update, setUpdate] = useState<DesktopUpdate>({ status: 'idle' });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -86,5 +86,5 @@ export function DesktopUpdateBanner({ drafts }: { drafts?: Drafts }) {
       {error && update.status === 'ready' && <span role="alert">{error}</span>}
     </aside>
   );
-}
+};
 import branding from '../../../desktop/src/shared/branding.json' with { type: 'json' };

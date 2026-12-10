@@ -13,23 +13,23 @@ export type NoteFont = (typeof noteFonts)[number]['id'];
 const isNoteFont = (value: unknown): value is NoteFont =>
   noteFonts.some((font) => font.id === value);
 
-export function readNoteFont(): NoteFont {
+export const readNoteFont = (): NoteFont => {
   try {
     const stored = localStorage.getItem(key);
     return isNoteFont(stored) ? stored : 'system';
   } catch {
     return 'system';
   }
-}
+};
 
 /** `system` removes the attribute so the default stylesheet applies unchanged. */
-export function applyNoteFont(font: NoteFont) {
+export const applyNoteFont = (font: NoteFont) => {
   const root = document.documentElement;
   if (isNoteFont(font) && font !== 'system') root.dataset.noteFont = font;
   else delete root.dataset.noteFont;
-}
+};
 
-export function saveNoteFont(font: NoteFont) {
+export const saveNoteFont = (font: NoteFont) => {
   applyNoteFont(font);
   try {
     if (font === 'system') localStorage.removeItem(key);
@@ -37,10 +37,10 @@ export function saveNoteFont(font: NoteFont) {
   } catch {
     // Storage unavailable: the font still applies for this session.
   }
-}
+};
 
 /** Settings > Font: radio options for the interface and note font. */
-export function NoteFontOptions() {
+export const NoteFontOptions = () => {
   const [current, setCurrent] = useState(readNoteFont);
   return (
     <div className="note-font-options" role="radiogroup" aria-label="Font">
@@ -61,7 +61,7 @@ export function NoteFontOptions() {
       ))}
     </div>
   );
-}
+};
 
 /**
  * Note body text size, per device. On a computer the whole interface scales
@@ -92,7 +92,7 @@ const sizeSlot = (): { key: string; fallback: NoteSize } => {
     : { key: sizeKey, fallback: 16 };
 };
 
-export function readNoteSize(): NoteSize {
+export const readNoteSize = (): NoteSize => {
   const { key, fallback } = sizeSlot();
   try {
     const stored = Number(localStorage.getItem(key));
@@ -100,10 +100,10 @@ export function readNoteSize(): NoteSize {
   } catch {
     return fallback;
   }
-}
+};
 
 /** Sets --note-body-size, and on a computer --text-scale for the rest. */
-export function applyNoteSize(size: NoteSize) {
+export const applyNoteSize = (size: NoteSize) => {
   const root = document.documentElement;
   if (!isNoteSize(size)) return;
   if (phone) {
@@ -119,17 +119,17 @@ export function applyNoteSize(size: NoteSize) {
     root.style.setProperty('--text-scale', String(size / designSize));
     root.style.setProperty('--text-step', '1px');
   }
-}
+};
 
 /** Saves the size for the kind of screen the window is on now. */
-export function saveNoteSize(size: NoteSize) {
+export const saveNoteSize = (size: NoteSize) => {
   applyNoteSize(size);
   try {
     localStorage.setItem(sizeSlot().key, String(size));
   } catch {
     // Storage unavailable: the size still applies for this session.
   }
-}
+};
 
 const sizeChanged = 'notex:note-size-changed';
 
@@ -138,7 +138,7 @@ const sizeChanged = 'notex:note-size-changed';
  * between a large screen and a 1080p one. Only compares two numbers, so it
  * is cheap to run on every resize.
  */
-export function followScreenSize() {
+export const followScreenSize = () => {
   if (phone)
     return () => {
       // The phone app has one screen: nothing to follow.
@@ -162,12 +162,12 @@ export function followScreenSize() {
     globalThis.removeEventListener('focus', check);
     target?.removeEventListener('change', check);
   };
-}
+};
 
 /** Settings > Text size: a four-stop slider (14 to 17px) with a dot on
  * the track at each stop and an A under it, drawn at the size it applies.
  * The dots are their own layer over the track, not part of the input. */
-export function NoteSizeOptions({ label }: { label: string }) {
+export const NoteSizeOptions = ({ label }: { label: string }) => {
   const [current, setCurrent] = useState(readNoteSize);
   useEffect(() => {
     const follow = () => setCurrent(readNoteSize());
@@ -240,4 +240,4 @@ export function NoteSizeOptions({ label }: { label: string }) {
       </div>
     </div>
   );
-}
+};

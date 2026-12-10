@@ -23,7 +23,7 @@ const BREAK = 6;
 const JOIN = 28;
 const BLOCKS = 'p, h1, h2, h3, h4, h5, h6';
 
-function textNodesIn(range: Range): Text[] {
+const textNodesIn = (range: Range): Text[] => {
   const root = range.commonAncestorContainer;
   if (root.nodeType === Node.TEXT_NODE) return [root as Text];
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
@@ -38,9 +38,9 @@ function textNodesIn(range: Range): Text[] {
   for (let node = walker.nextNode(); node; node = walker.nextNode())
     nodes.push(node as Text);
   return nodes;
-}
+};
 
-function lineHeightOf(element: Element, cache: Map<Element, number>) {
+const lineHeightOf = (element: Element, cache: Map<Element, number>) => {
   let height = cache.get(element);
   if (height === undefined) {
     const style = getComputedStyle(element);
@@ -48,9 +48,9 @@ function lineHeightOf(element: Element, cache: Map<Element, number>) {
     cache.set(element, height);
   }
   return height;
-}
+};
 
-function measure(view: EditorView, origin: DOMRect): Line[] {
+const measure = (view: EditorView, origin: DOMRect): Line[] => {
   const { from, to } = view.state.selection;
   const start = view.domAtPos(from);
   const end = view.domAtPos(to);
@@ -111,10 +111,10 @@ function measure(view: EditorView, origin: DOMRect): Line[] {
   // Every row but the last carries its line break.
   for (let i = 0; i < lines.length - 1; i++) lines[i]!.right += BREAK;
   return lines;
-}
+};
 
 /** Split rows into touching groups, closing small vertical gaps. */
-function groups(lines: Line[]): Line[][] {
+const groups = (lines: Line[]): Line[][] => {
   const result: Line[][] = [];
   for (const line of lines) {
     const group = result.at(-1);
@@ -127,10 +127,10 @@ function groups(lines: Line[]): Line[][] {
     } else result.push([line]);
   }
   return result;
-}
+};
 
 /** Outline of stacked rows: down the right edge, back up the left edge. */
-function outline(rows: Line[]): Point[] {
+const outline = (rows: Line[]): Point[] => {
   const points: Point[] = [];
   const push = (x: number, y: number) => {
     const last = points.at(-1);
@@ -161,10 +161,10 @@ function outline(rows: Line[]): Point[] {
       (Math.abs(prev[1] - point[1]) < 0.5 && Math.abs(point[1] - next[1]) < 0.5)
     );
   });
-}
+};
 
 /** Round every corner (convex and concave) with a quadratic curve. */
-function roundedPath(points: Point[]): string {
+const roundedPath = (points: Point[]): string => {
   const n = points.length;
   if (n < 3) return '';
   const toward = (from: Point, to: Point, distance: number): Point => {
@@ -186,16 +186,16 @@ function roundedPath(points: Point[]): string {
     d += `${i ? 'L' : 'M'}${f(a)}Q${f(point)} ${f(b)}`;
   }
   return `${d}Z`;
-}
+};
 
-function paint(layer: HTMLElement, lines: Line[]) {
+const paint = (layer: HTMLElement, lines: Line[]) => {
   const d = groups(lines)
     .map((rows) => roundedPath(outline(rows)))
     .join('');
   layer.innerHTML = d
     ? `<svg width="100%" height="100%"><path d="${d}"/></svg>`
     : '';
-}
+};
 
 export const SelectionPaint = Extension.create({
   name: 'selectionPaint',

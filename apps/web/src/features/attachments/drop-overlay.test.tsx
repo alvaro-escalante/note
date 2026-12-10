@@ -6,7 +6,11 @@ import {
   overlayHeading,
 } from './drop-overlay.js';
 
-function drag(type: string, types: string[] = ['Files'], files: File[] = []) {
+const drag = (
+  type: string,
+  types: string[] = ['Files'],
+  files: File[] = [],
+) => {
   const event = new Event(type, { bubbles: true, cancelable: true });
   Object.defineProperty(event, 'dataTransfer', {
     value: {
@@ -20,7 +24,7 @@ function drag(type: string, types: string[] = ['Files'], files: File[] = []) {
     window.dispatchEvent(event);
   });
   return event;
-}
+};
 
 const overlay = () => screen.queryByTestId('drop-overlay');
 

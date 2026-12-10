@@ -66,7 +66,7 @@ type Placement = Pick<Folder, 'parentId' | 'sectionId'>;
 type Positioned = Pick<Folder, 'id' | 'position'>;
 type Action = { label: string; run: () => void; disabled?: boolean };
 
-function actionIcon(label: string) {
+const actionIcon = (label: string) => {
   if (label === t('New {kind}', { kind: labels.folder })) return FolderPlus;
   if (Object.values(labels).some((kind) => label === t('New {kind}', { kind })))
     return Plus;
@@ -76,7 +76,7 @@ function actionIcon(label: string) {
     return ImagePlus;
   if (label === t('Remove image')) return ImageMinus;
   if (label === t('Delete')) return Trash2;
-}
+};
 const scopeIcons = {
   all: Notebook,
   pinned: Pin,
@@ -136,12 +136,12 @@ const sorted = <T extends Positioned>(rows: T[]) =>
 const appendPosition = (rows: Positioned[]) =>
   Math.min(maxPosition, (rows.at(-1)?.position ?? -step) + step);
 
-function positionUpdates(
+const positionUpdates = (
   rows: Positioned[],
   item: Positioned,
   index: number,
   forcePosition = false,
-) {
+) => {
   const peers = rows.filter(({ id }) => id !== item.id);
   if (!forcePosition && rows.findIndex(({ id }) => id === item.id) === index)
     return [];
@@ -159,9 +159,9 @@ function positionUpdates(
   return peers.flatMap(({ id, position }, i) =>
     position === i * step ? [] : [{ id, position: i * step }],
   );
-}
+};
 
-function dateInput(instant?: string) {
+const dateInput = (instant?: string) => {
   if (!instant) return '';
   const date = new Date(instant);
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
@@ -169,13 +169,13 @@ function dateInput(instant?: string) {
     .toISOString()
     .slice(0, 23)
     .replace(/(?:\.000|(\.\d*?[1-9])0+)$/, '$1');
-}
+};
 
-function readRange(
+const readRange = (
   data: FormData,
   key: 'edited' | 'created',
   initial?: SmartFilter,
-) {
+) => {
   const read = (edge: 'from' | 'to') => {
     const value = String(data.get(`${key}-${edge}`) ?? '');
     if (!value) return undefined;
@@ -188,9 +188,9 @@ function readRange(
   const from = read('from');
   const to = read('to');
   return from || to ? { from, to } : undefined;
-}
+};
 
-function SmartFields({
+const SmartFields = ({
   sections,
   tags,
   sectionId,
@@ -200,7 +200,7 @@ function SmartFields({
   tags: Tag[];
   sectionId?: string | null;
   filter?: SmartFilter;
-}) {
+}) => {
   const unavailable =
     filter?.tags?.filter((id) => !tags.some((tag) => tag.id === id)) ?? [];
   return (
@@ -281,9 +281,9 @@ function SmartFields({
       ))}
     </>
   );
-}
+};
 
-export function Sidebar({
+export const Sidebar = ({
   scope,
   select,
   sections,
@@ -294,7 +294,7 @@ export function Sidebar({
   activeCount,
   toggleSection,
   changed,
-}: SidebarProps) {
+}: SidebarProps) => {
   const repo = useRepository();
   const [menu, setMenu] = useState<string>();
   const [editor, setEditor] = useState<Editor>();
@@ -319,23 +319,23 @@ export function Sidebar({
   }, [menu, editor, idPrefix, editorId]);
   const sectionsInOrder = sorted(sections);
   const byId = new Map<string, Folder>();
-  function indexFolders(branch: Folder[]) {
+  const indexFolders = (branch: Folder[]) => {
     for (const folder of branch) {
       byId.set(folder.id, folder);
       indexFolders(folder.children);
     }
-  }
+  };
   indexFolders(folders);
 
-  function siblings({ sectionId, parentId }: Placement) {
+  const siblings = ({ sectionId, parentId }: Placement) => {
     return sorted(
       parentId
         ? (byId.get(parentId)?.children ?? [])
         : folders.filter((row) => row.sectionId === sectionId),
     );
-  }
+  };
 
-  function insideSubtree(folderId: string, parentId: string | null) {
+  const insideSubtree = (folderId: string, parentId: string | null) => {
     for (
       let cursor = parentId;
       cursor;
@@ -344,7 +344,7 @@ export function Sidebar({
       if (cursor === folderId) return true;
     }
     return false;
-  }
+  };
 
   const mutation = useMutation({
     retry: false,
@@ -360,25 +360,25 @@ export function Sidebar({
   });
   const pending = mutation.isPending;
 
-  function open(next: Editor) {
+  const open = (next: Editor) => {
     mutation.reset();
     setFormError(undefined);
     setMenu(undefined);
     setEditor(next);
-  }
+  };
 
-  function run(write: Mutation['write'], options?: Omit<Mutation, 'write'>) {
+  const run = (write: Mutation['write'], options?: Omit<Mutation, 'write'>) => {
     if (pending) return;
     setMenu(undefined);
     mutation.mutate({ write, ...options });
-  }
+  };
 
-  function order(
+  const order = (
     kind: 'section' | 'folder',
     rows: Positioned[],
     item: Positioned,
     index: number,
-  ) {
+  ) => {
     const updates = positionUpdates(rows, item, index);
     if (!updates.length) return;
     run(async () => {
@@ -388,13 +388,13 @@ export function Sidebar({
           : repo.reorderFolder(id, position));
       }
     });
-  }
+  };
 
-  async function writePlacement(
+  const writePlacement = async (
     folder: Folder,
     target: Placement,
     index?: number,
-  ) {
+  ) => {
     const rows = siblings(target);
     if (samePlacement(folder, target)) return;
     if (insideSubtree(folder.id, target.parentId))
@@ -403,11 +403,11 @@ export function Sidebar({
     await repo.moveFolder(folder.id, target);
     for (const { id, position } of updates)
       await repo.reorderFolder(id, position);
-  }
+  };
 
-  function moveDestinations(folder: Folder) {
+  const moveDestinations = (folder: Folder) => {
     const destinations: { placement: Placement; label: string }[] = [];
-    function add(branch: Folder[], prefix: string) {
+    const add = (branch: Folder[], prefix: string) => {
       for (const child of branch) {
         if (child.id === folder.id) continue;
         const label = `${prefix} / ${child.name}`;
@@ -417,7 +417,7 @@ export function Sidebar({
         });
         add(sorted(child.children), label);
       }
-    }
+    };
     for (const section of [
       { id: null, name: t('Unsectioned') },
       ...sectionsInOrder,
@@ -427,9 +427,9 @@ export function Sidebar({
       add(siblings(placement), section.name);
     }
     return destinations;
-  }
+  };
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!editor || pending) return;
     const data = new FormData(event.currentTarget);
@@ -523,9 +523,12 @@ export function Sidebar({
       },
       { closeEditor: true },
     );
-  }
+  };
 
-  function dropAction(target: Scope, edge: DropEdge): (() => void) | undefined {
+  const dropAction = (
+    target: Scope,
+    edge: DropEdge,
+  ): (() => void) | undefined => {
     if (!drag || pending || editor || scopeKey(drag) === scopeKey(target))
       return;
     if (drag.kind === 'section' && target.kind === 'section') {
@@ -587,22 +590,25 @@ export function Sidebar({
     return samePlacement(source, placement)
       ? () => order('folder', rows, source, insertion)
       : () => run(() => writePlacement(source, placement, insertion));
-  }
+  };
 
-  function dropEdge(event: DragEvent<HTMLDivElement>, target: Scope): DropEdge {
+  const dropEdge = (
+    event: DragEvent<HTMLDivElement>,
+    target: Scope,
+  ): DropEdge => {
     const { top, height } = event.currentTarget.getBoundingClientRect();
     const fraction = height ? (event.clientY - top) / height : 0.5;
     if (drag?.kind === 'section') return fraction < 0.5 ? 'before' : 'after';
     if (target.kind === 'folder')
       return fraction < 0.25 ? 'before' : fraction > 0.75 ? 'after' : 'inside';
     return 'inside';
-  }
+  };
 
-  function row(
+  const row = (
     target: Scope,
     name: string,
     options: { actions?: Action[]; prefix?: ReactNode; depth?: number } = {},
-  ) {
+  ) => {
     const { actions, prefix, depth = 0 } = options;
     const key = scopeKey(target);
     const selected = scopeKey(scope) === key;
@@ -721,23 +727,23 @@ export function Sidebar({
         )}
       </div>
     );
-  }
+  };
 
-  function createAction(kind: EntityKind, placement?: Placement): Action {
+  const createAction = (kind: EntityKind, placement?: Placement): Action => {
     return {
       label: t('New {kind}', { kind: labels[kind] }),
       run: () => open({ mode: 'create', kind, placement }),
     };
-  }
+  };
 
-  function deleteAction(target: DeletableScope, name: string): Action {
+  const deleteAction = (target: DeletableScope, name: string): Action => {
     return {
       label: t('Delete'),
       run: () => open({ mode: 'delete', target, name }),
     };
-  }
+  };
 
-  function renderFolders(rows: Folder[], depth: number): ReactNode {
+  const renderFolders = (rows: Folder[], depth: number): ReactNode => {
     return rows.map((folder) => {
       const { id, name, sectionId } = folder;
       const target = { kind: 'folder', id } as const;
@@ -782,9 +788,9 @@ export function Sidebar({
         </div>
       );
     });
-  }
+  };
 
-  function renderSmart(sectionId: string | null, depth: number) {
+  const renderSmart = (sectionId: string | null, depth: number) => {
     return smartFolders
       .filter((smart) => smart.sectionId === sectionId)
       .map(({ id, name, filter }) => {
@@ -812,15 +818,15 @@ export function Sidebar({
           </div>
         );
       });
-  }
+  };
 
-  function closeEditor() {
+  const closeEditor = () => {
     setEditor(undefined);
     setFormError(undefined);
     mutation.reset();
-  }
+  };
 
-  function renderEditor() {
+  const renderEditor = () => {
     if (!editor) return null;
     const title =
       editor.mode === 'delete'
@@ -914,7 +920,7 @@ export function Sidebar({
         </fieldset>
       </form>
     );
-  }
+  };
 
   return (
     <nav
@@ -1057,4 +1063,4 @@ export function Sidebar({
       </div>
     </nav>
   );
-}
+};

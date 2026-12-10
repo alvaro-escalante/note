@@ -17,7 +17,7 @@ export type Draft = {
 };
 const idle: Draft = { status: 'saved' };
 
-function stable(value: unknown): string {
+const stable = (value: unknown): string => {
   if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`;
   if (value && typeof value === 'object')
     return `{${Object.entries(value)
@@ -25,7 +25,7 @@ function stable(value: unknown): string {
       .map(([key, item]) => `${JSON.stringify(key)}:${stable(item)}`)
       .join(',')}}`;
   return JSON.stringify(value);
-}
+};
 export const sameBody = (a: NoteBody, b: NoteBody) =>
   a === b || stable(a) === stable(b);
 
@@ -249,11 +249,11 @@ export class Drafts {
  * Before signing out: give pending edits a few seconds to save locally, then
  * ask before discarding any that still have not. True means sign out.
  */
-export async function settleDraftsForSignOut(
+export const settleDraftsForSignOut = async (
   drafts: Pick<Drafts, 'flushAll' | 'hasPending'>,
   confirm: (message: string) => boolean = (message) => window.confirm(message),
   timeoutMs = 3000,
-): Promise<boolean> {
+): Promise<boolean> => {
   if (!drafts.hasPending()) return true;
   let timer: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([
@@ -269,4 +269,4 @@ export async function settleDraftsForSignOut(
       "Some edits on this device haven't saved yet. Sign out anyway? Those edits will be lost.",
     )
   );
-}
+};

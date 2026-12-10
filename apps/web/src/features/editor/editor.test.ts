@@ -40,7 +40,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function mount(content?: Content, sortTasks = false) {
+const mount = (content?: Content, sortTasks = false) => {
   const element = document.createElement('div');
   document.body.append(element);
   const editor = new Editor({
@@ -52,9 +52,9 @@ function mount(content?: Content, sortTasks = false) {
   });
   mounted.push({ editor, element });
   return editor;
-}
+};
 
-function type(editor: Editor, text: string) {
+const type = (editor: Editor, text: string) => {
   for (const char of text) {
     const { view } = editor;
     const { from, to } = view.state.selection;
@@ -68,13 +68,13 @@ function type(editor: Editor, text: string) {
       view.dispatch(view.state.tr.insertText(char, from, to));
     }
   }
-}
+};
 
-function key(
+const key = (
   element: HTMLElement,
   value: string,
   modifiers: KeyboardEventInit = {},
-) {
+) => {
   return !element.dispatchEvent(
     new KeyboardEvent('keydown', {
       key: value,
@@ -83,14 +83,14 @@ function key(
       ...modifiers,
     }),
   );
-}
+};
 
-function codeView(editor: Editor) {
+const codeView = (editor: Editor) => {
   const element = editor.view.dom.querySelector<HTMLElement>('.cm-editor');
   const cm = element && EditorView.findFromDOM(element);
   if (!cm) throw new Error('Expected a mounted CodeMirror view');
   return cm;
-}
+};
 
 it('keeps Enter and blank lines in one paragraph, plain or Monostyled', () => {
   const editor = mount('<p data-mono>Title</p>');
@@ -213,14 +213,14 @@ it('toggles heading content without hiding the next title', () => {
   expect(view.dom.querySelector('.heading-hidden')).toBeNull();
 });
 
-function touch(target: Element, type: string, x: number, y: number) {
+const touch = (target: Element, type: string, x: number, y: number) => {
   const event = new Event(type, { bubbles: true, cancelable: true });
   Object.defineProperty(event, 'changedTouches', {
     value: [{ clientX: x, clientY: y }],
   });
   target.dispatchEvent(event);
   return event;
-}
+};
 
 it('toggles a heading on tap without focusing the editor', () => {
   const editor = mount('<p>Note title</p><h2>Heading</h2><p>Section text</p>');
@@ -242,29 +242,29 @@ it('toggles a heading on tap without focusing the editor', () => {
   expect(toggle().getAttribute('aria-expanded')).toBe('false');
 });
 
-function headingElement(editor: Editor, text: string) {
+const headingElement = (editor: Editor, text: string) => {
   const heading = Array.from(
     editor.view.dom.querySelectorAll<HTMLElement>('h1, h2, h3'),
   ).find((element) => element.textContent === text);
   if (!heading) throw new Error(`Expected a heading "${text}"`);
   return heading;
-}
+};
 
-function toggleOf(editor: Editor, text: string) {
+const toggleOf = (editor: Editor, text: string) => {
   return headingElement(editor, text).querySelector<HTMLButtonElement>(
     '.heading-toggle',
   );
-}
+};
 
-function collapse(editor: Editor, text: string) {
+const collapse = (editor: Editor, text: string) => {
   const toggle = toggleOf(editor, text);
   if (!toggle) throw new Error(`Expected a toggle on "${text}"`);
   expect(toggle.getAttribute('aria-expanded')).toBe('true');
   toggle.click();
   expect(toggleOf(editor, text)?.getAttribute('aria-expanded')).toBe('false');
-}
+};
 
-function topLevel(editor: Editor) {
+const topLevel = (editor: Editor) => {
   return Array.from(editor.view.dom.children)
     .filter((element) => !element.matches('.ProseMirror-trailingBreak'))
     .map((element) => ({
@@ -272,7 +272,7 @@ function topLevel(editor: Editor) {
       text: element.textContent,
       hidden: element.classList.contains('heading-hidden'),
     }));
-}
+};
 
 describe('collapsible headings', () => {
   it('adds a toggle to every heading and subheading except the title', () => {
@@ -350,7 +350,7 @@ describe('collapsible headings', () => {
 });
 
 describe('Enter on a collapsed heading', () => {
-  function headingPos(editor: Editor, text: string) {
+  const headingPos = (editor: Editor, text: string) => {
     let found = -1;
     editor.state.doc.forEach((node, pos) => {
       if (
@@ -362,7 +362,7 @@ describe('Enter on a collapsed heading', () => {
     });
     if (found < 0) throw new Error(`Expected a heading "${text}"`);
     return found;
-  }
+  };
 
   const section =
     '<p>Title</p><h2>Heading</h2><p>Body</p><ul><li><p>Item</p></li></ul>' +
@@ -370,13 +370,13 @@ describe('Enter on a collapsed heading', () => {
     '<table><tr><td><p>Cell</p></td></tr></table>' +
     '<pre><code>let x = 1;</code></pre>';
 
-  function enterAtEnd(editor: Editor, text: string) {
+  const enterAtEnd = (editor: Editor, text: string) => {
     const pos = headingPos(editor, text);
     editor.commands.setTextSelection(
       pos + 1 + editor.state.doc.nodeAt(pos)!.content.size,
     );
     expect(key(editor.view.dom, 'Enter')).toBe(true);
-  }
+  };
 
   it('inserts the new line after the hidden blocks and keeps the section collapsed', () => {
     const editor = mount(`${section}<h2>Next</h2><p>Tail</p>`);

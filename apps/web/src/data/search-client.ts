@@ -11,11 +11,11 @@ export type SearchReply =
   { id: number; hits: SearchHit[] } | { id: number; error: string };
 
 let createWorker: (() => Worker) | undefined;
-export function configureSearchWorker(create: () => Worker) {
+export const configureSearchWorker = (create: () => Worker) => {
   createWorker = create;
-}
+};
 
-export function createBackgroundSearch() {
+export const createBackgroundSearch = () => {
   if (!createWorker || typeof Worker !== 'function') return;
   const worker = createWorker();
   let next = 0;
@@ -51,4 +51,4 @@ export function createBackgroundSearch() {
       });
     },
   };
-}
+};

@@ -64,30 +64,30 @@ const BY_MIME: [RegExp, FileKind][] = [
   [/^text\/|json|javascript|typescript|x-sh|x-python|yaml|sql/, 'code'],
 ];
 
-export function fileExtension(name: string) {
+export const fileExtension = (name: string) => {
   const dot = name.lastIndexOf('.');
   if (dot <= 0 || dot === name.length - 1) return '';
   return name.slice(dot + 1).toLowerCase();
-}
+};
 
-export function fileKind(name: string, mime = ''): FileKind {
+export const fileKind = (name: string, mime = ''): FileKind => {
   const fromExtension = BY_EXTENSION[fileExtension(name)];
   if (fromExtension) return fromExtension;
   const type = mime.toLowerCase();
   return BY_MIME.find(([pattern]) => pattern.test(type))?.[1] ?? 'other';
-}
+};
 
-export function fileTypeLabel(name: string, mime = '') {
+export const fileTypeLabel = (name: string, mime = '') => {
   const extension = fileExtension(name);
   if (extension) return extension.toUpperCase();
   const subtype = mime.split(';')[0]?.split('/')[1]?.trim();
   return subtype ? subtype.toUpperCase() : 'file';
-}
+};
 
-export function formatFileSize(bytes: number) {
+export const formatFileSize = (bytes: number) => {
   if (!Number.isFinite(bytes) || bytes < 0) return '';
   if (bytes < 1_000) return `${bytes} B`;
   if (bytes < 1_000_000) return `${(bytes / 1_000).toFixed(1)} KB`;
   if (bytes < 1_000_000_000) return `${(bytes / 1_000_000).toFixed(1)} MB`;
   return `${(bytes / 1_000_000_000).toFixed(1)} GB`;
-}
+};

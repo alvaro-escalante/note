@@ -22,16 +22,16 @@ const same = (a: HistoryEntry | undefined, b: HistoryEntry) =>
   a?.kind === b.kind && a.id === b.id;
 
 /** Records a note or list as shown, unless it is the one already current. */
-export function visit<C>(
+export const visit = <C>(
   history: NoteHistory<C>,
   entry: HistoryEntry<C>,
-): NoteHistory<C> {
+): NoteHistory<C> => {
   if (same(history.entries[history.index], entry)) return history;
   const entries = [...history.entries.slice(0, history.index + 1), entry].slice(
     -LIMIT,
   );
   return { entries, index: entries.length - 1 };
-}
+};
 
 export const canGo = (history: NoteHistory, by: -1 | 1) => {
   const next = history.index + by;
@@ -43,11 +43,11 @@ export const canGo = (history: NoteHistory, by: -1 | 1) => {
  * the history once it is current. Entries that are gone on the way are
  * dropped.
  */
-export async function step<C>(
+export const step = async <C>(
   history: NoteHistory<C>,
   by: -1 | 1,
   opens: (entry: HistoryEntry<C>) => Promise<boolean>,
-): Promise<{ entry: HistoryEntry<C>; history: NoteHistory<C> } | undefined> {
+): Promise<{ entry: HistoryEntry<C>; history: NoteHistory<C> } | undefined> => {
   const entries = [...history.entries];
   let next = history.index + by;
   while (next >= 0 && next < entries.length) {
@@ -59,4 +59,4 @@ export async function step<C>(
     if (by < 0) next--;
   }
   return undefined;
-}
+};

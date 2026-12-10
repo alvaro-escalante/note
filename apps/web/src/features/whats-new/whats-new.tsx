@@ -43,7 +43,7 @@ const sparkles: [number, number, number, string][] = [
  * Right keys) page to older and newer releases. Closing marks the newest
  * release as seen on this device.
  */
-export function WhatsNewDialog({ close }: { close: () => void }) {
+export const WhatsNewDialog = ({ close }: { close: () => void }) => {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
   const [index, setIndex] = useState(0);
@@ -174,4 +174,4 @@ export function WhatsNewDialog({ close }: { close: () => void }) {
       </div>
     </dialog>
   );
-}
+};

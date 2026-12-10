@@ -43,14 +43,14 @@ export const MAX_CACHED_ATTACHMENT_BYTES = 2 * 1024 * 1024;
 export const MAX_IMAGE_PREVIEW_BYTES = 50 * 1024 * 1024;
 export const MAX_UPLOAD_BYTES = 500 * 1024 * 1024;
 
-export function oversizedFilesMessage(files: readonly File[]) {
+export const oversizedFilesMessage = (files: readonly File[]) => {
   const over = files.filter((file) => file.size > MAX_UPLOAD_BYTES);
   if (over.length === 0) return undefined;
   if (over.length === 1) {
     return `"${over[0]!.name || 'Attachment'}" is over the 500 MB limit and was not uploaded.`;
   }
   return `${over.length} files are over the 500 MB limit and were not uploaded.`;
-}
+};
 const CACHE_BYTES = 20 * 1024 * 1024;
 const CACHE_COUNT = 32;
 /** A cached image's last-used time is rewritten at most this often. */
@@ -62,22 +62,22 @@ const ACCESS_BUMP_MS = 10 * 60 * 1000;
  * so an <img> showing it breaks ("?"). Blobs shown in the UI and blobs stored
  * are therefore never the same object.
  */
-export async function detachBlob(blob: Blob) {
+export const detachBlob = async (blob: Blob) => {
   return new Blob([await blob.arrayBuffer()], { type: blob.type });
-}
+};
 
-export function isPreviewable(item: AttachmentItem) {
+export const isPreviewable = (item: AttachmentItem) => {
   return /^image\/(?:png|jpeg|gif|webp|avif|bmp|x-icon)$/i.test(item.mime);
-}
+};
 
-function imageCache(db: AttachmentDatabase) {
+const imageCache = (db: AttachmentDatabase) => {
   return globalThis.caches?.open(`notex-attachment-images:${db.name}`);
-}
+};
 
 const imageKey = (id: string) =>
   new URL(`/attachments/${encodeURIComponent(id)}`, location.origin).href;
 
-export async function reconcileImageCache(db: AttachmentDatabase) {
+export const reconcileImageCache = async (db: AttachmentDatabase) => {
   const cache = await imageCache(db);
   if (!cache) return;
   for (const request of await cache.keys()) {
@@ -97,24 +97,24 @@ export async function reconcileImageCache(db: AttachmentDatabase) {
       await cache.delete(request);
     }
   }
-}
+};
 
 /**
  * Whether the attachment still belongs to the note: its synced metadata, or,
  * right after this device uploaded it, the finished pending upload.
  */
-async function confirmed(db: AttachmentDatabase, item: AttachmentItem) {
+const confirmed = async (db: AttachmentDatabase, item: AttachmentItem) => {
   const metadata = await db.attachments.get(item.id);
   if (metadata) return metadata.noteId === item.noteId && !metadata.deletedAt;
   const pending = await db.pendingAttachments.get(item.id);
   return pending?.noteId === item.noteId && pending.state === 'uploaded';
-}
+};
 
-export async function readCachedAttachment(
+export const readCachedAttachment = async (
   db: AttachmentDatabase,
   item: AttachmentItem,
   allowPreview = false,
-) {
+) => {
   const lookup = () =>
     db.transaction(
       'rw',
@@ -139,14 +139,14 @@ export async function readCachedAttachment(
   const blob = await result?.blob();
   if (!blob || !(await lookup())) return;
   return blob;
-}
+};
 
-export async function cacheAttachment(
+export const cacheAttachment = async (
   db: AttachmentDatabase,
   item: AttachmentItem,
   blob: Blob,
   preview = false,
-) {
+) => {
   if (blob.size > MAX_CACHED_ATTACHMENT_BYTES) return;
   // Store a copy: the caller may be showing this blob.
   const stored = await detachBlob(blob);
@@ -180,4 +180,4 @@ export async function cacheAttachment(
       );
     },
   );
-}
+};

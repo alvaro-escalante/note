@@ -46,17 +46,17 @@ export const live = <T extends { deletedAt: string | null }>(
   rows: Map<string, T>,
 ) => [...rows.values()].filter((row) => row.deletedAt === null);
 
-export function requireRow<T extends { deletedAt: string | null }>(
+export const requireRow = <T extends { deletedAt: string | null }>(
   rows: Map<string, T>,
   id: string,
   name: string,
   allowDeleted = false,
-) {
+) => {
   const row = rows.get(id);
   if (!row || (row.deletedAt && !allowDeleted))
     throw new ApiError(404, `${name} not found`);
   return row;
-}
+};
 
 export const summarize = (note: Note): NoteSummary => {
   const { body: _body, bodyText: _bodyText, ...summary } = note;
@@ -65,9 +65,9 @@ export const summarize = (note: Note): NoteSummary => {
   return summary;
 };
 
-function assign<T>(rows: Map<string, T>, id: string, fields: Partial<T>) {
+const assign = <T>(rows: Map<string, T>, id: string, fields: Partial<T>) => {
   rows.set(id, { ...rows.get(id)!, ...fields });
-}
+};
 
 export class LocalProjection {
   sections = new Map<string, Section>();

@@ -16,7 +16,7 @@ const file = () =>
   new File(['some data'], 'pasted.txt', { type: 'text/plain' });
 let db: AttachmentDatabase;
 
-function open(name = `attachments-${crypto.randomUUID()}`) {
+const open = (name = `attachments-${crypto.randomUUID()}`) => {
   const instance = new Dexie(name) as AttachmentDatabase;
   instance.version(1).stores({
     pendingAttachments: 'id,noteId,state',
@@ -24,11 +24,11 @@ function open(name = `attachments-${crypto.randomUUID()}`) {
     attachmentImages: 'id,noteId,accessedAt',
   });
   return instance;
-}
+};
 
-function setup(
+const setup = (
   options: Partial<ConstructorParameters<typeof AttachmentService>[0]> = {},
-) {
+) => {
   const service = new AttachmentService({
     db,
     noteOnServer: async () => true,
@@ -37,14 +37,14 @@ function setup(
     ...options,
   });
   return service;
-}
+};
 
 afterEach(async () => {
   if (db) await db.delete();
   vi.unstubAllGlobals();
 });
 
-function config(status = 200) {
+const config = (status = 200) => {
   vi.stubGlobal(
     'fetch',
     vi.fn(
@@ -52,7 +52,7 @@ function config(status = 200) {
         new Response(JSON.stringify({ maxUploadBytes: 1024 }), { status }),
     ),
   );
-}
+};
 
 describe('persistent attachment queue', () => {
   it('only the enabled runner starts uploads after the parent is confirmed, keeping the ID across reload', async () => {

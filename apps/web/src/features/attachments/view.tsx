@@ -46,7 +46,7 @@ import { usePopover } from './hooks/use-popover.js';
 import { useStillAttached } from './hooks/use-still-attached.js';
 import { useAttachmentEntries } from './hooks/use-attachment-entries.js';
 
-export function AttachmentImage({
+export const AttachmentImage = ({
   service,
   item,
   className = 'attachment-image',
@@ -54,7 +54,7 @@ export function AttachmentImage({
   service: AttachmentService;
   item: AttachmentItem;
   className?: string;
-}) {
+}) => {
   const { id, noteId, size, mime, originalName } = item;
   const [image, setImage] = useState<{
     id: string;
@@ -86,9 +86,9 @@ export function AttachmentImage({
   const src =
     image?.id === id && image.service === service ? image.url : undefined;
   return src ? <img src={src} alt="" className={className} /> : null;
-}
+};
 
-export function AttachmentCard({
+export const AttachmentCard = ({
   service,
   entry,
   controls = true,
@@ -105,7 +105,7 @@ export function AttachmentCard({
   /** Shows a grip that drags the image to another place in the note. */
   movable?: boolean;
   noteTitle?: () => string;
-}) {
+}) => {
   const { item, pending, available } = entry;
   const live = useUploadProgress(item.id, service.progress);
   const ringShown = useRingVisible(live);
@@ -377,9 +377,9 @@ export function AttachmentCard({
       {removeBadge}
     </span>
   );
-}
+};
 
-function PendingPreview({ blob }: { blob: Blob }) {
+const PendingPreview = ({ blob }: { blob: Blob }) => {
   const [url, setUrl] = useState<string>();
   useEffect(() => {
     // The pending row is saved again as the upload progresses, which in
@@ -405,9 +405,9 @@ function PendingPreview({ blob }: { blob: Blob }) {
       className="attachment-image attachment-image-pending"
     />
   ) : null;
-}
+};
 
-function IconButton({
+const IconButton = ({
   label,
   tip,
   onClick,
@@ -422,7 +422,7 @@ function IconButton({
   children: ReactNode;
   'aria-expanded'?: boolean;
   'aria-haspopup'?: 'menu' | 'dialog';
-}) {
+}) => {
   return (
     <button
       type="button"
@@ -439,9 +439,9 @@ function IconButton({
       {children}
     </button>
   );
-}
+};
 
-function InfoButton({
+const InfoButton = ({
   item,
   type,
   createdAt,
@@ -451,7 +451,7 @@ function InfoButton({
   type: string;
   createdAt?: number;
   noteTitle?: () => string;
-}) {
+}) => {
   const { open, setOpen, root } = usePopover();
   return (
     <span className="file-card-popover-root" ref={root}>
@@ -490,9 +490,9 @@ function InfoButton({
       )}
     </span>
   );
-}
+};
 
-function MoreButton({
+const MoreButton = ({
   name,
   canDownload,
   onDownload,
@@ -502,7 +502,7 @@ function MoreButton({
   canDownload: boolean;
   onDownload(): void;
   onRemove?(): void;
-}) {
+}) => {
   const { open, setOpen, root } = usePopover();
   const run = (action: () => void) => () => {
     setOpen(false);
@@ -545,9 +545,9 @@ function MoreButton({
       )}
     </span>
   );
-}
+};
 
-function AttachmentRow({
+const AttachmentRow = ({
   service,
   entry,
   noteTitle,
@@ -557,7 +557,7 @@ function AttachmentRow({
   entry: AttachmentEntry;
   noteTitle?: string;
   openNote?(id: string): void;
-}) {
+}) => {
   const { item, available, pending } = entry;
   const href = available ? attachmentHref(item.id) : undefined;
   const { downloading, startDownload } = useAttachmentDownload(
@@ -646,9 +646,9 @@ function AttachmentRow({
       )}
     </li>
   );
-}
+};
 
-export function AttachmentsView({
+export const AttachmentsView = ({
   service,
   noteId,
   openNote,
@@ -669,7 +669,7 @@ export function AttachmentsView({
   /** Reads a note's body, to hide files no longer in it. */
   noteBody?(noteId: string): Promise<unknown>;
   loading?: boolean;
-}) {
+}) => {
   const [failure, setFailure] = useState<string>();
   const handleError = useCallback(
     (error: unknown) => {
@@ -729,4 +729,4 @@ export function AttachmentsView({
       )}
     </section>
   );
-}
+};

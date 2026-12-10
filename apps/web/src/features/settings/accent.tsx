@@ -31,20 +31,20 @@ export const accentPresets = [
   { name: 'Graphite', color: '#7d7a76' },
 ] as const;
 
-export function readAccent(scope: AccentScope = 'notes'): string | null {
+export const readAccent = (scope: AccentScope = 'notes'): string | null => {
   try {
     const stored = localStorage.getItem(scopes[scope].key);
     return stored && hex.test(stored) ? stored.toLowerCase() : null;
   } catch {
     return null;
   }
-}
+};
 
 /** `null` restores the built-in gold palette exactly. */
-export function applyAccent(
+export const applyAccent = (
   color: string | null,
   scope: AccentScope = 'notes',
-) {
+) => {
   const root = document.documentElement;
   const { variable, flag } = scopes[scope];
   if (color && hex.test(color)) {
@@ -62,9 +62,12 @@ export function applyAccent(
     root.style.setProperty('--note-row-selected-dark', dark);
     root.style.setProperty('--note-row-selected-light', light);
   }
-}
+};
 
-export function saveAccent(color: string | null, scope: AccentScope = 'notes') {
+export const saveAccent = (
+  color: string | null,
+  scope: AccentScope = 'notes',
+) => {
   applyAccent(color, scope);
   try {
     const { key } = scopes[scope];
@@ -73,15 +76,15 @@ export function saveAccent(color: string | null, scope: AccentScope = 'notes') {
   } catch {
     // Storage unavailable: the colour still applies for this session.
   }
-}
+};
 
-export function applyAccents() {
+export const applyAccents = () => {
   applyAccent(readAccent('notes'), 'notes');
   applyAccent(readAccent('system'), 'system');
-}
+};
 
 /** Settings > Accent colour: one row of swatches for a scope. */
-export function AccentPicker({
+export const AccentPicker = ({
   scope,
   label,
   hint,
@@ -89,7 +92,7 @@ export function AccentPicker({
   scope: AccentScope;
   label: string;
   hint?: string;
-}) {
+}) => {
   const [accent, setAccent] = useState(() => readAccent(scope));
   const choose = (color: string | null) => {
     setAccent(color);
@@ -140,4 +143,4 @@ export function AccentPicker({
       </div>
     </div>
   );
-}
+};

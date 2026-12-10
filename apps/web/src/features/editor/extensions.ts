@@ -33,7 +33,7 @@ import { readCollapsed, saveCollapsed } from './collapsed-store.js';
 import { appStyleKeys, formatCommands } from './format-commands.js';
 import { t } from '../../shared/i18n/i18n.js';
 
-function inlineOnly(tr: Transaction) {
+const inlineOnly = (tr: Transaction) => {
   return tr.steps.every((step, index) => {
     if (step instanceof AddMarkStep || step instanceof RemoveMarkStep)
       return true;
@@ -52,7 +52,7 @@ function inlineOnly(tr: Transaction) {
     });
     return inline;
   });
-}
+};
 
 const DashedList = BulletList.extend({
   addAttributes() {
@@ -78,10 +78,10 @@ const DashedList = BulletList.extend({
 // These rules catch "- ", "* ", "1. " and "[] " at the start of any line:
 // that line becomes its own paragraph and then a list item, and Enter in the
 // list continues it.
-function lineListRule(
+const lineListRule = (
   find: RegExp,
   wrap: (chain: ChainedCommands, match: RegExpMatchArray) => ChainedCommands,
-) {
+) => {
   return new InputRule({
     find,
     handler: ({ state, range, match, chain }) => {
@@ -105,7 +105,7 @@ function lineListRule(
       ).run();
     },
   });
-}
+};
 
 const LineLists = Extension.create({
   name: 'lineLists',
@@ -352,19 +352,19 @@ const Monostyled = Extension.create({
   },
 });
 
-function isSectionHeading(node: PMNode | null): boolean {
+const isSectionHeading = (node: PMNode | null): boolean => {
   return node?.type.name === 'heading' && Number(node.attrs.level) >= 2;
-}
+};
 
 // Every heading and subheading folds, except the note's first line (the
 // title). The stored `collapsible` attribute is kept for compatibility only.
-function isCollapsibleHeading(node: PMNode | null, pos: number): boolean {
+const isCollapsibleHeading = (node: PMNode | null, pos: number): boolean => {
   return pos > 0 && isSectionHeading(node);
-}
+};
 
 // Where a heading's section ends: before the next heading of the same or a
 // higher level, or at the end of the note.
-function sectionEnd(doc: PMNode, pos: number): number {
+const sectionEnd = (doc: PMNode, pos: number): number => {
   const heading = doc.nodeAt(pos);
   if (!heading) return pos;
   const level = Number(heading.attrs.level);
@@ -380,12 +380,12 @@ function sectionEnd(doc: PMNode, pos: number): number {
     end += node.nodeSize;
   }
   return end;
-}
+};
 
 // Enter in a title, heading or subheading continues as body text. A
 // break before the first character keeps the default: it only pushes the
 // heading down.
-function breakToBody(editor: Editor): boolean {
+const breakToBody = (editor: Editor): boolean => {
   const { state, view } = editor;
   const { $from, $to, empty } = state.selection;
   const paragraph = state.schema.nodes.paragraph;
@@ -405,24 +405,27 @@ function breakToBody(editor: Editor): boolean {
     tr.setSelection(TextSelection.create(tr.doc, at + 2)).scrollIntoView(),
   );
   return true;
-}
+};
 
 // A heading with no text yet (spaces count as none). Links to notes, images
 // and the like have no text but are content.
-function isBlankHeading(node: PMNode | null | undefined): boolean {
+const isBlankHeading = (node: PMNode | null | undefined): boolean => {
   if (node?.type.name !== 'heading' || node.textContent.trim()) return false;
   let blank = true;
   node.forEach((child) => {
     blank &&= child.isText;
   });
   return blank;
-}
+};
 
 // A heading left with no text goes back to the blank line it was made from,
 // as if it was never styled. A blank line is a line break, never an empty
 // paragraph: it joins the end of the body paragraph above (not the title),
 // or else the start of the one below. Returns where the blank line is.
-function headingToBlankLine(tr: Transaction, pos: number): number | undefined {
+const headingToBlankLine = (
+  tr: Transaction,
+  pos: number,
+): number | undefined => {
   const heading = tr.doc.nodeAt(pos);
   const { hardBreak, paragraph } = tr.doc.type.schema.nodes;
   if (!heading || !isBlankHeading(heading) || !hardBreak || !paragraph) return;
@@ -440,11 +443,11 @@ function headingToBlankLine(tr: Transaction, pos: number): number | undefined {
   }
   tr.replaceWith(pos, end, paragraph.create());
   return pos + 1;
-}
+};
 
 // Enter or Backspace on a heading line with no text undoes the heading: the
 // line is a blank body line again. Enter then starts the next line below it.
-function dropEmptyHeading(editor: Editor, newLine: boolean): boolean {
+const dropEmptyHeading = (editor: Editor, newLine: boolean): boolean => {
   const { state, view } = editor;
   const { $from, $to } = state.selection;
   if (!$from.sameParent($to) || !isBlankHeading($from.parent)) return false;
@@ -460,11 +463,11 @@ function dropEmptyHeading(editor: Editor, newLine: boolean): boolean {
       .scrollIntoView(),
   );
   return true;
-}
+};
 
 // Whether an edit inside a heading gave it its first text or took the last
 // away, which shows or hides its chevron.
-function headingTextToggled(tr: Transaction): boolean {
+const headingTextToggled = (tr: Transaction): boolean => {
   return tr.steps.some((step, index) => {
     if (!(step instanceof ReplaceStep)) return false;
     const before = tr.docs[index]!.resolve(step.from).parent;
@@ -472,7 +475,7 @@ function headingTextToggled(tr: Transaction): boolean {
     const after = (tr.docs[index + 1] ?? tr.doc).resolve(step.from).parent;
     return isBlankHeading(before) !== isBlankHeading(after);
   });
-}
+};
 
 const collapseKey = new PluginKey<DecorationSet>('collapsibleHeadings');
 
@@ -481,11 +484,11 @@ const collapseKey = new PluginKey<DecorationSet>('collapsibleHeadings');
  * any. The row is the heading's own block; a point inside the text's line
  * boxes (the chevron included) is a click on the text.
  */
-export function headingRowAt(
+export const headingRowAt = (
   view: EditorView,
   target: EventTarget | null,
   { clientX, clientY }: { clientX: number; clientY: number },
-): number | undefined {
+): number | undefined => {
   if (!(target instanceof Element) || target.closest('.heading-toggle'))
     return undefined;
   const element = target.closest('h2, h3, h4, h5, h6');
@@ -502,10 +505,10 @@ export function headingRowAt(
   if (onText) return undefined;
   const pos = view.posAtDOM(element, 0) - 1;
   return view.state.doc.nodeAt(pos) ? pos : undefined;
-}
+};
 
 // Top-level blocks hidden inside collapsed sections, by position.
-function hiddenBlocks(doc: PMNode, collapsed: Map<number, number>) {
+const hiddenBlocks = (doc: PMNode, collapsed: Map<number, number>) => {
   const hidden = new Set<number>();
   let hiddenUntil = -1;
   let hiddenLevel = Infinity;
@@ -527,7 +530,7 @@ function hiddenBlocks(doc: PMNode, collapsed: Map<number, number>) {
     }
   });
   return hidden;
-}
+};
 
 // Backspace at the start of a block never reaches into a collapsed section
 // above it, and never merges a collapsed heading into the line above.
@@ -535,10 +538,10 @@ function hiddenBlocks(doc: PMNode, collapsed: Map<number, number>) {
 // the heading moves up with its hidden section; once the heading is at the
 // normal spacing, Backspace does nothing. An empty line just below a collapsed
 // section is removed and the caret goes to the end of that heading.
-function backspaceAroundCollapsed(
+const backspaceAroundCollapsed = (
   editor: Editor,
   collapsed: Map<number, number>,
-): boolean {
+): boolean => {
   const { state, view } = editor;
   const { $from, empty } = state.selection;
   if (!empty || $from.depth < 1 || $from.parentOffset > 0) return false;
@@ -583,7 +586,7 @@ function backspaceAroundCollapsed(
     return true;
   }
   return true;
-}
+};
 
 const CollapsibleHeadings = Extension.create<
   { noteId: string | undefined },
@@ -780,11 +783,11 @@ const CollapsibleHeadings = Extension.create<
       }),
     });
     let rowTouch: { x: number; y: number } | undefined;
-    function toggleFromRow(
+    const toggleFromRow = (
       view: EditorView,
       event: Event,
       point: { clientX: number; clientY: number },
-    ) {
+    ) => {
       const pos = headingRowAt(view, event.target, point);
       if (pos === undefined) return false;
       const node = view.state.doc.nodeAt(pos);
@@ -796,8 +799,8 @@ const CollapsibleHeadings = Extension.create<
         collapsed.set(pos, sectionEnd(view.state.doc, pos));
       view.dispatch(view.state.tr.setMeta(collapseKey, true));
       return true;
-    }
-    function decorate(doc: PMNode) {
+    };
+    const decorate = (doc: PMNode) => {
       const decorations: Decoration[] = [];
       let hiddenUntil = -1;
       let hiddenLevel = Infinity;
@@ -924,7 +927,7 @@ const CollapsibleHeadings = Extension.create<
         );
       });
       return DecorationSet.create(doc, decorations);
-    }
+    };
     return [plugin];
   },
 });
@@ -1026,7 +1029,7 @@ const dashLine = /^\s*-\s+(?!\[[ xX]?\])(?=\S)/;
 // Turns the "- text" lines that start at `pos` into a bulleted list. Lines are
 // split by hard breaks and may span several paragraphs; the first line that
 // is not a dash ends the list and stays as body.
-function dashLinesToList(tr: Transaction, pos: number): boolean {
+const dashLinesToList = (tr: Transaction, pos: number): boolean => {
   const { paragraph, bulletList, listItem } = tr.doc.type.schema.nodes;
   if (!paragraph || !bulletList || !listItem) return false;
   const $pos = tr.doc.resolve(pos);
@@ -1075,7 +1078,7 @@ function dashLinesToList(tr: Transaction, pos: number): boolean {
     return false;
   tr.replaceWith(pos, end, rest ? [list, rest] : list);
   return true;
-}
+};
 
 // Giving a line a heading style makes the typed "- text" lines directly below
 // it a bulleted list. Only restyling a block counts (a ReplaceAroundStep), never
@@ -1129,7 +1132,7 @@ const KeyboardTaskItem = TaskItem.extend({
   },
 });
 
-export function extensions(sortTasks: () => boolean, noteId?: string) {
+export const extensions = (sortTasks: () => boolean, noteId?: string) => {
   return [
     StarterKit.configure({
       codeBlock: false,
@@ -1160,4 +1163,4 @@ export function extensions(sortTasks: () => boolean, noteId?: string) {
     NoteLink,
     SelectionPaint,
   ];
-}
+};

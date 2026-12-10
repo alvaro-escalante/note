@@ -6,48 +6,48 @@ import { t } from '../../shared/i18n/i18n.js';
 export const ATTACH_FILES_EVENT = 'notex:attach-files';
 const pending: File[] = [];
 
-export function queueFilesForNextNote(files: File[]): void {
+export const queueFilesForNextNote = (files: File[]): void => {
   pending.push(...files);
-}
+};
 
-export function takePendingFiles(): File[] {
+export const takePendingFiles = (): File[] => {
   return pending.splice(0, pending.length);
-}
+};
 
-export function dispatchAttachFiles(files: File[]): void {
+export const dispatchAttachFiles = (files: File[]): void => {
   window.dispatchEvent(
     new CustomEvent<File[]>(ATTACH_FILES_EVENT, { detail: files }),
   );
-}
+};
 
-export function hasFiles(event: DragEvent): boolean {
+export const hasFiles = (event: DragEvent): boolean => {
   // An image dragged out of a note and back in, or within the note, is a
   // move, not an upload.
   if (outboundActive() || localDragActive()) return false;
   return Array.from(event.dataTransfer?.types ?? []).includes('Files');
-}
+};
 
-export function overlayHeading(
+export const overlayHeading = (
   title: string | undefined,
   count: number,
-): string {
+): string => {
   const target = title || branding.APP_NAME;
   return count > 1
     ? t('Upload {count} files to {target}', { count, target })
     : t('Upload to {target}', { target });
-}
+};
 
 export const OVERLAY_SUBTEXT = t(
   'Drop to attach. Images appear inline, other files as cards. Up to 500 MB per file.',
 );
 
-export function DropOverlay({
+export const DropOverlay = ({
   title,
   onFiles,
 }: {
   title?: string;
   onFiles: (files: File[]) => void;
-}) {
+}) => {
   const [count, setCount] = useState<number | undefined>(undefined);
   const depth = useRef(0);
   const onFilesRef = useRef(onFiles);
@@ -194,4 +194,4 @@ export function DropOverlay({
       )}
     </>
   );
-}
+};

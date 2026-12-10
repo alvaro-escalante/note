@@ -34,7 +34,7 @@ const pills: RowPills = {
   showFolder: true,
 };
 
-function mount(rows: NoteSummary[], options: RowPills | undefined = pills) {
+const mount = (rows: NoteSummary[], options: RowPills | undefined = pills) => {
   return render(
     <div className="note-list">
       <NoteRows
@@ -47,7 +47,7 @@ function mount(rows: NoteSummary[], options: RowPills | undefined = pills) {
       />
     </div>,
   );
-}
+};
 
 describe('note list pills', () => {
   it('shows the folder first, then two tags and +N for the rest', () => {

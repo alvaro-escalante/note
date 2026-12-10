@@ -3,7 +3,7 @@
  * reads as the editor's tilted add-attachment paperclip. Lucide's paperclip
  * path, rotated, so the line weight matches the other icons.
  */
-export function AttachmentsIcon() {
+export const AttachmentsIcon = () => {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -26,4 +26,4 @@ export function AttachmentsIcon() {
       />
     </svg>
   );
-}
+};

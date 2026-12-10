@@ -19,12 +19,12 @@ const spread = (points: readonly Point[]) =>
  * the zoom when they went down. Two fingers scale around their midpoint and
  * move it along; one finger pans.
  */
-export function pinchZoom(
+export const pinchZoom = (
   start: Zoom,
   before: readonly Point[],
   after: readonly Point[],
   origin: Point,
-): Zoom {
+): Zoom => {
   if (!before.length || before.length !== after.length) return start;
   const from = centre(before);
   const to = centre(after);
@@ -40,7 +40,7 @@ export function pinchZoom(
     x: to.x - origin.x - (from.x - origin.x - start.x) * k,
     y: to.y - origin.y - (from.y - origin.y - start.y) * k,
   };
-}
+};
 
 type Size = { width: number; height: number };
 
@@ -49,11 +49,11 @@ type Size = { width: number; height: number };
  * comes inside the screen while the image is bigger than it, and a side
  * that still fits stays centred.
  */
-export function clampZoom(zoom: Zoom, view: Size, image: Size): Zoom {
+export const clampZoom = (zoom: Zoom, view: Size, image: Size): Zoom => {
   const scale = Math.min(MAX_ZOOM, Math.max(1, zoom.scale));
   const maxX = Math.max(0, (image.width * scale - view.width) / 2);
   const maxY = Math.max(0, (image.height * scale - view.height) / 2);
   const clamp = (value: number, max: number) =>
     Math.min(max, Math.max(-max, value)) || 0;
   return { scale, x: clamp(zoom.x, maxX), y: clamp(zoom.y, maxY) };
-}
+};

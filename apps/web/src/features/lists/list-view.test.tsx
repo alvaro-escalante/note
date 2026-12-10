@@ -7,7 +7,7 @@ import { LocalRepository } from '../../data/localRepository.js';
 import { ApiError } from '../../data/repository.js';
 import { ListView } from './list-view.js';
 
-async function setup() {
+const setup = async () => {
   const user = { id: crypto.randomUUID(), email: 'a@example.com' };
   const repo = new LocalRepository(
     {
@@ -29,7 +29,7 @@ async function setup() {
   );
   await screen.findByDisplayValue('Groceries');
   return repo;
-}
+};
 
 const add = async (text: string) => {
   const input = await screen.findByRole('textbox', { name: 'New item' });

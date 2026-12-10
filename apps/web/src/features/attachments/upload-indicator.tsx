@@ -15,11 +15,11 @@ const statusText = {
   done: t('Done'),
 } as const;
 
-export function UploadIndicator({
+export const UploadIndicator = ({
   store = uploadProgress,
 }: {
   store?: UploadProgressStore;
-}) {
+}) => {
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
   const active = useUploadList(store).filter((u) => u.status !== 'done');
@@ -98,4 +98,4 @@ export function UploadIndicator({
       </div>
     </>
   );
-}
+};

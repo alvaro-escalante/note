@@ -54,10 +54,10 @@ describe('UploadProgressStore', () => {
 });
 
 describe('ring visibility', () => {
-  function Probe({ store }: { store: UploadProgressStore }) {
+  const Probe = ({ store }: { store: UploadProgressStore }) => {
     const progress = useUploadProgress('a', store);
     return <span>{useRingVisible(progress) ? 'ring' : 'none'}</span>;
-  }
+  };
 
   it('appears only after 400 ms', () => {
     const store = new UploadProgressStore();
@@ -141,15 +141,15 @@ describe('render isolation', () => {
     editor.on('transaction', transactions);
     let siblingRenders = 0;
     let ringRenders = 0;
-    function Sibling() {
+    const Sibling = () => {
       siblingRenders++;
       return null;
-    }
-    function Ring() {
+    };
+    const Ring = () => {
       ringRenders++;
       const progress = useUploadProgress('a', store);
       return <span>{progress?.sent ?? 0}</span>;
-    }
+    };
     store.set('a', { status: 'uploading', sent: 0, size: 1000 });
     render(
       <>

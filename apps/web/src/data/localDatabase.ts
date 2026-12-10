@@ -16,11 +16,11 @@ export type StoredNoteSummary = Omit<NoteRow, 'body' | 'bodyText'> & {
 type StoredNoteBody = Pick<NoteRow, 'id' | 'body'>;
 type StoredNoteSearch = Pick<NoteRow, 'id' | 'bodyText'> & { links: string[] };
 
-export function splitNote({
+export const splitNote = ({
   body,
   bodyText,
   ...row
-}: NoteRow & { thumbnail?: NoteThumbnail }) {
+}: NoteRow & { thumbnail?: NoteThumbnail }) => {
   const { links, thumbnail, locked } = deriveContent(body);
   const summary: StoredNoteSummary = { ...row };
   if (thumbnail) summary.thumbnail = thumbnail;
@@ -33,7 +33,7 @@ export function splitNote({
     body: { id: summary.id, body },
     search: { id: summary.id, bodyText: locked ? row.title : bodyText, links },
   };
-}
+};
 
 export type LocalEntity = { key: string; change: EntityChange };
 export type OutboxEntry = {
@@ -46,10 +46,10 @@ export type OutboxEntry = {
   content?: ReturnType<typeof deriveContent>;
 };
 
-export function summarizeOutbox(
+export const summarizeOutbox = (
   entry: OutboxEntry,
   order: number,
-): OutboxEntry & { order: number } {
+): OutboxEntry & { order: number } => {
   const { operation } = entry;
   if (
     operation.kind !== 'note' ||
@@ -69,7 +69,7 @@ export function summarizeOutbox(
     operation: lightweight,
     content: { ...content, bodyText: '' },
   };
-}
+};
 
 export class LocalDatabase extends Dexie {
   entities!: Table<LocalEntity, string>;

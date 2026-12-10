@@ -9,7 +9,7 @@ const wordCount = (count: number) =>
   });
 
 /** Settings > Spelling: the synced spelling preferences. */
-export function SpellingSettingsSection({
+export const SpellingSettingsSection = ({
   spelling,
   onChange,
   onOpenDictionary,
@@ -19,7 +19,7 @@ export function SpellingSettingsSection({
   onChange: (next: SpellingSettings) => void;
   onOpenDictionary: () => void;
   dictionaryButton?: Ref<HTMLButtonElement>;
-}) {
+}) => {
   return (
     <section className="spelling-section" aria-labelledby="spelling-title">
       <h3 id="spelling-title">{t('Spelling')}</h3>
@@ -87,14 +87,14 @@ export function SpellingSettingsSection({
       </section>
     </section>
   );
-}
+};
 
 /**
  * Settings > Personal dictionary: the words added with “Add to Dictionary”,
  * on a page of their own with a search box, so a long list scrolls here
  * instead of stretching Settings.
  */
-export function PersonalDictionary({
+export const PersonalDictionary = ({
   spelling,
   onChange,
   back,
@@ -102,7 +102,7 @@ export function PersonalDictionary({
   spelling: SpellingSettings;
   onChange: (next: SpellingSettings) => void;
   back: () => void;
-}) {
+}) => {
   const [query, setQuery] = useState('');
   const deferred = useDeferredValue(query.trim().toLocaleLowerCase());
   const backButton = useRef<HTMLButtonElement>(null);
@@ -186,4 +186,4 @@ export function PersonalDictionary({
       )}
     </section>
   );
-}
+};

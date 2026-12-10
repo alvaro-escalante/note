@@ -40,7 +40,7 @@ export type EditorMenuTarget = {
   table?: boolean;
 };
 
-async function paste(editor: Editor) {
+const paste = async (editor: Editor) => {
   editor.view.focus();
   if (desktop?.paste) return desktop.paste();
   // Browsers only let pages read the clipboard through this API.
@@ -55,13 +55,13 @@ async function paste(editor: Editor) {
         await (await item.getType('text/plain')).text(),
       );
   }
-}
+};
 
 /**
  * The editor's right-click menu: spelling fixes, clipboard, formatting and
  * Spelling.
  */
-export function EditorMenu({
+export const EditorMenu = ({
   editor,
   target,
   spelling,
@@ -76,7 +76,7 @@ export function EditorMenu({
   /** Opens the link dialog for the selection. */
   onLink?: () => unknown;
   close: () => void;
-}) {
+}) => {
   const { flag } = target;
   const [suggestions, setSuggestions] = useState<SuggestionGroup[]>();
   const [spellingOpen, setSpellingOpen] = useState(false);
@@ -391,4 +391,4 @@ export function EditorMenu({
       )}
     </NoteMenu>
   );
-}
+};

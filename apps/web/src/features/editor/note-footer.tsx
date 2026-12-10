@@ -40,10 +40,10 @@ const states = {
   error: [CloudOff, t('Sync paused')],
 } as const;
 
-export function DraftNoteFooter({
+export const DraftNoteFooter = ({
   drafts,
   ...props
-}: Omit<ComponentProps<typeof NoteFooter>, 'draft'> & { drafts: Drafts }) {
+}: Omit<ComponentProps<typeof NoteFooter>, 'draft'> & { drafts: Drafts }) => {
   const error = useSyncExternalStore(drafts.subscribe, () => {
     const draft = drafts.get(props.note.id);
     return draft.status === 'error'
@@ -56,9 +56,9 @@ export function DraftNoteFooter({
       draft={error ? { status: 'error', error } : { status: 'saved' }}
     />
   );
-}
+};
 
-export function NoteFooter({
+export const NoteFooter = ({
   note,
   draft,
   status,
@@ -74,7 +74,7 @@ export function NoteFooter({
   backlinks?: NoteSummary[];
   openNote: (id: string) => void;
   retry: () => void;
-}) {
+}) => {
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
   const [Icon, label] =
@@ -171,4 +171,4 @@ export function NoteFooter({
       </time>
     </footer>
   );
-}
+};

@@ -9,13 +9,13 @@ const italic = /(?:^|;)\s*font-style:\s*(?:italic|oblique)\s*(?:;|$)/i;
 // bare span wrappers, keeping bold and italic inline styles as marks. Building
 // a fresh tree by appending is linear; unwrapping in place removes each child
 // from its parent, which costs a sibling scan per node on a wide paste.
-export function sanitizePasteDOM<T extends Node & ParentNode>(root: T): T {
+export const sanitizePasteDOM = <T extends Node & ParentNode>(root: T): T => {
   const clean = root.cloneNode(false) as T;
   copyClean(root, clean);
   return clean;
-}
+};
 
-function copyClean(from: ParentNode, to: ParentNode) {
+const copyClean = (from: ParentNode, to: ParentNode) => {
   for (let node = from.firstChild; node; node = node.nextSibling) {
     if (node.nodeType !== Node.ELEMENT_NODE) {
       to.append(node.cloneNode(false));
@@ -55,7 +55,7 @@ function copyClean(from: ParentNode, to: ParentNode) {
     }
     copyClean(element, target);
   }
-}
+};
 
 class ClipboardParser extends DOMParser {
   override parseSlice(dom: ParentNode, options?: ParseOptions) {

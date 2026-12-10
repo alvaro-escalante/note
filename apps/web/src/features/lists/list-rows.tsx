@@ -8,11 +8,11 @@ import { useRowReorder } from '../notes/hooks/use-row-reorder.js';
 import './lists.css';
 import { dragOffset } from '../notes/row-drag.js';
 
-export function listProgress(list: Pick<ListSummary, 'total' | 'done'>) {
+export const listProgress = (list: Pick<ListSummary, 'total' | 'done'>) => {
   if (!list.total) return t('No items');
   if (list.done === list.total) return t('All done');
   return t('{done} of {total} done', { done: list.done, total: list.total });
-}
+};
 
 const isPhone = () => !!window.matchMedia?.('(max-width: 760px)').matches;
 
@@ -21,7 +21,7 @@ const isPhone = () => !!window.matchMedia?.('(max-width: 760px)').matches;
  * per list, like note rows. Cmd/Ctrl-click or a long press on a phone picks
  * several, Shift-click picks a range; the bar above acts on all of them.
  */
-export function ListRows({
+export const ListRows = ({
   rows,
   selected,
   openList,
@@ -41,7 +41,7 @@ export function ListRows({
   purge?: (lists: ListSummary[]) => void;
   /** Set where dragging reorders the lists (manual order). */
   reorder?: (id: string, from: number, to: number) => void;
-}) {
+}) => {
   const [menu, setMenu] = useState<NoteMenuTarget>();
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const anchor = useRef<string | undefined>(undefined);
@@ -317,16 +317,16 @@ export function ListRows({
       )}
     </div>
   );
-}
+};
 
 /** Notes | Lists, under the folder name in the notes column. */
-export function ColumnTabs({
+export const ColumnTabs = ({
   value,
   change,
 }: {
   value: 'notes' | 'lists';
   change: (value: 'notes' | 'lists') => void;
-}) {
+}) => {
   return (
     <div
       className="column-tabs"
@@ -348,4 +348,4 @@ export function ColumnTabs({
       ))}
     </div>
   );
-}
+};

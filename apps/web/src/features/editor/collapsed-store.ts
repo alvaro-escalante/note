@@ -13,17 +13,17 @@ type Saved = { n: number; at: { i: number; h: string }[] };
 const prefix = 'notex-collapsed:';
 export const collapsedKey = (noteId: string) => prefix + noteId;
 
-function hash(text: string): string {
+const hash = (text: string): string => {
   let value = 0x811c9dc5;
   for (let index = 0; index < text.length; index++) {
     value ^= text.charCodeAt(index);
     value = Math.imul(value, 0x01000193);
   }
   return (value >>> 0).toString(36);
-}
+};
 
 // Top-level headings that fold, in order, with their positions.
-export function foldable(doc: PMNode): { pos: number; node: PMNode }[] {
+export const foldable = (doc: PMNode): { pos: number; node: PMNode }[] => {
   const headings: { pos: number; node: PMNode }[] = [];
   doc.forEach((node, pos) => {
     if (
@@ -34,13 +34,13 @@ export function foldable(doc: PMNode): { pos: number; node: PMNode }[] {
       headings.push({ pos, node });
   });
   return headings;
-}
+};
 
-export function saveCollapsed(
+export const saveCollapsed = (
   noteId: string,
   doc: PMNode,
   collapsed: Iterable<number>,
-): void {
+): void => {
   const closed = new Set(collapsed);
   const headings = foldable(doc);
   const at = headings.flatMap(({ pos, node }, i) =>
@@ -56,12 +56,12 @@ export function saveCollapsed(
   } catch {
     // Storage full or unavailable: the note still works, only unremembered.
   }
-}
+};
 
 // Positions of the remembered headings in this doc. A heading is found by its
 // place and text, then by its text alone (headings added or removed above it),
 // then by its place alone while the count is unchanged (its text was edited).
-export function readCollapsed(noteId: string, doc: PMNode): number[] {
+export const readCollapsed = (noteId: string, doc: PMNode): number[] => {
   let saved: Saved;
   try {
     const raw: unknown = JSON.parse(
@@ -114,4 +114,4 @@ export function readCollapsed(noteId: string, doc: PMNode): number[] {
       take(entry.i);
   }
   return found;
-}
+};

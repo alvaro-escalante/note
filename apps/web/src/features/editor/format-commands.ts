@@ -19,7 +19,7 @@ const isMac =
   /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 /** Shows a Tiptap key binding the way the platform writes it. */
-export function shortcutLabel(binding: string, mac = isMac) {
+export const shortcutLabel = (binding: string, mac = isMac) => {
   const parts = binding.split('-');
   const key = parts.pop()!.toUpperCase();
   if (!mac)
@@ -37,7 +37,7 @@ export function shortcutLabel(binding: string, mac = isMac) {
       .map((part) => glyphs[part])
       .join('') + key
   );
-}
+};
 
 /**
  * The desktop app owns its keyboard, so text styles there are Cmd+number.
@@ -65,7 +65,7 @@ export const formatShortcuts = {
   blockquote: 'Mod-Shift-b',
 } as const;
 
-export function formatState(editor: Editor) {
+export const formatState = (editor: Editor) => {
   const style = textStyles.find(([, level]) =>
     level
       ? editor.isActive('heading', { level })
@@ -90,13 +90,13 @@ export function formatState(editor: Editor) {
       blockquote: editor.isActive('blockquote'),
     },
   };
-}
+};
 
 /**
  * Which commands apply to the current selection. Dry-runs commands, so it is
  * computed when a menu opens, never per keystroke.
  */
-export function formatAvailability(editor: Editor) {
+export const formatAvailability = (editor: Editor) => {
   const editable = editor.isEditable;
   const inCode = editor.isActive('codeBlock');
   const { $from } = editor.state.selection;
@@ -117,17 +117,17 @@ export function formatAvailability(editor: Editor) {
     blockquote: blocks && can.toggleBlockquote(),
     clear: blocks,
   };
-}
+};
 export type FormatState = ReturnType<typeof formatState>;
 
 /**
  * Formatting commands. `chain` decides focus: the popover keeps focus in
  * itself, the context menu returns it to the editor.
  */
-export function formatCommands(
+export const formatCommands = (
   editor: Editor,
   chain: () => ChainedCommands = () => editor.chain().focus(),
-) {
+) => {
   // Block styles apply to the selected lines, not the whole paragraph. The
   // split runs as its own step: Tiptap's block commands (clearNodes) read the
   // pre-chain document, so they break on positions an earlier step moved.
@@ -192,4 +192,4 @@ export function formatCommands(
         .updateAttributes('paragraph', { monostyled: false })
         .run(),
   };
-}
+};

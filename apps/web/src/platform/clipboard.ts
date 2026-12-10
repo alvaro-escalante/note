@@ -3,7 +3,7 @@ import { desktop } from './desktop.js';
 // A copy command run from the click itself: browsers, the desktop app and
 // Android's WebView all allow it, without the clipboard permission the async
 // API needs there.
-function copyCommand(text: string, html?: string) {
+const copyCommand = (text: string, html?: string) => {
   let copied = false;
   const onCopy = (event: ClipboardEvent) => {
     if (!event.clipboardData) return;
@@ -22,14 +22,14 @@ function copyCommand(text: string, html?: string) {
   } finally {
     window.removeEventListener('copy', onCopy, true);
   }
-}
+};
 
 /**
  * Copies text (and optional HTML for rich targets). The desktop window grants
  * no clipboard permission, so it copies through the main process there. Call
  * it straight from the click.
  */
-export async function copyToClipboard(text: string, html?: string) {
+export const copyToClipboard = async (text: string, html?: string) => {
   if (desktop?.copy) return desktop.copy({ text, html: html ?? '' });
   if (copyCommand(text, html)) return;
   const clipboard = navigator.clipboard;
@@ -47,4 +47,4 @@ export async function copyToClipboard(text: string, html?: string) {
     }
   }
   await clipboard.writeText(text);
-}
+};

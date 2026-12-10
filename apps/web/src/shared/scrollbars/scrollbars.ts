@@ -9,7 +9,7 @@ const INSET = 2;
 
 type Axis = 'y' | 'x';
 
-export function revealScrollbarsWhileScrolling(root: Document = document) {
+export const revealScrollbarsWhileScrolling = (root: Document = document) => {
   const layer = root.createElement('div');
   layer.className = 'scroll-thumbs';
   layer.setAttribute('aria-hidden', 'true');
@@ -38,7 +38,7 @@ export function revealScrollbarsWhileScrolling(root: Document = document) {
         }
       : element.getBoundingClientRect();
 
-  function place() {
+  const place = () => {
     frame = 0;
     if (!target || !target.isConnected) return hide(true);
     if (!layer.isConnected) root.body.append(layer);
@@ -72,15 +72,15 @@ export function revealScrollbarsWhileScrolling(root: Document = document) {
     layer.toggleAttribute('data-visible', true);
     clearTimeout(hideTimer);
     hideTimer = setTimeout(() => hide(), IDLE_MS);
-  }
+  };
 
-  function hide(force = false) {
+  const hide = (force = false) => {
     if (!force && (dragging || hovered)) {
       hideTimer = setTimeout(() => hide(), IDLE_MS);
       return;
     }
     layer.removeAttribute('data-visible');
-  }
+  };
 
   const onScroll = (event: Event) => {
     const element =
@@ -133,4 +133,4 @@ export function revealScrollbarsWhileScrolling(root: Document = document) {
     clearTimeout(hideTimer);
     layer.remove();
   };
-}
+};

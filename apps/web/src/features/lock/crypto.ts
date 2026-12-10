@@ -26,23 +26,23 @@ type LockedPayload = { v: 1; iv: string; data: string };
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-function toBase64(bytes: Uint8Array) {
+const toBase64 = (bytes: Uint8Array) => {
   let text = '';
   for (let i = 0; i < bytes.length; i += 0x8000)
     text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(text);
-}
-function fromBase64(text: string) {
+};
+const fromBase64 = (text: string) => {
   return Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
-}
+};
 const random = (length: number) =>
   crypto.getRandomValues(new Uint8Array(length));
 
-export async function deriveLockKey(
+export const deriveLockKey = async (
   password: string,
   salt: Uint8Array,
   iterations: number,
-) {
+) => {
   const material = await crypto.subtle.importKey(
     'raw',
     encoder.encode(password),
@@ -57,9 +57,9 @@ export async function deriveLockKey(
     false,
     ['encrypt', 'decrypt'],
   );
-}
+};
 
-async function seal(key: CryptoKey, text: string, aad: string) {
+const seal = async (key: CryptoKey, text: string, aad: string) => {
   const iv = random(12);
   const data = await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv, additionalData: encoder.encode(aad) },
@@ -67,9 +67,9 @@ async function seal(key: CryptoKey, text: string, aad: string) {
     encoder.encode(text),
   );
   return { iv: toBase64(iv), data: toBase64(new Uint8Array(data)) };
-}
+};
 
-async function open(key: CryptoKey, iv: string, data: string, aad: string) {
+const open = async (key: CryptoKey, iv: string, data: string, aad: string) => {
   const plain = await crypto.subtle.decrypt(
     {
       name: 'AES-GCM',
@@ -80,13 +80,13 @@ async function open(key: CryptoKey, iv: string, data: string, aad: string) {
     fromBase64(data) as BufferSource,
   );
   return decoder.decode(plain);
-}
+};
 
-export async function createVerifier(
+export const createVerifier = async (
   password: string,
   hint?: string,
   iterations = LOCK_ITERATIONS,
-) {
+) => {
   const salt = random(16);
   const key = await deriveLockKey(password, salt, iterations);
   const { iv, data } = await seal(key, CHECK_TOKEN, 'verifier');
@@ -99,9 +99,9 @@ export async function createVerifier(
     ...(hint?.trim() ? { hint: hint.trim() } : {}),
   };
   return { verifier, key };
-}
+};
 
-export function readVerifier(value: unknown): LockVerifier | undefined {
+export const readVerifier = (value: unknown): LockVerifier | undefined => {
   if (!value || typeof value !== 'object') return undefined;
   const candidate = value as Partial<LockVerifier>;
   return candidate.v === 1 &&
@@ -111,10 +111,10 @@ export function readVerifier(value: unknown): LockVerifier | undefined {
     typeof candidate.iterations === 'number'
     ? (candidate as LockVerifier)
     : undefined;
-}
+};
 
 /** The key when the password is right, otherwise undefined. */
-export async function unlockKey(verifier: LockVerifier, password: string) {
+export const unlockKey = async (verifier: LockVerifier, password: string) => {
   const key = await deriveLockKey(
     password,
     fromBase64(verifier.salt),
@@ -126,9 +126,9 @@ export async function unlockKey(verifier: LockVerifier, password: string) {
   } catch {
     return undefined;
   }
-}
+};
 
-function lockedPayload(body: NoteBody): LockedPayload | undefined {
+const lockedPayload = (body: NoteBody): LockedPayload | undefined => {
   const value = body.attrs?.locked;
   if (!value || typeof value !== 'object' || Array.isArray(value))
     return undefined;
@@ -136,7 +136,7 @@ function lockedPayload(body: NoteBody): LockedPayload | undefined {
   return v === 1 && typeof iv === 'string' && typeof data === 'string'
     ? { v, iv, data }
     : undefined;
-}
+};
 
 export const isLockedBody = (body: NoteBody) => !!lockedPayload(body);
 
@@ -147,11 +147,11 @@ export const lockedTag = (body: NoteBody) => lockedPayload(body)?.data;
  * Encrypts a note body. The result keeps only the title in plain text, so
  * the note list can show it; the text, links and images are ciphertext.
  */
-export async function lockBody(
+export const lockBody = async (
   key: CryptoKey,
   noteId: string,
   body: NoteBody,
-): Promise<NoteBody> {
+): Promise<NoteBody> => {
   const { iv, data } = await seal(key, JSON.stringify(body), noteId);
   const { title } = readContent(body);
   return {
@@ -161,17 +161,17 @@ export async function lockBody(
       ? [{ type: 'paragraph', content: [{ type: 'text', text: title }] }]
       : [],
   };
-}
+};
 
 /** Throws when the key is wrong or the ciphertext was changed. */
-export async function unlockBody(
+export const unlockBody = async (
   key: CryptoKey,
   noteId: string,
   body: NoteBody,
-): Promise<NoteBody> {
+): Promise<NoteBody> => {
   const payload = lockedPayload(body);
   if (!payload) return body;
   return JSON.parse(
     await open(key, payload.iv, payload.data, noteId),
   ) as NoteBody;
-}
+};

@@ -17,7 +17,7 @@ import {
  * Settings: font and accent colours (per device); checklists and spelling
  * (synced).
  */
-export function SettingsDialog({
+export const SettingsDialog = ({
   spelling,
   onSpellingChange,
   moveCheckedItems,
@@ -40,7 +40,7 @@ export function SettingsDialog({
   /** Shows only this section, under its own title. */
   only?: 'import';
   close: () => void;
-}) {
+}) => {
   const ref = useRef<HTMLDivElement>(null);
   const closeRef = useRef(close);
   closeRef.current = close;
@@ -180,4 +180,4 @@ export function SettingsDialog({
     </div>,
     document.body,
   );
-}
+};

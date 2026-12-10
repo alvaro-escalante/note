@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 
 const LEAVE_GRACE_MS = 250;
 
-export function ToolbarPopover({
+export const ToolbarPopover = ({
   label,
   icon,
   closeOnAction,
@@ -25,7 +25,7 @@ export function ToolbarPopover({
   /** Called when the popover opens or closes. */
   onOpenChange?: (open: boolean) => void;
   children: ReactNode;
-}) {
+}) => {
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -183,4 +183,4 @@ export function ToolbarPopover({
       </div>
     </>
   );
-}
+};

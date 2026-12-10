@@ -20,7 +20,7 @@ export const defaultSpelling: SpellingSettings = {
   words: [],
 };
 
-export function readSpelling(data: unknown): SpellingSettings {
+export const readSpelling = (data: unknown): SpellingSettings => {
   const value =
     data && typeof data === 'object' && 'spelling' in data
       ? (data.spelling as Partial<Record<keyof SpellingSettings, unknown>>)
@@ -37,7 +37,7 @@ export function readSpelling(data: unknown): SpellingSettings {
       ? value.words.filter((word): word is string => typeof word === 'string')
       : [],
   };
-}
+};
 
 /**
  * Main-thread side of spell checking. Lookups are synchronous against a
@@ -130,7 +130,7 @@ export class SpellChecker {
   }
 }
 
-function workerBackend(): SpellBackend {
+const workerBackend = (): SpellBackend => {
   // No Web Workers (tests, very old webviews): every word passes, quietly.
   if (typeof Worker === 'undefined')
     return {
@@ -167,7 +167,7 @@ function workerBackend(): SpellBackend {
     check: (words, languages) => send({ type: 'check', words, languages }),
     suggest: (word, languages) => send({ type: 'suggest', word, languages }),
   };
-}
+};
 
 let shared: SpellChecker | undefined;
 /** The app-wide checker. Its worker starts on the first check. */

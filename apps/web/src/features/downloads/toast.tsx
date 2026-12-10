@@ -38,14 +38,14 @@ const patch = (id: number, change: Partial<DownloadToast>) => {
   emit();
 };
 
-export function dismissDownload(id: number) {
+export const dismissDownload = (id: number) => {
   if (!toasts.some((toast) => toast.id === id && !toast.leaving)) return;
   patch(id, { leaving: true });
   setTimeout(() => {
     toasts = toasts.filter((toast) => toast.id !== id);
     emit();
   }, LEAVE_MS);
-}
+};
 
 export const downloadToasts = {
   subscribe(listener: () => void) {
@@ -59,10 +59,10 @@ export const downloadToasts = {
  * Shows a card for a download. The task reports progress (0..1) when it can
  * and resolves with the saved path on desktop.
  */
-export async function trackDownload<T extends string | undefined | void>(
+export const trackDownload = async <T extends string | undefined | void>(
   name: string,
   task: (progress: (fraction: number) => void) => Promise<T>,
-): Promise<T> {
+): Promise<T> => {
   const id = nextId++;
   toasts = [...toasts, { id, name, state: 'running' }];
   emit();
@@ -100,9 +100,9 @@ export async function trackDownload<T extends string | undefined | void>(
     setTimeout(() => dismissDownload(id), ERROR_MS);
     throw error;
   }
-}
+};
 
-export function DownloadToasts() {
+export const DownloadToasts = () => {
   const list = useSyncExternalStore(
     downloadToasts.subscribe,
     downloadToasts.get,
@@ -174,16 +174,16 @@ export function DownloadToasts() {
       ))}
     </div>
   );
-}
+};
 
 /** A coloured tile for the file's type, with the state as a corner badge. */
-function FileTile({
+const FileTile = ({
   name,
   state,
 }: {
   name: string;
   state: DownloadToast['state'];
-}) {
+}) => {
   const { kind, color } = fileTile(name);
   return (
     <span
@@ -204,4 +204,4 @@ function FileTile({
       </span>
     </span>
   );
-}
+};

@@ -3,11 +3,11 @@ import { t } from '../../shared/i18n/i18n.js';
 import type { ImportResult } from './apple-notes.js';
 
 /** Settings > Import: Markdown exports (Apple Notes'), as files or a folder. */
-export function ImportSettingsSection({
+export const ImportSettingsSection = ({
   onImport,
 }: {
   onImport: (files: File[]) => Promise<ImportResult>;
-}) {
+}) => {
   const filesInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -90,4 +90,4 @@ export function ImportSettingsSection({
       </p>
     </section>
   );
-}
+};

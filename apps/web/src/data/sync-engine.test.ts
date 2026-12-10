@@ -22,7 +22,7 @@ const lead: Lead = async (work, signal) => {
   return true;
 };
 
-function fixture() {
+const fixture = () => {
   let queue = [operation] as SyncOperation[];
   let cursor = '0';
   let lastPulledAt: number | undefined;
@@ -45,7 +45,7 @@ function fixture() {
     pull: async () => ({ changes: [], nextCursor: '1', hasMore: false }),
   };
   return { store, transport };
-}
+};
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());

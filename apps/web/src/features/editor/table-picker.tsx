@@ -11,11 +11,11 @@ const clamp = (value: number) => Math.min(MAX, Math.max(1, value));
  * "Table", which opens a grid to pick the size of a new table: point at it
  * (or use the arrow keys) and click. Rows and columns can still be added or removed afterwards.
  */
-export function TablePicker({
+export const TablePicker = ({
   insert,
 }: {
   insert: (size: { rows: number; cols: number }) => void;
-}) {
+}) => {
   const [size, setSize] = useState(DEFAULT);
   // The grid opens under "Table", like a submenu.
   const [open, setOpen] = useState(false);
@@ -105,4 +105,4 @@ export function TablePicker({
       )}
     </>
   );
-}
+};

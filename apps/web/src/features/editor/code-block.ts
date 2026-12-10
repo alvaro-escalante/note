@@ -32,13 +32,13 @@ const escapeHtml = (text: string) =>
  * Code copied from a code block goes on the clipboard as this HTML too, so a
  * paste into a note is a code block again (with its language), not Markdown.
  */
-export function codeBlockHtml(code: string, language: unknown): string {
+export const codeBlockHtml = (code: string, language: unknown): string => {
   const attribute =
     typeof language === 'string' && language
       ? ` data-language="${escapeHtml(language)}"`
       : '';
   return `<pre${attribute}><code>${escapeHtml(code)}</code></pre>`;
-}
+};
 const languageFor = (value: string) =>
   languages.find((entry) =>
     [entry.name, ...entry.alias, ...entry.extensions].some(
@@ -273,102 +273,7 @@ export const CodeBlock = Node.create<
       preview.textContent = current.textContent;
       preview.tabIndex = 0;
       preview.setAttribute('aria-label', t('Code editor'));
-      preview.addEventListener('focus', () => mount().focus());
-      dom.append(preview);
-      const syntax = new Compartment();
-      const theme = new Compartment();
-      const editable = new Compartment();
-      const dark = window.matchMedia('(prefers-color-scheme: dark)');
-      function escape(
-        cm: EditorView,
-        direction: -1 | 1,
-        check?: 'line' | 'char',
-      ) {
-        const position = getPos();
-        const range = cm.state.selection.main;
-        if (typeof position !== 'number' || (check && !range.empty))
-          return false;
-        const line = cm.state.doc.lineAt(range.head);
-        if (
-          check === 'line' &&
-          (direction < 0 ? line.number > 1 : line.number < cm.state.doc.lines)
-        )
-          return false;
-        if (
-          check === 'char' &&
-          range.head !== (direction < 0 ? 0 : cm.state.doc.length)
-        )
-          return false;
-        const boundary = direction < 0 ? position : position + current.nodeSize;
-        const resolved = view.state.doc.resolve(boundary);
-        const next = Selection.findFrom(resolved, direction, true);
-        if (next)
-          view.dispatch(view.state.tr.setSelection(next).scrollIntoView());
-        else {
-          const paragraph = view.state.schema.nodes.paragraph?.create();
-          if (!paragraph || !view.editable) return false;
-          const at = insertPoint(view.state.doc, boundary, paragraph.type);
-          if (at === null) return false;
-          const tr = view.state.tr.insert(at, paragraph);
-          view.dispatch(
-            tr
-              .setSelection(TextSelection.create(tr.doc, at + 1))
-              .scrollIntoView(),
-          );
-        }
-        view.focus();
-        return true;
-      }
-      function forwardSelection(cm: EditorView) {
-        const position = getPos();
-        if (!cm.hasFocus || typeof position !== 'number' || applying) return;
-        const { anchor, head } = cm.state.selection.main;
-        const next = TextSelection.create(
-          view.state.doc,
-          position + 1 + anchor,
-          position + 1 + head,
-        );
-        if (!next.eq(view.state.selection))
-          view.dispatch(view.state.tr.setSelection(next));
-      }
-      function unobserve() {
-        mountViews.delete(dom);
-        storage.observer?.unobserve(dom);
-        if (!mountViews.size) {
-          storage.observer?.disconnect();
-          storage.observer = undefined;
-        }
-      }
-      // Whole lines or the whole block copied from here paste into a note as
-      // a code block. A few characters within a line copy as plain text, and
-      // an empty selection keeps CodeMirror's own copy of the line.
-      function copyAsCode(
-        event: ClipboardEvent,
-        inner: EditorView,
-        cut: boolean,
-      ) {
-        const data = event.clipboardData;
-        const { state } = inner;
-        const ranges = state.selection.ranges.filter((range) => !range.empty);
-        if (!data || !ranges.length) return false;
-        const text = ranges
-          .map((range) => state.sliceDoc(range.from, range.to))
-          .join('\n');
-        if (!text.includes('\n') && text !== state.doc.toString()) return false;
-        if (cut && state.readOnly) return false;
-        data.clearData();
-        data.setData('text/plain', text);
-        data.setData('text/html', codeBlockHtml(text, current.attrs.language));
-        event.preventDefault();
-        if (cut)
-          inner.dispatch({
-            changes: ranges,
-            userEvent: 'delete.cut',
-            scrollIntoView: true,
-          });
-        return true;
-      }
-      function mount() {
+      const mount = () => {
         if (cm) return cm;
         unobserve();
         preview.remove();
@@ -499,8 +404,103 @@ export const CodeBlock = Node.create<
         refreshLanguage(inner);
         dark.addEventListener('change', refreshTheme);
         return inner;
-      }
-      function refreshLanguage(inner?: EditorView) {
+      };
+      preview.addEventListener('focus', () => mount().focus());
+      dom.append(preview);
+      const syntax = new Compartment();
+      const theme = new Compartment();
+      const editable = new Compartment();
+      const dark = window.matchMedia('(prefers-color-scheme: dark)');
+      const escape = (
+        cm: EditorView,
+        direction: -1 | 1,
+        check?: 'line' | 'char',
+      ) => {
+        const position = getPos();
+        const range = cm.state.selection.main;
+        if (typeof position !== 'number' || (check && !range.empty))
+          return false;
+        const line = cm.state.doc.lineAt(range.head);
+        if (
+          check === 'line' &&
+          (direction < 0 ? line.number > 1 : line.number < cm.state.doc.lines)
+        )
+          return false;
+        if (
+          check === 'char' &&
+          range.head !== (direction < 0 ? 0 : cm.state.doc.length)
+        )
+          return false;
+        const boundary = direction < 0 ? position : position + current.nodeSize;
+        const resolved = view.state.doc.resolve(boundary);
+        const next = Selection.findFrom(resolved, direction, true);
+        if (next)
+          view.dispatch(view.state.tr.setSelection(next).scrollIntoView());
+        else {
+          const paragraph = view.state.schema.nodes.paragraph?.create();
+          if (!paragraph || !view.editable) return false;
+          const at = insertPoint(view.state.doc, boundary, paragraph.type);
+          if (at === null) return false;
+          const tr = view.state.tr.insert(at, paragraph);
+          view.dispatch(
+            tr
+              .setSelection(TextSelection.create(tr.doc, at + 1))
+              .scrollIntoView(),
+          );
+        }
+        view.focus();
+        return true;
+      };
+      const forwardSelection = (cm: EditorView) => {
+        const position = getPos();
+        if (!cm.hasFocus || typeof position !== 'number' || applying) return;
+        const { anchor, head } = cm.state.selection.main;
+        const next = TextSelection.create(
+          view.state.doc,
+          position + 1 + anchor,
+          position + 1 + head,
+        );
+        if (!next.eq(view.state.selection))
+          view.dispatch(view.state.tr.setSelection(next));
+      };
+      const unobserve = () => {
+        mountViews.delete(dom);
+        storage.observer?.unobserve(dom);
+        if (!mountViews.size) {
+          storage.observer?.disconnect();
+          storage.observer = undefined;
+        }
+      };
+      // Whole lines or the whole block copied from here paste into a note as
+      // a code block. A few characters within a line copy as plain text, and
+      // an empty selection keeps CodeMirror's own copy of the line.
+      const copyAsCode = (
+        event: ClipboardEvent,
+        inner: EditorView,
+        cut: boolean,
+      ) => {
+        const data = event.clipboardData;
+        const { state } = inner;
+        const ranges = state.selection.ranges.filter((range) => !range.empty);
+        if (!data || !ranges.length) return false;
+        const text = ranges
+          .map((range) => state.sliceDoc(range.from, range.to))
+          .join('\n');
+        if (!text.includes('\n') && text !== state.doc.toString()) return false;
+        if (cut && state.readOnly) return false;
+        data.clearData();
+        data.setData('text/plain', text);
+        data.setData('text/html', codeBlockHtml(text, current.attrs.language));
+        event.preventDefault();
+        if (cut)
+          inner.dispatch({
+            changes: ranges,
+            userEvent: 'delete.cut',
+            scrollIntoView: true,
+          });
+        return true;
+      };
+      const refreshLanguage = (inner?: EditorView) => {
         const stored =
           typeof current.attrs.language === 'string'
             ? current.attrs.language
@@ -527,9 +527,9 @@ export const CodeBlock = Node.create<
                 status.textContent = 'Language could not be loaded';
             },
           );
-      }
+      };
       // A paste is guessed at once; typing, a moment after it stops.
-      function redetect(now: boolean) {
+      const redetect = (now: boolean) => {
         clearTimeout(detectTimer);
         const run = () => {
           if (disposed || current.attrs.language) return;
@@ -538,8 +538,8 @@ export const CodeBlock = Node.create<
         };
         if (now) run();
         else detectTimer = setTimeout(run, 500);
-      }
-      function syncView() {
+      };
+      const syncView = () => {
         if (disposed || applying) return;
         const allowsEditing = view.editable;
         if (headerEditable !== allowsEditing) {
@@ -553,8 +553,8 @@ export const CodeBlock = Node.create<
           });
         }
         if (cm.hasFocus) syncSelection();
-      }
-      function syncSelection() {
+      };
+      const syncSelection = () => {
         const position = getPos();
         if (
           typeof position !== 'number' ||
@@ -592,7 +592,7 @@ export const CodeBlock = Node.create<
         } finally {
           applying = false;
         }
-      }
+      };
       const refreshTheme = () =>
         cm?.dispatch({
           effects: theme.reconfigure(dark.matches ? oneDark : []),

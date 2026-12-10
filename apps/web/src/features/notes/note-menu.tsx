@@ -8,7 +8,7 @@ export type NoteMenuTarget = {
   source: 'list' | 'editor';
 };
 
-export function NoteMenu({
+export const NoteMenu = ({
   target,
   label,
   close,
@@ -18,7 +18,7 @@ export function NoteMenu({
   label: string;
   close: () => void;
   children: ReactNode;
-}) {
+}) => {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const panel = ref.current!;
@@ -80,4 +80,4 @@ export function NoteMenu({
     </div>,
     document.body,
   );
-}
+};

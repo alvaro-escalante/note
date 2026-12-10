@@ -18,7 +18,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function scroller() {
+const scroller = () => {
   const element = document.createElement('div');
   document.body.append(element);
   Object.defineProperties(element, {
@@ -30,7 +30,7 @@ function scroller() {
   element.getBoundingClientRect = () =>
     ({ top: 10, left: 20, right: 320, bottom: 210 }) as DOMRect;
   return element;
-}
+};
 
 describe('overlay scrollbars', () => {
   it('hides the native scrollbars outside the phone app', () => {

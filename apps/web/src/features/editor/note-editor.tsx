@@ -109,11 +109,11 @@ const SOURCE_APPLY_MS = 400;
 // The phone layout, which has no right-click menu.
 const phoneLayout = () => !!window.matchMedia?.('(max-width: 760px)').matches;
 
-function isTableNodeSelection(selection: Selection) {
+const isTableNodeSelection = (selection: Selection) => {
   return (
     selection instanceof NodeSelection && selection.node.type.name === 'table'
   );
-}
+};
 
 type LinkSelection = {
   from: number;
@@ -124,7 +124,7 @@ type LinkSelection = {
   shortcut?: boolean;
 };
 
-export function NoteEditor({
+export const NoteEditor = ({
   note,
   drafts,
   sortTasks,
@@ -159,7 +159,7 @@ export function NoteEditor({
   onNoteActions?: (anchor: HTMLButtonElement) => void;
   spelling?: SpellingSettings;
   onSpellingChange?: (next: SpellingSettings) => void;
-}) {
+}) => {
   const hasConflict = useSyncExternalStore(
     drafts.subscribe,
     () => !!drafts.get(note.id).conflict,
@@ -1165,10 +1165,10 @@ export function NoteEditor({
       />
     </div>
   );
-}
+};
 
 // Copies the whole note; the icon turns into a check for a moment.
-function CopyNoteButton({ editor }: { editor: Editor }) {
+const CopyNoteButton = ({ editor }: { editor: Editor }) => {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -1203,10 +1203,10 @@ function CopyNoteButton({ editor }: { editor: Editor }) {
       )}
     </button>
   );
-}
+};
 
 // While a locked note's text is showing: an open padlock that locks it again.
-function RelockButton({ noteId }: { noteId: string }) {
+const RelockButton = ({ noteId }: { noteId: string }) => {
   const open = useSyncExternalStore(
     lockSession.subscribe,
     () => lockSession.shown() === noteId,
@@ -1228,10 +1228,10 @@ function RelockButton({ noteId }: { noteId: string }) {
       </button>
     </div>
   );
-}
+};
 
 // Hides the sidebar and the note list together; pressed while both are hidden.
-function FocusButton() {
+const FocusButton = () => {
   const focused = usePanes((panes) => !panes.sidebar && !panes.list);
   const focus = usePanes((panes) => panes.focus);
   const label = focused ? t('Exit focus') : 'Focus';
@@ -1252,13 +1252,13 @@ function FocusButton() {
       )}
     </button>
   );
-}
+};
 
 /** A key shortcut beside a format menu item, as the context menu shows it. */
-function FormatShortcut({ binding }: { binding: string }) {
+const FormatShortcut = ({ binding }: { binding: string }) => {
   return (
     <kbd className="format-shortcut" aria-hidden="true">
       {shortcutLabel(binding)}
     </kbd>
   );
-}
+};

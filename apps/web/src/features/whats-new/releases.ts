@@ -16,7 +16,7 @@ const heading =
  * headline line, then "- " bullets. "## Next" (not released yet), comments
  * and anything that is not a versioned heading are left out.
  */
-export function parseReleases(markdown: string): Release[] {
+export const parseReleases = (markdown: string): Release[] => {
   const releases: Release[] = [];
   const text = markdown.replace(/<!--[\s\S]*?-->/g, '');
   for (const block of text.split(/^## /m).slice(1)) {
@@ -43,68 +43,68 @@ export function parseReleases(markdown: string): Release[] {
     });
   }
   return releases;
-}
+};
 
 /**
  * The English releases, each swapped for its translation where there is
  * one with the same version. English decides which releases exist.
  */
-export function localized(
+export const localized = (
   releases: Release[],
   translated: Release[],
-): Release[] {
+): Release[] => {
   const byVersion = new Map(translated.map((item) => [item.version, item]));
   return releases.map((release) => {
     const other = byVersion.get(release.version);
     return other ? { ...other, date: release.date } : release;
   });
-}
+};
 
 export const whatsNewKey = 'notex-whats-new-seen';
 
-function storage(): Storage | undefined {
+const storage = (): Storage | undefined => {
   try {
     return localStorage;
   } catch {
     return undefined;
   }
-}
+};
 
 /** The newest release this device has shown, or null if none yet. */
-export function readSeen(): string | null {
+export const readSeen = (): string | null => {
   return storage()?.getItem(whatsNewKey) ?? null;
-}
+};
 
-export function markSeen(version: string) {
+export const markSeen = (version: string) => {
   try {
     storage()?.setItem(whatsNewKey, version);
   } catch {
     // Storage full or unavailable: it shows again next launch.
   }
-}
+};
 
 /**
  * True when this device used the app before What's new existed: it already
  * remembers a last viewed note. A fresh install has nothing yet.
  */
-export function usedBefore(): boolean {
+export const usedBefore = (): boolean => {
   const store = storage();
   if (!store) return false;
   for (let i = 0; i < store.length; i++)
     if (store.key(i)?.startsWith('notex-last-view:')) return true;
   return false;
-}
+};
 
 /**
  * What to do at startup: show the newest release once per device, but not on
  * a fresh install's first run (it is only marked as seen).
  */
-export function startupAction(
+export const startupAction = (
   latest: string | undefined,
   seen: string | null,
   firstRun: boolean,
-): 'show' | 'mark' | 'none' {
+): 'show' | 'mark' | 'none' => {
   if (!latest || seen === latest) return 'none';
   if (seen === null && firstRun) return 'mark';
   return 'show';
-}
+};

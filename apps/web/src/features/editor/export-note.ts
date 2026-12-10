@@ -70,14 +70,14 @@ export const noteHtmlDocument = (title: string, body: string) =>
  * survive a plain paste, and the editor's HTML for rich text targets. Call it
  * straight from the click.
  */
-export async function copyNote(editor: Editor) {
+export const copyNote = async (editor: Editor) => {
   const text = docToMarkdown(editor.state.doc);
   const html = editor.getHTML();
   await copyToClipboard(text, html);
-}
+};
 
 /** Returns the saved path on desktop, undefined when the browser handles it. */
-export function downloadMarkdown(editor: Editor, title: string) {
+export const downloadMarkdown = (editor: Editor, title: string) => {
   const markdown = docToMarkdown(editor.state.doc);
   return saveBlob(
     exportFileName(title, 'md'),
@@ -85,9 +85,9 @@ export function downloadMarkdown(editor: Editor, title: string) {
       type: 'text/markdown;charset=utf-8',
     }),
   );
-}
+};
 
-export async function downloadPdf(editor: Editor, title: string) {
+export const downloadPdf = async (editor: Editor, title: string) => {
   const html = noteHtmlDocument(title, editor.getHTML());
   if (desktop?.printPdf && desktop.saveDownload) {
     const bytes = await desktop.printPdf(html);
@@ -119,4 +119,4 @@ export async function downloadPdf(editor: Editor, title: string) {
   // Some browsers never fire afterprint; drop the frame eventually anyway.
   setTimeout(cleanup, 60_000);
   return undefined;
-}
+};

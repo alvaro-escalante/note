@@ -43,7 +43,7 @@ export const noteChecksSpelling = (doc: PMNode) =>
   doc.attrs.spellcheck !== false;
 
 /** The note body as stored: the per-note setting only when it is off. */
-export function bodyJSON(doc: PMNode) {
+export const bodyJSON = (doc: PMNode) => {
   const json = doc.toJSON() as { attrs?: Record<string, unknown> };
   if (json.attrs) {
     const { spellcheck, ...rest } = json.attrs;
@@ -51,10 +51,10 @@ export function bodyJSON(doc: PMNode) {
     if (!Object.keys(json.attrs).length) delete json.attrs;
   }
   return json;
-}
+};
 
 /** The flagged word at `pos`, if any. */
-export function misspellingAt(state: EditorState, pos: number) {
+export const misspellingAt = (state: EditorState, pos: number) => {
   const found = spellingKey
     .getState(state)
     ?.decorations.find(pos, pos, (spec) => (spec as Flag).spelling);
@@ -62,7 +62,7 @@ export function misspellingAt(state: EditorState, pos: number) {
   return flag
     ? { from: flag.from, to: flag.to, word: (flag.spec as Flag).word }
     : undefined;
-}
+};
 
 const checkable = (node: PMNode) =>
   node.isTextblock &&
@@ -70,7 +70,7 @@ const checkable = (node: PMNode) =>
   !(node.type.name === 'paragraph' && node.attrs.monostyled === true);
 
 /** Block text with one character per position; non-prose is OBJECT. */
-function blockText(block: PMNode) {
+const blockText = (block: PMNode) => {
   let text = '';
   block.forEach((child) => {
     if (child.isText)
@@ -83,9 +83,9 @@ function blockText(block: PMNode) {
       );
   });
   return text;
-}
+};
 
-function merge(ranges: Range[]) {
+const merge = (ranges: Range[]) => {
   const sorted = [...ranges].sort((a, b) => a.from - b.from);
   const merged: Range[] = [];
   for (const range of sorted) {
@@ -94,9 +94,9 @@ function merge(ranges: Range[]) {
     else merged.push({ ...range });
   }
   return merged;
-}
+};
 
-function subtract(ranges: Range[], removed: Range[]) {
+const subtract = (ranges: Range[], removed: Range[]) => {
   let rest = ranges;
   for (const cut of removed)
     rest = rest.flatMap((range) =>
@@ -110,35 +110,35 @@ function subtract(ranges: Range[], removed: Range[]) {
           ],
     );
   return rest;
-}
+};
 
 // Each underline is a DOM element the browser restyles on every keystroke,
 // so only those within a few screens of the viewport are drawn.
-function around(visible: Range, size: number): Range {
+const around = (visible: Range, size: number): Range => {
   const margin = 2 * (visible.to - visible.from) + 500;
   return {
     from: Math.max(0, visible.from - margin),
     to: Math.min(size, visible.to + margin),
   };
-}
+};
 const within = (inner: Range, outer: Range | null) =>
   !!outer && inner.from >= outer.from && inner.to <= outer.to;
-function shownFlags(
+const shownFlags = (
   doc: PMNode,
   decorations: DecorationSet,
   window: Range | null,
-) {
+) => {
   return window
     ? DecorationSet.create(doc, decorations.find(window.from, window.to))
     : decorations;
-}
+};
 
 const caretIn = (state: EditorState, range: Range) =>
   state.selection.empty &&
   state.selection.head >= range.from &&
   state.selection.head <= range.to;
 
-function visibleRange(view: EditorView): Range | undefined {
+const visibleRange = (view: EditorView): Range | undefined => {
   try {
     const rect = view.dom.getBoundingClientRect();
     const top = Math.max(rect.top, 0) + 1;
@@ -151,7 +151,7 @@ function visibleRange(view: EditorView): Range | undefined {
   } catch {
     return undefined;
   }
-}
+};
 
 const idle = () =>
   new Promise<void>((resolve) =>
@@ -160,7 +160,7 @@ const idle = () =>
       : setTimeout(resolve, 0),
   );
 
-function spellingPlugin(checker: SpellChecker) {
+const spellingPlugin = (checker: SpellChecker) => {
   const active = (state: EditorState) =>
     checker.enabled && noteChecksSpelling(state.doc);
   return new Plugin<SpellState>({
@@ -308,7 +308,7 @@ function spellingPlugin(checker: SpellChecker) {
       });
       addEventListener('resize', onScroll, { passive: true });
 
-      async function check() {
+      const check = async () => {
         const id = ++run;
         if (!active(view.state)) return;
         if (view.composing) return schedule(200);
@@ -416,7 +416,7 @@ function spellingPlugin(checker: SpellChecker) {
           if (done) return;
           await idle();
         }
-      }
+      };
 
       if (wasActive) schedule(SPELL_DEBOUNCE_MS);
       return {
@@ -450,7 +450,7 @@ function spellingPlugin(checker: SpellChecker) {
       };
     },
   });
-}
+};
 
 export const Spelling = Extension.create<{ checker: SpellChecker | null }>({
   name: 'spelling',

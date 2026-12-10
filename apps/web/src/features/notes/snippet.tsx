@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 
-export function Snippet({ text }: { text: string }) {
+export const Snippet = ({ text }: { text: string }) => {
   const parts = text.split(/(\[\[[\s\S]*?\]\])/g);
   return (
     <>
@@ -13,4 +13,4 @@ export function Snippet({ text }: { text: string }) {
       )}
     </>
   );
-}
+};

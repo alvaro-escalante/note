@@ -7,14 +7,14 @@ const pencil =
  * Solid pencil for Read only, matching the solid padlock and pin. Read only
  * on, a slash draws across it (cut out of the pencil); off, it draws back.
  */
-export function PencilIcon({
+export const PencilIcon = ({
   off,
   label,
 }: {
   off: boolean;
   /** Names the icon for screen readers; without it the icon is decorative. */
   label?: string;
-}) {
+}) => {
   const mask = `pencil-${useId()}`;
   return (
     <svg
@@ -50,4 +50,4 @@ export function PencilIcon({
       <path className="pencil-slash" d="m2 2 20 20" pathLength={1} />
     </svg>
   );
-}
+};

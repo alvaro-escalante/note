@@ -9,7 +9,7 @@ import { useRepository } from '../../data/hooks/use-repository.js';
 type NoteTarget = Pick<NoteSummary, 'id' | 'title'>;
 export type LinkTarget = { href: string } | { note: NoteTarget };
 
-function webLink(value: string) {
+const webLink = (value: string) => {
   const text = value.trim();
   const candidate = /^(https?:\/\/|mailto:|tel:)/i.test(text)
     ? text
@@ -23,9 +23,9 @@ function webLink(value: string) {
   } catch {
     // Invalid input remains available for note-title search.
   }
-}
+};
 
-export function LinkDialog({
+export const LinkDialog = ({
   noteId,
   initialUrl,
   initialName,
@@ -39,7 +39,7 @@ export function LinkDialog({
   onApply: (target: LinkTarget, name: string) => boolean;
   onRemove?: () => boolean;
   onDismiss: () => void;
-}) {
+}) => {
   const repo = useRepository();
   const dialog = useRef<HTMLDialogElement>(null);
   const targetInput = useRef<HTMLInputElement>(null);
@@ -201,6 +201,6 @@ export function LinkDialog({
       </form>
     </dialog>
   );
-}
+};
 
 export const noteLabel = (note: NoteTarget) => note.title || t('Untitled note');

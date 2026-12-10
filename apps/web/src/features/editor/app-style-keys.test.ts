@@ -7,7 +7,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-async function load(desktop: boolean) {
+const load = async (desktop: boolean) => {
   if (desktop) Object.assign(window, { notexDesktop: {} });
   vi.resetModules();
   const { extensions } = await import('./extensions.js');
@@ -31,7 +31,7 @@ async function load(desktop: boolean) {
       }),
     );
   return { editor, press, formatShortcuts };
-}
+};
 
 describe('text style keys', () => {
   it('are Cmd+number in the desktop app, styling only the caret line', async () => {

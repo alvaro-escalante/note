@@ -18,11 +18,11 @@ const placed = (row: Placed): row is Placed & { position: number } =>
  * Sorts by manual position. Stable: rows without one keep the order they
  * came in (newest first) and lead the placed ones.
  */
-export function sortManually<T extends Placed>(rows: readonly T[]): T[] {
+export const sortManually = <T extends Placed>(rows: readonly T[]): T[] => {
   return [...rows].sort((a, b) =>
     placed(a) ? (placed(b) ? a.position - b.position : 1) : placed(b) ? -1 : 0,
   );
-}
+};
 
 /**
  * The position changes that make `order` (the rows as they should now show,
@@ -30,10 +30,10 @@ export function sortManually<T extends Placed>(rows: readonly T[]): T[] {
  * position already fits keep it, so a drag usually writes one row; rows not
  * placed yet get a position the first time their group is reordered.
  */
-export function placeInOrder(
+export const placeInOrder = (
   order: readonly Placed[],
   movedId: string,
-): PositionChange[] {
+): PositionChange[] => {
   // Keep every position that still rises along the new order.
   const keep: (number | undefined)[] = [];
   let last = -Infinity;
@@ -88,28 +88,28 @@ export function placeInOrder(
       ? []
       : [{ id: row.id, position: positions[index]! }],
   );
-}
+};
 
 /** Moves `rows[from]` to index `to` and returns the position changes. */
-export function moveRow(
+export const moveRow = (
   rows: readonly Placed[],
   from: number,
   to: number,
-): PositionChange[] {
+): PositionChange[] => {
   const moved = rows[from];
   if (!moved || from === to) return [];
   const order = rows.filter((_, index) => index !== from);
   order.splice(to, 0, moved);
   return placeInOrder(order, moved.id);
-}
+};
 
 /** Puts the changes on the rows, for showing the new order at once. */
-export function applyPositions<T extends Placed>(
+export const applyPositions = <T extends Placed>(
   rows: readonly T[],
   changes: readonly PositionChange[],
-): T[] {
+): T[] => {
   const byId = new Map(changes.map((change) => [change.id, change.position]));
   return rows.map((row) =>
     byId.has(row.id) ? { ...row, position: byId.get(row.id)! } : row,
   );
-}
+};

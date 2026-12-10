@@ -21,7 +21,7 @@ export const preferences = (settings: DesktopSettings): Preferences => ({
  * same desktop preferences file, so they share one copy of it. Browsers and
  * Android decide where files go themselves and have no menu bar.
  */
-export function MacSettingsSections() {
+export const MacSettingsSections = () => {
   const [settings, setSettings] = useState<DesktopSettings>();
   const [error, setError] = useState('');
   useEffect(() => {
@@ -155,13 +155,13 @@ export function MacSettingsSections() {
       </section>
     </>
   );
-}
+};
 
 /**
  * Mac sign-in screen: which notes server this app uses. Changing it saves the
  * desktop preferences and reloads, so the local copy opens for that server.
  */
-export function DesktopServerField() {
+export const DesktopServerField = () => {
   const [settings, setSettings] = useState<DesktopSettings>();
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState('');
@@ -221,4 +221,4 @@ export function DesktopServerField() {
       )}
     </form>
   );
-}
+};

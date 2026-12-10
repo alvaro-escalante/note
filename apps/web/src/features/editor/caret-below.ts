@@ -3,14 +3,14 @@ import { Plugin, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 
 /** Whether a point is below the note's last line. */
-export function belowContent(view: EditorView, clientY: number): boolean {
+export const belowContent = (view: EditorView, clientY: number): boolean => {
   const { doc } = view.state;
   const last = doc.lastChild;
   if (!last) return false;
   const dom = view.nodeDOM(doc.content.size - last.nodeSize);
   if (!(dom instanceof HTMLElement)) return false;
   return clientY > dom.getBoundingClientRect().bottom;
-}
+};
 
 /**
  * A click below the note's last line starts typing on a line of its own
@@ -18,7 +18,7 @@ export function belowContent(view: EditorView, clientY: number): boolean {
  * the same paragraph, as blank lines always are; after a table or code
  * block it is a new paragraph. Otherwise the caret goes to the end.
  */
-export function caretBelowContent(view: EditorView): void {
+export const caretBelowContent = (view: EditorView): void => {
   const { doc, schema } = view.state;
   const last = doc.lastChild;
   const { hardBreak, paragraph } = schema.nodes;
@@ -38,7 +38,7 @@ export function caretBelowContent(view: EditorView): void {
   }
   view.dispatch(tr.scrollIntoView());
   view.focus();
-}
+};
 
 /** Clicks in the editor's own space below the last line. */
 export const CaretBelow = Extension.create({

@@ -41,7 +41,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function mount(content: Content) {
+const mount = (content: Content) => {
   const editor = new Editor({
     element: document.body.appendChild(document.createElement('div')),
     extensions: [...extensions(() => false), Spelling.configure({ checker })],
@@ -52,7 +52,7 @@ function mount(content: Content) {
   // Park the caret at the very end, in an empty paragraph.
   editor.commands.setTextSelection(editor.state.doc.content.size - 1);
   return editor;
-}
+};
 const flagged = (editor: Editor) =>
   spellingKey
     .getState(editor.state)!
@@ -185,7 +185,7 @@ describe.runIf(import.meta.env.NOTE_PERF === '1')(
 
     // One run: the longest stretch the main thread is busy while the whole note
     // is checked, sampled from the event loop, then the mean keystroke time.
-    async function measure() {
+    const measure = async () => {
       // A fresh checker, so every run asks for and renders every word.
       checker = new SpellChecker(() => backend);
       const editor = mount(big);
@@ -212,7 +212,7 @@ describe.runIf(import.meta.env.NOTE_PERF === '1')(
       const keystroke = (performance.now() - started) / 20;
       editor.destroy();
       return { longest, keystroke };
-    }
+    };
     const median = (values: number[]) =>
       values.sort((a, b) => a - b)[Math.floor(values.length / 2)]!;
 

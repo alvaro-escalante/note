@@ -22,17 +22,17 @@ export const apiUrl = (path: string) =>
 export const apiAuthorization = (): Record<string, string> =>
   target ? { Authorization: `Bearer ${target.token}` } : {};
 
-export function apiHeaders(headers?: HeadersInit) {
+export const apiHeaders = (headers?: HeadersInit) => {
   const merged = new Headers(headers);
   if (target) merged.set('Authorization', `Bearer ${target.token}`);
   return merged;
-}
+};
 
-export function apiFetch(path: string, init: RequestInit = {}) {
+export const apiFetch = (path: string, init: RequestInit = {}) => {
   if (!target) return fetch(path, init);
   return fetch(apiUrl(path), {
     ...init,
     headers: apiHeaders(init.headers),
     credentials: 'omit',
   });
-}
+};

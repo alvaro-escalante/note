@@ -41,7 +41,7 @@ const section = {
   serverSeq: '1',
 };
 
-function fake(overrides: Partial<NotesRepository> = {}): NotesRepository {
+const fake = (overrides: Partial<NotesRepository> = {}): NotesRepository => {
   const unexpected = () =>
     Promise.reject(new Error('Unexpected repository call'));
   return {
@@ -83,9 +83,9 @@ function fake(overrides: Partial<NotesRepository> = {}): NotesRepository {
     updateSettings: unexpected,
     ...overrides,
   };
-}
+};
 
-function makeNote(title: string, minutes = 0): Note {
+const makeNote = (title: string, minutes = 0): Note => {
   const at = new Date(Date.UTC(2026, 0, 3, 0, minutes)).toISOString();
   return {
     ...section,
@@ -106,13 +106,13 @@ function makeNote(title: string, minutes = 0): Note {
     createdAt: at,
     editedAt: at,
   };
-}
+};
 
-function mount(
+const mount = (
   repository: NotesRepository,
   path = '/app',
   local?: LocalRepository,
-) {
+) => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -125,7 +125,7 @@ function mount(
       </RepositoryProvider>
     </QueryClientProvider>,
   );
-}
+};
 
 // Load the lazy editor and attachments chunks once, up front, so a test's
 // wait covers rendering only and never a cold module load on a busy machine.

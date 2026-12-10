@@ -11,7 +11,7 @@ afterEach(() => {
   for (const editor of editors.splice(0)) editor.destroy();
 });
 
-function setup(editable = true) {
+const setup = (editable = true) => {
   const element = document.createElement('div');
   document.body.append(element);
   const editor = new Editor({
@@ -39,7 +39,7 @@ function setup(editable = true) {
       />,
     );
   return { editor, view, onLink };
-}
+};
 
 const flush = () => act(async () => {});
 const button = (name: string) =>

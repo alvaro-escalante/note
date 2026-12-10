@@ -48,10 +48,10 @@ const rowId = (change: SyncChange) =>
   change.kind === 'settings' ? change.row.userId : change.row.id;
 const newer = (a: string, b: string) => BigInt(a) > BigInt(b);
 
-function combine(
+const combine = (
   previous: OutboxEntry | undefined,
   next: OutboxEntry,
-): OutboxEntry {
+): OutboxEntry => {
   if (!previous || previous.sealed) return next;
   const { operation: a } = previous;
   const { operation: b } = next;
@@ -101,7 +101,7 @@ function combine(
     operation,
     bodyHash: next.bodyHash ?? previous.bodyHash,
   };
-}
+};
 
 export class LocalRepository implements NotesRepository {
   private readonly sessions: LocalSessionDatabase;

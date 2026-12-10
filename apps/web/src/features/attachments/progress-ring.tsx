@@ -6,7 +6,7 @@ export type RingKind = 'wait' | 'uploading' | 'retry' | 'err' | 'done';
 const R = 18;
 const C = 2 * Math.PI * R;
 
-export function ringGeometry(kind: RingKind, p: number, dark = false) {
+export const ringGeometry = (kind: RingKind, p: number, dark = false) => {
   const track = dark ? 'rgba(255,255,255,0.35)' : 'var(--border-strong)';
   let col = dark ? '#fff' : '#EF9F27';
   let dash = `${C} ${C}`;
@@ -24,9 +24,9 @@ export function ringGeometry(kind: RingKind, p: number, dark = false) {
     off = 0;
   }
   return { track, col, dash, off };
-}
+};
 
-export function ProgressRing({
+export const ProgressRing = ({
   kind,
   percent,
   dark = false,
@@ -40,7 +40,7 @@ export function ProgressRing({
   label: string;
   onCancel?(): void;
   onRetry?(): void;
-}) {
+}) => {
   const { track, col, dash, off } = ringGeometry(kind, percent, dark);
   const center =
     kind === 'wait' ? (
@@ -123,4 +123,4 @@ export function ProgressRing({
       </button>
     );
   return ring;
-}
+};

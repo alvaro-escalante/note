@@ -4,10 +4,10 @@
  */
 let style: ((dark: boolean) => void) | undefined;
 
-export function setSystemBarsStyle(next: (dark: boolean) => void) {
+export const setSystemBarsStyle = (next: (dark: boolean) => void) => {
   style = next;
-}
+};
 
-export function setDarkSystemBars(dark: boolean) {
+export const setDarkSystemBars = (dark: boolean) => {
   style?.(dark);
-}
+};

@@ -60,7 +60,7 @@ if (typeof window !== 'undefined') {
 }
 
 /** Handles the drop of an outbound drag; true when it was one. */
-export function dropOutbound(event: DragEvent) {
+export const dropOutbound = (event: DragEvent) => {
   const drag = current;
   current = undefined;
   if (!drag) return false;
@@ -83,7 +83,7 @@ export function dropOutbound(event: DragEvent) {
     // Not a place an image can go: it stays where it was.
   }
   return true;
-}
+};
 
 /** Chromium's DownloadURL drag format: "mime:name:url". */
 export const downloadUrl = (

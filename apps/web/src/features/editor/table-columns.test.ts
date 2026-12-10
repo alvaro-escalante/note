@@ -19,7 +19,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function mount() {
+const mount = () => {
   const element = document.createElement('div');
   document.body.append(element);
   const editor = new Editor({
@@ -41,7 +41,7 @@ function mount() {
   vi.spyOn(editor.view.dom, 'clientWidth', 'get').mockReturnValue(400);
   editor.commands.setTextSelection(10);
   return editor;
-}
+};
 
 const widths = (editor: Editor) => {
   const row = tableAt(editor.state)!.node.child(1);

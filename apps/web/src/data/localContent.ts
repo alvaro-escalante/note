@@ -7,7 +7,7 @@ import {
 } from '@note/shared';
 import { saveTiming } from './save-config.js';
 
-function canonical(value: Json): string {
+const canonical = (value: Json): string => {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
   if (value !== null && typeof value === 'object') {
     return `{${Object.keys(value)
@@ -16,9 +16,9 @@ function canonical(value: Json): string {
       .join(',')}}`;
   }
   return JSON.stringify(value);
-}
+};
 
-export async function hashBody(body: NoteBody) {
+export const hashBody = async (body: NoteBody) => {
   const digest = await crypto.subtle.digest(
     'SHA-256',
     new TextEncoder().encode(canonical(body)),
@@ -26,7 +26,7 @@ export async function hashBody(body: NoteBody) {
   return Array.from(new Uint8Array(digest), (byte) =>
     byte.toString(16).padStart(2, '0'),
   ).join('');
-}
+};
 
 export type NoteThumbnail = {
   id: string;
@@ -39,7 +39,7 @@ const thumbnailMime = /^image\/(?:png|jpeg|gif|webp|avif|bmp|x-icon)$/i;
 const THUMBNAIL_BLOCKS = 3;
 
 // The note list shows an image placed next to the note's heading, like Notes.
-function leadImage(body: NoteBody): NoteThumbnail | undefined {
+const leadImage = (body: NoteBody): NoteThumbnail | undefined => {
   const find = (node: TipTapNode): NoteThumbnail | undefined => {
     const attrs = node.attrs ?? {};
     if (
@@ -63,15 +63,15 @@ function leadImage(body: NoteBody): NoteThumbnail | undefined {
     const found = find(block);
     if (found) return found;
   }
-}
+};
 
-export function readContent(body: NoteBody) {
+export const readContent = (body: NoteBody) => {
   const links = new Set<string>();
   const add = (value: unknown) => {
     const parsed = id.safeParse(value);
     if (parsed.success) links.add(parsed.data);
   };
-  function render(node: TipTapNode): string {
+  const render = (node: TipTapNode): string => {
     if (node.type === 'noteLink') add(node.attrs?.noteId);
     for (const mark of node.marks ?? []) {
       if (mark.type === 'noteLink') add(mark.attrs?.noteId);
@@ -99,7 +99,7 @@ export function readContent(body: NoteBody) {
           ? '\t'
           : '\n',
     );
-  }
+  };
   const bodyText = render(body).replace(/\r\n?/g, '\n');
   return {
     bodyText,
@@ -112,12 +112,12 @@ export function readContent(body: NoteBody) {
         .join('') ?? '',
     links,
   };
-}
+};
 
 // A locked note (lock/crypto.ts) keeps only its title in plain text.
 const isLocked = isLockedNoteBody;
 
-export function deriveContent(body: NoteBody) {
+export const deriveContent = (body: NoteBody) => {
   const { bodyText, title, preview, links } = readContent(body);
   if (isLocked(body))
     return {
@@ -135,20 +135,20 @@ export function deriveContent(body: NoteBody) {
     thumbnail: leadImage(body),
     links: [...links],
   };
-}
+};
 
-export async function deriveAndHash(body: NoteBody) {
+export const deriveAndHash = async (body: NoteBody) => {
   const hash = hashBody(body);
   const content = deriveContent(body);
   return { bodyHash: await hash, content };
-}
+};
 
 type Prepared = Awaited<ReturnType<typeof deriveAndHash>>;
 let worker: Worker | undefined;
 let createWorker: (() => Worker) | undefined;
-export function configureContentWorker(create: () => Worker) {
+export const configureContentWorker = (create: () => Worker) => {
   createWorker = create;
-}
+};
 let serial = 0;
 const pending = new Map<
   number,
@@ -159,7 +159,7 @@ const pending = new Map<
   }
 >();
 
-function workerContent(body: NoteBody): Promise<Prepared> {
+const workerContent = (body: NoteBody): Promise<Prepared> => {
   if (!worker) {
     worker = createWorker!();
     const fail = () => {
@@ -198,9 +198,9 @@ function workerContent(body: NoteBody): Promise<Prepared> {
       reject(error);
     }
   });
-}
+};
 
-export async function prepareContent(body: NoteBody, immediate: boolean) {
+export const prepareContent = async (body: NoteBody, immediate: boolean) => {
   if (!immediate && typeof requestIdleCallback === 'function') {
     await new Promise<void>((resolve) => {
       const run = () => {
@@ -231,10 +231,10 @@ export async function prepareContent(body: NoteBody, immediate: boolean) {
     }
   }
   return deriveAndHash(body);
-}
+};
 
 const words = (value: string) => value.match(/[\p{L}\p{N}]+/gu) ?? [];
-function indexText(text: string) {
+const indexText = (text: string) => {
   const tokens = [...text.matchAll(/[\p{L}\p{N}]+/gu)];
   const lower = tokens.map(([word]) => word.toLowerCase());
   const positions = new Map<string, number[]>();
@@ -244,9 +244,9 @@ function indexText(text: string) {
     else positions.set(word, [i]);
   });
   return { tokens, lower, positions };
-}
+};
 
-export function createTextIndex() {
+export const createTextIndex = () => {
   const entries = new Map<string, ReturnType<typeof indexText>>();
   const budget = 250_000;
   let weight = 0;
@@ -266,9 +266,9 @@ export function createTextIndex() {
     if (cost <= budget) entries.set(text, entry);
     return entry;
   };
-}
+};
 
-export function localTextSearch(query: string, index = indexText) {
+export const localTextSearch = (query: string, index = indexText) => {
   const clauses = query.match(/-?"[^"]*"|-?[\p{L}\p{N}]+/gu) ?? [];
   const groups: { terms: string[]; excluded: boolean }[][] = [[]];
   for (const clause of clauses) {
@@ -321,4 +321,4 @@ export function localTextSearch(query: string, index = indexText) {
     if (end < text.length) snippet += '…';
     return { rank: matched.size, snippet };
   };
-}
+};

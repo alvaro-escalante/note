@@ -18,11 +18,11 @@ export type DeleteRequest = {
   verify?: (password: string) => Promise<boolean>;
 };
 
-export function deleteDialogText({
+export const deleteDialogText = ({
   titles,
   permanent,
   noun = 'note',
-}: Pick<DeleteRequest, 'titles' | 'permanent' | 'noun'>) {
+}: Pick<DeleteRequest, 'titles' | 'permanent' | 'noun'>) => {
   const forGood = permanent ? t(' permanently') : '';
   const title =
     titles.length === 1
@@ -46,19 +46,19 @@ export function deleteDialogText({
       ? t('It will move to Recently Deleted for 30 days.')
       : t('They will move to Recently Deleted for 30 days.');
   return { title, text };
-}
+};
 
 /**
  * Confirmation before any note delete. Focus starts on Cancel; Enter
  * confirms and Escape cancels wherever focus is inside the dialog.
  */
-export function ConfirmDeleteDialog({
+export const ConfirmDeleteDialog = ({
   request,
   close,
 }: {
   request: DeleteRequest;
   close: () => void;
-}) {
+}) => {
   const dialog = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const heading = useId();
@@ -182,4 +182,4 @@ export function ConfirmDeleteDialog({
       </div>
     </dialog>
   );
-}
+};

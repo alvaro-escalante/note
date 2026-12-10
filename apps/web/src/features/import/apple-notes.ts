@@ -29,22 +29,22 @@ const isWebAddress = (href: string) =>
   /^([a-z][a-z0-9+.-]*:|\/\/|#)/i.test(href);
 
 /** Joins a relative link to its note's folder, resolving . and .. */
-function resolve(dir: string, href: string) {
+const resolve = (dir: string, href: string) => {
   const parts: string[] = [];
   for (const part of `${dir}${href}`.split('/')) {
     if (part === '..') parts.pop();
     else if (part && part !== '.') parts.push(part);
   }
   return parts.join('/');
-}
+};
 
-function decode(href: string) {
+const decode = (href: string) => {
   try {
     return decodeURIComponent(href);
   } catch {
     return href;
   }
-}
+};
 
 const attr = (value: string) =>
   value
@@ -61,16 +61,16 @@ const linkPattern =
  * Replaces links to local files with what `place` returns for them, leaving
  * web links and links to missing files as they are (missing ones as text).
  */
-function rewriteLinks(
+const rewriteLinks = (
   markdown: string,
   place: (href: string) => string | undefined,
-) {
+) => {
   return markdown.replace(linkPattern, (whole, bang, label, raw) => {
     const href = String(raw).replace(/^<|>$/g, '').trim();
     if (!href || isWebAddress(href)) return whole;
     return place(decode(href.split('#')[0]!)) ?? (bang ? label : whole);
   });
-}
+};
 
 const firstLine = (markdown: string) =>
   markdown
@@ -84,14 +84,14 @@ const stem = (path: string) => baseOf(path).replace(/\.[^.]+$/, '');
 const loose = (text: string) =>
   text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
-export async function importMarkdownNotes(
+export const importMarkdownNotes = async (
   picked: readonly File[],
   options: {
     repo: NotesRepository;
     attachments?: AttachmentService;
     folderId?: string | null;
   },
-): Promise<ImportResult> {
+): Promise<ImportResult> => {
   const files = picked.filter((file) => !hidden(pathOf(file)));
   const notes = files.filter((file) => isMarkdown(pathOf(file)));
   const media = new Map<string, File>();
@@ -197,4 +197,4 @@ export async function importMarkdownNotes(
     if (!used.has(file) && file.size > MAX_UPLOAD_BYTES)
       result.skipped.push(baseOf(pathOf(file)));
   return result;
-}
+};

@@ -111,11 +111,11 @@ export class UploadProgressStore {
 
 export const uploadProgress = new UploadProgressStore();
 
-export function percent(progress: { sent: number; size: number }) {
+export const percent = (progress: { sent: number; size: number }) => {
   if (!progress.size) return 0;
   return Math.min(100, Math.floor((progress.sent / progress.size) * 100));
-}
+};
 
-export function formatMegabytes(bytes: number) {
+export const formatMegabytes = (bytes: number) => {
   return `${Math.round(bytes / 1_000_000)} MB`;
-}
+};

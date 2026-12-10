@@ -44,13 +44,13 @@ const original: Note = {
   updatedAt: time,
 };
 
-function mount(
+const mount = (
   note: Note,
   repo: ApiRepository,
   drafts: Drafts,
   openNote = vi.fn<(id: string) => void>(),
   onRender?: ProfilerOnRenderCallback,
-) {
+) => {
   const client = new QueryClient();
   const editorTree = (next: Note) => (
     <QueryClientProvider client={client}>
@@ -87,7 +87,7 @@ function mount(
     editor,
     show: (next: Note) => view.rerender(tree(next)),
   };
-}
+};
 
 afterEach(() => {
   cleanup();
@@ -118,7 +118,7 @@ it('does not commit editor React renders for ordinary inline typing', () => {
   expect(commits).not.toHaveBeenCalled();
 });
 
-function mountLinks() {
+const mountLinks = () => {
   const nativeDialog = HTMLDialogElement.prototype;
   if (!nativeDialog.showModal) {
     Object.defineProperties(nativeDialog, {
@@ -177,7 +177,7 @@ function mountLinks() {
     destination,
     drafts,
   };
-}
+};
 
 it('creates and follows a web link while preserving selected text and formatting', () => {
   const { element, editor, dialog, open, select, drafts } = mountLinks();
@@ -551,7 +551,7 @@ it('renders Monostyled paragraphs in SF Mono without spellcheck', () => {
   }
 });
 
-function shimPopover() {
+const shimPopover = () => {
   const proto = HTMLElement.prototype;
   if (typeof proto.showPopover === 'function') return () => {};
   const open = new WeakSet<HTMLElement>();
@@ -589,7 +589,7 @@ function shimPopover() {
       delete (proto as Partial<HTMLElement>).hidePopover;
     },
   };
-}
+};
 
 it('keeps the format popover open while choosing items, then closes on leave, outside click and Escape', () => {
   vi.useFakeTimers();

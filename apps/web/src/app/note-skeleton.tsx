@@ -1,6 +1,6 @@
 import { t } from '../shared/i18n/i18n.js';
 
-export function NoteListSkeleton() {
+export const NoteListSkeleton = () => {
   return (
     <ul className="note-rows" aria-label={t('Loading notes')} aria-busy="true">
       {Array.from({ length: 7 }, (_, index) => (
@@ -12,9 +12,9 @@ export function NoteListSkeleton() {
       ))}
     </ul>
   );
-}
+};
 
-export function EditorSkeleton() {
+export const EditorSkeleton = () => {
   return (
     <article
       className="editor-skeleton"
@@ -37,4 +37,4 @@ export function EditorSkeleton() {
       </footer>
     </article>
   );
-}
+};

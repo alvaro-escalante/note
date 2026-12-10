@@ -13,7 +13,7 @@ const file = (path: string, content: string, type = '') => {
   return value;
 };
 
-function setup() {
+const setup = () => {
   const createNote = vi.fn(async (input: unknown) => input);
   const enqueue = vi.fn(async (_id: string, files: readonly File[]) =>
     files.map((f) => ({
@@ -31,7 +31,7 @@ function setup() {
       attachments: { enqueue, cancel: vi.fn() } as unknown as AttachmentService,
     },
   };
-}
+};
 
 const text = (node: unknown): string => JSON.stringify(node);
 

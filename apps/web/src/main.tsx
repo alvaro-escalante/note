@@ -80,14 +80,14 @@ if (
   else window.addEventListener('load', register, { once: true });
 }
 /** Android: back steps out of the note, then the list, like the back button. */
-function mobileBack() {
+const mobileBack = () => {
   const { mobile, show } = usePanes.getState();
   if (mobile === 'sidebar') return false;
   show(mobile === 'editor' ? 'list' : 'sidebar');
   return true;
-}
+};
 
-async function mount() {
+const mount = async () => {
   // Startup reopens the last viewed note: fetch the editor in parallel.
   void preloadEditor().catch(() => undefined);
   const native = mobile
@@ -118,7 +118,7 @@ async function mount() {
       </RepositoryProvider>
     </QueryClientProvider>,
   );
-}
+};
 void mount().catch((error: unknown) =>
   root.render(
     <main className="login">

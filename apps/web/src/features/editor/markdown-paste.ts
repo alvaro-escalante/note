@@ -106,15 +106,15 @@ const syntax = new Set([
   'escape',
 ]);
 
-export function markdownToDoc(
+export const markdownToDoc = (
   text: string,
   schema: Schema,
   document: Document,
-): Node {
+): Node => {
   const template = document.createElement('template');
   template.innerHTML = markdown.parse(text, { async: false });
   return DOMParser.fromSchema(schema).parse(template.content);
-}
+};
 
 export const pasteMarkdown: NonNullable<EditorProps['handlePaste']> = (
   view,

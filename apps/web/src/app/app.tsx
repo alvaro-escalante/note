@@ -10,7 +10,7 @@ import { WorkspaceSkeleton } from './workspace-skeleton.js';
 import { errorText, unauthorized } from '../shared/errors.js';
 import { LocalWorkspace, Workspace } from './workspace.js';
 
-export function App({ local }: { local?: LocalRepository } = {}) {
+export const App = ({ local }: { local?: LocalRepository } = {}) => {
   const repo = useRepository();
   const client = useQueryClient();
   const session = useQuery({
@@ -63,4 +63,4 @@ export function App({ local }: { local?: LocalRepository } = {}) {
       </Routes>
     </>
   );
-}
+};

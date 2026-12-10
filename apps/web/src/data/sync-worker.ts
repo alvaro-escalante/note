@@ -9,7 +9,7 @@ import type {
   WorkerRequest,
 } from './sync-worker-contract.js';
 
-export function backgroundSync(binding: WorkerBinding, store: SyncStore) {
+export const backgroundSync = (binding: WorkerBinding, store: SyncStore) => {
   let worker: Worker | undefined;
   let next = 0;
   const jobs = new Map<number, (result: WorkerReply) => void>();
@@ -90,4 +90,4 @@ export function backgroundSync(binding: WorkerBinding, store: SyncStore) {
       },
     } satisfies SyncTransport<BackgroundPull, BackgroundPush>,
   };
-}
+};

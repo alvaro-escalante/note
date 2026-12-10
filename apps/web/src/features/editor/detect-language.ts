@@ -77,7 +77,7 @@ const shebang: [RegExp, string][] = [
   [/^#!.*\bruby\b/, 'Ruby'],
 ];
 
-export function detectLanguage(code: string): string | null {
+export const detectLanguage = (code: string): string | null => {
   const text = code.slice(0, 5000);
   const trimmed = text.trim();
   if (trimmed.length < 4) return null;
@@ -103,11 +103,11 @@ export function detectLanguage(code: string): string | null {
   }
   // One weak hint is not enough to colour a block.
   return bestScore >= 3 ? best : null;
-}
+};
 
-function scoreOf(name: string, text: string) {
+const scoreOf = (name: string, text: string) => {
   let score = 0;
   for (const [pattern, weight] of rules[name] ?? [])
     if (pattern.test(text)) score += weight;
   return score;
-}
+};

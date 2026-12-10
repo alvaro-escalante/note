@@ -10,10 +10,10 @@ export const CELL_MIN_WIDTH = 48;
 type FoundTable = { node: PMNode; pos: number };
 
 /** The table around a position, if any. */
-export function tableAt(
+export const tableAt = (
   state: EditorState,
   at = state.selection.from,
-): FoundTable | undefined {
+): FoundTable | undefined => {
   const $at = state.doc.resolve(at);
   for (let depth = $at.depth; depth > 0; depth--) {
     const node = $at.node(depth);
@@ -21,10 +21,10 @@ export function tableAt(
       return { node, pos: $at.before(depth) };
   }
   return undefined;
-}
+};
 
 /** Each cell of a table in document order, with its first column. */
-function cells({ node, pos }: FoundTable) {
+const cells = ({ node, pos }: FoundTable) => {
   const map = TableMap.get(node);
   const seen = new Set<number>();
   const found: { pos: number; node: PMNode; column: number }[] = [];
@@ -38,14 +38,14 @@ function cells({ node, pos }: FoundTable) {
     });
   }
   return found.sort((a, b) => a.pos - b.pos);
-}
+};
 
 /** Gives every column of a table a width in pixels, as one change. */
-export function setColumnWidths(
+export const setColumnWidths = (
   tr: Transaction,
   table: FoundTable,
   widths: readonly number[],
-): Transaction {
+): Transaction => {
   for (const cell of cells(table)) {
     const span = Number(cell.node.attrs.colspan) || 1;
     const colwidth = widths
@@ -54,14 +54,14 @@ export function setColumnWidths(
     tr.setNodeMarkup(cell.pos, undefined, { ...cell.node.attrs, colwidth });
   }
   return tr;
-}
+};
 
 // Column widths from cell boxes, preferring cells that span one column; a
 // wider cell's width is shared out over the columns it spans.
-function columnWidths(
+const columnWidths = (
   table: FoundTable,
   width: (cell: number) => number,
-): number[] {
+): number[] => {
   const columns = TableMap.get(table.node).width;
   const single: (number | undefined)[] = Array.from({ length: columns });
   const shared: (number | undefined)[] = Array.from({ length: columns });
@@ -74,18 +74,18 @@ function columnWidths(
     }
   });
   return single.map((box, column) => box ?? shared[column] ?? CELL_MIN_WIDTH);
-}
+};
 
 const cellElements = (table: HTMLTableElement) =>
   Array.from(table.querySelectorAll<HTMLElement>('td, th'));
 
-function tableElement(view: EditorView, pos: number) {
+const tableElement = (view: EditorView, pos: number) => {
   const dom = view.nodeDOM(pos);
   if (!(dom instanceof HTMLElement)) return undefined;
   return dom instanceof HTMLTableElement
     ? dom
     : (dom.querySelector('table') ?? undefined);
-}
+};
 
 /** Whether the table sizes its columns to their content as it changes. */
 export const fitsContent = (table: FoundTable) => table.node.attrs.fit === true;
@@ -95,7 +95,7 @@ export const fitsContent = (table: FoundTable) => table.node.attrs.fit === true;
  * column's edge changes the whole table's width. A table fitting its content
  * stops doing so: the drag sizes it by hand from here.
  */
-export function freezeColumns(view: EditorView, table: FoundTable): boolean {
+export const freezeColumns = (view: EditorView, table: FoundTable): boolean => {
   const unset = cells(table).some(
     (cell) => !Array.isArray(cell.node.attrs.colwidth),
   );
@@ -110,7 +110,7 @@ export function freezeColumns(view: EditorView, table: FoundTable): boolean {
     tr.setNodeMarkup(table.pos, undefined, { ...table.node.attrs, fit: false });
   view.dispatch(tr);
   return true;
-}
+};
 
 /**
  * Turns "Fit columns to content" on or off for the table around the
@@ -119,7 +119,7 @@ export function freezeColumns(view: EditorView, table: FoundTable): boolean {
  * default: the note's full width, shared evenly. Either way the widths set
  * by hand are cleared.
  */
-export function toggleFitColumns(view: EditorView): boolean {
+export const toggleFitColumns = (view: EditorView): boolean => {
   const table = tableAt(view.state);
   if (!table) return false;
   const tr = view.state.tr;
@@ -134,7 +134,7 @@ export function toggleFitColumns(view: EditorView): boolean {
   });
   view.dispatch(tr);
   return true;
-}
+};
 
 /**
  * Before a column edge is dragged, columns still sharing the width get
@@ -195,7 +195,7 @@ export const tableShortcuts = { row: 'Mod-↩', column: 'Alt-↩' } as const;
  * Adds a row below or a column to the right of the caret's cell and puts
  * the caret in the new cell beside it. False outside a table.
  */
-export function addAndEnter(editor: Editor, add: 'row' | 'column'): boolean {
+export const addAndEnter = (editor: Editor, add: 'row' | 'column'): boolean => {
   const { state } = editor;
   const table = tableAt(state);
   if (!table) return false;
@@ -221,7 +221,7 @@ export function addAndEnter(editor: Editor, add: 'row' | 'column'): boolean {
   if (offset !== undefined)
     editor.commands.setTextSelection(next.pos + 1 + offset + 2);
   return true;
-}
+};
 
 const isEmptyCell = (cell: PMNode) => {
   let empty = true;
@@ -237,7 +237,7 @@ const isEmptyCell = (cell: PMNode) => {
  * and puts the caret at the end of the cell above. The heading row and a
  * table's only row stay.
  */
-export function deleteEmptyRow(editor: Editor): boolean {
+export const deleteEmptyRow = (editor: Editor): boolean => {
   const { state } = editor;
   const { $from, empty } = state.selection;
   if (!empty) return false;
@@ -267,4 +267,4 @@ export function deleteEmptyRow(editor: Editor): boolean {
   const cell = editor.state.doc.nodeAt(cellPos);
   if (cell) editor.commands.setTextSelection(cellPos + cell.nodeSize - 2);
   return true;
-}
+};

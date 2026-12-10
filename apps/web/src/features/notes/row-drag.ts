@@ -10,10 +10,10 @@ export type RowDrag = {
 };
 
 /** How far the row at `index` moves while `drag` is on. */
-export function dragOffset(drag: RowDrag | undefined, index: number) {
+export const dragOffset = (drag: RowDrag | undefined, index: number) => {
   if (!drag) return 0;
   if (index === drag.from) return drag.dy;
   if (drag.from < index && index <= drag.to) return -drag.step;
   if (drag.to <= index && index < drag.from) return drag.step;
   return 0;
-}
+};

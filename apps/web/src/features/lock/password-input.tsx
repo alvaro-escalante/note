@@ -7,7 +7,7 @@ import { useId, useState, type Ref } from 'react';
  * read-only until the person focuses or presses it, which stops Chromium
  * filling it in. The value lives only in the caller's state.
  */
-export function LockPasswordInput({
+export const LockPasswordInput = ({
   value,
   onChange,
   create = false,
@@ -24,7 +24,7 @@ export function LockPasswordInput({
   placeholder?: string;
   disabled?: boolean;
   inputRef?: Ref<HTMLInputElement>;
-}) {
+}) => {
   const id = useId();
   const [armed, setArmed] = useState(false);
   const arm = (input: HTMLInputElement) => {
@@ -56,4 +56,4 @@ export function LockPasswordInput({
       onChange={(event) => onChange(event.target.value)}
     />
   );
-}
+};

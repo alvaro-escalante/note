@@ -8,7 +8,7 @@ afterEach(() => {
   for (const editor of editors.splice(0)) editor.destroy();
 });
 
-function mount(content: Content) {
+const mount = (content: Content) => {
   const element = document.createElement('div');
   document.body.append(element);
   const editor = new Editor({
@@ -19,7 +19,7 @@ function mount(content: Content) {
   });
   editors.push(editor);
   return editor;
-}
+};
 
 it('starts a new line after an image ending the note, once', () => {
   // An inline object, as an image is (attachments need the app's service).

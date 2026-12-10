@@ -46,7 +46,7 @@ type Drag = {
   toDone: boolean;
 };
 
-export function ListView({
+export const ListView = ({
   id,
   focusTitle,
   onError,
@@ -55,7 +55,7 @@ export function ListView({
   /** A new, empty list: start in its title. */
   focusTitle?: boolean;
   onError: (error: unknown) => void;
-}) {
+}) => {
   const repo = useRepository();
   const client = useQueryClient();
   const query = useQuery({
@@ -434,9 +434,9 @@ export function ListView({
       )}
     </div>
   );
-}
+};
 
-function ListTitle({
+const ListTitle = ({
   title,
   readOnly,
   autoFocus,
@@ -448,7 +448,7 @@ function ListTitle({
   autoFocus?: boolean;
   save: (title: string) => unknown;
   start: () => void;
-}) {
+}) => {
   const [value, setValue] = useState(title);
   const focused = useRef(false);
   useEffect(() => {
@@ -493,9 +493,9 @@ function ListTitle({
       }}
     />
   );
-}
+};
 
-function ItemRow({
+const ItemRow = ({
   item,
   readOnly,
   editing,
@@ -529,7 +529,7 @@ function ItemRow({
     HTMLAttributes<HTMLLIElement>,
     'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel'
   >;
-}) {
+}) => {
   const checked = item.doneAt !== null;
   const escaped = useRef(false);
   return (
@@ -602,15 +602,15 @@ function ItemRow({
       )}
     </li>
   );
-}
+};
 
-function DraftRow({
+const DraftRow = ({
   add,
   close,
 }: {
   add: (text: string) => void;
   close: () => void;
-}) {
+}) => {
   const [key, setKey] = useState(0);
   return (
     <li className="list-item list-item-draft">
@@ -630,9 +630,9 @@ function DraftRow({
       />
     </li>
   );
-}
+};
 
-function ItemInput({
+const ItemInput = ({
   initial,
   label,
   placeholder,
@@ -644,7 +644,7 @@ function ItemInput({
   placeholder?: string;
   commit: (text: string, enter: boolean) => void;
   cancel: () => void;
-}) {
+}) => {
   const ref = useRef<HTMLInputElement>(null);
   const done = useRef(false);
   const latest = useRef(commit);
@@ -694,4 +694,4 @@ function ItemInput({
       }}
     />
   );
-}
+};

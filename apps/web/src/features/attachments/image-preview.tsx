@@ -20,7 +20,7 @@ const DOUBLE_TAP_ZOOM = 2.5;
  * itself pinches to zoom, pans with one finger once zoomed, and a double
  * tap zooms in or back out.
  */
-export function ImagePreview({
+export const ImagePreview = ({
   label,
   close,
   children,
@@ -28,7 +28,7 @@ export function ImagePreview({
   label: string;
   close: () => void;
   children: ReactNode;
-}) {
+}) => {
   const ref = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const closeRef = useRef(close);
@@ -211,4 +211,4 @@ export function ImagePreview({
     </div>,
     document.body,
   );
-}
+};

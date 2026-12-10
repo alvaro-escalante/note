@@ -52,7 +52,7 @@ type Piece = { node: PMNode; text?: string; marks: readonly Mark[] };
 
 // Splits whitespace at the edges of a formatted run out of its delimiters:
 // Markdown does not read `**bold **` as bold.
-function pieces(node: PMNode) {
+const pieces = (node: PMNode) => {
   const children: PMNode[] = [];
   node.forEach((child) => children.push(child));
   const out: Piece[] = [];
@@ -77,9 +77,9 @@ function pieces(node: PMNode) {
       out.push({ node: child, text: trail, marks: keep(children[index + 1]) });
   });
   return out;
-}
+};
 
-function inline(node: PMNode, asHTML = false): string {
+const inline = (node: PMNode, asHTML = false): string => {
   const delimiters = asHTML ? htmlMarks : markdownMarks;
   let out = '';
   const open: Mark[] = [];
@@ -131,7 +131,7 @@ function inline(node: PMNode, asHTML = false): string {
   }
   close(0);
   return out;
-}
+};
 
 const paragraph = (node: PMNode) =>
   inline(node).split('\n').map(escapeLineStart).join('\n');
@@ -142,7 +142,7 @@ const indent = (text: string, first: string, rest: string) =>
     .map((line, index) => (index === 0 ? first : line ? rest : '') + line)
     .join('\n');
 
-function list(node: PMNode) {
+const list = (node: PMNode) => {
   const type = node.type.name;
   const start = Number(node.attrs.start ?? 1);
   let loose = false;
@@ -163,9 +163,9 @@ function list(node: PMNode) {
     items.push(indent(blocks(item.content), marker, ' '.repeat(width)));
   });
   return items.join(loose ? '\n\n' : '\n');
-}
+};
 
-function table(node: PMNode) {
+const table = (node: PMNode) => {
   const rows: string[][] = [];
   node.forEach((row) => {
     const cells: string[] = [];
@@ -191,9 +191,9 @@ function table(node: PMNode) {
   return [line(head), line(Array(width).fill('---')), ...body.map(line)].join(
     '\n',
   );
-}
+};
 
-function block(node: PMNode): string {
+const block = (node: PMNode): string => {
   switch (node.type.name) {
     case 'paragraph':
       return node.attrs.monostyled
@@ -225,9 +225,9 @@ function block(node: PMNode): string {
           ? escapeText(node.textContent)
           : blocks(node.content);
   }
-}
+};
 
-function blocks(content: Fragment) {
+const blocks = (content: Fragment) => {
   const out: string[] = [];
   let previous: PMNode | undefined;
   content.forEach((node) => {
@@ -244,7 +244,7 @@ function blocks(content: Fragment) {
     previous = node;
   });
   return out.join('\n\n');
-}
+};
 
 export const docToMarkdown = (doc: PMNode) => blocks(doc.content);
 
@@ -258,7 +258,7 @@ const containers = new Set([
 
 // Clipboard plain text: the visible text for a selection within one line,
 // Markdown for anything spanning blocks.
-export function selectionToText(selection: Selection) {
+export const selectionToText = (selection: Selection) => {
   const { $from, $to } = selection;
   const cells = '$anchorCell' in selection;
   if (!cells && $from.sameParent($to) && $from.parent.isTextblock)
@@ -279,4 +279,4 @@ export function selectionToText(selection: Selection) {
       content = content.firstChild!.content;
   }
   return blocks(content);
-}
+};

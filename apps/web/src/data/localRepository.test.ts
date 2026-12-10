@@ -27,7 +27,7 @@ const section = (id: string, name: string, seq: string): SyncChange => ({
 const instances: LocalRepository[] = [];
 const names = new Set<string>();
 
-function open(name = crypto.randomUUID()) {
+const open = (name = crypto.randomUUID()) => {
   const auth = {
     me: vi.fn().mockRejectedValue(new ApiError(401, 'No cookie')),
     login: vi.fn().mockResolvedValue(a),
@@ -37,7 +37,7 @@ function open(name = crypto.randomUUID()) {
   names.add(name);
   instances.push(repo);
   return { repo, auth, name };
-}
+};
 const credentials = { email: a.email, password: 'example' };
 
 afterEach(async () => {

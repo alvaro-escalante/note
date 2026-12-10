@@ -21,13 +21,13 @@ import { useRowReorder } from './hooks/use-row-reorder.js';
 import { dragOffset } from './row-drag.js';
 
 /** A locked note's padlock: open while its text is showing. */
-function RowLock({ id }: { id: string }) {
+const RowLock = ({ id }: { id: string }) => {
   const open = useSyncExternalStore(
     lockSession.subscribe,
     () => lockSession.shown() === id,
   );
   return <LockIcon open={open} label={open ? t('Unlocked') : t('Locked')} />;
-}
+};
 
 type Row = NoteSummary | SearchHit;
 const baseRowHeight = 64;
@@ -44,7 +44,7 @@ export type RowPills = {
   showFolder: boolean;
 };
 
-export function rowPills(note: NoteSummary, pills: RowPills) {
+export const rowPills = (note: NoteSummary, pills: RowPills) => {
   const folder =
     pills.showFolder && note.folderId
       ? pills.folders.get(note.folderId)
@@ -58,9 +58,9 @@ export function rowPills(note: NoteSummary, pills: RowPills) {
     tags: tags.slice(0, maxTags),
     more: Math.max(0, tags.length - maxTags),
   };
-}
+};
 
-function Pills({ note, pills }: { note: NoteSummary; pills: RowPills }) {
+const Pills = ({ note, pills }: { note: NoteSummary; pills: RowPills }) => {
   const { folder, tags, more } = rowPills(note, pills);
   return (
     <span className="note-pills">
@@ -82,12 +82,12 @@ function Pills({ note, pills }: { note: NoteSummary; pills: RowPills }) {
       )}
     </span>
   );
-}
+};
 
-function hasPills(note: NoteSummary, pills: RowPills) {
+const hasPills = (note: NoteSummary, pills: RowPills) => {
   const { folder, tags } = rowPills(note, pills);
   return folder !== undefined || tags.length > 0;
-}
+};
 
 const NoteRow = memo(function NoteRow({
   note,

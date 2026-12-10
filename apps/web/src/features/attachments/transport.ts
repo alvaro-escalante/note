@@ -18,7 +18,7 @@ export class AttachmentHttpError extends Error {
   }
 }
 
-export function httpStatus(error: unknown): number | undefined {
+export const httpStatus = (error: unknown): number | undefined => {
   if (error instanceof AttachmentHttpError) return error.status;
   // A DetailedError can only exist once the tus client has loaded.
   if (tus && error instanceof tus.DetailedError) {
@@ -26,7 +26,7 @@ export function httpStatus(error: unknown): number | undefined {
       error.originalResponse?.getStatus() || httpStatus(error.causingError)
     );
   }
-}
+};
 
 export interface UploadCallbacks {
   progress(bytes: number): void;
@@ -39,10 +39,10 @@ export interface UploadAttempt {
   stop(): Promise<void>;
 }
 
-export function startUpload(
+export const startUpload = (
   row: PendingAttachment & { blob: Blob },
   callbacks: UploadCallbacks,
-): UploadAttempt {
+): UploadAttempt => {
   const endpoint = new URL(apiUrl('/uploads'), window.location.origin).href;
   const uploadUrl = `${endpoint}/${row.id}`;
   let upload: Upload | undefined;
@@ -112,9 +112,9 @@ export function startUpload(
       await upload?.abort();
     },
   };
-}
+};
 
-export async function terminateUpload(id: string, signal: AbortSignal) {
+export const terminateUpload = async (id: string, signal: AbortSignal) => {
   const response = await apiFetch(`/uploads/${id}`, {
     method: 'DELETE',
     credentials: 'same-origin',
@@ -125,4 +125,4 @@ export async function terminateUpload(id: string, signal: AbortSignal) {
   if (!response.ok && ![404, 409, 410].includes(response.status)) {
     throw new AttachmentHttpError(response.status);
   }
-}
+};

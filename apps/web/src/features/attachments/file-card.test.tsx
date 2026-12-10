@@ -14,7 +14,7 @@ const item: AttachmentItem = {
   size: 2_400_000,
 };
 
-function fakeService(open: () => Promise<Blob | undefined>) {
+const fakeService = (open: () => Promise<Blob | undefined>) => {
   return {
     progress: new UploadProgressStore(),
     downloadFile: vi.fn(open),
@@ -24,7 +24,7 @@ function fakeService(open: () => Promise<Blob | undefined>) {
   } as unknown as AttachmentService & {
     downloadFile: ReturnType<typeof vi.fn>;
   };
-}
+};
 
 afterEach(() => {
   vi.restoreAllMocks();

@@ -27,7 +27,7 @@ import { t } from '../../shared/i18n/i18n.js';
  * before they reach the normal save path, so no plain text is stored or
  * synced. Leaving the note or hiding the app locks it again.
  */
-export function LockedNote({
+export const LockedNote = ({
   note,
   verifier,
   repository,
@@ -39,7 +39,7 @@ export function LockedNote({
   repository: Pick<NotesRepository, 'updateNote'>;
   onSaved: (note: Note) => void;
   children: (note: Note, drafts: Drafts) => ReactNode;
-}) {
+}) => {
   const [plain, setPlain] = useState<NoteBody>();
   const [key, setKey] = useState(lockSession.key);
   const keyRef = useRef(key);
@@ -178,15 +178,15 @@ export function LockedNote({
       }}
     />
   );
-}
+};
 
-function PasswordScreen({
+const PasswordScreen = ({
   verifier,
   unlock,
 }: {
   verifier?: LockVerifier;
   unlock: (key: CryptoKey) => void;
-}) {
+}) => {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [showHint, setShowHint] = useState(false);
@@ -264,4 +264,4 @@ function PasswordScreen({
       )}
     </form>
   );
-}
+};

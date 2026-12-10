@@ -21,7 +21,7 @@ const SPANISH_LETTERS = /[ñáéíóúü¿¡]/i;
 /** Enough of a note to tell; long notes don't need reading to the end. */
 const SAMPLE = 20_000;
 
-export function predominantLanguage(text: string): Language | undefined {
+export const predominantLanguage = (text: string): Language | undefined => {
   let en = 0;
   let es = 0;
   for (const word of text
@@ -34,13 +34,13 @@ export function predominantLanguage(text: string): Language | undefined {
   }
   if (en === es) return undefined;
   return en > es ? 'en' : 'es';
-}
+};
 
 /** The languages in settings order, with the note's own language first. */
-export function preferFirst(
+export const preferFirst = (
   languages: readonly Language[],
   first: Language | undefined,
-): Language[] {
+): Language[] => {
   if (!first || !languages.includes(first)) return [...languages];
   return [first, ...languages.filter((language) => language !== first)];
-}
+};

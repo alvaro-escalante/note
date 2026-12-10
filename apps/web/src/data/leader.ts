@@ -11,7 +11,7 @@ class LeaseDb extends Dexie {
 }
 const duration = 45000;
 
-export function createLeader(name: string, locks = navigator.locks): Lead {
+export const createLeader = (name: string, locks = navigator.locks): Lead => {
   if (locks)
     return async (work, signal) =>
       locks.request(name, { ifAvailable: true }, async (lock) => {
@@ -60,4 +60,4 @@ export function createLeader(name: string, locks = navigator.locks): Lead {
       });
     }
   };
-}
+};

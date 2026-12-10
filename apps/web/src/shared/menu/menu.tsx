@@ -8,18 +8,18 @@ import { type ButtonHTMLAttributes, type ReactNode, type Ref } from 'react';
  */
 
 /** The thin three-dot icon used by every "..." trigger. */
-export function MoreIcon() {
+export const MoreIcon = () => {
   return <Ellipsis aria-hidden="true" className="more-icon" />;
-}
+};
 
 /** A "..." trigger button, styled like "More workspace options". */
-export function MoreButton({
+export const MoreButton = ({
   className,
   ref,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   ref?: Ref<HTMLButtonElement>;
-}) {
+}) => {
   return (
     <button
       ref={ref}
@@ -30,10 +30,10 @@ export function MoreButton({
       <MoreIcon />
     </button>
   );
-}
+};
 
 /** One menu row: optional icon, label, then a shortcut or trailing content. */
-export function MenuItem({
+export const MenuItem = ({
   icon,
   shortcut,
   checked,
@@ -49,7 +49,7 @@ export function MenuItem({
   checked?: boolean;
   trailing?: ReactNode;
   ref?: Ref<HTMLButtonElement>;
-}) {
+}) => {
   return (
     <button
       ref={ref}
@@ -72,8 +72,8 @@ export function MenuItem({
       {trailing}
     </button>
   );
-}
+};
 
-export function MenuSeparator() {
+export const MenuSeparator = () => {
   return <hr className="menu-separator" />;
-}
+};

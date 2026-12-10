@@ -25,7 +25,7 @@ const diary = (secret: string): NoteBody => ({
 
 let renders = 0;
 
-async function setup() {
+const setup = async () => {
   const id = crypto.randomUUID();
   const { verifier, key } = await createVerifier('hunter22', 'pet', 1000);
   const body = await lockBody(key, id, diary('secret-sentinel'));
@@ -75,14 +75,14 @@ async function setup() {
     </LockedNote>,
   );
   return { id, key, updateNote, saved, view };
-}
+};
 
-async function unlock(password: string) {
+const unlock = async (password: string) => {
   fireEvent.change(screen.getByLabelText('Note password'), {
     target: { value: password },
   });
   fireEvent.submit(screen.getByRole('form', { name: 'Locked note' }));
-}
+};
 
 afterEach(() => {
   renders = 0;
