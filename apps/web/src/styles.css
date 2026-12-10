@@ -2751,14 +2751,13 @@ label.menu-item:hover {
   width: auto;
   table-layout: auto;
 }
-@media (width > 760px) {
-  .tiptap .editor-attachment:has(img),
-  .tiptap img {
-    width: 100%;
-  }
-  .tiptap .editor-attachment img {
-    max-height: none;
-  }
+/* An image shows at its own size, scaled down to fit at most half the
+   window's height and the note's width, whichever it reaches first. */
+.tiptap .editor-attachment img {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 50vh;
 }
 /* Resizable images: a corner grip shown on hover while editing. */
 .tiptap .editor-attachment:has(.attachment-resize-handle) {
@@ -2772,9 +2771,12 @@ label.menu-item:hover {
   -webkit-user-drag: none;
   user-select: none;
 }
+/* A resized image fills the width it was given, still no taller than
+   half the window. */
 .tiptap .editor-attachment[data-width] img {
   width: 100%;
-  max-height: none;
+  object-fit: contain;
+  object-position: left;
 }
 .attachment-resize-handle {
   position: absolute;
