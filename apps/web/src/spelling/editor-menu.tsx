@@ -28,6 +28,8 @@ import { t } from '../i18n.js';
 export type EditorMenuTarget = {
   point: { x: number; y: number };
   flag?: { from: number; to: number; word: string };
+  /** Opened on a table cell: the menu offers the table's rows and columns. */
+  table?: boolean;
 };
 
 async function paste(editor: Editor) {
@@ -229,6 +231,38 @@ export function EditorMenu({
             ))}
           </div>
           <MenuSeparator />
+        </>
+      )}
+      {target.table && editable && (
+        <>
+          {item(t('Add row above'), () =>
+            editor.chain().focus().addRowBefore().run(),
+          )}
+          {item(t('Add row below'), () =>
+            editor.chain().focus().addRowAfter().run(),
+          )}
+          {item(t('Add column left'), () =>
+            editor.chain().focus().addColumnBefore().run(),
+          )}
+          {item(t('Add column right'), () =>
+            editor.chain().focus().addColumnAfter().run(),
+          )}
+          <MenuSeparator />
+          {item(t('Remove row'), () =>
+            editor.chain().focus().deleteRow().run(),
+          )}
+          {item(t('Remove column'), () =>
+            editor.chain().focus().deleteColumn().run(),
+          )}
+          {item(t('Remove table'), () =>
+            editor.chain().focus().deleteTable().run(),
+          )}
+          <MenuSeparator />
+        </>
+      )}
+      {/* In a table the rows and columns take the place of the block styles. */}
+      {onLink && !target.table && (
+        <>
           {textStyles.map(([label, level]) => (
             <MenuItem
               key={label}

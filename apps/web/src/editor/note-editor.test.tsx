@@ -748,12 +748,10 @@ it.each(['cell cursor', 'whole table selection'] as const)(
       }));
     const drafts = new Drafts(repo, vi.fn());
     const { editor, element } = mount(original, repo, drafts);
-    // Table controls live in the text format popover.
+    // A new table comes from the text format popover; a table's own
+    // controls from its right-click menu.
     const tables = () =>
       within(screen.getByRole('group', { name: 'Table', hidden: true }));
-    expect(
-      tables().queryByRole('button', { name: 'Remove table', hidden: true }),
-    ).toBeNull();
 
     act(() =>
       editor.commands.setTextSelection(editor.state.doc.content.size - 1),
@@ -782,9 +780,21 @@ it.each(['cell cursor', 'whole table selection'] as const)(
         );
       else editor.commands.setTextSelection(pos + 4);
     });
-    fireEvent.click(
-      tables().getByRole('button', { name: 'Remove table', hidden: true }),
-    );
+    expect(screen.queryByRole('group', { name: 'Table' })).toBeNull();
+    // jsdom has no layout: the click lands in the first table's first cell.
+    vi.spyOn(editor.view, 'posAtCoords').mockReturnValue({
+      pos: pos + 4,
+      inside: -1,
+    });
+    fireEvent.contextMenu(element.querySelector('td, th')!, {
+      clientX: 0,
+      clientY: 0,
+    });
+    // Menu actions run once the menu has closed.
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Remove table' }));
+      await Promise.resolve();
+    });
     expect(element.querySelectorAll('table')).toHaveLength(1);
     expect(element.querySelector('table')?.textContent).toBe('Keep this table');
     expect(element.querySelector('p')?.textContent).toBe(text);

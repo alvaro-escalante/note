@@ -13,6 +13,7 @@ import {
   Selection,
   type Transaction,
 } from '@tiptap/pm/state';
+import { CellSelection } from '@tiptap/pm/tables';
 import {
   Bold,
   Check,
@@ -102,6 +103,9 @@ import { lockSession } from '../lock/session.js';
 
 const SOURCE_EDIT = 'markdownSource';
 const SOURCE_APPLY_MS = 400;
+
+// The phone layout, which has no right-click menu.
+const phoneLayout = () => !!window.matchMedia?.('(max-width: 760px)').matches;
 
 function isTableNodeSelection(selection: Selection) {
   return (
@@ -253,9 +257,32 @@ export function NoteEditor({
             left: event.clientX,
             top: event.clientY,
           });
+          const cell =
+            event.target instanceof Element &&
+            event.target.closest('td, th') !== null;
+          // The table items act on the cell clicked, so the caret moves
+          // there unless the selection is already in that cell or spans cells.
+          if (cell && at) {
+            const { selection, doc } = view.state;
+            const $at = doc.resolve(at.pos);
+            const inCell = (depth: number) =>
+              ['tableCell', 'tableHeader'].includes($at.node(depth).type.name);
+            let depth = $at.depth;
+            while (depth > 0 && !inCell(depth)) depth--;
+            const outside =
+              depth > 0 &&
+              !(selection instanceof CellSelection) &&
+              (selection.from < $at.start(depth) ||
+                selection.to > $at.end(depth));
+            if (outside)
+              view.dispatch(
+                view.state.tr.setSelection(TextSelection.near($at)),
+              );
+          }
           setEditorMenu({
             point: { x: event.clientX, y: event.clientY },
             flag: at ? misspellingAt(view.state, at.pos) : undefined,
+            table: cell,
           });
           return true;
         },
@@ -842,63 +869,66 @@ export function NoteEditor({
                   formatShortcuts.blockquote,
                 )}
               </div>
-              {/* Tables are used rarely, so their controls live here rather
-                  than in the toolbar. Row and column tools show inside one. */}
-              <div
-                className="format-lists format-table"
-                role="group"
-                aria-label={t('Table')}
-              >
-                {formatting?.canRemoveTable ? (
-                  <>
-                    {tableItem(
-                      t('Add row above'),
-                      <Rows3 aria-hidden="true" />,
-                      () => editor.chain().focus().addRowBefore().run(),
-                    )}
-                    {tableItem(
-                      t('Add row below'),
-                      <Rows3 aria-hidden="true" />,
-                      () => editor.chain().focus().addRowAfter().run(),
-                    )}
-                    {tableItem(
-                      t('Add column left'),
-                      <Columns3 aria-hidden="true" />,
-                      () => editor.chain().focus().addColumnBefore().run(),
-                    )}
-                    {tableItem(
-                      t('Add column right'),
-                      <Columns3 aria-hidden="true" />,
-                      () => editor.chain().focus().addColumnAfter().run(),
-                    )}
-                    {tableItem(
-                      t('Remove row'),
-                      <Minus aria-hidden="true" />,
-                      () => editor.chain().focus().deleteRow().run(),
-                    )}
-                    {tableItem(
-                      t('Remove column'),
-                      <Minus aria-hidden="true" />,
-                      () => editor.chain().focus().deleteColumn().run(),
-                    )}
-                    {tableItem(
-                      t('Remove table'),
-                      <Trash2 aria-hidden="true" />,
-                      removeTable,
-                    )}
-                  </>
-                ) : (
-                  <TablePicker
-                    insert={({ rows, cols }) =>
-                      editor
-                        .chain()
-                        .focus()
-                        .insertTable({ rows, cols, withHeaderRow: true })
-                        .run()
-                    }
-                  />
-                )}
-              </div>
+              {/* A new table's size is picked here. A table's rows and
+                  columns are in its right-click menu; a phone has none, so
+                  they show here inside a table on a phone. */}
+              {(!formatting?.canRemoveTable || phoneLayout()) && (
+                <div
+                  className="format-lists format-table"
+                  role="group"
+                  aria-label={t('Table')}
+                >
+                  {formatting?.canRemoveTable ? (
+                    <>
+                      {tableItem(
+                        t('Add row above'),
+                        <Rows3 aria-hidden="true" />,
+                        () => editor.chain().focus().addRowBefore().run(),
+                      )}
+                      {tableItem(
+                        t('Add row below'),
+                        <Rows3 aria-hidden="true" />,
+                        () => editor.chain().focus().addRowAfter().run(),
+                      )}
+                      {tableItem(
+                        t('Add column left'),
+                        <Columns3 aria-hidden="true" />,
+                        () => editor.chain().focus().addColumnBefore().run(),
+                      )}
+                      {tableItem(
+                        t('Add column right'),
+                        <Columns3 aria-hidden="true" />,
+                        () => editor.chain().focus().addColumnAfter().run(),
+                      )}
+                      {tableItem(
+                        t('Remove row'),
+                        <Minus aria-hidden="true" />,
+                        () => editor.chain().focus().deleteRow().run(),
+                      )}
+                      {tableItem(
+                        t('Remove column'),
+                        <Minus aria-hidden="true" />,
+                        () => editor.chain().focus().deleteColumn().run(),
+                      )}
+                      {tableItem(
+                        t('Remove table'),
+                        <Trash2 aria-hidden="true" />,
+                        removeTable,
+                      )}
+                    </>
+                  ) : (
+                    <TablePicker
+                      insert={({ rows, cols }) =>
+                        editor
+                          .chain()
+                          .focus()
+                          .insertTable({ rows, cols, withHeaderRow: true })
+                          .run()
+                      }
+                    />
+                  )}
+                </div>
+              )}
             </ToolbarPopover>
             {command(
               t('Checklist'),
