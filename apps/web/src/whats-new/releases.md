@@ -18,6 +18,15 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+Smoother going back, and better previews on the phone
+
+- Back and Forward now also return to lists, and put the notes column back as it was: the same folder, Notes or Lists, with the item selected.
+- Tap the Attachments icon again to close Attachments and go back to where you were.
+- Spelling suggestions show the note's main language first.
+- On the phone, an Undo button sits next to the ... menu while you edit a note.
+- On the phone, tapping an image preview no longer closes it. Pinch to zoom, drag to look around, double tap to zoom in or out, and tap outside the image to close.
+- Only -> turns into an arrow; --> stays as you typed it.
+
 ## Note 1.9.0 · 2026-12-10
 
 Better images and tables, and text that fits your screen

@@ -9,6 +9,15 @@ release missing here shows its English notes.
 
 ## Next
 
+Volver atrás más fácil, y mejores vistas previas en el móvil
+
+- Atrás y Adelante ahora también vuelven a las listas, y dejan la columna de notas como estaba: la misma carpeta, Notas o Listas, con el elemento seleccionado.
+- Toca otra vez el icono de Adjuntos para cerrarlos y volver a donde estabas.
+- Las sugerencias de ortografía muestran primero el idioma principal de la nota.
+- En el móvil, un botón Deshacer aparece junto al menú ... mientras editas una nota.
+- En el móvil, tocar la vista previa de una imagen ya no la cierra. Pellizca para ampliar, arrastra para moverte, toca dos veces para acercar o alejar, y toca fuera de la imagen para cerrar.
+- Solo -> se convierte en flecha; --> se queda como lo escribiste.
+
 ## Note 1.9.0 · 2026-12-10
 
 Mejores imágenes y tablas, y un texto a la medida de tu pantalla
