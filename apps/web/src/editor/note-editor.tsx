@@ -14,6 +14,7 @@ import {
   type Transaction,
 } from '@tiptap/pm/state';
 import { CellSelection } from '@tiptap/pm/tables';
+import { undoDepth } from '@tiptap/pm/history';
 import {
   Bold,
   Check,
@@ -352,7 +353,7 @@ export function NoteEditor({
   }, [editor]);
   useEffect(() => {
     if (!editor) return;
-    setActiveEditor(editor);
+    setActiveEditor(editor, undoDepth);
     return () => clearActiveEditor(editor);
   }, [editor]);
   useEffect(() => {

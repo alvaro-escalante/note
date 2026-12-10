@@ -105,7 +105,7 @@ import { desktop } from './desktop.js';
 import { useDarkSystemBars } from './system-bars.js';
 import { DesktopUpdateBanner } from './desktop-update.js';
 import { ToolbarPopover } from './toolbar.js';
-import { useEditorHistory } from './editor/active-editor.js';
+import { useEditorHistory, useEditorUndo } from './editor/active-editor.js';
 import {
   readSpelling,
   spellChecker,
@@ -656,7 +656,10 @@ function Workspace({
   const history = useEditorHistory(
     workspaceMenuOpen && panes.mobile === 'editor',
   );
-
+  // The Undo button left of the "..." on the phone editor screen.
+  const phoneUndo = useEditorUndo(
+    panes.mobile === 'editor' && isPhoneLayout() && kind === 'note',
+  );
   const notes = useQuery({
     queryKey: ['notes', scope],
     enabled: !q,
@@ -1949,6 +1952,17 @@ function Workspace({
           </div>
         )}
         <div className="toolbar-group workspace-more">
+          {phoneUndo.available && (
+            <button
+              className="toolbar-icon phone-undo"
+              aria-label={t('Undo')}
+              title={t('Undo')}
+              disabled={!phoneUndo.canUndo}
+              onClick={phoneUndo.undo}
+            >
+              <Undo2 aria-hidden="true" />
+            </button>
+          )}
           <ToolbarPopover
             label={t('More workspace options')}
             icon={<MoreIcon />}
