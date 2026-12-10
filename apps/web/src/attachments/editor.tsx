@@ -7,6 +7,7 @@ import {
 import { desktop } from '../desktop.js';
 import { startOutbound } from './drag-out.js';
 import { Paperclip } from 'lucide-react';
+import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import {
   NodeViewWrapper,
@@ -356,6 +357,13 @@ export function attachmentExtension(options?: EditorAttachmentsOptions) {
               return next;
             },
           },
+          // A drop or paste (a drag in the note, or one back from Finder)
+          // that would put an image in or above the title does not happen.
+          // Loading or syncing a note is never held back.
+          filterTransaction: (tr, state) =>
+            !['drop', 'paste'].includes(tr.getMeta('uiEvent') as string) ||
+            attachmentsIn(tr.doc.firstChild) <=
+              attachmentsIn(state.doc.firstChild),
           props: {
             handlePaste(view, event) {
               const files = transferFiles(event.clipboardData);
@@ -388,6 +396,21 @@ export function attachmentExtension(options?: EditorAttachmentsOptions) {
   });
 }
 
+// Images and files never go in the title, or above it. A place there
+// becomes the start of the line below the title.
+const attachmentsIn = (node: PMNode | null) => {
+  let count = 0;
+  node?.descendants((child) => {
+    if (child.type.name === 'attachment') count++;
+  });
+  return count;
+};
+function belowTitle(doc: PMNode, range: Range): Range {
+  const title = doc.firstChild;
+  if (!title || range.from >= title.nodeSize) return range;
+  return { from: title.nodeSize, to: Math.max(title.nodeSize, range.to) };
+}
+
 function insertFiles(
   editor: import('@tiptap/core').Editor,
   options: EditorAttachmentsOptions,
@@ -399,9 +422,10 @@ function insertFiles(
   void options.service
     .enqueue(options.noteId, files)
     .then(async (items) => {
-      const target = editor.isDestroyed
+      const bookmark = editor.isDestroyed
         ? undefined
         : bookmarks.getState(editor.state)?.get(token);
+      const target = bookmark && belowTitle(editor.state.doc, bookmark);
       if (
         !target ||
         !editor.isEditable ||

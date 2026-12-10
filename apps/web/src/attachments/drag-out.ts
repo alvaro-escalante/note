@@ -41,7 +41,9 @@ export function dropOutbound(event: DragEvent) {
   if (target === from || target === from + node.nodeSize) return true;
   try {
     const tr = view.state.tr.delete(from, from + node.nodeSize);
-    view.dispatch(tr.insert(tr.mapping.map(target), node));
+    view.dispatch(
+      tr.insert(tr.mapping.map(target), node).setMeta('uiEvent', 'drop'),
+    );
   } catch {
     // Not a place an image can go: it stays where it was.
   }
