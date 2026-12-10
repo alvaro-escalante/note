@@ -9,6 +9,8 @@ release missing here shows its English notes.
 
 ## Next
 
+## Note 1.9.1 · 2026-12-10
+
 Volver atrás más fácil, y mejores vistas previas en el móvil
 
 - Atrás y Adelante ahora también vuelven a las listas, y dejan la columna de notas como estaba: la misma carpeta, Notas o Listas, con el elemento seleccionado.

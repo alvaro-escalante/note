@@ -18,6 +18,8 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+## Note 1.9.1 · 2026-12-10
+
 Smoother going back, and better previews on the phone
 
 - Back and Forward now also return to lists, and put the notes column back as it was: the same folder, Notes or Lists, with the item selected.
