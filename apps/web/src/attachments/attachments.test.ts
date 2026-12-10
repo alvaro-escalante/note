@@ -323,6 +323,9 @@ describe('attachment controls', () => {
         expect.any(AbortSignal),
       ),
     );
+    // The thumbnail opens the image right here, not the note.
+    fireEvent.click(screen.getByRole('button', { name: 'Preview large.png' }));
+    expect(screen.getByRole('dialog', { name: 'large.png' })).toBeTruthy();
   });
 
   it('lists only files a note still shows, and goes back', async () => {

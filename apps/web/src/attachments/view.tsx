@@ -724,6 +724,7 @@ function AttachmentRow({
     item,
     href,
   );
+  const [previewing, setPreviewing] = useState(false);
   const name = item.originalName;
   const kind = fileKind_(name, item.mime);
   const sizeKnown = Number.isFinite(item.size) && item.size >= 0;
@@ -739,11 +740,20 @@ function AttachmentRow({
     <li className="attachment-row">
       <span className="attachment-row-thumb">
         {isPreviewable(item) && href ? (
-          <AttachmentImage
-            service={service}
-            item={item}
-            className="attachment-row-image"
-          />
+          // The image opens full size right here, without leaving the list.
+          <button
+            type="button"
+            className="attachment-row-preview"
+            aria-label={t('Preview {name}', { name })}
+            title={t('Preview')}
+            onClick={() => setPreviewing(true)}
+          >
+            <AttachmentImage
+              service={service}
+              item={item}
+              className="attachment-row-image"
+            />
+          </button>
         ) : (
           <span
             className="attachment-row-tile"
@@ -784,6 +794,15 @@ function AttachmentRow({
           )}
         </button>
       </span>
+      {previewing && (
+        <ImagePreview label={name} close={() => setPreviewing(false)}>
+          <AttachmentImage
+            service={service}
+            item={item}
+            className="image-preview-image"
+          />
+        </ImagePreview>
+      )}
     </li>
   );
 }

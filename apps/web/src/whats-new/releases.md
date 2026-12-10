@@ -25,6 +25,7 @@ Smoother going back, and better previews on the phone
 - Spelling suggestions show the note's main language first.
 - On the phone, an Undo button sits next to the ... menu while you edit a note.
 - On the phone, tapping an image preview no longer closes it. Pinch to zoom, drag to look around, double tap to zoom in or out, and tap outside the image to close.
+- In Attachments, tap an image's thumbnail to see it full size right there.
 - Only -> turns into an arrow; --> stays as you typed it.
 - Click or tap anywhere on a heading's row, away from its text, to fold or unfold its section.
 

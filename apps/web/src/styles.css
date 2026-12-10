@@ -3309,6 +3309,18 @@ label.menu-item:hover {
   border-radius: 0.25rem;
   background: var(--paper);
 }
+/* A thumbnail that opens the image preview (attachments/view.tsx). */
+.attachment-row-preview {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  cursor: zoom-in;
+}
 .attachment-row-image {
   inline-size: 100%;
   block-size: 100%;

@@ -16,6 +16,7 @@ Volver atrás más fácil, y mejores vistas previas en el móvil
 - Las sugerencias de ortografía muestran primero el idioma principal de la nota.
 - En el móvil, un botón Deshacer aparece junto al menú ... mientras editas una nota.
 - En el móvil, tocar la vista previa de una imagen ya no la cierra. Pellizca para ampliar, arrastra para moverte, toca dos veces para acercar o alejar, y toca fuera de la imagen para cerrar.
+- En Adjuntos, toca la miniatura de una imagen para verla a tamaño completo ahí mismo.
 - Solo -> se convierte en flecha; --> se queda como lo escribiste.
 - Haz clic o toca en cualquier parte de la fila de un encabezado, fuera del texto, para plegar o desplegar su sección.
 

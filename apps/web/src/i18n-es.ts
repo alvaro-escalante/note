@@ -248,6 +248,8 @@ export const es: Record<string, string> = {
   'Loading attachments': 'Cargando adjuntos',
   'Copy file name': 'Copiar nombre del archivo',
   'Open note': 'Abrir nota',
+  Preview: 'Vista previa',
+  'Preview {name}': 'Ver {name}',
   'No attachments yet.': 'Aún no hay adjuntos.',
   'This attachment is not available on this device.':
     'Este adjunto no está disponible en este dispositivo.',
