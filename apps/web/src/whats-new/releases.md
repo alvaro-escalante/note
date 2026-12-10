@@ -18,6 +18,8 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+## Note 1.9.0 · 2026-12-10
+
 Better images and tables, and text that fits your screen
 
 - Text size now scales the whole app on a computer, from 14 to 17 px. Each screen remembers its own size.

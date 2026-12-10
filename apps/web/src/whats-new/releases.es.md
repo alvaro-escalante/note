@@ -9,6 +9,8 @@ release missing here shows its English notes.
 
 ## Next
 
+## Note 1.9.0 · 2026-12-10
+
 Mejores imágenes y tablas, y un texto a la medida de tu pantalla
 
 - El tamaño del texto ahora escala toda la app en el ordenador, de 14 a 17 px. Cada pantalla recuerda su propio tamaño.
