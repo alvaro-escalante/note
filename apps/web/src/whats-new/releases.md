@@ -9,6 +9,9 @@ line, then one "- " bullet per change, in plain words. The release script
 with today's date, and starts an empty "## Next" above it. The app never
 shows "Next".
 
+Write the Spanish version under "## Next" in releases.es.md too: apps set
+to Spanish show that one, and it is stamped the same way.
+
 Each device shows the newest release once, the first time it opens after
 updating. Settings > What's new opens it again.
 -->

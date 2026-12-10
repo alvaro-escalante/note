@@ -3,10 +3,15 @@ import { useEffect, useId, useRef, useState } from 'react';
 import branding from '../../../desktop/src/branding.json' with { type: 'json' };
 import { locale, t } from '../i18n.js';
 import notes from './releases.md?raw';
-import { markSeen, parseReleases } from './releases.js';
+import notesEs from './releases.es.md?raw';
+import { localized, markSeen, parseReleases } from './releases.js';
 
-/** Newest first; loaded with this chunk, never at startup. */
-export const releases = parseReleases(notes);
+/** Newest first, in the app's language; loaded with this chunk, never at
+ * startup. */
+export const releases = localized(
+  parseReleases(notes),
+  locale === 'es' ? parseReleases(notesEs) : [],
+);
 export const latestVersion = releases[0]?.version;
 
 const dates = new Intl.DateTimeFormat(locale === 'es' ? 'es' : 'en-GB', {

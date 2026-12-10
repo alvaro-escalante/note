@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import notesEs from './releases.es.md?raw';
 import notes from './releases.md?raw';
-import { parseReleases, startupAction } from './releases.js';
+import { localized, parseReleases, startupAction } from './releases.js';
 
 describe('parseReleases', () => {
   it('reads versioned releases newest first and skips Next and comments', () => {
@@ -65,4 +66,25 @@ describe('startupAction', () => {
   it('does nothing without release notes', () => {
     expect(startupAction(undefined, null, false)).toBe('none');
   });
+});
+
+it('shows a release in Spanish where it has a translation', () => {
+  const en = parseReleases(
+    '## Note 1.1.0 · 2026-02-02\n\nNew\n\n- One\n\n## Note 1.0.0 · 2026-01-01\n\nOld\n\n- Zero\n',
+  );
+  const es = parseReleases('## Note 1.1.0 · 2026-02-03\n\nNuevo\n\n- Uno\n');
+  expect(localized(en, es)).toEqual([
+    {
+      version: '1.1.0',
+      date: '2026-02-02',
+      headline: 'Nuevo',
+      changes: ['Uno'],
+    },
+    en[1],
+  ]);
+});
+
+it('has Spanish notes for every English release', () => {
+  const es = parseReleases(notesEs).map((release) => release.version);
+  expect(es).toEqual(parseReleases(notes).map((release) => release.version));
 });

@@ -1,0 +1,103 @@
+# Novedades
+
+<!--
+Spanish release notes, shown instead of releases.md when the app is in
+Spanish. Same layout and versions as releases.md: write this release's
+notes under "## Next" in both files. The release script stamps both. A
+release missing here shows its English notes.
+-->
+
+## Next
+
+Mejores imágenes y tablas, y un texto a la medida de tu pantalla
+
+- El tamaño del texto ahora escala toda la app en el ordenador, de 14 a 17 px. Cada pantalla recuerda su propio tamaño.
+- El texto se ve más nítido en pantallas 1080p, y los títulos de la lista son un poco más pequeños en ellas.
+- Haz clic en una imagen para verla a tamaño completo. Arrástrala para moverla a cualquier parte de la nota.
+- Las imágenes se muestran a su tamaño, como mucho la mitad de alto de la ventana y la mitad de ancho de la nota.
+- Haz clic debajo de una imagen, o debajo de la última línea, para empezar a escribir ahí.
+- Las flechas Atrás y Adelante (Cmd+[ y Cmd+]) vuelven a las notas que tenías abiertas.
+- Escribir -> crea una flecha ➔.
+- Elige el tamaño de una tabla nueva en una cuadrícula desde Aa > Tabla.
+- Haz clic derecho en una tabla para añadir o quitar filas y columnas, o ajustar las columnas al contenido.
+- Arrastra el borde de una columna para cambiar su ancho.
+- En una tabla, Cmd+Intro añade una fila debajo y Opción+Intro una columna a la derecha.
+- Las tablas tienen esquinas redondeadas como los bloques de código, con líneas de columna en los encabezados.
+- Las flechas del teclado ahora entran y salen de los bloques de código.
+- Borrar debajo de un bloque de código ya no mete la línea siguiente en el código.
+
+## Note 1.8.4 · 2026-12-08
+
+Bloques de código y tablas más ordenados
+
+- Los bloques de código tienen un botón Eliminar junto a Copiar, y un borde inferior más firme.
+- Al salir del modo foco vuelven los paneles que tenías abiertos.
+- Los encabezados de tabla se alinean a la izquierda, como el resto de la tabla.
+
+## Note 1.8.3 · 2026-12-08
+
+Títulos de nota más suaves
+
+- Los títulos de las notas en la lista son más ligeros y descansan la vista.
+- Con Anthropic Sans, el texto de las notas se ve como en la app de chat de Claude.
+- Ajustes tiene una opción de Tamaño del texto para las notas: 15, 16 o 17 px.
+- Borrar al principio de un bloque de código selecciona su código, para que puedas eliminarlo
+
+## Note 1.8.2 · 2026-12-08
+
+Pon tus notas y listas en tu propio orden
+
+- Arrastra una nota o lista para ponerla donde quieras. En el móvil, mantenla pulsada y arrastra
+- Editar una nota, o crear una nueva, la pone arriba
+- Las notas y listas fijadas siguen en su propia sección y se pueden reordenar ahí
+
+## Note 1.8.0 · 2026-12-07
+
+Carpetas más ordenadas, Encabezados pequeños y bloques de código más listos
+
+- Una ventana de "Novedades" muestra lo que cambió tras cada actualización. Ajustes > Novedades la vuelve a abrir
+- Las carpetas muestran su portada a la izquierda del nombre, con Nueva nota a la derecha de la cabecera
+- Un botón de Adjuntos en la barra superior; abrir una nota desde ahí la muestra en su carpeta
+- Encabezado pequeño en el menú Aa, con Cmd+4 en la app de Mac. El menú Aa ahora muestra sus atajos
+- Los bloques de código adivinan su lenguaje al pegar o escribir; elegir Texto sin formato lo deja sin formato
+- El código copiado de un bloque de código se pega como bloque de código
+- El botón de bloque de código convierte en código solo la línea actual
+- Barras de desplazamiento finas que solo se ven al desplazarte
+- Un diálogo de eliminar más grande, con Eliminar ahora para notas y listas
+- Las secciones contraídas no ocupan nada de espacio
+
+## Note 1.7.6 · 2026-12-07
+
+Los encabezados contraídos se quedan contraídos
+
+- Los encabezados contraídos se recuerdan en cada nota
+- Borrar nunca alcanza una sección contraída
+- La app de Mac mantiene las barras de desplazamiento nativas, sin hueco junto a la lista de notas
+- Dos encabezados seguidos ya no quedan demasiado separados
+
+## Note 1.7.5 · 2026-12-07
+
+Nuevos iconos de candado, chincheta y Solo lectura
+
+- Iconos sólidos de candado, chincheta y lápiz de Solo lectura
+- El candado de una nota bloqueada en la lista se abre mientras se ve su texto
+- La barra de herramientas muestra un candado abierto para volver a bloquear la nota
+- Las pantallas del móvil solo se deslizan hacia los lados
+
+## Note 1.7.4 · 2026-12-07
+
+Importar desde Apple Notas, y listas más ordenadas
+
+- Importa exportaciones Markdown de Apple Notas desde Ajustes
+- Las etiquetas se pueden eliminar desde la barra lateral
+- Una nota o lista nueva que dejas vacía se elimina al salir de ella
+- Cambiar a Listas abre la lista más reciente, o una nueva
+- Los interruptores del menú de nota se quedan abiertos y muestran su estado
+- Las pantallas del móvil entran desde la derecha y vuelven desde la izquierda
+- Copiar código funciona en la app de escritorio
+
+## Note 1.7.3 · 2026-12-07
+
+Arreglo de Copiar nota
+
+- Copiar nota funciona en la app de escritorio y en Android

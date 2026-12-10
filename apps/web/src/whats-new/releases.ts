@@ -45,6 +45,21 @@ export function parseReleases(markdown: string): Release[] {
   return releases;
 }
 
+/**
+ * The English releases, each swapped for its translation where there is
+ * one with the same version. English decides which releases exist.
+ */
+export function localized(
+  releases: Release[],
+  translated: Release[],
+): Release[] {
+  const byVersion = new Map(translated.map((item) => [item.version, item]));
+  return releases.map((release) => {
+    const other = byVersion.get(release.version);
+    return other ? { ...other, date: release.date } : release;
+  });
+}
+
 export const whatsNewKey = 'notex-whats-new-seen';
 
 function storage(): Storage | undefined {

@@ -2,8 +2,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { root } from './desktop-common.mjs';
 
-// The app's What's new window reads this file (bundled at build time).
+// The app's What's new window reads these files (bundled at build time):
+// English, and Spanish for apps set to Spanish.
 export const releaseNotes = 'apps/web/src/whats-new/releases.md';
+export const releaseNotesEs = 'apps/web/src/whats-new/releases.es.md';
 
 const next = /^## Next[ \t]*\n([\s\S]*?)(?=^## |(?![\s\S]))/m;
 
@@ -24,14 +26,25 @@ export function stampReleaseNotes(text, version, date) {
     .replace(/\n*$/, '\n');
 }
 
-/** Stamps the release notes file in place; true when it changed. */
-export function stampReleaseNotesFile(
-  version,
-  date = new Date().toLocaleDateString('sv-SE'),
-) {
-  const path = resolve(root, releaseNotes);
+/** Stamps one release notes file in place; true when it changed. */
+function stampFile(file, version, date) {
+  const path = resolve(root, file);
   const stamped = stampReleaseNotes(readFileSync(path, 'utf8'), version, date);
   if (stamped === undefined) return false;
   writeFileSync(path, stamped);
   return true;
+}
+
+/**
+ * Stamps the English and Spanish release notes in place. Returns which of
+ * them had notes under "## Next".
+ */
+export function stampReleaseNotesFile(
+  version,
+  date = new Date().toLocaleDateString('sv-SE'),
+) {
+  return {
+    en: stampFile(releaseNotes, version, date),
+    es: stampFile(releaseNotesEs, version, date),
+  };
 }
