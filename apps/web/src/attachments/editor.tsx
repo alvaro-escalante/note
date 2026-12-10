@@ -33,12 +33,13 @@ type Range = { from: number; to: number };
 type Bookmark = { token: symbol; range?: Range };
 const bookmarks = new PluginKey<Map<symbol, Range>>('attachmentInsertion');
 
-// Resized images keep a width as a percentage of the note column, so they
-// scale with the window. Full width is stored as no width at all.
+// Resized images keep a largest width as a percentage of the note column,
+// so they scale with the window. No width at all is the default: half the
+// column (styles.css).
 const MIN_WIDTH = 10;
 export function imageWidth(value: unknown) {
   const width = Math.round(Number(value));
-  return width >= MIN_WIDTH && width < 100 ? width : null;
+  return width >= MIN_WIDTH && width <= 100 ? width : null;
 }
 
 function ResizeHandle({
@@ -56,7 +57,7 @@ function ResizeHandle({
       aria-label={t('Resize image')}
       title={t('Drag to resize · double-click for full width')}
       onDoubleClick={(event) =>
-        onResize(null, event.currentTarget.parentElement)
+        onResize(100, event.currentTarget.parentElement)
       }
       onPointerDown={(event) => {
         const handle = event.currentTarget;
@@ -72,8 +73,8 @@ function ResizeHandle({
         // Live feedback only touches the element style; the note changes once.
         const move = (next: PointerEvent) => {
           const percent = ((from + next.clientX - start) / full) * 100;
-          width = imageWidth(Math.max(MIN_WIDTH, percent));
-          element.style.width = `${width ?? 100}%`;
+          width = imageWidth(Math.min(100, Math.max(MIN_WIDTH, percent)));
+          element.style.maxWidth = `${width ?? 100}%`;
         };
         const end = () => {
           handle.removeEventListener('pointermove', move);
@@ -184,6 +185,7 @@ function AttachmentNodeView({
   const entry = entries.find((candidate) => candidate.item.id === item.id);
   const image = isPreviewable(item);
   const width = image ? imageWidth(node.attrs.width) : null;
+  const resizedTo = width ? `${width}%` : undefined;
   const dragOut = useDragOut(
     service,
     item,
@@ -204,8 +206,9 @@ function AttachmentNodeView({
       data-width={width ?? undefined}
       style={{
         display: 'inline-block',
-        maxWidth: '100%',
-        width: width ? `${width}%` : undefined,
+        // An image is as wide as it shows (styles.css), at most the width
+        // it was resized to, or half the column when it never was.
+        maxWidth: image ? resizedTo : '100%',
       }}
     >
       <AttachmentCard
@@ -220,7 +223,7 @@ function AttachmentNodeView({
         <ResizeHandle
           column={() => editor.view.dom}
           onResize={(next, element) => {
-            if (element) element.style.width = next ? `${next}%` : '';
+            if (element) element.style.maxWidth = next ? `${next}%` : '';
             updateAttributes({ width: next });
           }}
         />

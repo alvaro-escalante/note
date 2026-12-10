@@ -2752,7 +2752,14 @@ label.menu-item:hover {
   table-layout: auto;
 }
 /* An image shows at its own size, scaled down to fit at most half the
-   window's height and the note's width, whichever it reaches first. */
+   window's height and half the note's width, whichever it reaches first. */
+/* The image's box, and so its resize grip, hugs the image. */
+.tiptap .editor-attachment:has(.attachment-card-image) {
+  width: fit-content;
+  &:not([data-width]) {
+    max-width: 50%;
+  }
+}
 .tiptap .editor-attachment img {
   width: auto;
   max-width: 100%;
@@ -2770,13 +2777,6 @@ label.menu-item:hover {
 .tiptap .editor-attachment img {
   -webkit-user-drag: none;
   user-select: none;
-}
-/* A resized image fills the width it was given, still no taller than
-   half the window. */
-.tiptap .editor-attachment[data-width] img {
-  width: 100%;
-  object-fit: contain;
-  object-position: left;
 }
 .attachment-resize-handle {
   position: absolute;
