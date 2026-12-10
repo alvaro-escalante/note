@@ -3785,7 +3785,19 @@ button.upload-ring-retry-button {
   background: rgba(0, 0, 0, 0.82);
   cursor: zoom-out;
   outline: none;
+  touch-action: none;
   animation: image-preview-in 0.16s ease-out;
+}
+/* Touch screens pinch and pan the image here (image-preview.tsx), not the
+   page. */
+.image-preview-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  will-change: transform;
 }
 .image-preview-image {
   display: block;
