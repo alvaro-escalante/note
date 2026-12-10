@@ -25,8 +25,10 @@ import { LANGUAGE_NAMES, type SuggestionGroup } from './engine.js';
 import { noteChecksSpelling } from './extension.js';
 import { t } from '../i18n.js';
 import {
+  addAndEnter,
   fitsContent,
   tableAt,
+  tableShortcuts,
   toggleFitColumns,
 } from '../editor/table-columns.js';
 
@@ -120,8 +122,18 @@ export function EditorMenu({
   const noteChecked = noteChecksSpelling(editor.state.doc);
   const menuTable = target.table ? tableAt(editor.state) : undefined;
   const fitting = !!menuTable && fitsContent(menuTable);
-  const item = (label: string, action: () => unknown, disabled = false) => (
-    <MenuItem key={label} disabled={disabled} onClick={act(action)}>
+  const item = (
+    label: string,
+    action: () => unknown,
+    disabled = false,
+    shortcut?: string,
+  ) => (
+    <MenuItem
+      key={label}
+      disabled={disabled}
+      shortcut={shortcut}
+      onClick={act(action)}
+    >
       {label}
     </MenuItem>
   );
@@ -245,14 +257,20 @@ export function EditorMenu({
           {item(t('Add row above'), () =>
             editor.chain().focus().addRowBefore().run(),
           )}
-          {item(t('Add row below'), () =>
-            editor.chain().focus().addRowAfter().run(),
+          {item(
+            t('Add row below'),
+            () => editor.commands.focus() && addAndEnter(editor, 'row'),
+            false,
+            shortcutLabel(tableShortcuts.row),
           )}
           {item(t('Add column left'), () =>
             editor.chain().focus().addColumnBefore().run(),
           )}
-          {item(t('Add column right'), () =>
-            editor.chain().focus().addColumnAfter().run(),
+          {item(
+            t('Add column right'),
+            () => editor.commands.focus() && addAndEnter(editor, 'column'),
+            false,
+            shortcutLabel(tableShortcuts.column),
           )}
           <MenuItem
             checked={fitting}

@@ -1,7 +1,9 @@
 import { Editor } from '@tiptap/core';
 import { afterEach, expect, it, vi } from 'vitest';
 import { extensions } from './extensions.js';
+import { TableMap } from '@tiptap/pm/tables';
 import {
+  addAndEnter,
   CELL_MIN_WIDTH,
   fitsContent,
   freezeColumns,
@@ -65,4 +67,24 @@ it('fixes the columns at their shown widths before an edge is dragged', () => {
   expect(freezeColumns(editor.view, tableAt(editor.state)!)).toBe(true);
   expect(widths(editor)).toEqual([[CELL_MIN_WIDTH], [26 * 8]]);
   expect(freezeColumns(editor.view, tableAt(editor.state)!)).toBe(false);
+});
+
+it('Cmd+Enter adds a row below, Option+Enter a column right, caret in it', () => {
+  const editor = mount();
+  const cellText = () => editor.state.selection.$from.parent.textContent;
+  // Caret in "a", the first body cell.
+  let at = 0;
+  editor.state.doc.descendants((node, pos) => {
+    if (node.isText && node.text === 'a') at = pos + 1;
+  });
+  editor.commands.setTextSelection(at);
+  expect(addAndEnter(editor, 'row')).toBe(true);
+  const map = () => TableMap.get(tableAt(editor.state)!.node);
+  expect(map().height).toBe(3);
+  expect(cellText()).toBe('');
+  expect(editor.state.selection.$from.index(1)).toBe(2);
+  expect(addAndEnter(editor, 'column')).toBe(true);
+  expect(map().width).toBe(3);
+  editor.commands.setTextSelection(1);
+  expect(addAndEnter(editor, 'row')).toBe(false);
 });

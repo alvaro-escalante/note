@@ -1,4 +1,4 @@
-import { Extension } from '@tiptap/core';
+import { Extension, type Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { TableMap, columnResizingPluginKey } from '@tiptap/pm/tables';
@@ -143,6 +143,14 @@ export function toggleFitColumns(view: EditorView): boolean {
  */
 export const TableColumns = Extension.create({
   name: 'tableColumns',
+  // Ahead of the paragraph's own Cmd+Enter, which a cell's text would take.
+  priority: 110,
+  addKeyboardShortcuts() {
+    return {
+      'Mod-Enter': () => addAndEnter(this.editor, 'row'),
+      'Alt-Enter': () => addAndEnter(this.editor, 'column'),
+    };
+  },
   addGlobalAttributes() {
     return [
       {
@@ -178,3 +186,38 @@ export const TableColumns = Extension.create({
     ];
   },
 });
+
+/** Table shortcuts, as the right-click menu shows them. */
+export const tableShortcuts = { row: 'Mod-↩', column: 'Alt-↩' } as const;
+
+/**
+ * Adds a row below or a column to the right of the caret's cell and puts
+ * the caret in the new cell beside it. False outside a table.
+ */
+export function addAndEnter(editor: Editor, add: 'row' | 'column'): boolean {
+  const { state } = editor;
+  const table = tableAt(state);
+  if (!table) return false;
+  const { $from } = state.selection;
+  let depth = $from.depth;
+  while (depth > 0 && !$from.node(depth).type.spec.tableRole?.includes('cell'))
+    depth--;
+  if (depth === 0) return false;
+  const rect = TableMap.get(table.node).findCell(
+    $from.before(depth) - table.pos - 1,
+  );
+  const added =
+    add === 'row'
+      ? editor.commands.addRowAfter()
+      : editor.commands.addColumnAfter();
+  if (!added) return false;
+  const next = tableAt(editor.state, table.pos + 1);
+  if (!next) return true;
+  const map = TableMap.get(next.node);
+  const row = add === 'row' ? rect.bottom : rect.top;
+  const column = add === 'row' ? rect.left : rect.right;
+  const offset = map.map[row * map.width + column];
+  if (offset !== undefined)
+    editor.commands.setTextSelection(next.pos + 1 + offset + 2);
+  return true;
+}
