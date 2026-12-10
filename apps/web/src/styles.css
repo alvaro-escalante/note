@@ -2527,8 +2527,7 @@ label.menu-item:hover {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
-/* Shown while the pointer is on the heading's text or the chevron, not the
-   empty rest of its row; always shown while the section is collapsed. */
+/* Shown on hover; always shown while the section is collapsed. */
 @media (hover: hover) {
   .heading-toggle[aria-expanded='true'] {
     opacity: 0;
@@ -2536,8 +2535,8 @@ label.menu-item:hover {
       opacity var(--ease-ui),
       color var(--ease-ui);
   }
-  .tiptap > .heading-row:has(.heading-text:hover) .heading-toggle,
-  .heading-toggle:is(:hover, :focus-visible) {
+  .tiptap > :is(h2, h3, h4, h5, h6):hover .heading-toggle,
+  .heading-toggle:focus-visible {
     opacity: 1;
   }
 }
