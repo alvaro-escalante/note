@@ -57,12 +57,17 @@ describe('image preview zoom', () => {
     expect(pinch(500)).toBe(MAX_ZOOM);
   });
 
-  it('keeps the zoomed image over the middle of the screen', () => {
-    expect(clampZoom({ scale: 2, x: 500, y: -500 }, 200, 100)).toEqual({
-      scale: 2,
-      x: 100,
-      y: -50,
-    });
-    expect(clampZoom({ scale: 1, x: 40, y: 40 }, 200, 100)).toEqual(none);
+  it('keeps the zoomed image edges outside the screen, centring a side that fits', () => {
+    const view = { width: 200, height: 100 };
+    // 200x50 image at 2x is 400x100: 100 to spare each side across, none down.
+    expect(
+      clampZoom({ scale: 2, x: 500, y: -500 }, view, {
+        width: 200,
+        height: 50,
+      }),
+    ).toEqual({ scale: 2, x: 100, y: 0 });
+    expect(
+      clampZoom({ scale: 1, x: 40, y: 40 }, view, { width: 200, height: 50 }),
+    ).toEqual(none);
   });
 });

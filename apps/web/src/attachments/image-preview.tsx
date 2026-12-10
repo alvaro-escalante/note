@@ -62,20 +62,38 @@ export function ImagePreview({
       { x: number; y: number; at: number; onImage: boolean } | undefined,
     lastTap: 0,
   });
+  // Layout sizes, not getBoundingClientRect: the stage is transformed while
+  // zoomed, and its transformed box would move the pinch centre and the
+  // limits with every frame (the image flew off to the sides).
   const bounds = () => {
-    const box = stage.current?.getBoundingClientRect();
-    return box
-      ? {
-          width: box.width,
-          height: box.height,
-          cx: box.left + box.width / 2,
-          cy: box.top + box.height / 2,
-        }
-      : { width: 0, height: 0, cx: 0, cy: 0 };
+    const element = stage.current;
+    const box = ref.current?.getBoundingClientRect();
+    if (!element || !box)
+      return {
+        width: 0,
+        height: 0,
+        cx: 0,
+        cy: 0,
+        imageWidth: 0,
+        imageHeight: 0,
+      };
+    const image = element.querySelector('img') ?? element;
+    return {
+      width: element.offsetWidth,
+      height: element.offsetHeight,
+      cx: box.left + element.offsetLeft + element.offsetWidth / 2,
+      cy: box.top + element.offsetTop + element.offsetHeight / 2,
+      imageWidth: image.offsetWidth,
+      imageHeight: image.offsetHeight,
+    };
   };
   const apply = (zoom: Zoom, animate = false) => {
     const b = bounds();
-    const next = clampZoom(zoom, b.width, b.height);
+    const next = clampZoom(
+      zoom,
+      { width: b.width, height: b.height },
+      { width: b.imageWidth, height: b.imageHeight },
+    );
     gesture.current.zoom = next;
     const element = stage.current;
     if (!element) return;

@@ -42,11 +42,17 @@ export function pinchZoom(
   };
 }
 
-/** Keeps a zoomed image covering the middle: it can't be dragged away. */
-export function clampZoom(zoom: Zoom, width: number, height: number): Zoom {
+type Size = { width: number; height: number };
+
+/**
+ * Keeps a zoomed image where a phone's photo viewer would: an edge never
+ * comes inside the screen while the image is bigger than it, and a side
+ * that still fits stays centred.
+ */
+export function clampZoom(zoom: Zoom, view: Size, image: Size): Zoom {
   const scale = Math.min(MAX_ZOOM, Math.max(1, zoom.scale));
-  const maxX = ((scale - 1) * width) / 2;
-  const maxY = ((scale - 1) * height) / 2;
+  const maxX = Math.max(0, (image.width * scale - view.width) / 2);
+  const maxY = Math.max(0, (image.height * scale - view.height) / 2);
   const clamp = (value: number, max: number) =>
     Math.min(max, Math.max(-max, value)) || 0;
   return { scale, x: clamp(zoom.x, maxX), y: clamp(zoom.y, maxY) };
