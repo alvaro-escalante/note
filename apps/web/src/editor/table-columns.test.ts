@@ -54,10 +54,10 @@ it('turns Fit columns to content on and off for the table', () => {
   expect(widths(editor)).toEqual([null, null]);
   expect(editor.view.dom.querySelector('table[data-fit]')).not.toBeNull();
   expect(editor.getHTML()).toContain('data-fit');
-  // Off keeps the widths the columns show.
+  // Off goes back to the full width, shared evenly.
   expect(toggleFitColumns(editor.view)).toBe(true);
   expect(fitsContent(table())).toBe(false);
-  expect(widths(editor)).toEqual([[CELL_MIN_WIDTH], [26 * 8]]);
+  expect(widths(editor)).toEqual([null, null]);
 });
 
 it('fixes the columns at their shown widths before an edge is dragged', () => {

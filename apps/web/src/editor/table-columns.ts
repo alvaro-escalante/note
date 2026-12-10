@@ -115,19 +115,23 @@ export function freezeColumns(view: EditorView, table: FoundTable): boolean {
 /**
  * Turns "Fit columns to content" on or off for the table around the
  * selection. On, the browser sizes each column to its longest line (as wide
- * as the note at most) whenever the text changes; off keeps the widths shown.
+ * as the note at most) whenever the text changes. Off goes back to the
+ * default: the note's full width, shared evenly. Either way the widths set
+ * by hand are cleared.
  */
 export function toggleFitColumns(view: EditorView): boolean {
   const table = tableAt(view.state);
   if (!table) return false;
-  if (fitsContent(table)) return freezeColumns(view, table);
   const tr = view.state.tr;
   for (const cell of cells(table))
     tr.setNodeMarkup(cell.pos, undefined, {
       ...cell.node.attrs,
       colwidth: null,
     });
-  tr.setNodeMarkup(table.pos, undefined, { ...table.node.attrs, fit: true });
+  tr.setNodeMarkup(table.pos, undefined, {
+    ...table.node.attrs,
+    fit: !fitsContent(table),
+  });
   view.dispatch(tr);
   return true;
 }
