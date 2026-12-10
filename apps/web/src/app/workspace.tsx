@@ -51,7 +51,7 @@ import { lockSession } from '../features/lock/session.js';
 import { usePanes } from './panes.js';
 import { ResizableNoteList } from './resizable-note-list.js';
 import { Sidebar, type Scope } from '../features/sidebar/sidebar.js';
-import { lastViewKey, readLastView, writeLastView } from './last-view.js';
+import { lastViewKey, readLastView } from './last-view.js';
 import {
   canGo,
   emptyHistory,
@@ -92,7 +92,6 @@ import { desktop } from '../platform/desktop.js';
 import { DesktopUpdateBanner } from '../platform/desktop-update.js';
 import { ToolbarPopover } from './toolbar.js';
 import {
-  readSpelling,
   spellChecker,
   type SpellingSettings,
 } from '../features/spelling/checker.js';
@@ -114,9 +113,14 @@ import { NoteTags } from '../features/notes/note-tags.js';
 import { NoteActions } from '../features/notes/note-actions.js';
 import { SelectionPanel } from '../features/notes/selection-panel.js';
 import { errorText, unauthorized } from '../shared/errors.js';
-
-export const isPhoneLayout = () =>
-  !!window.matchMedia?.('(max-width: 760px)').matches;
+import { useSaveOnLeave } from './hooks/use-save-on-leave.js';
+import { useWorkspaceData } from './hooks/use-workspace-data.js';
+import { useRememberView } from './hooks/use-remember-view.js';
+import { useTravelShortcuts } from '../features/notes/hooks/use-travel-shortcuts.js';
+import { useNoteEditLocks } from '../features/notes/hooks/use-note-edit-locks.js';
+import { usePickedNotes } from '../features/notes/hooks/use-picked-notes.js';
+import { useNoteListShortcuts } from '../features/notes/hooks/use-note-list-shortcuts.js';
+import { isPhoneLayout } from '../shared/layout.js';
 
 export const notePath = (id: string) => `/app/note/${id}`;
 
@@ -170,15 +174,6 @@ export const AttachmentsView = lazy(() =>
     default: AttachmentsView,
   })),
 );
-
-export const readNoteLocks = (key: string): Set<string> => {
-  const raw = localStorage.getItem(key);
-  if (!raw) return new Set();
-  const ids: unknown = JSON.parse(raw);
-  if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string'))
-    throw new Error('Invalid note lock preferences.');
-  return new Set(ids);
-};
 
 export const filters = (scope: Scope): NoteFilters => {
   switch (scope.kind) {
@@ -308,28 +303,11 @@ export const Workspace = ({
   const [searchPage, setSearchPage] = useState(0);
   const [menu, setMenu] = useState<NoteMenuTarget>();
   const closeMenu = useCallback(() => setMenu(undefined), []);
-  const lockKey = `notex-note-edit-locks:${account}`;
-  const [lockedNotes, setLockedNotes] = useState<ReadonlySet<string>>(() => {
-    try {
-      return readNoteLocks(lockKey);
-    } catch (error) {
-      console.error('Could not load note lock preferences', error);
-      return new Set();
-    }
-  });
   const [actionError, setActionError] = useState('');
-  useEffect(() => {
-    const update = (event: StorageEvent) => {
-      if (event.key !== lockKey && event.key !== null) return;
-      try {
-        setLockedNotes(readNoteLocks(lockKey));
-      } catch (error) {
-        setActionError(errorText(error));
-      }
-    };
-    window.addEventListener('storage', update);
-    return () => window.removeEventListener('storage', update);
-  }, [lockKey]);
+  const { lockedNotes, toggleEditLock } = useNoteEditLocks(
+    account,
+    setActionError,
+  );
   const [focusNote, setFocusNote] = useState<string>();
   const [provisional, setProvisional] = useState<{
     input: NewNote;
@@ -381,52 +359,7 @@ export const Workspace = ({
   useEffect(() => {
     if (noteId) usePanes.getState().show('editor');
   }, [noteId]);
-  useEffect(() => {
-    const leave = (event: BeforeUnloadEvent) => {
-      if (drafts.hasPending()) {
-        const protectedDrafts = drafts.checkpoint();
-        void flush();
-        if (!protectedDrafts) {
-          event.preventDefault();
-          event.returnValue = true;
-        }
-      }
-    };
-    const flushNow = () => void flush();
-    const exiting = () => {
-      saveView.current();
-      drafts.checkpoint();
-      flushNow();
-    };
-    const hidden = () => {
-      if (document.visibilityState === 'hidden') exiting();
-    };
-    window.addEventListener('beforeunload', leave);
-    window.addEventListener('online', flushNow);
-    window.addEventListener('blur', flushNow);
-    window.addEventListener('pagehide', exiting);
-    document.addEventListener('visibilitychange', hidden);
-    const removeQuit = desktop?.onBeforeQuit?.(() => {
-      saveView.current();
-      drafts.checkpoint();
-      return flush();
-    });
-    drafts.retry();
-    return () => {
-      window.removeEventListener('beforeunload', leave);
-      window.removeEventListener('online', flushNow);
-      window.removeEventListener('blur', flushNow);
-      window.removeEventListener('pagehide', exiting);
-      document.removeEventListener('visibilitychange', hidden);
-      removeQuit?.();
-    };
-  }, [drafts, flush]);
-  useEffect(() => {
-    if (noteId)
-      return () => {
-        void flush();
-      };
-  }, [flush, noteId]);
+  useSaveOnLeave({ drafts, flush, saveView, noteId });
   const q = search.trim();
   // A folder's column shows its notes or its lists (Notes | Lists).
   const [columnTab, setColumnTab] = useState<'notes' | 'lists'>(() =>
@@ -467,19 +400,8 @@ export const Workspace = ({
   const [newListId, setNewListId] = useState<string>();
   /** New notes and lists made on this device, not yet given any content. */
   const fresh = useRef(new Set<string>());
-  const sections = useQuery({ queryKey: ['sections'], queryFn: repo.sections });
-  const folders = useQuery({ queryKey: ['folders'], queryFn: repo.folders });
-  const tags = useQuery({ queryKey: ['tags'], queryFn: repo.tags });
-  const smart = useQuery({
-    queryKey: ['smart-folders'],
-    queryFn: repo.smartFolders,
-  });
-  const settings = useQuery({ queryKey: ['settings'], queryFn: repo.settings });
-  const spelling = readSpelling(settings.data?.data);
-  const spellingKey = JSON.stringify(spelling);
-  useEffect(() => {
-    spellChecker().configure(JSON.parse(spellingKey) as SpellingSettings);
-  }, [spellingKey]);
+  const { sections, folders, tags, smart, settings, spelling } =
+    useWorkspaceData(repo);
   // 'import': only the Import section, from the Mac app's File menu.
   const [settingsOpen, setSettingsOpen] = useState<boolean | 'import'>(false);
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
@@ -624,18 +546,7 @@ export const Workspace = ({
   useEffect(() => {
     if (scopeExists === false) setScope({ kind: 'all' });
   }, [scopeExists]);
-  const lastNote = useRef(restored?.noteId);
-  if (noteId) lastNote.current = noteId;
-  // Remember every note shown, and its view, as it is shown; leaving the
-  // app (hidden, closed, quit) saves it again.
-  saveView.current = () => {
-    if (scopeExists)
-      writeLastView(viewKey, { scope, noteId: lastNote.current });
-  };
-  useEffect(() => {
-    if (scopeExists)
-      writeLastView(viewKey, { scope, noteId: lastNote.current });
-  }, [viewKey, scope, noteId, scopeExists]);
+  useRememberView({ viewKey, scope, noteId, scopeExists, restored, saveView });
   // The view whose first note should open once its list loads: "startup", a
   // scope picked in the sidebar, or nothing.
   const openFirstIn = useRef<Scope | 'startup' | undefined>('startup');
@@ -708,42 +619,7 @@ export const Workspace = ({
     },
     [repo, openNote, openList],
   );
-  const travelRef = useRef(travel);
-  travelRef.current = travel;
-  useEffect(() => {
-    const keys: Record<string, -1 | 1> = {
-      '[': -1,
-      ']': 1,
-      BracketLeft: -1,
-      BracketRight: 1,
-    };
-    const buttons: Record<number, -1 | 1> = { 3: -1, 4: 1 };
-    const onKey = (event: KeyboardEvent) => {
-      if (
-        (!event.metaKey && !event.ctrlKey) ||
-        event.altKey ||
-        event.shiftKey ||
-        event.isComposing
-      )
-        return;
-      const by = keys[event.key] ?? keys[event.code];
-      if (!by) return;
-      event.preventDefault();
-      travelRef.current(by);
-    };
-    const onMouse = (event: MouseEvent) => {
-      const by = buttons[event.button];
-      if (!by) return;
-      event.preventDefault();
-      travelRef.current(by);
-    };
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('mouseup', onMouse);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('mouseup', onMouse);
-    };
-  }, []);
+  useTravelShortcuts(travel);
   const selectScope = (next: Scope) => {
     setScope(next);
     setSearch('');
@@ -1038,39 +914,11 @@ export const Workspace = ({
   const noteIdRef = useRef(noteId);
   noteIdRef.current = noteId;
   const [deleteRequest, setDeleteRequest] = useState<DeleteRequest>();
-  // Multi-selection in the note list: Cmd-click, Shift-click, Cmd+A, or a
-  // long-press on a phone.
-  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
-  const pickAnchor = useRef<string | undefined>(undefined);
-  const pick = useCallback((id: string, mode: 'toggle' | 'range') => {
-    const list = rowsRef.current;
-    setPicked((current) => {
-      const next = new Set(current);
-      // Starting a selection keeps the open note in it, like Finder.
-      const open = noteIdRef.current;
-      if (!next.size && open && open !== id && !isPhoneLayout()) next.add(open);
-      if (mode === 'range') {
-        const anchor = pickAnchor.current ?? open;
-        const from = list.findIndex((note) => note.id === anchor);
-        const to = list.findIndex((note) => note.id === id);
-        if (from >= 0 && to >= 0) {
-          for (const note of list.slice(
-            Math.min(from, to),
-            Math.max(from, to) + 1,
-          ))
-            next.add(note.id);
-          return next;
-        }
-      }
-      if (!next.delete(id)) next.add(id);
-      pickAnchor.current = id;
-      return next;
-    });
-  }, []);
-  const clearPicked = useCallback(() => {
-    pickAnchor.current = undefined;
-    setPicked((current) => (current.size ? new Set() : current));
-  }, []);
+  const rowsRef = useRef<NoteSummary[]>([]);
+  const { picked, setPicked, pickedRef, pick, clearPicked } = usePickedNotes(
+    rowsRef,
+    noteIdRef,
+  );
   // Saved together where the store allows: one local transaction.
   const bulkNotes = async (operations: BulkNoteOperation[]) => {
     if (repo.bulkNotes) await repo.bulkNotes(operations);
@@ -1183,19 +1031,7 @@ export const Workspace = ({
   const requestDeleteRef = useRef(requestDelete);
   requestDeleteRef.current = requestDelete;
   const toggleNoteLock = (id: string) => {
-    setActionError('');
-    try {
-      const next = readNoteLocks(lockKey);
-      if (!next.delete(id)) next.add(id);
-      localStorage.setItem(lockKey, JSON.stringify([...next]));
-      // The menu stays open so the switch can be seen to flip.
-      setLockedNotes(next);
-      if (next.has(id)) void drafts.flush(id);
-    } catch (error) {
-      setActionError(
-        t('Could not change read only: {error}', { error: errorText(error) }),
-      );
-    }
+    if (toggleEditLock(id)) void drafts.flush(id);
   };
   // Locked notes (lock/): one password, asked for in a dialog.
   const [lockPrompt, setLockPrompt] = useState<LockPrompt>();
@@ -1439,73 +1275,15 @@ export const Workspace = ({
     navigate,
     restored,
   ]);
-  const rowsRef = useRef(rows);
   rowsRef.current = rows;
-  // Cmd+Backspace (or Cmd+Delete) in the note list deletes the focused note.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (
-        !(event.metaKey || event.ctrlKey) ||
-        event.altKey ||
-        event.shiftKey ||
-        event.repeat ||
-        (event.key !== 'Backspace' && event.key !== 'Delete')
-      )
-        return;
-      const active = document.activeElement;
-      if (!(active instanceof HTMLElement) || !active.closest('.note-list'))
-        return;
-      if (active.closest('input, textarea, [contenteditable="true"]')) return;
-      const selection = pickedRef.current;
-      if (selection.size) {
-        const notes = rowsRef.current.filter(
-          (row) => selection.has(row.id) && !row.deletedAt,
-        );
-        if (!notes.length) return;
-        event.preventDefault();
-        requestDeleteRef.current(notes);
-        return;
-      }
-      const id =
-        active.closest<HTMLElement>('[data-note-id]')?.dataset.noteId ?? noteId;
-      const note = rowsRef.current.find((row) => row.id === id);
-      if (!note || note.deletedAt) return;
-      event.preventDefault();
-      requestDeleteRef.current([note]);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [noteId]);
-  const pickedRef = useRef(picked);
-  pickedRef.current = picked;
-  // Esc clears the selection; Cmd+A in the note list selects every note.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && pickedRef.current.size) {
-        if (document.querySelector('dialog[open]')) return;
-        clearPicked();
-        return;
-      }
-      if (
-        event.key.toLowerCase() !== 'a' ||
-        !(event.metaKey || event.ctrlKey) ||
-        event.altKey ||
-        event.shiftKey
-      )
-        return;
-      const active = document.activeElement;
-      if (
-        !(active instanceof HTMLElement) ||
-        !active.closest('.note-list') ||
-        active.closest('input, textarea, [contenteditable="true"]')
-      )
-        return;
-      event.preventDefault();
-      setPicked(new Set(rowsRef.current.map(({ id }) => id)));
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [clearPicked]);
+  useNoteListShortcuts({
+    rowsRef,
+    pickedRef,
+    requestDeleteRef,
+    noteId,
+    clearPicked,
+    setPicked,
+  });
   // A new folder, tag, section or search starts a new selection.
   useEffect(() => clearPicked(), [scope, q, clearPicked]);
   const listError = q ? hits.error : notes.error;
