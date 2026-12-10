@@ -4,7 +4,7 @@ import { deriveContent, type NoteThumbnail } from './localContent.js';
 import type {
   CachedAttachmentImage,
   PendingAttachment,
-} from '../attachments/storage.js';
+} from '../features/attachments/storage.js';
 
 type EntityChange = Exclude<SyncChange, { kind: 'attachment' }>;
 type AttachmentRow = Extract<SyncChange, { kind: 'attachment' }>['row'];

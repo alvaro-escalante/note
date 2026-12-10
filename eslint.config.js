@@ -19,7 +19,7 @@ export default tseslint.config(
     ignores: [
       '**/*.test.*',
       'apps/web/src/data/**/*.ts',
-      'apps/web/src/attachments/{service,transport}.ts',
+      'apps/web/src/features/attachments/{service,transport}.ts',
     ],
     rules: {
       'no-restricted-imports': [

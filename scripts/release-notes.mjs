@@ -4,8 +4,8 @@ import { root } from './desktop-common.mjs';
 
 // The app's What's new window reads these files (bundled at build time):
 // English, and Spanish for apps set to Spanish.
-export const releaseNotes = 'apps/web/src/whats-new/releases.md';
-export const releaseNotesEs = 'apps/web/src/whats-new/releases.es.md';
+export const releaseNotes = 'apps/web/src/features/whats-new/releases.md';
+export const releaseNotesEs = 'apps/web/src/features/whats-new/releases.es.md';
 
 const next = /^## Next[ \t]*\n([\s\S]*?)(?=^## |(?![\s\S]))/m;
 

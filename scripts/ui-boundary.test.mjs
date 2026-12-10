@@ -12,7 +12,7 @@ test('UI TypeScript cannot import network transports or fetch directly', async (
      export { ApiRepository, syncTransport, startUpload, Upload };
      fetch('/notes');
      globalThis.fetch('/notes');`,
-    { filePath: 'apps/web/src/attachments/ui-boundary-probe.ts' },
+    { filePath: 'apps/web/src/features/attachments/ui-boundary-probe.ts' },
   );
   assert.deepEqual(
     result.messages.map(({ ruleId, severity }) => [ruleId, severity]),

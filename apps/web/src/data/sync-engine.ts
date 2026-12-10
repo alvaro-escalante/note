@@ -6,7 +6,7 @@ import type {
 import type { output } from 'zod';
 import { ApiError } from './repository.js';
 import { saveTiming } from './save-config.js';
-import { t } from '../i18n.js';
+import { t } from '../shared/i18n/i18n.js';
 
 export type PullPage = output<typeof syncPullResponse>;
 export type PushResult = output<typeof syncPushResponse>;

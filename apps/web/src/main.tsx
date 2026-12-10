@@ -2,30 +2,30 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import branding from '../../desktop/src/branding.json' with { type: 'json' };
-import { applyAccents } from './accent.js';
-import { App, preloadEditor, WorkspaceSkeleton } from './app.js';
+import { applyAccents } from './features/settings/accent.js';
+import { App, preloadEditor, WorkspaceSkeleton } from './app/app.js';
 import { RepositoryProvider } from './data/context.js';
 import { LocalRepository } from './data/localRepository.js';
 import { configureContentWorker } from './data/localContent.js';
 import { configureSearchWorker } from './data/search-client.js';
 import { setApiTarget } from './data/api.js';
 import { ApiError } from './data/repository.js';
-import { desktop, desktopAuth } from './desktop.js';
-import { applyLanguage } from './i18n.js';
+import { desktop, desktopAuth } from './platform/desktop.js';
+import { applyLanguage } from './shared/i18n/i18n.js';
 import {
   applyNoteFont,
   applyNoteSize,
   followScreenSize,
   readNoteFont,
   readNoteSize,
-} from './note-font.js';
-import { usePanes } from './panes.js';
-import { revealScrollbarsWhileScrolling } from './scrollbars.js';
+} from './features/settings/note-font.js';
+import { usePanes } from './app/panes.js';
+import { revealScrollbarsWhileScrolling } from './shared/scrollbars/scrollbars.js';
 import './styles/index.css';
-import './styles/mac-shell.css';
-import './styles/mobile-shell.css';
-import { setSystemBarsStyle } from './system-bars.js';
-import { t } from './i18n.js';
+import './platform/mac-shell.css';
+import './platform/mobile-shell.css';
+import { setSystemBarsStyle } from './platform/system-bars.js';
+import { t } from './shared/i18n/i18n.js';
 
 configureContentWorker(
   () =>

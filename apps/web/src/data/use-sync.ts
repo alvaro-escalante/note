@@ -5,7 +5,7 @@ import { SyncEngine, type SyncState, type SyncStore } from './sync-engine.js';
 import { syncTransport } from './sync-transport.js';
 import { backgroundSync } from './sync-worker.js';
 import type { WorkerBinding } from './sync-worker-contract.js';
-import { t } from '../i18n.js';
+import { t } from '../shared/i18n/i18n.js';
 
 export interface SyncRuntime extends SyncStore {
   account: string;

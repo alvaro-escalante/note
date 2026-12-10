@@ -1,7 +1,7 @@
 /* Bundled locally: the font never waits on the network. */
 @font-face {
   font-family: 'Anthropic Sans';
-  src: url('../fonts/anthropic-sans.woff2') format('woff2');
+  src: url('./fonts/anthropic-sans.woff2') format('woff2');
   font-weight: 300 900;
   font-style: normal;
   font-display: swap;

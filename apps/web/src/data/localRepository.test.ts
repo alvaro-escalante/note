@@ -5,7 +5,7 @@ import type { NoteBody, SyncChange } from '@note/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LocalRepository } from './localRepository.js';
 import { ApiError } from './repository.js';
-import { createVerifier, lockBody } from '../lock/crypto.js';
+import { createVerifier, lockBody } from '../features/lock/crypto.js';
 
 const a = { id: crypto.randomUUID(), email: 'a@example.com' };
 const b = { id: crypto.randomUUID(), email: 'b@example.com' };
