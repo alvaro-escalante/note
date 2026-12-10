@@ -5,13 +5,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   PROGRESS_INTERVAL_MS,
   RING_DELAY_MS,
-  UploadProgressStore,
+  type UploadProgressStore,
   percent,
 } from './progress.js';
 import { ProgressRing, ringGeometry } from './progress-ring.js';
 import { UploadIndicator } from './upload-indicator.js';
 import { useUploadProgress } from './hooks/use-upload-progress.js';
 import { useRingVisible } from './hooks/use-ring-visible.js';
+import {
+  emptyUploadProgress,
+  readUpload,
+  setUpload,
+  subscribeUpload,
+} from './progress.js';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -21,28 +27,28 @@ afterEach(() => vi.useRealTimers());
 
 describe('UploadProgressStore', () => {
   it('coalesces byte ticks and notifies status changes at once', () => {
-    const store = new UploadProgressStore();
+    const store = emptyUploadProgress();
     const listener = vi.fn();
-    store.subscribe('a', listener);
-    store.set('a', { status: 'uploading', sent: 0, size: 100 });
+    subscribeUpload(store, 'a', listener);
+    setUpload(store, 'a', { status: 'uploading', sent: 0, size: 100 });
     expect(listener).toHaveBeenCalledTimes(1);
     for (let sent = 1; sent <= 20; sent++) {
-      store.set('a', { status: 'uploading', sent });
+      setUpload(store, 'a', { status: 'uploading', sent });
       vi.advanceTimersByTime(5);
     }
     expect(listener).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(PROGRESS_INTERVAL_MS);
     expect(listener).toHaveBeenCalledTimes(2);
-    expect(store.get('a')?.sent).toBe(20);
-    store.set('a', { status: 'err' });
+    expect(readUpload(store, 'a')?.sent).toBe(20);
+    setUpload(store, 'a', { status: 'err' });
     expect(listener).toHaveBeenCalledTimes(3);
   });
 
   it('only notifies subscribers of the changed upload', () => {
-    const store = new UploadProgressStore();
+    const store = emptyUploadProgress();
     const other = vi.fn();
-    store.subscribe('b', other);
-    store.set('a', { status: 'uploading', size: 10 });
+    subscribeUpload(store, 'b', other);
+    setUpload(store, 'a', { status: 'uploading', size: 10 });
     expect(other).not.toHaveBeenCalled();
   });
 
@@ -60,8 +66,8 @@ describe('ring visibility', () => {
   };
 
   it('appears only after 400 ms', () => {
-    const store = new UploadProgressStore();
-    store.set('a', { status: 'uploading', size: 10 });
+    const store = emptyUploadProgress();
+    setUpload(store, 'a', { status: 'uploading', size: 10 });
     render(<Probe store={store} />);
     expect(screen.getByText('none')).toBeTruthy();
     act(() => vi.advanceTimersByTime(RING_DELAY_MS - 50));
@@ -122,9 +128,19 @@ describe('ProgressRing', () => {
 
 describe('UploadIndicator', () => {
   it('summarises active uploads', () => {
-    const store = new UploadProgressStore();
-    store.set('a', { status: 'uploading', sent: 50, size: 100, name: 'a' });
-    store.set('b', { status: 'uploading', sent: 76, size: 100, name: 'b' });
+    const store = emptyUploadProgress();
+    setUpload(store, 'a', {
+      status: 'uploading',
+      sent: 50,
+      size: 100,
+      name: 'a',
+    });
+    setUpload(store, 'b', {
+      status: 'uploading',
+      sent: 76,
+      size: 100,
+      name: 'b',
+    });
     render(<UploadIndicator store={store} />);
     expect(screen.getByText('Uploading 2 files, 63%')).toBeTruthy();
   });
@@ -132,7 +148,7 @@ describe('UploadIndicator', () => {
 
 describe('render isolation', () => {
   it('progress ticks cause no editor transactions or sibling renders', () => {
-    const store = new UploadProgressStore();
+    const store = emptyUploadProgress();
     const editor = new Editor({
       extensions: [StarterKit],
       content: '<p>x</p>',
@@ -150,7 +166,7 @@ describe('render isolation', () => {
       const progress = useUploadProgress('a', store);
       return <span>{progress?.sent ?? 0}</span>;
     };
-    store.set('a', { status: 'uploading', sent: 0, size: 1000 });
+    setUpload(store, 'a', { status: 'uploading', sent: 0, size: 1000 });
     render(
       <>
         <Sibling />
@@ -160,7 +176,7 @@ describe('render isolation', () => {
     const startRing = ringRenders;
     act(() => {
       for (let sent = 1; sent <= 100; sent++) {
-        store.set('a', { status: 'uploading', sent: sent * 10 });
+        setUpload(store, 'a', { status: 'uploading', sent: sent * 10 });
         vi.advanceTimersByTime(10);
       }
       vi.advanceTimersByTime(PROGRESS_INTERVAL_MS);

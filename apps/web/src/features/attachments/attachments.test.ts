@@ -10,6 +10,7 @@ import { AttachmentService } from './service.js';
 import { type AttachmentDatabase } from './storage.js';
 import { AttachmentsView } from './view.js';
 import { attachmentHttpError } from './transport.js';
+import { flushUploads, readUpload } from './progress.js';
 
 const noteId = 'c29b79b2-ecde-44e1-af8f-22ce262f1a82';
 const file = () =>
@@ -140,8 +141,8 @@ describe('persistent attachment queue', () => {
     await vi.waitFor(async () =>
       expect((await db.pendingAttachments.get(id))?.acceptedBytes).toBe(4),
     );
-    service.progress.flush();
-    expect(service.progress.get(id)).toMatchObject({ sent: 7 });
+    flushUploads(service.progress);
+    expect(readUpload(service.progress, id)).toMatchObject({ sent: 7 });
     await service.pause(id);
     await first;
     expect(stop).toHaveBeenCalledOnce();

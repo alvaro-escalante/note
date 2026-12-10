@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { UploadProgressStore } from './progress.js';
 import type { AttachmentService } from './service.js';
 import type { AttachmentItem } from './storage.js';
 import { DownloadToasts } from '../downloads/toast.js';
 import { AttachmentCard } from './view.js';
+import { emptyUploadProgress, flushUploads, setUpload } from './progress.js';
 
 const item: AttachmentItem = {
   id: '11111111-1111-1111-1111-111111111111',
@@ -16,7 +16,7 @@ const item: AttachmentItem = {
 
 const fakeService = (open: () => Promise<Blob | undefined>) => {
   return {
-    progress: new UploadProgressStore(),
+    progress: emptyUploadProgress(),
     downloadFile: vi.fn(open),
     cancel: vi.fn(() => Promise.resolve()),
     resume: vi.fn(() => Promise.resolve()),
@@ -106,13 +106,13 @@ describe('AttachmentCard', () => {
 
   it('keeps the ring in the same tile slot while uploading', () => {
     const service = fakeService(() => Promise.resolve(undefined));
-    service.progress.set(item.id, {
+    setUpload(service.progress, item.id, {
       status: 'uploading',
       sent: 1_000_000,
       size: item.size,
       startedAt: Date.now() - 1_000,
     });
-    service.progress.flush();
+    flushUploads(service.progress);
     const { container } = render(
       <AttachmentCard
         service={service}

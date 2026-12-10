@@ -16,100 +16,123 @@ export const DONE_LINGER_MS = 1200;
 type Listener = () => void;
 
 // Kept outside React and the editor so progress ticks never touch either.
-export class UploadProgressStore {
-  private entries = new Map<string, UploadProgress>();
-  private pending = new Map<string, UploadProgress>();
-  private byId = new Map<string, Set<Listener>>();
-  private all = new Set<Listener>();
-  private timer?: ReturnType<typeof setTimeout>;
-  private lastFlush = 0;
-  private snapshot: UploadProgress[] = [];
-  private removals = new Map<string, ReturnType<typeof setTimeout>>();
+// A store is plain data; the functions below read and update it.
+export type UploadProgressStore = {
+  entries: Map<string, UploadProgress>;
+  pending: Map<string, UploadProgress>;
+  byId: Map<string, Set<Listener>>;
+  all: Set<Listener>;
+  timer?: ReturnType<typeof setTimeout>;
+  lastFlush: number;
+  snapshot: UploadProgress[];
+  removals: Map<string, ReturnType<typeof setTimeout>>;
+};
 
-  get = (id: string) => this.entries.get(id);
-  list = () => this.snapshot;
+export const emptyUploadProgress = (): UploadProgressStore => ({
+  entries: new Map(),
+  pending: new Map(),
+  byId: new Map(),
+  all: new Set(),
+  lastFlush: 0,
+  snapshot: [],
+  removals: new Map(),
+});
 
-  subscribe = (id: string, listener: Listener) => {
-    let set = this.byId.get(id);
-    if (!set) this.byId.set(id, (set = new Set()));
-    set.add(listener);
-    return () => {
-      set.delete(listener);
-      if (!set.size) this.byId.delete(id);
-    };
+export const readUpload = (store: UploadProgressStore, id: string) =>
+  store.entries.get(id);
+
+export const listUploads = (store: UploadProgressStore) => store.snapshot;
+
+export const subscribeUpload = (
+  store: UploadProgressStore,
+  id: string,
+  listener: Listener,
+) => {
+  let set = store.byId.get(id);
+  if (!set) store.byId.set(id, (set = new Set()));
+  set.add(listener);
+  return () => {
+    set.delete(listener);
+    if (!set.size) store.byId.delete(id);
   };
+};
 
-  subscribeAll = (listener: Listener) => {
-    this.all.add(listener);
-    return () => this.all.delete(listener);
+export const subscribeUploads = (
+  store: UploadProgressStore,
+  listener: Listener,
+) => {
+  store.all.add(listener);
+  return () => store.all.delete(listener);
+};
+
+const publish = (store: UploadProgressStore, ids: string[]) => {
+  store.snapshot = [...store.entries.values()];
+  for (const id of ids)
+    for (const listener of store.byId.get(id) ?? []) listener();
+  for (const listener of store.all) listener();
+};
+
+export const flushUploads = (store: UploadProgressStore) => {
+  if (store.timer) clearTimeout(store.timer);
+  store.timer = undefined;
+  store.lastFlush = Date.now();
+  if (!store.pending.size) return;
+  const ids = [...store.pending.keys()];
+  for (const [id, entry] of store.pending) store.entries.set(id, entry);
+  store.pending.clear();
+  publish(store, ids);
+};
+
+const schedule = (store: UploadProgressStore) => {
+  if (store.timer) return;
+  const wait = Math.max(
+    0,
+    PROGRESS_INTERVAL_MS - (Date.now() - store.lastFlush),
+  );
+  store.timer = setTimeout(() => flushUploads(store), wait);
+};
+
+const cancelRemoval = (store: UploadProgressStore, id: string) => {
+  const removal = store.removals.get(id);
+  if (removal) clearTimeout(removal);
+  store.removals.delete(id);
+};
+
+export const clearUpload = (store: UploadProgressStore, id: string) => {
+  cancelRemoval(store, id);
+  store.pending.delete(id);
+  if (!store.entries.delete(id)) return;
+  publish(store, [id]);
+};
+
+export const setUpload = (
+  store: UploadProgressStore,
+  id: string,
+  update: Partial<Omit<UploadProgress, 'id'>> & { status: UploadStatus },
+) => {
+  const previous = store.pending.get(id) ?? store.entries.get(id);
+  const next: UploadProgress = {
+    id,
+    name: update.name ?? previous?.name ?? '',
+    status: update.status,
+    sent: update.sent ?? previous?.sent ?? 0,
+    size: update.size ?? previous?.size ?? 0,
+    startedAt: previous?.startedAt ?? update.startedAt ?? Date.now(),
   };
-
-  set(
-    id: string,
-    update: Partial<Omit<UploadProgress, 'id'>> & { status: UploadStatus },
-  ) {
-    const previous = this.pending.get(id) ?? this.entries.get(id);
-    const next: UploadProgress = {
+  cancelRemoval(store, id);
+  store.pending.set(id, next);
+  // Byte ticks are coalesced; state changes are shown at once.
+  if (previous?.status !== next.status) flushUploads(store);
+  else schedule(store);
+  if (next.status === 'done') {
+    store.removals.set(
       id,
-      name: update.name ?? previous?.name ?? '',
-      status: update.status,
-      sent: update.sent ?? previous?.sent ?? 0,
-      size: update.size ?? previous?.size ?? 0,
-      startedAt: previous?.startedAt ?? update.startedAt ?? Date.now(),
-    };
-    const removal = this.removals.get(id);
-    if (removal) clearTimeout(removal);
-    this.removals.delete(id);
-    this.pending.set(id, next);
-    // Byte ticks are coalesced; state changes are shown at once.
-    if (previous?.status !== next.status) this.flush();
-    else this.schedule();
-    if (next.status === 'done') {
-      this.removals.set(
-        id,
-        setTimeout(() => this.clear(id), DONE_LINGER_MS),
-      );
-    }
-  }
-
-  clear(id: string) {
-    const removal = this.removals.get(id);
-    if (removal) clearTimeout(removal);
-    this.removals.delete(id);
-    this.pending.delete(id);
-    if (!this.entries.delete(id)) return;
-    this.publish([id]);
-  }
-
-  private schedule() {
-    if (this.timer) return;
-    const wait = Math.max(
-      0,
-      PROGRESS_INTERVAL_MS - (Date.now() - this.lastFlush),
+      setTimeout(() => clearUpload(store, id), DONE_LINGER_MS),
     );
-    this.timer = setTimeout(() => this.flush(), wait);
   }
+};
 
-  flush() {
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = undefined;
-    this.lastFlush = Date.now();
-    if (!this.pending.size) return;
-    const ids = [...this.pending.keys()];
-    for (const [id, entry] of this.pending) this.entries.set(id, entry);
-    this.pending.clear();
-    this.publish(ids);
-  }
-
-  private publish(ids: string[]) {
-    this.snapshot = [...this.entries.values()];
-    for (const id of ids)
-      for (const listener of this.byId.get(id) ?? []) listener();
-    for (const listener of this.all) listener();
-  }
-}
-
-export const uploadProgress = new UploadProgressStore();
+export const uploadProgress = emptyUploadProgress();
 
 export const percent = (progress: { sent: number; size: number }) => {
   if (!progress.size) return 0;

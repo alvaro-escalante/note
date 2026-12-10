@@ -1,11 +1,19 @@
-import { useSyncExternalStore } from 'react';
-import { uploadProgress, type UploadProgressStore } from '../progress.js';
+import { useCallback, useSyncExternalStore } from 'react';
+import {
+  readUpload,
+  subscribeUpload,
+  uploadProgress,
+  type UploadProgressStore,
+} from '../progress.js';
 
 export const useUploadProgress = (
   id: string,
   store: UploadProgressStore = uploadProgress,
 ) =>
   useSyncExternalStore(
-    (listener) => store.subscribe(id, listener),
-    () => store.get(id),
+    useCallback(
+      (listener) => subscribeUpload(store, id, listener),
+      [store, id],
+    ),
+    () => readUpload(store, id),
   );
