@@ -46,7 +46,7 @@ const bookmarks = new PluginKey<Map<symbol, Range>>('attachmentInsertion');
 
 // Resized images keep a largest width as a percentage of the note column,
 // so they scale with the window. No width at all is the default: half the
-// column (styles.css).
+// column (styles/editor-tables-images.css).
 const MIN_WIDTH = 10;
 export function imageWidth(value: unknown) {
   const width = Math.round(Number(value));
@@ -230,7 +230,7 @@ function AttachmentNodeView({
       data-width={width ?? undefined}
       style={{
         display: 'inline-block',
-        // An image is as wide as it shows (styles.css), at most the width
+        // An image is as wide as it shows (styles/editor-tables-images.css), at most the width
         // it was resized to, or half the column when it never was.
         maxWidth: image ? resizedTo : '100%',
       }}

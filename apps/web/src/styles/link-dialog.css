@@ -1,0 +1,150 @@
+/* Add / Edit Link (link-dialog.tsx): the shared menu panel look, with the
+   same compact controls and buttons as the delete confirmation. */
+.add-link-dialog {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  margin: auto;
+  inline-size: min(22rem, calc(100% - 2rem));
+  block-size: fit-content;
+  max-block-size: calc(100% - 2rem);
+  overflow: auto;
+  padding: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--capsule);
+  box-shadow: var(--shadow-panel);
+  color: var(--ink);
+  font-size: var(--text-small);
+}
+.add-link-dialog::backdrop {
+  background: #0005;
+}
+.add-link-dialog form {
+  display: grid;
+  gap: var(--space-3);
+}
+.add-link-dialog h2 {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: 650;
+}
+.add-link-dialog label {
+  display: block;
+  color: var(--muted);
+  font-size: round(0.8125rem, var(--text-step, 0.01px));
+  font-weight: 500;
+}
+.add-link-dialog input:not([type='checkbox']) {
+  display: block;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 2rem;
+  margin-block-start: var(--space-1);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--text-small);
+  font-weight: 400;
+}
+.add-link-dialog input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.add-link-dialog input:focus-visible {
+  outline: none;
+  border-color: color-mix(in oklab, var(--gold) 70%, transparent);
+}
+.add-link-name {
+  position: relative;
+}
+.add-link-name input:not([type='checkbox']) {
+  padding-inline-end: 2rem;
+}
+.add-link-dialog .add-link-clear {
+  position: absolute;
+  inset-inline-end: 0.25rem;
+  inset-block: 0;
+  display: grid;
+  place-items: center;
+  margin: auto 0;
+  block-size: 1.5rem;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+}
+.add-link-dialog .add-link-clear:hover {
+  background: transparent;
+  color: var(--ink);
+}
+.add-link-dialog .add-link-clear svg {
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+}
+/* Note matches: menu rows, edge to edge. */
+.add-link-results:not(:empty) {
+  display: grid;
+  max-block-size: 9rem;
+  overflow: auto;
+  margin: var(--space-1) calc(-1 * var(--space-4)) 0;
+}
+.add-link-results p {
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  color: var(--muted);
+}
+.add-link-results .menu-item {
+  min-block-size: 1.875rem;
+  /* Line up with the text inside the inputs. */
+  padding-inline-start: calc(var(--space-4) + var(--space-2) + 1px);
+}
+.add-link-results .menu-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.add-link-dialog [role='alert'] {
+  margin: 0;
+  color: #d93a30;
+}
+.add-link-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-block-start: var(--space-1);
+}
+.add-link-actions button {
+  min-inline-size: 4.5rem;
+  block-size: 1.875rem;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--hover);
+  color: var(--ink);
+  font-size: var(--text-small);
+  font-weight: 550;
+}
+.add-link-actions button:hover:enabled {
+  background: var(--selected);
+}
+.add-link-actions .add-link-confirm,
+.add-link-actions .add-link-confirm:hover:enabled {
+  background: var(--gold);
+  color: #fff;
+}
+.add-link-actions .add-link-confirm:hover:enabled {
+  background: color-mix(in oklab, var(--gold) 88%, black);
+}
+@media (prefers-color-scheme: dark) {
+  .add-link-actions .add-link-confirm,
+  .add-link-actions .add-link-confirm:hover:enabled {
+    color: #1a1a1a;
+  }
+  .add-link-actions .add-link-confirm:hover:enabled {
+    background: color-mix(in oklab, var(--gold) 88%, white);
+  }
+}

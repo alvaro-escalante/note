@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { revealScrollbarsWhileScrolling } from './scrollbars.js';
-import styles from './styles.css?raw';
+import { styles } from '../test/styles.js';
 
 let stop: () => void = () => {};
 beforeEach(() => {

@@ -1,0 +1,272 @@
+.login {
+  padding: 2rem;
+}
+.login form {
+  width: min(100%, 24rem);
+  margin: 0 auto;
+  display: grid;
+  gap: 0.8rem;
+}
+.login label {
+  display: grid;
+}
+.login h1 {
+  font-size: round(2rem, var(--text-step, 0.01px));
+  font-weight: 750;
+}
+/* Sign-in screen: a dark glass card over a soft glow, in every theme. */
+.login-screen {
+  --login-glow: #4f7cff;
+  position: relative;
+  display: grid;
+  min-height: 100dvh;
+  /* minmax(0, …): the card never grows past the screen to fit its fields. */
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  padding: 2rem 1.25rem;
+  overflow: hidden;
+  overflow-x: clip;
+  color-scheme: dark;
+  background:
+    radial-gradient(60% 50% at 0% 50%, rgb(79 124 255 / 0.28), transparent),
+    radial-gradient(60rem 40rem at 50% 110%, #26272b 0%, transparent 70%),
+    linear-gradient(180deg, #34353b 0%, #1a1b1f 28%, #0b0b0c 55%);
+  color: #f2f2f3;
+}
+.login-screen .login-card {
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, 26rem);
+  margin: 0;
+  gap: 0.85rem;
+  justify-items: stretch;
+  padding: 2.75rem 2rem 2.25rem;
+  border: 1px solid #ffffff14;
+  border-radius: 1.75rem;
+  background:
+    radial-gradient(20rem 9rem at 50% 0%, #ffffff12, transparent 70%),
+    linear-gradient(180deg, #232427 0%, #18191b 45%, #151617 100%);
+  box-shadow:
+    inset 0 1px 0 #ffffff14,
+    -1px 0 0 0 color-mix(in oklab, var(--login-glow) 55%, transparent),
+    -30px 10px 80px -20px
+      color-mix(in oklab, var(--login-glow) 28%, transparent),
+    0 30px 80px #00000080;
+  text-align: center;
+}
+/* Logo and app name side by side. */
+.login-screen .login-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+}
+.login-logo {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  filter: drop-shadow(0 8px 18px #0008);
+}
+.login-screen h1 {
+  margin: 0;
+  font-size: round(2.25rem, var(--text-step, 0.01px));
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.login-lede {
+  margin: 0 auto 1rem;
+  max-width: 21rem;
+  color: #a9a9b0;
+  font-size: round(0.95rem, var(--text-step, 0.01px));
+  line-height: 1.45;
+}
+.login-screen .login-card {
+  isolation: isolate;
+}
+.login-screen .login-field {
+  --field-end: 0.45;
+  /* Blue at both ends, easing out to a faint grey across the middle. */
+  --field-edge: linear-gradient(
+    90deg,
+    rgb(79 124 255 / var(--field-end)) 0%,
+    rgb(79 124 255 / calc(var(--field-end) * 0.75)) 3%,
+    rgb(79 124 255 / calc(var(--field-end) * 0.45)) 7%,
+    rgb(79 124 255 / calc(var(--field-end) * 0.2)) 13%,
+    rgb(120 140 200 / 0.08) 22%,
+    rgb(255 255 255 / 0.05) 35%,
+    rgb(255 255 255 / 0.04) 50%,
+    rgb(255 255 255 / 0.05) 65%,
+    rgb(120 140 200 / 0.08) 78%,
+    rgb(79 124 255 / calc(var(--field-end) * 0.2)) 87%,
+    rgb(79 124 255 / calc(var(--field-end) * 0.45)) 93%,
+    rgb(79 124 255 / calc(var(--field-end) * 0.75)) 97%,
+    rgb(79 124 255 / var(--field-end)) 100%
+  );
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 56px;
+  box-sizing: border-box;
+  padding: 0 1.25rem;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background:
+    linear-gradient(#141517, #111214) padding-box,
+    var(--field-edge) border-box;
+  box-shadow: inset 0 1px 0 #ffffff08;
+  color: #7d7d85;
+}
+/* The glow: the same edge, blurred, behind the field. */
+.login-screen .login-field::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--field-edge);
+  filter: blur(8px);
+  opacity: 0.25;
+  pointer-events: none;
+  transition: opacity var(--ease-ui);
+}
+.login-screen .login-field:focus-within {
+  --field-end: 0.6;
+  color: #9a9aa2;
+}
+.login-screen .login-field:focus-within::before {
+  opacity: 0.35;
+}
+.login-screen .login-field svg {
+  flex: none;
+  inline-size: 1.05rem;
+  block-size: 1.05rem;
+  stroke-width: 1.5;
+}
+.login-screen .login-field input {
+  flex: 1;
+  align-self: stretch;
+  /* Without a width an input is about 20 characters wide, which on a phone
+     (Android's font) pushed the card past the right edge. */
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border-radius: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #f2f2f3;
+  font-size: round(1rem, var(--text-step, 0.01px));
+  caret-color: #fff;
+}
+/* The sign-in field's fill, for the global autofill rule. */
+.login-screen .login-field input {
+  --autofill-bg: #131416;
+  --autofill-ink: #f2f2f3;
+  --autofill-caret: #fff;
+}
+.login-screen .login-field input::placeholder {
+  color: #6e6e76;
+}
+.login-screen .login-submit {
+  margin-top: 1rem;
+  min-height: 56px;
+  padding: 0 1rem;
+  border: 1px solid #ffffff0a;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #2a2a2a, #232323);
+  color: #fff;
+  font-size: round(1.1rem, var(--text-step, 0.01px));
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background var(--ease-ui),
+    transform var(--ease-ui);
+}
+.login-screen .login-submit:hover:not(:disabled) {
+  background: #2e2e2e;
+}
+.login-screen .login-submit:active:not(:disabled) {
+  background: #2e2e2e;
+  transform: scale(0.985);
+}
+.login-screen .login-submit:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.login-screen .login-server {
+  margin: 1rem 0 0;
+  color: #8e8e96;
+  font-size: var(--text-small);
+  text-align: center;
+}
+.login-screen .login-server button {
+  border: 0;
+  background: none;
+  color: #c9c9cf;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.login-screen .login-server input {
+  width: 16rem;
+  max-width: 100%;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid #ffffff1f;
+  border-radius: 8px;
+  background: #131416;
+  color: #f2f2f3;
+  font: inherit;
+}
+.login-screen .login-error {
+  margin: 0.25rem 0 0;
+  color: #ff8a80;
+  font-size: var(--text-small);
+}
+/* Phones: no floating card, a full-screen form with the button at the
+   bottom. The Android shell gets the same layout at any width. */
+@media (max-width: 30rem) {
+  .login-screen {
+    place-items: stretch;
+    padding: 0;
+  }
+  .login-screen .login-card {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 100%;
+    gap: 0.75rem;
+    padding: max(13vh, calc(env(safe-area-inset-top) + 3rem))
+      max(1.5rem, env(safe-area-inset-right))
+      max(1.5rem, env(safe-area-inset-bottom))
+      max(1.5rem, env(safe-area-inset-left));
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    text-align: left;
+  }
+  .login-screen .login-brand {
+    justify-content: flex-start;
+  }
+  .login-screen h1 {
+    font-size: round(2rem, var(--text-step, 0.01px));
+    font-weight: 700;
+  }
+  .login-screen .login-lede {
+    margin: 0 0 1.5rem;
+    max-width: none;
+    color: #8e8e96;
+    font-size: round(1rem, var(--text-step, 0.01px));
+  }
+  .login-screen .login-field input {
+    padding: 0;
+    font-size: round(1.0625rem, var(--text-step, 0.01px));
+  }
+  .login-screen .login-submit {
+    margin-top: auto;
+  }
+  .login-screen .login-error {
+    order: -1;
+  }
+}

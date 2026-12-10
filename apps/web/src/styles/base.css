@@ -1,0 +1,314 @@
+/* Bundled locally: the font never waits on the network. */
+@font-face {
+  font-family: 'Anthropic Sans';
+  src: url('../fonts/anthropic-sans.woff2') format('woff2');
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* On a computer the interface is drawn at 16px text and scales with the
+   Text size setting: note-font.tsx sets --text-scale, and --text-step to 1px
+   so each scaled text size rounds to a whole pixel and stays crisp. */
+:root {
+  font-size: calc(16px * var(--text-scale, 1));
+  color-scheme: light dark;
+  --paper: #fff;
+  --sidebar: #f5f4f2;
+  --list: #fbfaf9;
+  --ink: #242323;
+  --muted: #64615d;
+  --line: #e4e0db;
+  --control-line: #8d877f;
+  --accent: #795300;
+  --gold: #a56d00;
+  --note-link: var(--accent);
+  /* Selected note row: tinted by the System accent (row-tint.ts). */
+  --row-accent: #c48a14;
+  --note-row-selected: var(
+    --note-row-selected-light,
+    color-mix(in oklch, var(--row-accent) 14%, white)
+  );
+  --note-row-selected-title: var(--ink);
+  --focus-ring: var(--accent);
+  --task-ring: #757575;
+  --task-checked: var(--gold);
+  --selected: #e8e6e3;
+  /* Column lines in a table's header row, which --line would match. */
+  --table-header-line: rgba(0, 0, 0, 0.16);
+  --sidebar-row-active: var(--selected);
+  --selection: #eed5ae;
+  --hover: #eeece8;
+  --format-hover: #ededed;
+  --capsule: #fff;
+  --monostyled-bg: #ededed;
+  --code: #f6f5f3;
+  --code-edge: #161616;
+  --shadow-pill: 0 1px 5px #29221518, 0 0 0 1px #2922150c;
+  --shadow-panel: 0 8px 26px #29221526, 0 0 0 1px #29221518;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  /* macOS window corner (~26px) minus the 8px inset: concentric panel. */
+  --radius-panel: 1.125rem;
+  --radius-pill: 999px;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  /* App bar padding; the editor tools row repeats it above its capsules so
+     the gaps on both sides of the bar's divider match. */
+  --app-bar-pad: var(--space-3);
+  /* Menu rows: leading inset, with room for a check mark (menu.tsx). */
+  --menu-inset: 1.25rem;
+  --font-ui:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  --font-mono: ui-monospace, monospace;
+  /* Small text (menus, card dates and previews) stops at 12px: at 14px it
+     would round down to 11px, too small beside the headings and titles. */
+  --text-small: max(12px, round(0.8125rem, var(--text-step, 0.01px)));
+  --text-body: round(0.9375rem, var(--text-step, 0.01px));
+  --text-title: round(1.875rem, var(--text-step, 0.01px));
+  --ease-ui: 120ms ease-out;
+  --icon-stroke: 1.25;
+  --border-strong: #c9c4bd;
+  /* The text cursor is always white, whatever the theme or accent. */
+  --caret: #fff;
+  --surface-2: #f5f4f2;
+  /* Note list section dividers (Pinned, Notes). */
+  --section-band: #f1efec;
+  --section-band-line: #e8e5e1;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --border-strong: #55514c;
+    --surface-2: #2b2b2b;
+    --section-band: #292929;
+    --section-band-line: #302e2e;
+    --paper: #202020;
+    --sidebar: #2b2b2b;
+    --list: #252525;
+    --ink: #f3f1ee;
+    --muted: #b6b0a9;
+    --line: #3e3b38;
+    --control-line: #868078;
+    --accent: #f4c561;
+    --gold: #efb849;
+    --note-link: var(--gold);
+    --note-row-selected: var(
+      --note-row-selected-dark,
+      color-mix(in oklch, var(--row-accent) 18%, var(--list))
+    );
+    --note-row-selected-title: #fff;
+    --focus-ring: #505050;
+    --task-ring: #6b6b6b;
+    --task-checked: var(--gold);
+    --selected: #3d3b39;
+    --table-header-line: rgba(255, 255, 255, 0.2);
+    --sidebar-row-active: #1a1a1a;
+    --selection: #9c631c;
+    --hover: #373533;
+    --format-hover: #3d3d3d;
+    --capsule: #323130;
+    --monostyled-bg: #404040;
+    --code: #272625;
+    --shadow-pill: 0 1px 5px #0005, 0 0 0 1px #fff1;
+    --shadow-panel: 0 8px 26px #0007, 0 0 0 1px #fff2;
+  }
+}
+
+/* Accents (accent.tsx). Without a custom colour the gold palette applies.
+   Notes accent: links and checked task circles inside notes.
+   System accent: the app chrome (focus rings, selected options,
+   toggles, buttons) and the text selection highlight. Hovers and sidebar icons always stay neutral grey. */
+:root[data-system-accent] {
+  --row-accent: var(--system-accent-base);
+  --gold: var(--system-accent-base);
+  --accent: color-mix(in oklab, var(--system-accent-base) 78%, black);
+  --selection: color-mix(in oklab, var(--system-accent-base) 32%, white);
+}
+:root:not([data-accent])[data-system-accent] {
+  --note-link: #795300;
+  --task-checked: #a56d00;
+}
+:root[data-accent] {
+  --note-link: color-mix(in oklab, var(--accent-base) 78%, black);
+  --task-checked: var(--accent-base);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-system-accent] {
+    --gold: color-mix(in oklab, var(--system-accent-base) 85%, white);
+    --accent: color-mix(in oklab, var(--system-accent-base) 72%, white);
+    --selection: color-mix(in oklab, var(--system-accent-base) 55%, #202020);
+  }
+  :root:not([data-accent])[data-system-accent] {
+    --note-link: #efb849;
+    --task-checked: #efb849;
+  }
+  :root[data-accent] {
+    --note-link: color-mix(in oklab, var(--accent-base) 72%, white);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ease-ui: 0ms;
+  }
+}
+
+/* One stroke weight for every line icon (lucide and the editor glyphs). */
+svg.lucide,
+.editor-toolbar svg {
+  stroke-width: var(--icon-stroke);
+}
+
+::selection {
+  background: var(--selection);
+  color: var(--ink);
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  margin: 0;
+  font: var(--text-body)/1.5 var(--font-ui);
+}
+/* Font setting: the whole interface switches to the variable Anthropic Sans.
+   Sizes and weights stay per element; optical size follows the font size. */
+:root[data-note-font='anthropic-sans'] {
+  --font-ui:
+    'Anthropic Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Text',
+    system-ui, sans-serif;
+}
+button,
+select,
+input:not([type='checkbox']) {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  color: inherit;
+  background: var(--paper);
+  padding: var(--space-1) var(--space-3);
+  transition:
+    background-color var(--ease-ui),
+    box-shadow var(--ease-ui);
+}
+select,
+input:not([type='checkbox']) {
+  border-color: var(--control-line);
+}
+input[type='checkbox'] {
+  accent-color: var(--gold);
+}
+/* Saved-password autofill: every field keeps its own fill, never Chromium's
+   olive or yellow. A field with another fill sets --autofill-bg (and
+   --autofill-ink) to match. */
+:is(input, textarea, select):is(
+  :-webkit-autofill,
+  :-webkit-autofill:hover,
+  :-webkit-autofill:focus,
+  :-webkit-autofill:active
+) {
+  -webkit-box-shadow: inset 0 0 0 1000px var(--autofill-bg, var(--paper));
+  box-shadow: inset 0 0 0 1000px var(--autofill-bg, var(--paper));
+  -webkit-text-fill-color: var(--autofill-ink, var(--ink));
+  caret-color: var(--autofill-caret, var(--caret));
+  transition:
+    background-color 600000s 0s,
+    color 600000s 0s;
+}
+:is(input, textarea, select):autofill {
+  box-shadow: inset 0 0 0 1000px var(--autofill-bg, var(--paper));
+}
+button,
+select {
+  cursor: pointer;
+}
+button:hover:enabled:where(
+    :not(.note-row, .note-row-actions, .sidebar-row-all > .sidebar-row-label)
+  ),
+button[aria-pressed='true'],
+button[aria-current='true'] {
+  background: var(--selected);
+}
+button:disabled,
+select:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+:focus-visible {
+  outline: 1px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+/* Native scrollbars are hidden and take no room, whatever the system's
+   "Show scroll bars" setting: scrollbars.ts draws a slim overlay thumb while
+   an element scrolls. The phone app keeps its own overlay scrollbars. */
+:root:not(.mobile-shell) * {
+  scrollbar-width: none;
+}
+:root:not(.mobile-shell) ::-webkit-scrollbar {
+  display: none;
+}
+.scroll-thumbs {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 240ms ease-out;
+}
+.scroll-thumbs[data-visible] {
+  opacity: 1;
+  transition-duration: 80ms;
+}
+.scroll-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: none;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--ink) 32%, transparent);
+  transition:
+    background-color var(--ease-ui),
+    width var(--ease-ui),
+    height var(--ease-ui);
+}
+.scroll-thumb[data-shown] {
+  display: block;
+}
+.scroll-thumbs[data-visible] .scroll-thumb {
+  pointer-events: auto;
+}
+.scroll-thumb-y {
+  width: 6px;
+}
+.scroll-thumb-x {
+  height: 6px;
+}
+.scroll-thumb-y:hover,
+[data-dragging] .scroll-thumb-y {
+  width: 9px;
+}
+.scroll-thumb-x:hover,
+[data-dragging] .scroll-thumb-x {
+  height: 9px;
+}
+.scroll-thumb:hover,
+[data-dragging] .scroll-thumb {
+  background: color-mix(in oklab, var(--ink) 50%, transparent);
+}
+a {
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+mark {
+  background: var(--selection);
+  color: inherit;
+}
+label {
+  display: inline-flex;
+  gap: 0.45rem;
+  align-items: center;
+}

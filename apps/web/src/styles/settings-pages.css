@@ -1,0 +1,122 @@
+/* Section titles match the sidebar's small uppercase headings. */
+.spelling-section {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.spelling-section > legend,
+.spelling-section > h3 {
+  float: left;
+  margin: 0 0 var(--space-2);
+  padding: 0 var(--space-1);
+  color: var(--muted);
+  font-size: round(0.72rem, var(--text-step, 0.01px));
+  font-weight: 700;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+.spelling-section > legend + * {
+  clear: both;
+}
+.spelling-section:disabled .spelling-group {
+  opacity: 0.55;
+}
+/* Inset card of rows separated by hairlines, like macOS settings. */
+.spelling-group {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border-radius: var(--radius-md);
+  background: var(--hover);
+  list-style: none;
+  overflow: hidden;
+}
+.spelling-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 2.25rem;
+  padding: var(--space-1) var(--space-3);
+  box-sizing: border-box;
+}
+.spelling-row + .spelling-row {
+  border-top: 1px solid var(--line);
+}
+.spelling-row > span {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.spelling-hint {
+  margin: 0;
+  padding: 0 var(--space-1);
+  color: var(--muted);
+  font-size: round(0.75rem, var(--text-step, 0.01px));
+  line-height: 1.4;
+}
+.spelling-empty {
+  padding: var(--space-3);
+  color: var(--muted);
+}
+.spelling-settings .spelling-remove {
+  display: grid;
+  place-items: center;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+}
+.spelling-settings .spelling-remove:hover {
+  background: var(--format-hover);
+  color: var(--ink);
+}
+.spelling-remove svg {
+  inline-size: 0.85rem;
+  block-size: 0.85rem;
+}
+/* Settings > Downloads and Mac app (Mac app only). */
+.mac-shortcut input {
+  flex: 0 1 11rem;
+  min-inline-size: 0;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-small);
+}
+.mac-shortcut input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.download-settings .settings-button {
+  flex: none;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-small);
+  cursor: pointer;
+}
+.download-settings .settings-button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.download-settings input[type='radio'] {
+  flex: none;
+  accent-color: var(--accent);
+}
+.download-settings .settings-error {
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  color: #d93a2b;
+  font-size: var(--text-small);
+}

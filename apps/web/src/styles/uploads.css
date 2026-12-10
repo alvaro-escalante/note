@@ -1,0 +1,218 @@
+.drop-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  background: rgba(18, 18, 18, 0.74);
+  animation: drop-overlay-in 120ms ease-out;
+}
+
+.drop-overlay > * {
+  pointer-events: none;
+}
+
+.drop-overlay svg {
+  margin-bottom: 8px;
+}
+
+.drop-overlay-heading {
+  margin: 0;
+  font-size: round(1.25rem, var(--text-step, 0.01px));
+  font-weight: 500;
+  color: #fff;
+}
+
+.drop-overlay-subtext {
+  margin: 0;
+  max-width: 340px;
+  font-size: round(0.8125rem, var(--text-step, 0.01px));
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+@keyframes drop-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drop-overlay {
+    animation: none;
+  }
+}
+
+/* Upload progress ring */
+.upload-ring {
+  position: relative;
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  color: var(--ink);
+  transition: opacity 0.3s ease;
+}
+.upload-ring > svg {
+  display: block;
+  transform: rotate(-90deg);
+}
+.upload-ring-arc {
+  transition: stroke-dashoffset 0.15s linear;
+}
+.upload-ring-retry > svg {
+  transform-origin: 50% 50%;
+  animation: sp 1s linear infinite;
+}
+@keyframes sp {
+  to {
+    transform: rotate(270deg);
+  }
+}
+.upload-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.upload-ring-percent {
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.upload-ring-retry .upload-ring-center,
+.upload-ring-wait .upload-ring-center {
+  color: #ef9f27;
+}
+.upload-ring-err .upload-ring-center {
+  color: #e24b4a;
+}
+.upload-ring-done .upload-ring-center {
+  color: #639922;
+}
+.upload-ring-dark {
+  box-sizing: content-box;
+  padding: 6px;
+  border-radius: 50%;
+  background: rgba(18, 18, 18, 0.55);
+  color: #fff;
+}
+.upload-ring-dark .upload-ring-center {
+  inset: 6px;
+  color: #fff;
+}
+.upload-ring-cancel {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.upload-ring:hover .upload-ring-cancel,
+.upload-ring-cancel:focus-visible {
+  display: flex;
+}
+.upload-ring:hover .upload-ring-percent,
+.upload-ring:has(.upload-ring-cancel:focus-visible) .upload-ring-percent {
+  visibility: hidden;
+}
+.upload-ring-cancel:focus-visible,
+button.upload-ring-retry-button:focus-visible {
+  outline: 2px solid var(--accent, #ef9f27);
+  outline-offset: 2px;
+}
+button.upload-ring-retry-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .upload-ring-retry > svg {
+    animation: none;
+  }
+  .upload-ring-arc {
+    transition: none;
+  }
+}
+
+/* Image attachment with pending preview */
+.attachment-image-frame {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+.attachment-image-pending {
+  filter: blur(6px);
+  transform: scale(1.02);
+}
+.attachment-image-frame > .attachment-image {
+  transition:
+    opacity 0.3s ease,
+    filter 0.3s ease;
+}
+.attachment-image-ring {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.attachment-image-actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.attachment-image-frame:hover .attachment-image-actions,
+.attachment-image-frame:focus-within .attachment-image-actions {
+  opacity: 1;
+}
+.attachment-image-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(18, 18, 18, 0.6);
+  color: #fff;
+  cursor: pointer;
+}
+.attachment-image-action:hover {
+  background: rgba(18, 18, 18, 0.8);
+}
+.attachment-image-action:focus-visible {
+  outline: 2px solid #ef9f27;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .attachment-image-actions {
+    transition: none;
+  }
+}

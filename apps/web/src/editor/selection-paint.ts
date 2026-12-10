@@ -6,7 +6,7 @@ import type { EditorView } from '@tiptap/pm/view';
  * Paints the text selection as one continuous rounded shape (VS Code style):
  * full line-height rows that join across line and paragraph gaps, with
  * rounded outer corners and curved inner corners where rows of different
- * widths meet. The native ::selection is made transparent in styles.css.
+ * widths meet. The native ::selection is made transparent in styles/base.css.
  *
  * Cost: nothing while the selection is empty (every keystroke), so typing
  * stays off this path. Code blocks keep CodeMirror's own selection.

@@ -1,0 +1,91 @@
+@media (max-width: 760px) {
+  .editor-content {
+    padding-inline-end: clamp(1rem, 4vw, 3rem);
+  }
+  .desktop-toggle,
+  .focus-toggle,
+  .note-list-divider {
+    display: none;
+  }
+  .mobile-back:not([hidden]) {
+    display: inline-block;
+  }
+  .workspace:not([data-mobile='list']) .search-pill {
+    display: none;
+  }
+  .workspace[data-mobile='list'] .search-pill {
+    display: inline-flex;
+  }
+  :root {
+    --app-bar-pad: var(--space-2);
+  }
+  .panes > .pane {
+    display: none;
+    flex: 1;
+    border: 0;
+  }
+  .panes[data-mobile='sidebar'] > .sidebar,
+  .panes[data-mobile='list'] > .note-list,
+  .panes[data-mobile='editor'] > .editor-pane {
+    display: block;
+  }
+  /* Screens slide (see panes.ts): only the panes move; the bar above
+     cross-fades its title and buttons. */
+  .panes {
+    view-transition-name: panes;
+  }
+}
+/* The screens only move sideways. The search row shows on the notes screen
+   only, so the panes start a little lower there; without this the browser
+   also glides them up or down between the two, which reads as diagonal. */
+::view-transition-group(panes) {
+  overflow: clip;
+  animation: none;
+}
+::view-transition-image-pair(panes) {
+  isolation: isolate;
+}
+:root[data-slide]::view-transition-old(panes),
+:root[data-slide]::view-transition-new(panes) {
+  animation-duration: 300ms;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  animation-fill-mode: both;
+  mix-blend-mode: normal;
+}
+/* Going in: the next screen comes from the right over the current one,
+   which drifts a little to the left. Coming back is the reverse. */
+:root[data-slide='forward']::view-transition-old(panes) {
+  animation-name: slide-behind-left;
+}
+:root[data-slide='forward']::view-transition-new(panes) {
+  animation-name: slide-from-right;
+}
+:root[data-slide='back']::view-transition-old(panes) {
+  z-index: 1;
+  animation-name: slide-to-right;
+}
+:root[data-slide='back']::view-transition-new(panes) {
+  animation-name: slide-from-behind-left;
+}
+@keyframes slide-from-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes slide-to-right {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes slide-behind-left {
+  to {
+    transform: translateX(-30%);
+    opacity: 0.6;
+  }
+}
+@keyframes slide-from-behind-left {
+  from {
+    transform: translateX(-30%);
+    opacity: 0.6;
+  }
+}

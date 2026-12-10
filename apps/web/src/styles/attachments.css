@@ -1,0 +1,148 @@
+/* Attachments (attachments/view.tsx): one even row per file. */
+.attachments-view {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  max-inline-size: 48rem;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+.attachments-header {
+  display: flex;
+  align-items: center;
+  min-block-size: 2.25rem;
+}
+.attachments-header h2 {
+  margin: 0;
+  font-size: round(1.2rem, var(--text-step, 0.01px));
+}
+.attachments-back {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  /* The chevron's ink starts 12px into the 32px button (4px inset of the
+     24px icon + 8px blank in the glyph). With no start margin its point
+     lines up with the thumbnails, which sit 12px inside the list below. */
+  margin-block: var(--space-2);
+  margin-inline: 0 var(--space-2);
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+.attachments-back:hover {
+  background: var(--hover);
+}
+.attachments-back svg {
+  inline-size: 24px;
+  block-size: 24px;
+}
+.attachments-empty {
+  color: var(--muted);
+}
+.attachment-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #333;
+  border-radius: 0.625rem;
+  list-style: none;
+}
+.attachment-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  block-size: 4rem;
+  /* Even air above and below every file (content-box: adds to the 4rem). */
+  padding-block: var(--space-1);
+  padding-inline: var(--space-3);
+  border-bottom: 1px solid #333;
+}
+.attachment-row:last-child {
+  border-bottom: 0;
+}
+/* The rounded outer border reads heavier than a row divider, so the first
+   file looks cramped at an equal gap; 2px more makes it look even. */
+.attachment-row:first-child {
+  padding-block-start: calc(var(--space-1) + 2px);
+}
+.attachment-row-thumb {
+  display: grid;
+  flex: none;
+  inline-size: 3rem;
+  block-size: 3rem;
+  overflow: hidden;
+  border-radius: 0.25rem;
+  background: var(--paper);
+}
+/* A thumbnail that opens the image preview (attachments/view.tsx). */
+.attachment-row-preview {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  cursor: zoom-in;
+}
+.attachment-row-image {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.attachment-row-tile {
+  display: grid;
+  place-items: center;
+  color: #fff;
+}
+.attachment-row-tile svg {
+  inline-size: 1.4rem;
+  block-size: 1.4rem;
+}
+.attachment-row-tile .file-card-letter {
+  font-size: round(1.2rem, var(--text-step, 0.01px));
+}
+.attachment-row-text {
+  display: grid;
+  flex: 1;
+  gap: 0.15rem;
+  min-inline-size: 0;
+}
+.attachment-row-name,
+.attachment-row-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attachment-row-meta {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.attachment-row-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+.attachment-row-open {
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-small);
+  cursor: pointer;
+}
+.attachment-row-open:hover {
+  background: var(--capsule);
+}
+.attachment-row .toolbar-icon svg {
+  inline-size: 1.1rem;
+  block-size: 1.1rem;
+}

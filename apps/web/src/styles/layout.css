@@ -1,0 +1,167 @@
+.mobile-back {
+  display: none;
+}
+.notice {
+  padding: 0.5rem 0.75rem;
+  background: var(--selected);
+}
+.notice .login {
+  padding: 0.5rem 0;
+}
+.notice .login form {
+  margin: 0;
+}
+.panes {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+.pane {
+  overflow: auto;
+  min-width: 0;
+}
+.pane[data-hidden='true'] {
+  display: none;
+}
+.sidebar {
+  flex: 0 0 var(--sidebar-width);
+  background: var(--sidebar);
+}
+.note-list {
+  flex: 0 1 var(--note-list-width, clamp(14rem, 26vw, 24rem));
+  background: var(--list);
+}
+.note-list-divider {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 10px;
+  margin-inline: -5px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+.note-list-divider:focus-visible {
+  outline-color: var(--control-line);
+}
+.note-list-divider:focus-visible::before {
+  content: '';
+  position: absolute;
+  inset: 0 4px;
+  background: var(--control-line);
+}
+.sidebar,
+.note-list {
+  border-right: 1px solid var(--line);
+}
+.editor-pane {
+  --editor-inset: clamp(0.875rem, 2.5vw, 1.25rem);
+  position: relative;
+  flex: 1;
+  background: var(--paper);
+  overflow: hidden;
+}
+.editor-pane > article,
+.document-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.document-frame > :not(.editor-scroll) {
+  flex: none;
+}
+.editor-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: var(--space-4);
+}
+.editor-pane > [aria-label='Attachments'] {
+  height: 100%;
+  overflow: auto;
+  padding: var(--editor-inset);
+}
+@media (width > 760px) {
+  .panes:has(> .note-list[data-hidden='false']) > .sidebar {
+    max-width: 30%;
+  }
+  /* First column floats as an inset rounded panel that blends into the
+     list background; total footprint stays --sidebar-width. */
+  .panes {
+    background: var(--list);
+  }
+  .pane.sidebar {
+    flex-basis: calc(var(--sidebar-width) - var(--space-2));
+    margin: var(--space-2) 0 var(--space-2) var(--space-2);
+    padding-block: var(--space-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    background: var(--sidebar);
+    box-shadow: 0 1px 3px #0000000f;
+    overflow-x: hidden;
+    transition:
+      flex-basis 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      margin 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      border-width 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      transform 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      opacity 180ms ease-out,
+      visibility 0s;
+  }
+  /* Toggling the sidebar collapses its width while it slides and fades, so
+     the other panes glide over instead of jumping. Its content keeps full
+     width and is clipped rather than reflowed mid-animation. */
+  .pane.sidebar > .sidebar {
+    min-width: calc(var(--sidebar-width) - var(--space-2) - 2px);
+  }
+  .pane.sidebar[data-hidden='true'] {
+    display: block;
+    flex-basis: 0;
+    margin-left: 0;
+    border-inline-width: 0;
+    opacity: 0;
+    transform: translateX(-14px);
+    visibility: hidden;
+    transition:
+      flex-basis 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      margin 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      border-width 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      transform 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      opacity 160ms ease-in,
+      visibility 0s 280ms;
+  }
+  .note-list {
+    min-width: var(--note-list-min-width);
+    overflow-x: hidden;
+    transition:
+      flex-basis 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      min-width 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      border-width 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      opacity 180ms ease-out,
+      visibility 0s;
+  }
+  /* The note list collapses and fades like the sidebar. */
+  .note-list[data-hidden='true'] {
+    display: block;
+    flex-basis: 0;
+    min-width: 0;
+    border-right-width: 0;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      flex-basis 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      min-width 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      border-width 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      opacity 160ms ease-in,
+      visibility 0s 280ms;
+  }
+  .editor-pane {
+    min-width: 320px;
+  }
+}
+/* Dark sidebar column (aside + nav); beats the mac-shell transparency. */
+@media (prefers-color-scheme: dark) {
+  .workspace .panes > .pane.sidebar,
+  .workspace .panes > .pane.sidebar > .sidebar {
+    background: #181818;
+  }
+}

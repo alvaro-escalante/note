@@ -1,0 +1,89 @@
+/* Folder and tag pills under the preview (note-rows.tsx). The line is
+   reserved on every row of a list that shows pills, so heights match. */
+.note-rows .note-row .note-pills {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  block-size: 18px;
+  overflow: hidden;
+}
+.note-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  max-inline-size: 9rem;
+  block-size: 18px;
+  box-sizing: border-box;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--ink) 7%, transparent);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+}
+.note-pill:first-child {
+  flex-shrink: 1;
+  min-inline-size: 0;
+}
+.note-rows .note-row .note-pill svg {
+  flex: none;
+  inline-size: 11px;
+  block-size: 11px;
+  margin: 0;
+  color: inherit;
+  vertical-align: 0;
+}
+.note-rows .note-row .note-pill-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note-rows .note-row:has(.note-row-thumb) .note-pills {
+  grid-column: 1;
+}
+/* A row of icon buttons inside a menu (text marks). */
+.menu-icons {
+  display: flex;
+  justify-content: space-between;
+}
+.menu-icons button {
+  display: grid;
+  place-items: center;
+  min-inline-size: 2rem;
+  min-block-size: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+}
+.menu-icons button:hover:enabled,
+.menu-icons button[aria-pressed='true'] {
+  background: var(--format-hover);
+}
+.menu-icons svg {
+  inline-size: 1.0625rem;
+  block-size: 1.0625rem;
+  stroke-width: var(--icon-stroke);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pane.sidebar,
+  .pane.sidebar[data-hidden='true'],
+  .note-list,
+  .note-list[data-hidden='true'] {
+    transition: none;
+  }
+}
+/* Rows keep their full width while the list collapses or grows, so they are
+   clipped instead of rewrapping every frame. */
+@media (width > 760px) and (prefers-reduced-motion: no-preference) {
+  .note-list:is([data-hidden='true'], [data-opening]) > * {
+    min-width: max(
+      var(--note-list-min-width),
+      var(--note-list-width, clamp(14rem, 26vw, 24rem))
+    );
+  }
+}

@@ -1,0 +1,100 @@
+.editor-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-1) var(--editor-inset);
+  border-block-start: 1px solid var(--line);
+}
+.editor-footer time {
+  margin-inline-start: auto;
+}
+.editor-footer button {
+  font-size: inherit;
+  padding: 0 var(--space-1);
+}
+.editor-footer-status,
+.editor-footer-status [role='status'] {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.editor-footer svg {
+  inline-size: 1em;
+  block-size: 1em;
+}
+.editor-footer .editor-footer-sync {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.editor-footer .editor-footer-sync:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.backlinks-popover {
+  position: fixed;
+  inset: auto auto var(--backlinks-bottom)
+    min(var(--backlinks-left), calc(100vw - 15rem));
+  margin: 0;
+  width: min(15rem, 100vw);
+  max-height: 40vh;
+  overflow: auto;
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+}
+.editor-footer .upload-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--muted, inherit);
+}
+.editor-footer .upload-indicator svg {
+  inline-size: 14px;
+  block-size: 14px;
+}
+.upload-indicator-popover li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-block: 2px;
+}
+.upload-indicator-popover li span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.backlinks-popover ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.markdown-source {
+  display: block;
+  inline-size: 100%;
+  min-block-size: 100%;
+  field-sizing: content;
+  resize: none;
+  border: 0;
+  /* Same top gap as .editor-content, so toggling Markdown never moves text. */
+  padding-block: var(--space-3) var(--space-4);
+  padding-inline: var(--editor-inset) clamp(1.5rem, 4vw, 2rem);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-mono), monospace;
+  font-size: round(0.9rem, var(--text-step, 0.01px));
+  line-height: 1.6;
+  caret-color: var(--caret);
+  tab-size: 2;
+}
+.markdown-source:focus-visible {
+  outline: none;
+}

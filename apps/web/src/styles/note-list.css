@@ -1,0 +1,278 @@
+.note-rows li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  position: relative;
+}
+.note-rows li[aria-current='true'] {
+  background: var(--note-row-selected);
+}
+/* Drag to reorder (manual order): the lifted row follows the pointer and
+   the others slide to make room. No text selection or callout on a hold. */
+.note-rows .note-row {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.note-rows[data-reordering] li {
+  transition: transform 140ms ease-out;
+}
+.note-rows[data-reordering] li::before {
+  display: none;
+}
+.note-rows li[data-dragging] {
+  z-index: 2;
+  transition: none;
+  box-shadow: var(--shadow-panel);
+  cursor: grabbing;
+}
+.note-rows li[data-dragging]:not([aria-current='true']) {
+  background: var(--list);
+}
+.note-rows[data-reordering],
+.note-rows[data-reordering] * {
+  cursor: grabbing;
+}
+/* Dark mode marks the focused selected row with top and bottom borders
+   instead of a fill. Drawn inset so the pane edges cannot clip it. */
+@media (prefers-color-scheme: dark) {
+  .note-list:focus-within .note-rows li[aria-current='true'],
+  .note-rows li:has(> .note-row:focus-visible) {
+    box-shadow:
+      inset 0 1px 0 var(--focus-ring),
+      inset 0 -1px 0 var(--focus-ring);
+  }
+  .note-rows .note-row:focus-visible {
+    outline: none;
+  }
+}
+.note-rows li[aria-current='true'] .note-row strong {
+  color: var(--note-row-selected-title);
+}
+.note-rows li[aria-current='false'] + li[aria-current='false']::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  border-top: 1px solid var(--line);
+  pointer-events: none;
+}
+/* Same full-row hover as the sidebar; hide the dividers touching it. */
+.note-rows li:not([aria-current='true'], .note-row-spacer, .skeleton-row) {
+  &:hover {
+    background: var(--hover);
+  }
+}
+.note-rows li:hover::before,
+.note-rows li:hover + li::before {
+  display: none;
+}
+.note-rows .note-row {
+  border: 0;
+  background: transparent;
+  text-align: left;
+  width: 100%;
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+}
+.note-rows .note-row :is(strong, span) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note-row strong {
+  font-weight: 600;
+}
+/* Card titles with Anthropic Sans: weight 508, opsz 12, grade -20, 16px / 22px. */
+:root[data-note-font='anthropic-sans'] .note-row strong {
+  font-size: round(1rem, var(--text-step, 0.01px));
+  font-weight: 508;
+  line-height: 1.375rem;
+  font-variation-settings:
+    'opsz' 12,
+    'GRAD' -20;
+}
+/* On a 1x screen (a 1080p monitor) the folder title and the note card
+   titles in the list column read large beside the rest, so they drop 1px.
+   Whole pixels, so they stay crisp; note text and code blocks keep their
+   size. Retina screens are unchanged. */
+@media (max-resolution: 1.99dppx) {
+  .list-heading h1 {
+    font-size: calc(round(1.125rem, var(--text-step, 0.01px)) - 1px);
+  }
+  .note-row strong {
+    font-size: calc(1em - 1px);
+  }
+  :root[data-note-font='anthropic-sans'] .note-row strong {
+    font-size: calc(round(1rem, var(--text-step, 0.01px)) - 1px);
+  }
+}
+/* Image next to the note's heading, shown at the row's trailing edge. */
+.note-rows .note-row:has(.note-row-thumb) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-2);
+}
+.note-rows .note-row .note-row-thumb {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.note-row-thumb-image {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.note-row strong svg {
+  display: inline-block;
+  vertical-align: -0.125em;
+  margin-inline-end: var(--space-1);
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+  /* The title colour, a touch softer: near-white on dark rows. */
+  color: color-mix(in oklab, currentColor 85%, transparent);
+}
+.note-preview {
+  display: flex;
+  gap: var(--space-2);
+}
+.note-preview time {
+  color: var(--ink);
+  flex: none;
+}
+.note-rows .note-row-actions {
+  margin: var(--space-2) var(--space-1) 0 0;
+}
+/* A held or dragged row shows the reorder handle (≡) instead of •••. */
+.note-rows .note-row-reorder {
+  display: grid;
+  place-items: center;
+  color: var(--task-checked);
+  animation: note-row-reorder-in 140ms ease-out;
+}
+@keyframes note-row-reorder-in {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+.note-rows .note-row-actions:hover:enabled,
+.sidebar-row > .sidebar-row-actions:hover:enabled {
+  background: var(--selected);
+}
+/* Same round trigger as the workspace one, without growing the row. */
+.sidebar-row > .sidebar-row-actions {
+  margin-block: -0.375rem;
+  border-radius: var(--radius-pill);
+}
+.note-preview,
+.editor-footer {
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+.note-context-menu {
+  position: fixed;
+  z-index: 100;
+  display: grid;
+  align-content: start;
+  inline-size: min(16rem, calc(100vw - 16px));
+  max-block-size: calc(100dvh - 16px);
+  overflow: auto;
+}
+.note-menu-move {
+  display: grid;
+}
+/* Current folder, trailing the "Move to" label like a select value. */
+.note-menu-destination {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--muted);
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note-menu-destination + .note-menu-chevron {
+  margin-inline-start: 0;
+}
+/* Inline folder list: rows align with the menu labels, nested folders indent. */
+.note-menu-folders {
+  display: grid;
+}
+.note-menu-folders .menu-item {
+  padding-inline-start: calc(
+    var(--menu-inset) + var(--space-3) + 1rem + var(--depth, 0) * var(--space-3)
+  );
+}
+/* Selection inside a menu is a check mark, never a filled row. */
+.menu-panel .menu-item[aria-pressed='true'] {
+  background: transparent;
+}
+.note-menu-folders .menu-item[aria-pressed='true'] {
+  font-weight: 600;
+}
+.menu-panel button.menu-item[aria-pressed='true']:hover:enabled {
+  background: var(--format-hover);
+}
+.note-menu-folders .menu-item svg {
+  color: var(--muted);
+}
+.menu-item .note-menu-chevron {
+  inline-size: 0.85rem;
+  block-size: 0.85rem;
+  color: var(--muted);
+}
+.note-menu-chevron {
+  margin-inline-start: auto;
+}
+.note-menu-tag-toggle[aria-expanded='true'] .note-menu-chevron {
+  transform: rotate(180deg);
+}
+.note-lock-label {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.note-context-menu select,
+.note-tags button,
+.tag-picker input {
+  max-inline-size: 100%;
+}
+.note-tags {
+  display: grid;
+  min-inline-size: 0;
+}
+.note-tag-chips,
+.tag-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  padding: var(--space-1) var(--space-2) var(--space-1)
+    calc(var(--menu-inset) + var(--space-3) + 1rem - var(--space-2));
+}
+/* The tag input spans the menu, aligned with the row icons and chevrons. */
+.tag-picker {
+  padding-inline: var(--space-2);
+}
+.tag-picker input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  box-sizing: border-box;
+}
+.tag-picker input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.note-tags button {
+  overflow-wrap: anywhere;
+}
+/* Let the "Add tag" row bleed edge to edge like the other menu rows. */
+.note-tags .menu-item {
+  max-inline-size: none;
+}

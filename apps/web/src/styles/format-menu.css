@@ -1,0 +1,147 @@
+.format-styles,
+.format-lists {
+  display: grid;
+}
+.format-styles button,
+.format-lists button {
+  display: grid;
+  grid-template-columns: 1rem 1fr auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+.format-styles button:hover:enabled,
+.format-lists button:hover:enabled {
+  background: var(--format-hover);
+}
+.format-styles svg,
+.format-lists svg {
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+}
+.format-styles span,
+.format-lists button > span {
+  grid-column: 2;
+}
+/* Same look as the context menu's shortcuts, whatever the row's style. */
+.format-shortcut {
+  grid-column: 3;
+  margin-inline-start: var(--space-3);
+  color: var(--muted);
+  font: inherit;
+  font-size: round(0.875rem, var(--text-step, 0.01px));
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+.mobile-shell .format-shortcut {
+  display: none;
+}
+.format-marker {
+  display: inline-block;
+  min-inline-size: 0.75rem;
+  margin-inline-end: var(--space-1);
+}
+.format-quote-bar {
+  display: inline-block;
+  inline-size: 3px;
+  block-size: 0.9em;
+  vertical-align: -0.1em;
+  border-radius: 2px;
+  background: var(--muted);
+  opacity: 0.6;
+}
+.format-styles button:nth-child(1) {
+  font-size: round(1.25rem, var(--text-step, 0.01px));
+  font-weight: 750;
+}
+.format-styles button:nth-child(2) {
+  font-size: round(1.0625rem, var(--text-step, 0.01px));
+  font-weight: 700;
+}
+.format-styles button:nth-child(3) {
+  font-weight: 650;
+}
+/* Small heading: below Subheading (the menu's own size, 650), above Body. */
+.format-styles button:nth-child(4) {
+  font-size: 0.94em;
+  font-weight: 600;
+}
+.format-lists {
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-1);
+}
+/* New table size: "Table" opens a grid of cells, lit up to the one
+   pointed at, with the size under it. */
+.table-picker-chevron {
+  color: var(--muted);
+  transition: transform var(--ease-ui);
+}
+.table-picker-toggle[aria-expanded='true'] .table-picker-chevron {
+  transform: rotate(90deg);
+}
+.table-picker-size {
+  margin-block-end: var(--space-1);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.table-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 0.75rem);
+  gap: 3px;
+  margin-block: var(--space-1);
+}
+.table-picker-cell {
+  block-size: 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+}
+.table-picker-cell[data-on] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.format-lists .table-picker:hover:enabled {
+  background: none;
+}
+.format-lists .table-picker:focus-visible .table-picker-size {
+  color: inherit;
+}
+.format-marks {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: var(--space-1);
+}
+.format-marks button {
+  display: grid;
+  place-items: center;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+}
+.format-marks button:hover:enabled {
+  background: var(--format-hover);
+}
+.format-marks svg {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+}
+.format-marks button[aria-pressed='true'] {
+  border-radius: var(--radius-sm);
+  background: var(--format-hover);
+}
+.attachment-picker {
+  position: relative;
+}
+.attachment-picker:hover {
+  background: var(--hover);
+}
+.attachment-picker input[type='file'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.attachment-image {
+  display: block;
+  max-width: 100%;
+  max-height: 12rem;
+}

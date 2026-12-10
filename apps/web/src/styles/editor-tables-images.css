@@ -1,0 +1,123 @@
+.tiptap table {
+  width: 100%;
+  table-layout: fixed;
+  /* Separate borders, so the corners can be rounded like a code block's;
+     each cell draws only its end and bottom lines. */
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--line);
+  border-radius: 0.3rem;
+}
+/* A table wider than the note scrolls sideways on its own. */
+.tiptap .tableWrapper {
+  overflow-x: auto;
+}
+/* Column edges: a thin accent bar while pointed at or dragged. */
+.tiptap .column-resize-handle {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  bottom: -1px;
+  width: 3px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.tiptap.resize-cursor {
+  cursor: col-resize;
+}
+/* Fit columns to content: each column as wide as its longest line, the
+   table no wider than the note. */
+.tiptap table[data-fit] {
+  width: auto;
+  table-layout: auto;
+}
+/* An image shows at its own size, scaled down to fit at most half the
+   window's height and half the note's width, whichever it reaches first. */
+/* The image's box, and so its resize grip, hugs the image. */
+.tiptap .editor-attachment:has(.attachment-card-image) {
+  width: fit-content;
+  &:not([data-width]) {
+    max-width: 50%;
+  }
+}
+.tiptap .editor-attachment img {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 50vh;
+}
+/* Resizable images: a corner grip shown on hover while editing. */
+.tiptap .editor-attachment:has(.attachment-resize-handle) {
+  position: relative;
+}
+/* The whole attachment is the drag source; the bare image must not be. */
+.tiptap .editor-attachment[draggable='true'] {
+  cursor: grab;
+}
+.tiptap .editor-attachment img {
+  -webkit-user-drag: none;
+  user-select: none;
+}
+.attachment-resize-handle {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  inline-size: 14px;
+  block-size: 14px;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: nwse-resize;
+  touch-action: none;
+  opacity: 0;
+  transition: opacity var(--ease-ui);
+}
+.editor-attachment:hover > .attachment-resize-handle,
+.editor-attachment.ProseMirror-selectednode > .attachment-resize-handle,
+.attachment-resize-handle:active {
+  opacity: 1;
+}
+@media (hover: none) {
+  .attachment-resize-handle {
+    opacity: 1;
+  }
+}
+.tiptap td,
+.tiptap th {
+  border: 0;
+  border-inline-end: 1px solid var(--line);
+  border-block-end: 1px solid var(--line);
+  padding: 0.35rem 0.75rem;
+  position: relative;
+  /* Headings line up with the body cells (browsers center th). */
+  text-align: start;
+}
+.tiptap tr > :last-child {
+  border-inline-end: 0;
+}
+.tiptap tr:last-child > * {
+  border-block-end: 0;
+}
+/* The corner cells' backgrounds follow the inside of the table's rounded
+   border (its radius less the 1px line), so the heading fills to the edge. */
+.tiptap tr:first-child > :first-child {
+  border-start-start-radius: calc(0.3rem - 1px);
+}
+.tiptap tr:first-child > :last-child {
+  border-start-end-radius: calc(0.3rem - 1px);
+}
+.tiptap tr:last-child > :first-child {
+  border-end-start-radius: calc(0.3rem - 1px);
+}
+.tiptap tr:last-child > :last-child {
+  border-end-end-radius: calc(0.3rem - 1px);
+}
+.tiptap th,
+.tiptap .selectedCell {
+  background: var(--selected);
+}
+.tiptap th {
+  border-inline-end-color: var(--table-header-line);
+  /* Trial: the selected note's colour, which follows the theme and accent. */
+  background: var(--note-row-selected);
+}

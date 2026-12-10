@@ -1,4 +1,4 @@
-// Slim overlay scrollbars. The native ones are hidden (styles.css), so they
+// Slim overlay scrollbars. The native ones are hidden (styles/base.css), so they
 // never take room or show while idle, whatever the system setting. While an
 // element scrolls, a thin thumb is drawn over its edge and fades out shortly
 // after it stops; it can be dragged while shown. The phone app keeps the

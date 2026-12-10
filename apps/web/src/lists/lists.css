@@ -11,7 +11,7 @@
   margin-top: var(--space-2);
   padding: 0;
   border-radius: var(--radius-md);
-  /* Same fill as the sidebar column (dark: #181818, see styles.css). */
+  /* Same fill as the sidebar column (dark: #181818, see styles/layout.css). */
   background: var(--sidebar);
   isolation: isolate;
 }

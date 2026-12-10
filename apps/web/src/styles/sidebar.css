@@ -1,0 +1,322 @@
+.list-tools {
+  gap: var(--space-2);
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  /* Subtle full-width divider between the list header and the first note. */
+  border-bottom: 1px solid var(--line);
+}
+.list-heading {
+  min-width: 0;
+}
+.list-tools:has(.list-cover) {
+  flex-wrap: nowrap;
+}
+/* Folder header: cover, then name and count, then New note at the right. */
+.list-cover {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  /* Overhang the padding so a cover never changes the header height. */
+  margin-block: -3px;
+  border-radius: 3px;
+  object-fit: cover;
+  box-shadow: 0 1px 3px 1px #161515;
+}
+.list-tools > .list-heading {
+  flex: 1 1 0;
+}
+/* An outlined circle, like the editor's tool capsules. */
+.list-new {
+  flex: none;
+  align-self: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+}
+.list-new:hover:not(:disabled) {
+  background: var(--selected);
+}
+.list-new svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+.list-heading h1 {
+  overflow-wrap: anywhere;
+  font-size: round(1.125rem, var(--text-step, 0.01px));
+  font-weight: 500;
+  line-height: 1.25;
+}
+.list-heading p {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.list-empty {
+  margin: 0;
+  padding: var(--space-4) var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.sidebar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 7px 0;
+}
+/* Hover fills the whole row (same box as the active row), not just the
+   label button, so it sits flush against its neighbours. */
+.sidebar-row:hover:not(.sidebar-row-active) {
+  background: var(--hover);
+}
+.sidebar-row button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sidebar-tree ul {
+  margin-left: 0.55rem;
+}
+.sidebar > .sidebar {
+  border: 0;
+  padding: 0;
+}
+.sidebar-children {
+  margin-left: 0.7rem;
+}
+.sidebar-toolbar,
+.sidebar-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  padding: 0.2rem;
+}
+.sidebar-toolbar button {
+  display: grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+.sidebar-toolbar button:hover:enabled {
+  background: var(--selected);
+}
+.sidebar-toolbar svg {
+  inline-size: 1.05rem;
+  block-size: 1.05rem;
+}
+.sidebar-row > button,
+.sidebar-row > button:hover:enabled {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.sidebar-row-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1;
+  text-align: left;
+  font-size: round(0.875rem, var(--text-step, 0.01px));
+}
+.sidebar-row-label svg,
+.sidebar-toggle svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+.sidebar-row-label svg {
+  color: var(--muted);
+}
+.sidebar-count {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.sidebar-row .sidebar-row-label[aria-current='page'] {
+  background: transparent;
+}
+.sidebar-row-active,
+.sidebar-row[data-drop='inside'] {
+  background: var(--sidebar-row-active);
+}
+.sidebar-row[data-drop='before'] {
+  box-shadow: 0 -2px var(--accent);
+}
+.sidebar-row[data-drop='after'] {
+  box-shadow: 0 2px var(--accent);
+}
+/* Row actions: a compact vertical menu under the row, full-width square hovers. */
+.sidebar-menu {
+  flex-basis: 100%;
+  display: grid;
+  margin: var(--space-1) 0;
+  padding: var(--space-1) 0;
+  border-block: 1px solid var(--line);
+}
+.sidebar-row .sidebar-menu > .menu-item:hover:enabled {
+  background: var(--format-hover);
+}
+.sidebar-toggle {
+  padding-inline: var(--space-1);
+}
+.sidebar-toggle[aria-expanded='true'] svg {
+  rotate: 90deg;
+}
+.sidebar-row-section,
+.sidebar-heading,
+.note-section h2 {
+  color: var(--muted);
+  font-weight: 650;
+  margin-top: var(--space-3);
+}
+.sidebar-row-section .sidebar-row-label,
+.sidebar-heading,
+.note-section h2 {
+  font-size: round(0.72rem, var(--text-step, 0.01px));
+  font-weight: 700;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+.sidebar-heading,
+.note-section h2 {
+  padding-inline: var(--space-3);
+}
+/* A full-width band between note list sections. */
+.note-section h2 {
+  margin-block: 0;
+  padding-block: 0.25rem 0.1875rem;
+  border-block: 1px solid var(--section-band-line);
+  background: var(--section-band);
+}
+/* The first band sits right under the folder header's own divider, so a
+   top border there would draw the line twice. */
+.note-section:not(.note-section ~ .note-section) h2 {
+  border-block-start: 0;
+}
+.sidebar-tree h2 {
+  font-weight: 650;
+  color: var(--muted);
+  margin: 0.6rem 0 0.25rem;
+}
+.sidebar-tree form {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.45rem;
+}
+.sidebar-tree input,
+.sidebar-tree select {
+  min-width: 0;
+  max-width: 100%;
+}
+/* Inline create / edit / move / delete form in the sidebar. */
+.sidebar-form {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-1) var(--space-2) var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--capsule);
+  box-shadow: var(--shadow-pill);
+  font-size: var(--text-small);
+}
+.sidebar-form > strong {
+  font-weight: 600;
+}
+.sidebar-form fieldset {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.sidebar-form fieldset fieldset {
+  gap: var(--space-1);
+}
+.sidebar-form p {
+  margin: 0;
+  color: var(--muted);
+}
+.sidebar-form label:not(:has(> input[type='checkbox'])),
+.sidebar-form legend {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0;
+  color: var(--muted);
+  font-size: round(0.75rem, var(--text-step, 0.01px));
+}
+.sidebar-form label:has(> input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.sidebar-form input:not([type='checkbox']),
+.sidebar-form select,
+.tag-picker input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  block-size: 1.875rem;
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--hover);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-small);
+  transition:
+    border-color var(--ease-ui),
+    background-color var(--ease-ui),
+    box-shadow var(--ease-ui);
+}
+.sidebar-form input:not([type='checkbox']):hover,
+.sidebar-form select:hover,
+.tag-picker input:hover {
+  border-color: var(--line);
+}
+.sidebar-form input:not([type='checkbox']):focus-visible,
+.sidebar-form select:focus-visible,
+.tag-picker input:focus-visible {
+  outline: none;
+  border-color: color-mix(in oklab, var(--gold) 70%, transparent);
+  background: var(--paper);
+}
+.sidebar-form .sidebar-form-actions {
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-1) 0 0;
+}
+.sidebar-form-actions button {
+  block-size: 1.75rem;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-small);
+  font-weight: 550;
+}
+.sidebar-form-actions button[type='button'] {
+  background: transparent;
+  color: var(--muted);
+}
+.sidebar-form-actions button[type='button']:hover:enabled {
+  background: var(--hover);
+  color: var(--ink);
+}
+.sidebar-form-actions button[type='submit'] {
+  order: 1;
+  background: var(--gold);
+  color: #fff;
+}
+.sidebar-form-actions button[type='submit']:hover:enabled {
+  background: color-mix(in oklab, var(--gold) 88%, black);
+}
+@media (prefers-color-scheme: dark) {
+  .sidebar-form-actions button[type='submit'] {
+    color: #1a1a1a;
+  }
+  .sidebar-form-actions button[type='submit']:hover:enabled {
+    background: color-mix(in oklab, var(--gold) 88%, white);
+  }
+}

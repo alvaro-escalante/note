@@ -13,7 +13,7 @@ import { NodeSelection } from '@tiptap/pm/state';
 import { Profiler, type ProfilerOnRenderCallback } from 'react';
 import { bodyJSON } from '../spelling/extension.js';
 import { afterEach, expect, it, vi } from 'vitest';
-import styles from '../styles.css?raw';
+import { styles } from '../../test/styles.js';
 import { RepositoryProvider } from '../data/context.js';
 import { hashBody } from '../data/localContent.js';
 import { ApiRepository, type Note } from '../data/repository.js';

@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import styles from './styles.css?raw';
+import { styles } from '../test/styles.js';
 import { MenuItem, MoreButton } from './menu.js';
 import { NoteMenu } from './note-menu.js';
 import { ToolbarPopover } from './toolbar.js';

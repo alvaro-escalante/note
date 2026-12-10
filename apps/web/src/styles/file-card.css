@@ -1,0 +1,257 @@
+/* Finished file card */
+.file-card {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  width: min(100%, 560px);
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--ink);
+  line-height: 1.3;
+  vertical-align: top;
+}
+.file-card-slot {
+  position: relative;
+  display: flex;
+  width: 52px;
+  height: 52px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+.file-card-tile {
+  display: flex;
+  width: 52px;
+  height: 52px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  color: #fff;
+  cursor: pointer;
+  transition: opacity 0.3s ease;
+}
+.file-card-tile[data-hidden] {
+  opacity: 0;
+  pointer-events: none;
+}
+.file-card-tile svg {
+  width: 24px;
+  height: 24px;
+}
+.file-card-letter {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+}
+.file-card-letter-pdf {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.file-card-ring {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.3s ease;
+}
+.file-card-body {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+.file-card-name {
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  text-decoration: none;
+}
+.file-card-meta {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file-card-meta b {
+  font-weight: 500;
+}
+.file-card-size {
+  margin-left: 0.5em;
+  opacity: 0.8;
+}
+.file-card-status {
+  color: #e24b4a;
+  font-size: 12px;
+}
+.file-card-pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+}
+.file-card-button,
+.file-card-menu [role='menuitem'],
+.file-card-toast button {
+  font: inherit;
+}
+.file-card-button {
+  position: relative;
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.file-card-button:hover,
+.file-card-button[aria-expanded='true'] {
+  background: var(--hover);
+}
+.file-card-button:focus-visible,
+.file-card-tile:focus-visible,
+.file-card-name:focus-visible,
+.file-card-remove:focus-visible,
+.file-card-menu [role='menuitem']:focus-visible {
+  outline: 2px solid #ef9f27;
+  outline-offset: 2px;
+}
+.file-card-button:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+.file-card-spinner {
+  animation: sp-spin 0.8s linear infinite;
+}
+@keyframes sp-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.file-card-popover-root {
+  position: relative;
+  display: inline-flex;
+}
+.file-card-popover,
+.file-card-menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 220px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md, 10px);
+  background: var(--paper);
+  box-shadow: var(--shadow-panel);
+  color: var(--ink);
+  font-size: 13px;
+}
+.file-card-popover dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+.file-card-popover dt {
+  color: var(--muted);
+}
+.file-card-popover dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.file-card-menu {
+  display: flex;
+  min-width: 180px;
+  flex-direction: column;
+  padding: 4px;
+}
+.file-card-menu [role='menuitem'] {
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.file-card-menu [role='menuitem']:hover {
+  background: var(--hover);
+}
+.file-card-remove {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  display: flex;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.file-card:hover > .file-card-remove,
+.attachment-card:hover > .file-card-remove,
+.file-card-remove:focus-visible {
+  opacity: 1;
+}
+.file-card-toast {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 8px);
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: var(--shadow-panel);
+  font-size: 13px;
+}
+.file-card-toast button {
+  border: 0;
+  background: none;
+  color: #ef9f27;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  .file-card-spinner {
+    animation: none;
+  }
+  .file-card-tile,
+  .file-card-ring {
+    transition: none;
+  }
+}

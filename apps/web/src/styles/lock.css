@@ -1,0 +1,134 @@
+/* Locked notes (lock/): the centred password screen and the lock dialog. */
+.locked-note {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  min-block-size: 100%;
+  padding: var(--space-6, 2rem) var(--editor-inset);
+  text-align: center;
+}
+.lock-dialog-icon {
+  display: block;
+  margin-inline: auto;
+}
+.locked-note-icon,
+.lock-dialog-icon {
+  inline-size: 2rem;
+  block-size: 2rem;
+  color: var(--muted);
+}
+.locked-note h2 {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-body);
+  font-weight: 650;
+}
+.locked-note p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.locked-note input,
+.lock-dialog input {
+  box-sizing: border-box;
+  inline-size: min(16rem, 100%);
+  block-size: 2rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-small);
+  text-align: center;
+}
+/* One border while focused: the field tints its own border instead of
+   adding the focus ring around it. */
+.locked-note input:focus-visible,
+.lock-dialog input:focus-visible {
+  outline: none;
+  border-color: color-mix(in oklab, var(--gold) 70%, transparent);
+}
+.locked-note .lock-primary {
+  block-size: 1.875rem;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--paper);
+  font-size: var(--text-small);
+  font-weight: 550;
+}
+.lock-dialog fieldset {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.lock-dialog input {
+  inline-size: 100%;
+}
+.lock-dialog .confirm-dialog-actions {
+  inline-size: 100%;
+  margin-block-start: var(--space-2);
+}
+.locked-note .lock-primary[data-shown='false'] {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(4px);
+}
+.locked-note .lock-primary[data-shown='true'] {
+  transition:
+    opacity 150ms ease-out,
+    transform 150ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .locked-note .lock-primary[data-shown='true'] {
+    transition: none;
+  }
+}
+.lock-dialog .lock-primary {
+  background: var(--accent);
+  color: var(--paper);
+}
+.lock-dialog .lock-primary:hover:enabled {
+  background: var(--accent);
+  filter: brightness(1.08);
+}
+.locked-note .lock-error,
+.lock-dialog .lock-error {
+  margin: 0;
+  color: #d93a30;
+  font-size: var(--text-small);
+}
+.lock-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.locked-note .link-button,
+.lock-dialog .link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: var(--text-small);
+  cursor: pointer;
+}
+.confirm-dialog-lock {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-end: var(--space-4);
+}
+.confirm-dialog-lock p {
+  margin: 0;
+}
+.confirm-dialog-lock input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 2rem;
+  text-align: center;
+}

@@ -174,7 +174,7 @@ export default defineConfig(({ mode }) => ({
     environment: 'jsdom',
     setupFiles: ['./test/setup.ts'],
     // Lets tests read the real stylesheet through `?raw`.
-    css: { include: [/styles\.css/] },
+    css: { include: [/src\/styles\/[\w-]+\.css/] },
     // Every worker runs jsdom and mounts the editor, which is CPU bound. One
     // worker per core starves them all and blows the timeouts of app tests;
     // a quarter of the cores keeps each test near its solo time and the whole

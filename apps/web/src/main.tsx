@@ -21,9 +21,9 @@ import {
 } from './note-font.js';
 import { usePanes } from './panes.js';
 import { revealScrollbarsWhileScrolling } from './scrollbars.js';
-import './styles.css';
-import './mac-shell.css';
-import './mobile-shell.css';
+import './styles/index.css';
+import './styles/mac-shell.css';
+import './styles/mobile-shell.css';
 import { setSystemBarsStyle } from './system-bars.js';
 import { t } from './i18n.js';
 

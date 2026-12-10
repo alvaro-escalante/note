@@ -1,0 +1,79 @@
+.empty-editor {
+  padding: 0.65rem 1rem;
+}
+.note-rows[data-virtual='true'] > li:not(.note-row-spacer),
+.note-rows .skeleton-row {
+  height: var(--note-row-height, 64px);
+  box-sizing: border-box;
+}
+.note-rows[data-virtual='true'] > .note-row-spacer {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.note-rows[data-virtual='true'] > li {
+  position: relative;
+}
+.note-rows .skeleton-row {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  padding-inline: var(--space-2);
+}
+.skeleton-row i,
+.editor-skeleton i {
+  display: block;
+  width: 60%;
+  height: 0.5rem;
+  border-radius: 0.25rem;
+  background: linear-gradient(
+    90deg,
+    var(--line) 35%,
+    var(--paper),
+    var(--line) 65%
+  );
+  background-size: 220% 100%;
+  animation: skeleton-shimmer 1.8s linear infinite;
+}
+.skeleton-row i:first-child,
+.editor-skeleton .editor-content i:first-child {
+  height: 0.85rem;
+  width: 40%;
+}
+.editor-skeleton .editor-toolbar i {
+  width: 3.5rem;
+  height: 1.8rem;
+}
+.editor-skeleton .editor-content {
+  flex: 1;
+}
+.editor-skeleton .editor-content i {
+  margin-bottom: 0.85rem;
+}
+.editor-skeleton .editor-footer i {
+  width: 5rem;
+  height: 1rem;
+}
+.initial-sync {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-small);
+}
+.initial-sync progress,
+.attachment-loading progress {
+  margin-inline-start: var(--space-2);
+}
+@keyframes skeleton-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-row i,
+  .editor-skeleton i {
+    animation: none;
+  }
+}

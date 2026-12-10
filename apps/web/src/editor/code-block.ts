@@ -392,7 +392,7 @@ export const CodeBlock = Node.create<
                 return marker;
               },
             }),
-            // After the fold markers, whose gutter takes no width (styles.css).
+            // After the fold markers, whose gutter takes no width (styles/code-blocks.css).
             lineNumbers(),
             indentOnInput(),
             bracketMatching(),

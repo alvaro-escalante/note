@@ -4,7 +4,7 @@ const closed = 'M6 10.5V7a4 4 0 0 1 8 0v3.5';
 const open = 'M14 10.5V7a4 4 0 0 1 8 0v1.5';
 
 /**
- * Padlock for locked notes. The d attribute draws each state; styles.css
+ * Padlock for locked notes. The d attribute draws each state; styles/menus.css
  * animates between them where CSS d is supported.
  */
 export function LockIcon({

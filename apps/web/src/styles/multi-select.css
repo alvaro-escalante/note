@@ -1,0 +1,90 @@
+/* Multi-selection in the note list (note-rows.tsx, app.tsx). */
+.note-rows li[data-picked='true'] {
+  background: var(--note-row-selected);
+}
+.note-rows li[data-picked='true'] .note-row strong {
+  color: var(--note-row-selected-title);
+}
+.note-row-check {
+  float: inline-start;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  margin-inline-end: var(--space-2);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+}
+.note-row-check[data-checked='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--paper);
+}
+.note-row-check svg {
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+}
+.selection-panel {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-4);
+  box-sizing: border-box;
+  min-block-size: 100%;
+  padding: var(--space-4);
+  text-align: center;
+}
+.selection-panel-head {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+}
+.selection-panel h2 {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: 650;
+}
+.selection-cancel {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: var(--text-small);
+}
+.selection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.selection-actions :is(button, select) {
+  block-size: 1.875rem;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-small);
+}
+.selection-actions .destructive {
+  border-color: transparent;
+  background: #d93a30;
+  color: #fff;
+}
+/* Phones: the count and actions sit in a bar over the bottom of the list. */
+.selection-bar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 20;
+  border-top: 1px solid var(--line);
+  background: var(--capsule);
+  box-shadow: var(--shadow-panel);
+  padding-block-end: env(safe-area-inset-bottom);
+}
+.selection-bar .selection-panel {
+  min-block-size: 0;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+.selection-bar .selection-panel-head {
+  grid-auto-flow: column;
+  justify-content: space-between;
+  inline-size: 100%;
+}
