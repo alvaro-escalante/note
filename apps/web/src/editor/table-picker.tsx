@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { Table } from 'lucide-react';
+import { ChevronRight, Table } from 'lucide-react';
 import { t } from '../i18n.js';
 
 const MAX = 8;
@@ -8,8 +8,8 @@ const DEFAULT = { rows: 3, cols: 3 };
 const clamp = (value: number) => Math.min(MAX, Math.max(1, value));
 
 /**
- * Picks the size of a new table: point at a grid (or use the arrow keys)
- * and click. Rows and columns can still be added or removed afterwards.
+ * "Table", which opens a grid to pick the size of a new table: point at it
+ * (or use the arrow keys) and click. Rows and columns can still be added or removed afterwards.
  */
 export function TablePicker({
   insert,
@@ -17,6 +17,8 @@ export function TablePicker({
   insert: (size: { rows: number; cols: number }) => void;
 }) {
   const [size, setSize] = useState(DEFAULT);
+  // The grid opens under "Table", like a submenu.
+  const [open, setOpen] = useState(false);
   const point = (event: PointerEvent) => {
     const cell = (event.target as HTMLElement).closest<HTMLElement>(
       '[data-row]',
@@ -59,31 +61,48 @@ export function TablePicker({
         />,
       );
   return (
-    <button
-      type="button"
-      className="table-picker"
-      aria-label={t('Insert table, {cols} columns by {rows} rows', size)}
-      onMouseDown={(event) => event.preventDefault()}
-      onPointerOver={point}
-      onPointerLeave={() => setSize(DEFAULT)}
-      onKeyDown={resize}
-      onClick={(event) => {
-        event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover?.();
-        insert(size);
-      }}
-    >
-      <span className="table-picker-caption" aria-hidden="true">
-        <span className="format-marker">
-          <Table />
+    <>
+      <button
+        type="button"
+        className="table-picker-toggle"
+        aria-expanded={open}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => setOpen(!open)}
+      >
+        <span>
+          <span className="format-marker" aria-hidden="true">
+            <Table />
+          </span>
+          {t('Table')}
         </span>
-        <span>{t('Table')}</span>
-        <span className="table-picker-size">
-          {size.cols} × {size.rows}
-        </span>
-      </span>
-      <span className="table-picker-grid" aria-hidden="true">
-        {cells}
-      </span>
-    </button>
+        <ChevronRight className="table-picker-chevron" aria-hidden="true" />
+      </button>
+      {open && (
+        <button
+          type="button"
+          className="table-picker"
+          aria-label={t('Insert table, {cols} columns by {rows} rows', size)}
+          onMouseDown={(event) => event.preventDefault()}
+          onPointerOver={point}
+          onPointerLeave={() => setSize(DEFAULT)}
+          onKeyDown={resize}
+          onClick={(event) => {
+            event.currentTarget
+              .closest<HTMLElement>('[popover]')
+              ?.hidePopover?.();
+            setOpen(false);
+            setSize(DEFAULT);
+            insert(size);
+          }}
+        >
+          <span className="table-picker-grid" aria-hidden="true">
+            {cells}
+          </span>
+          <span className="table-picker-size" aria-hidden="true">
+            {size.cols} × {size.rows}
+          </span>
+        </button>
+      )}
+    </>
   );
 }

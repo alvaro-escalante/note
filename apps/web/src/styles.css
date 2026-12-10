@@ -1408,14 +1408,17 @@ label.menu-item:hover {
   border-top: 1px solid var(--line);
   padding-top: var(--space-1);
 }
-/* New table size: a grid of cells, lit up to the one pointed at */
-.table-picker-caption {
-  display: flex;
-  align-items: center;
+/* New table size: "Table" opens a grid of cells, lit up to the one
+   pointed at, with the size under it. */
+.table-picker-chevron {
+  color: var(--muted);
+  transition: transform var(--ease-ui);
+}
+.table-picker-toggle[aria-expanded='true'] .table-picker-chevron {
+  transform: rotate(90deg);
 }
 .table-picker-size {
-  margin-inline-start: auto;
-  padding-inline-start: var(--space-3);
+  margin-block-end: var(--space-1);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }

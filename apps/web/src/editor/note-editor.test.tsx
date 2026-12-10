@@ -757,6 +757,9 @@ it.each(['cell cursor', 'whole table selection'] as const)(
       editor.commands.setTextSelection(editor.state.doc.content.size - 1),
     );
     fireEvent.click(
+      tables().getByRole('button', { name: 'Table', hidden: true }),
+    );
+    fireEvent.click(
       tables().getByRole('button', {
         name: 'Insert table, 3 columns by 3 rows',
         hidden: true,
