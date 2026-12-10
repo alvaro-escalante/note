@@ -2,13 +2,12 @@ import Dexie, { type Table } from 'dexie';
 import type { Lead } from './sync-engine.js';
 
 type Lease = { name: string; owner: string; expires: number };
-class LeaseDb extends Dexie {
-  leases!: Table<Lease, string>;
-  constructor() {
-    super('notex-sync-leases');
-    this.version(1).stores({ leases: 'name' });
-  }
-}
+type LeaseDb = Dexie & { leases: Table<Lease, string> };
+const openLeaseDb = () => {
+  const db = new Dexie('notex-sync-leases') as LeaseDb;
+  db.version(1).stores({ leases: 'name' });
+  return db;
+};
 const duration = 45000;
 
 export const createLeader = (name: string, locks = navigator.locks): Lead => {
@@ -21,7 +20,7 @@ export const createLeader = (name: string, locks = navigator.locks): Lead => {
       });
 
   const owner = crypto.randomUUID();
-  const db = new LeaseDb();
+  const db = openLeaseDb();
   return async (work, signal) => {
     if (signal.aborted) return false;
     const acquired = await db.transaction('rw', db.leases, async () => {

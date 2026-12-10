@@ -1,7 +1,10 @@
 // @vitest-environment node
 import 'fake-indexeddb/auto';
 import { afterEach, expect, it, vi } from 'vitest';
-import { LocalDatabase } from '../../data/localDatabase.js';
+import {
+  openLocalDatabase,
+  type LocalDatabase,
+} from '../../data/localDatabase.js';
 import { AttachmentService } from './service.js';
 import { readCachedAttachment } from './storage.js';
 
@@ -32,7 +35,7 @@ afterEach(async () => {
 });
 
 it('shows images over the cache limit from a cached, downscaled preview', async () => {
-  db = new LocalDatabase(`attachments-${crypto.randomUUID()}`);
+  db = openLocalDatabase(`attachments-${crypto.randomUUID()}`);
   const item = {
     id: crypto.randomUUID(),
     noteId: crypto.randomUUID(),
@@ -60,7 +63,7 @@ it('shows images over the cache limit from a cached, downscaled preview', async 
 });
 
 it('keeps a preview of an uploaded photo so it shows without a download', async () => {
-  db = new LocalDatabase(`attachments-${crypto.randomUUID()}`);
+  db = openLocalDatabase(`attachments-${crypto.randomUUID()}`);
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => new Response(JSON.stringify({}), { status: 200 })),

@@ -1,12 +1,12 @@
 // @vitest-environment node
 import 'fake-indexeddb/auto';
 import { expect, it, vi } from 'vitest';
-import { LocalDatabase } from '../../data/localDatabase.js';
+import { openLocalDatabase } from '../../data/localDatabase.js';
 import { AttachmentService } from './service.js';
 import { cacheAttachment, readCachedAttachment } from './storage.js';
 
 it('bounds the persistent cache, rejects purged entries, and downloads cached files offline', async () => {
-  let db = new LocalDatabase(`attachments-${crypto.randomUUID()}`);
+  let db = openLocalDatabase(`attachments-${crypto.randomUUID()}`);
   const service = () =>
     new AttachmentService({
       db,
@@ -64,7 +64,7 @@ it('bounds the persistent cache, rejects purged entries, and downloads cached fi
       expect(await readCachedAttachment(db, download)).toBeDefined(),
     );
     db.close();
-    db = new LocalDatabase(db.name);
+    db = openLocalDatabase(db.name);
     fetchAttachment.mockRejectedValue(new Error('Network unavailable'));
     expect(
       await (await service().openSmallAttachment(download, signal))?.text(),
@@ -79,7 +79,7 @@ it('bounds the persistent cache, rejects purged entries, and downloads cached fi
 // Safari deletes the file behind an IndexedDB blob when its row is saved
 // again, so a shown image must never share a blob with the cache.
 it('hands out copies of cached images and rarely rewrites their row', async () => {
-  const db = new LocalDatabase(`attachments-${crypto.randomUUID()}`);
+  const db = openLocalDatabase(`attachments-${crypto.randomUUID()}`);
   try {
     const image = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' });
     const item = {

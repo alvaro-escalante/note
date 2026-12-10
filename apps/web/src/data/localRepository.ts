@@ -7,8 +7,10 @@ import type {
   SyncPushResponse,
 } from '@note/shared';
 import {
-  LocalDatabase,
-  LocalSessionDatabase,
+  openLocalDatabase,
+  type LocalDatabase,
+  openLocalSessionDatabase,
+  type LocalSessionDatabase,
   splitNote,
   summarizeOutbox,
   type LocalSession,
@@ -113,7 +115,7 @@ export class LocalRepository implements NotesRepository {
     private readonly name = 'notex-local',
     private readonly requireDesktopCredential = false,
   ) {
-    this.sessions = new LocalSessionDatabase(`${name}:session`);
+    this.sessions = openLocalSessionDatabase(`${name}:session`);
   }
 
   private getSession = () => this.sessions.sessions.get('active');
@@ -121,7 +123,7 @@ export class LocalRepository implements NotesRepository {
   private dbFor(id: string) {
     let db = this.accounts.get(id);
     if (!db) {
-      db = new LocalDatabase(`${this.name}:account:${id}`);
+      db = openLocalDatabase(`${this.name}:account:${id}`);
       this.accounts.set(id, db);
     }
     return db;

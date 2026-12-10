@@ -71,82 +71,81 @@ export const summarizeOutbox = (
   };
 };
 
-export class LocalDatabase extends Dexie {
-  entities!: Table<LocalEntity, string>;
-  outbox!: Table<OutboxEntry, number>;
-  outboxSummaries!: Table<OutboxEntry & { order: number }, number>;
-  meta!: Table<{ key: string; value: string }, string>;
-  attachments!: Table<AttachmentRow, string>;
-  pendingAttachments!: Table<PendingAttachment, string>;
-  attachmentImages!: Table<CachedAttachmentImage, string>;
-  noteSummaries!: Table<StoredNoteSummary, string>;
-  noteBodies!: Table<StoredNoteBody, string>;
-  noteSearch!: Table<StoredNoteSearch, string>;
+export type LocalDatabase = Dexie & {
+  entities: Table<LocalEntity, string>;
+  outbox: Table<OutboxEntry, number>;
+  outboxSummaries: Table<OutboxEntry & { order: number }, number>;
+  meta: Table<{ key: string; value: string }, string>;
+  attachments: Table<AttachmentRow, string>;
+  pendingAttachments: Table<PendingAttachment, string>;
+  attachmentImages: Table<CachedAttachmentImage, string>;
+  noteSummaries: Table<StoredNoteSummary, string>;
+  noteBodies: Table<StoredNoteBody, string>;
+  noteSearch: Table<StoredNoteSearch, string>;
+};
 
-  constructor(name: string) {
-    super(name);
-    this.version(1).stores({
-      entities: 'key',
-      outbox: '++order,&opId',
-      meta: 'key',
-      attachments: 'id,noteId',
-      pendingAttachments: 'id,noteId,state',
-      attachmentImages: 'id,noteId,accessedAt',
-    });
-    this.version(2)
-      .stores({ noteSummaries: 'id', noteBodies: 'id', noteSearch: 'id' })
-      .upgrade(async (tx) => {
-        const entities = tx.table<LocalEntity, string>('entities');
-        const notes = entities.where('key').startsWith('note:');
-        for (let offset = 0; ; offset += 50) {
-          const batch = await notes.clone().offset(offset).limit(50).toArray();
-          if (!batch.length) break;
-          const rows = batch.flatMap(({ change }) =>
-            change.kind === 'note' ? [splitNote(change.row)] : [],
-          );
-          await tx
-            .table('noteSummaries')
-            .bulkPut(rows.map((row) => row.summary));
-          await tx.table('noteBodies').bulkPut(rows.map((row) => row.body));
-          await tx.table('noteSearch').bulkPut(rows.map((row) => row.search));
-        }
-        await notes.delete();
-      });
-    this.version(3)
-      .stores({ outboxSummaries: 'order,[operation.kind+operation.id]' })
-      .upgrade(async (tx) => {
-        const outbox = tx.table<OutboxEntry, number>('outbox');
-        const summaries = tx.table('outboxSummaries');
-        let order = 0;
-        for (;;) {
-          const entries = await outbox
-            .where('order')
-            .above(order)
-            .limit(20)
-            .toArray();
-          if (!entries.length) break;
-          await summaries.bulkPut(
-            entries.map((entry) => summarizeOutbox(entry, entry.order!)),
-          );
-          order = entries.at(-1)!.order!;
-        }
-      });
-    this.version(4).stores({ noteSearch: 'id,*links' });
-    // Note list thumbnails: derive them once for notes saved before.
-    this.version(5).upgrade(async (tx) => {
-      const bodies = tx.table<StoredNoteBody, string>('noteBodies');
-      const summaries = tx.table<StoredNoteSummary, string>('noteSummaries');
+export const openLocalDatabase = (name: string) => {
+  const db = new Dexie(name) as LocalDatabase;
+  db.version(1).stores({
+    entities: 'key',
+    outbox: '++order,&opId',
+    meta: 'key',
+    attachments: 'id,noteId',
+    pendingAttachments: 'id,noteId,state',
+    attachmentImages: 'id,noteId,accessedAt',
+  });
+  db.version(2)
+    .stores({ noteSummaries: 'id', noteBodies: 'id', noteSearch: 'id' })
+    .upgrade(async (tx) => {
+      const entities = tx.table<LocalEntity, string>('entities');
+      const notes = entities.where('key').startsWith('note:');
       for (let offset = 0; ; offset += 50) {
-        const batch = await bodies.offset(offset).limit(50).toArray();
+        const batch = await notes.clone().offset(offset).limit(50).toArray();
         if (!batch.length) break;
-        for (const { id, body } of batch) {
-          const { thumbnail } = deriveContent(body);
-          if (thumbnail) await summaries.update(id, { thumbnail });
-        }
+        const rows = batch.flatMap(({ change }) =>
+          change.kind === 'note' ? [splitNote(change.row)] : [],
+        );
+        await tx.table('noteSummaries').bulkPut(rows.map((row) => row.summary));
+        await tx.table('noteBodies').bulkPut(rows.map((row) => row.body));
+        await tx.table('noteSearch').bulkPut(rows.map((row) => row.search));
+      }
+      await notes.delete();
+    });
+  db.version(3)
+    .stores({ outboxSummaries: 'order,[operation.kind+operation.id]' })
+    .upgrade(async (tx) => {
+      const outbox = tx.table<OutboxEntry, number>('outbox');
+      const summaries = tx.table('outboxSummaries');
+      let order = 0;
+      for (;;) {
+        const entries = await outbox
+          .where('order')
+          .above(order)
+          .limit(20)
+          .toArray();
+        if (!entries.length) break;
+        await summaries.bulkPut(
+          entries.map((entry) => summarizeOutbox(entry, entry.order!)),
+        );
+        order = entries.at(-1)!.order!;
       }
     });
-  }
-}
+  db.version(4).stores({ noteSearch: 'id,*links' });
+  // Note list thumbnails: derive them once for notes saved before.
+  db.version(5).upgrade(async (tx) => {
+    const bodies = tx.table<StoredNoteBody, string>('noteBodies');
+    const summaries = tx.table<StoredNoteSummary, string>('noteSummaries');
+    for (let offset = 0; ; offset += 50) {
+      const batch = await bodies.offset(offset).limit(50).toArray();
+      if (!batch.length) break;
+      for (const { id, body } of batch) {
+        const { thumbnail } = deriveContent(body);
+        if (thumbnail) await summaries.update(id, { thumbnail });
+      }
+    }
+  });
+  return db;
+};
 
 export type Profile = { id: string; email: string };
 export type LocalSession = {
@@ -155,11 +154,12 @@ export type LocalSession = {
   profile: Profile | null;
 };
 
-export class LocalSessionDatabase extends Dexie {
-  sessions!: Table<LocalSession, string>;
+export type LocalSessionDatabase = Dexie & {
+  sessions: Table<LocalSession, string>;
+};
 
-  constructor(name: string) {
-    super(name);
-    this.version(1).stores({ sessions: 'key' });
-  }
-}
+export const openLocalSessionDatabase = (name: string) => {
+  const db = new Dexie(name) as LocalSessionDatabase;
+  db.version(1).stores({ sessions: 'key' });
+  return db;
+};
