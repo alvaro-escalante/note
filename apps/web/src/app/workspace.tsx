@@ -52,6 +52,7 @@ import { useRememberView } from './hooks/use-remember-view.js';
 import { useNoteHistory } from './hooks/use-note-history.js';
 import { useNoteStore } from './hooks/use-note-store.js';
 import { useColumnRows } from './hooks/use-column-rows.js';
+import { useColumnTab } from './hooks/use-column-tab.js';
 import { signOutDevice } from '../features/auth/sign-out.js';
 import { reorderActions } from '../features/notes/reorder.js';
 import { useOpenFirstNote } from './hooks/use-open-first-note.js';
@@ -116,6 +117,21 @@ export const Workspace = ({
   const [searchPage, setSearchPage] = useState(0);
   const [menu, setMenu] = useState<NoteMenuTarget>();
   const closeMenu = useCallback(() => setMenu(undefined), []);
+  // The view whose first note should open once its list loads: "startup", a
+  // scope picked in the sidebar, or nothing.
+  const openFirstIn = useRef<Scope | 'startup' | undefined>('startup');
+  const openNote = useCallback(
+    (id: string) => {
+      openFirstIn.current = undefined;
+      setMenu(undefined);
+      navigate(notePath(id));
+      usePanes.getState().show('editor');
+    },
+    [navigate],
+  );
+  const rowsRef = useRef<NoteSummary[]>([]);
+  /** New notes and lists made on this device, not yet given any content. */
+  const fresh = useRef(new Set<string>());
   const [actionError, setActionError] = useState('');
   const { lockedNotes, toggleEditLock } = useNoteEditLocks(
     account,
@@ -140,45 +156,29 @@ export const Workspace = ({
   }, [noteId]);
   useSaveOnLeave({ drafts, flush, saveView, noteId });
   const q = search.trim();
-  // A folder's column shows its notes or its lists (Notes | Lists).
-  const [columnTab, setColumnTab] = useState<'notes' | 'lists'>(() =>
-    localStorage.getItem(columnTabKey) === 'lists' ? 'lists' : 'notes',
-  );
-  const changeColumnTab = (tab: 'notes' | 'lists') => {
-    setColumnTab(tab);
-    localStorage.setItem(columnTabKey, tab);
-    if (tab === columnTab || scope.kind !== 'folder') return;
-    // Lists opens the most recent list (a new one if there are none), so
-    // the note from Notes doesn't stay on screen. Phones stay on the rows.
-    if (tab === 'lists') {
-      if (!repo.lists) return;
-      const folderId = scope.id;
-      void client
-        .fetchQuery({
-          queryKey: ['lists', folderId],
-          queryFn: () => repo.lists!(folderId),
-        })
-        .then(
-          (lists) => {
-            if (!listsModeRef.current) return;
-            if (!lists.length) newList();
-            else if (!isPhoneLayout()) openList(lists[0]!.id);
-          },
-          (error: unknown) => setActionError(errorText(error)),
-        );
-    } else if (kind === 'list' && !isPhoneLayout()) {
-      const first = rowsRef.current[0];
-      if (first) openNote(first.id);
-      else navigate('/app');
-    }
-  };
-  const listsTab = !q && scope.kind === 'folder' && !!repo.lists;
-  const listsMode = listsTab && columnTab === 'lists';
-  const listsModeRef = useRef(listsMode);
-  listsModeRef.current = listsMode;
-  const [newListId, setNewListId] = useState<string>();
-  /** New notes and lists made on this device, not yet given any content. */
-  const fresh = useRef(new Set<string>());
+  const {
+    columnTab,
+    setColumnTab,
+    changeColumnTab,
+    listsTab,
+    listsMode,
+    listsModeRef,
+    newListId,
+    openList,
+    listChanged,
+    newList,
+  } = useColumnTab({
+    scope,
+    q,
+    kind,
+    fresh: fresh.current,
+    openFirstIn,
+    closeMenu,
+    openNote,
+    rows: rowsRef,
+    onError: (error) => setActionError(errorText(error)),
+    clearError: () => setActionError(''),
+  });
   const { sections, folders, tags, smart, settings, spelling } =
     useWorkspaceData(repo);
   // 'import': only the Import section, from the Mac app's File menu.
@@ -211,34 +211,6 @@ export const Workspace = ({
     enabled: !q && scope.kind === 'trash' && !!repo.deletedLists,
     queryFn: () => repo.deletedLists!(),
   });
-  const openList = useCallback(
-    (id: string) => {
-      openFirstIn.current = undefined;
-      setMenu(undefined);
-      navigate(`/app/list/${id}`);
-      usePanes.getState().show('editor');
-    },
-    [navigate],
-  );
-  const listChanged = () => {
-    void client.invalidateQueries({ queryKey: ['lists'] });
-    void client.invalidateQueries({ queryKey: ['list'] });
-  };
-  const newList = () => {
-    if (scope.kind !== 'folder' || !repo.createList) return;
-    setActionError('');
-    const id = crypto.randomUUID();
-    const folderId = scope.id;
-    fresh.current.add(id);
-    void repo.createList({ id, folderId, title: '' }).then(
-      () => {
-        listChanged();
-        setNewListId(id);
-        openList(id);
-      },
-      (error: unknown) => setActionError(errorText(error)),
-    );
-  };
   const hits = useQuery({
     queryKey: ['search', q, searchPage],
     enabled: !!q,
@@ -278,23 +250,11 @@ export const Workspace = ({
     restored,
     saveView,
   });
-  // The view whose first note should open once its list loads: "startup", a
-  // scope picked in the sidebar, or nothing.
-  const openFirstIn = useRef<Scope | 'startup' | undefined>('startup');
   // A note to scroll to in the notes column (opened from Attachments).
   const [reveal, setReveal] = useState<string>();
   useEffect(() => {
     if (reveal && noteId && noteId !== reveal) setReveal(undefined);
   }, [noteId, reveal]);
-  const openNote = useCallback(
-    (id: string) => {
-      openFirstIn.current = undefined;
-      setMenu(undefined);
-      navigate(notePath(id));
-      usePanes.getState().show('editor');
-    },
-    [navigate],
-  );
   const attachmentsRoute = useAttachmentsRoute({
     shown: kind === 'attachments' && !!attachments,
     noteId,
@@ -440,7 +400,6 @@ export const Workspace = ({
     });
   const noteIdRef = useRef(noteId);
   noteIdRef.current = noteId;
-  const rowsRef = useRef<NoteSummary[]>([]);
   const { picked, setPicked, pickedRef, pick, clearPicked } = usePickedNotes(
     rowsRef,
     noteIdRef,
