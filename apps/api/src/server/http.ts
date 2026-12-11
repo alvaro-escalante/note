@@ -38,9 +38,10 @@ export const first = <T>(rows: T[], resource: string): T => {
   return row;
 };
 
-export const synced = <T extends { serverSeq: bigint }>(row: T) => {
-  return { ...row, serverSeq: row.serverSeq.toString() };
-};
+export const synced = <T extends { serverSeq: bigint }>(row: T) => ({
+  ...row,
+  serverSeq: row.serverSeq.toString(),
+});
 
 export const setErrorHandler = (app: FastifyInstance) => {
   app.setErrorHandler((error: Error, request, reply) => {

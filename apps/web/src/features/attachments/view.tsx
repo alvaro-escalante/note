@@ -422,24 +422,22 @@ const IconButton = ({
   children: ReactNode;
   'aria-expanded'?: boolean;
   'aria-haspopup'?: 'menu' | 'dialog';
-}) => {
-  return (
-    <button
-      type="button"
-      className="file-card-button"
-      aria-label={label}
-      title={tip}
-      disabled={disabled}
-      onClick={(event) => {
-        event.stopPropagation();
-        onClick();
-      }}
-      {...rest}
-    >
-      {children}
-    </button>
-  );
-};
+}) => (
+  <button
+    type="button"
+    className="file-card-button"
+    aria-label={label}
+    title={tip}
+    disabled={disabled}
+    onClick={(event) => {
+      event.stopPropagation();
+      onClick();
+    }}
+    {...rest}
+  >
+    {children}
+  </button>
+);
 
 const InfoButton = ({
   item,

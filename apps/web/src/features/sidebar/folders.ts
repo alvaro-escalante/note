@@ -14,9 +14,8 @@ export const findFolder = (
 export const flattenFolders = (
   folders: Folder[],
   depth = 0,
-): { folder: Folder; depth: number }[] => {
-  return folders.flatMap((folder) => [
+): { folder: Folder; depth: number }[] =>
+  folders.flatMap((folder) => [
     { folder, depth },
     ...flattenFolders(folder.children, depth + 1),
   ]);
-};

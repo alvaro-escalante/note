@@ -12,9 +12,8 @@ const canonical = (value: Json): string => {
   return JSON.stringify(value);
 };
 
-export const hashJson = (value: Json) => {
-  return createHash('sha256').update(canonical(value)).digest('hex');
-};
+export const hashJson = (value: Json) =>
+  createHash('sha256').update(canonical(value)).digest('hex');
 
 export const derive = (body: NoteBody) => {
   const links = new Set<string>();
@@ -64,6 +63,5 @@ export const derive = (body: NoteBody) => {
   };
 };
 
-export const clampEditTime = (editedAt: string, now: Date) => {
-  return new Date(Math.min(Date.parse(editedAt), now.getTime()));
-};
+export const clampEditTime = (editedAt: string, now: Date) =>
+  new Date(Math.min(Date.parse(editedAt), now.getTime()));

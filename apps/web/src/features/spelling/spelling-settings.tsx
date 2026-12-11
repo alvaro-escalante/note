@@ -19,75 +19,73 @@ export const SpellingSettingsSection = ({
   onChange: (next: SpellingSettings) => void;
   onOpenDictionary: () => void;
   dictionaryButton?: Ref<HTMLButtonElement>;
-}) => {
-  return (
-    <section className="spelling-section" aria-labelledby="spelling-title">
-      <h3 id="spelling-title">{t('Spelling')}</h3>
+}) => (
+  <section className="spelling-section" aria-labelledby="spelling-title">
+    <h3 id="spelling-title">{t('Spelling')}</h3>
+    <div className="spelling-group">
+      <label className="menu-switch spelling-row">
+        <span>{t('Check spelling while typing')}</span>
+        <input
+          type="checkbox"
+          checked={spelling.enabled}
+          onChange={(event) =>
+            onChange({ ...spelling, enabled: event.target.checked })
+          }
+        />
+      </label>
+    </div>
+    <fieldset className="spelling-section" disabled={!spelling.enabled}>
+      <legend>Languages</legend>
       <div className="spelling-group">
-        <label className="menu-switch spelling-row">
-          <span>{t('Check spelling while typing')}</span>
-          <input
-            type="checkbox"
-            checked={spelling.enabled}
-            onChange={(event) =>
-              onChange({ ...spelling, enabled: event.target.checked })
-            }
-          />
-        </label>
+        {LANGUAGES.map((language) => (
+          <label key={language} className="menu-switch spelling-row">
+            <span>{names[language]}</span>
+            <input
+              type="checkbox"
+              checked={spelling.languages.includes(language)}
+              onChange={(event) =>
+                onChange({
+                  ...spelling,
+                  languages: LANGUAGES.filter((other) =>
+                    other === language
+                      ? event.target.checked
+                      : spelling.languages.includes(other),
+                  ),
+                })
+              }
+            />
+          </label>
+        ))}
       </div>
-      <fieldset className="spelling-section" disabled={!spelling.enabled}>
-        <legend>Languages</legend>
-        <div className="spelling-group">
-          {LANGUAGES.map((language) => (
-            <label key={language} className="menu-switch spelling-row">
-              <span>{names[language]}</span>
-              <input
-                type="checkbox"
-                checked={spelling.languages.includes(language)}
-                onChange={(event) =>
-                  onChange({
-                    ...spelling,
-                    languages: LANGUAGES.filter((other) =>
-                      other === language
-                        ? event.target.checked
-                        : spelling.languages.includes(other),
-                    ),
-                  })
-                }
-              />
-            </label>
-          ))}
-        </div>
-        <p className="spelling-hint">
-          {t(
-            'To skip one note, right-click in it and choose Spelling › Don’t Check This Note. Notes you skip say so at the top.',
-          )}
-        </p>
-      </fieldset>
-      <section
-        className="spelling-section"
-        aria-labelledby="spelling-dictionary-title"
-      >
-        <h3 id="spelling-dictionary-title">{t('Personal dictionary')}</h3>
-        <div className="spelling-group">
-          {/* The words have their own page, so Settings stays one height. */}
-          <button
-            ref={dictionaryButton}
-            type="button"
-            className="spelling-row settings-link"
-            onClick={onOpenDictionary}
-          >
-            <span>{t('Personal dictionary')}</span>
-            <span className="settings-link-count">
-              {wordCount(spelling.words.length)}
-            </span>
-            <ChevronRight aria-hidden="true" />
-          </button>
-        </div>
-      </section>
+      <p className="spelling-hint">
+        {t(
+          'To skip one note, right-click in it and choose Spelling › Don’t Check This Note. Notes you skip say so at the top.',
+        )}
+      </p>
+    </fieldset>
+    <section
+      className="spelling-section"
+      aria-labelledby="spelling-dictionary-title"
+    >
+      <h3 id="spelling-dictionary-title">{t('Personal dictionary')}</h3>
+      <div className="spelling-group">
+        {/* The words have their own page, so Settings stays one height. */}
+        <button
+          ref={dictionaryButton}
+          type="button"
+          className="spelling-row settings-link"
+          onClick={onOpenDictionary}
+        >
+          <span>{t('Personal dictionary')}</span>
+          <span className="settings-link-count">
+            {wordCount(spelling.words.length)}
+          </span>
+          <ChevronRight aria-hidden="true" />
+        </button>
+      </div>
     </section>
-  );
-};
+  </section>
+);
 
 /**
  * Settings > Personal dictionary: the words added with “Add to Dictionary”,

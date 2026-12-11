@@ -71,9 +71,8 @@ const storage = (): Storage | undefined => {
 };
 
 /** The newest release this device has shown, or null if none yet. */
-export const readSeen = (): string | null => {
-  return storage()?.getItem(whatsNewKey) ?? null;
-};
+export const readSeen = (): string | null =>
+  storage()?.getItem(whatsNewKey) ?? null;
 
 export const markSeen = (version: string) => {
   try {

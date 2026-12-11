@@ -175,13 +175,12 @@ export const isApiError = (value: unknown): value is ApiError =>
 
 const failure = z.object({ message: z.string() });
 const pathId = (id: string) => shared.id.parse(id);
-const query = (input: Record<string, unknown>) => {
-  return new URLSearchParams(
+const query = (input: Record<string, unknown>) =>
+  new URLSearchParams(
     Object.entries(input).flatMap(([key, value]) =>
       value === undefined ? [] : [[key, String(value)]],
     ),
   ).toString();
-};
 
 export class ApiRepository implements NotesRepository {
   constructor(

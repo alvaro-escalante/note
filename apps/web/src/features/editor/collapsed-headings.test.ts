@@ -47,15 +47,14 @@ const unmount = (editor: Editor) => {
   entry!.element.remove();
 };
 
-const key = (editor: Editor, value: string) => {
-  return !editor.view.dom.dispatchEvent(
+const key = (editor: Editor, value: string) =>
+  !editor.view.dom.dispatchEvent(
     new KeyboardEvent('keydown', {
       key: value,
       bubbles: true,
       cancelable: true,
     }),
   );
-};
 
 const headingPos = (editor: Editor, text: string) => {
   let found = -1;

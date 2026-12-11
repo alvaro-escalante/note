@@ -33,8 +33,8 @@ import { readCollapsed, saveCollapsed } from './collapsed-store.js';
 import { appStyleKeys, formatCommands } from './format-commands.js';
 import { t } from '../../shared/i18n/i18n.js';
 
-const inlineOnly = (tr: Transaction) => {
-  return tr.steps.every((step, index) => {
+const inlineOnly = (tr: Transaction) =>
+  tr.steps.every((step, index) => {
     if (step instanceof AddMarkStep || step instanceof RemoveMarkStep)
       return true;
     if (
@@ -52,7 +52,6 @@ const inlineOnly = (tr: Transaction) => {
     });
     return inline;
   });
-};
 
 const DashedList = BulletList.extend({
   addAttributes() {
@@ -81,8 +80,8 @@ const DashedList = BulletList.extend({
 const lineListRule = (
   find: RegExp,
   wrap: (chain: ChainedCommands, match: RegExpMatchArray) => ChainedCommands,
-) => {
-  return new InputRule({
+) =>
+  new InputRule({
     find,
     handler: ({ state, range, match, chain }) => {
       const $start = state.doc.resolve(range.from);
@@ -105,7 +104,6 @@ const lineListRule = (
       ).run();
     },
   });
-};
 
 const LineLists = Extension.create({
   name: 'lineLists',
@@ -352,15 +350,13 @@ const Monostyled = Extension.create({
   },
 });
 
-const isSectionHeading = (node: PMNode | null): boolean => {
-  return node?.type.name === 'heading' && Number(node.attrs.level) >= 2;
-};
+const isSectionHeading = (node: PMNode | null): boolean =>
+  node?.type.name === 'heading' && Number(node.attrs.level) >= 2;
 
 // Every heading and subheading folds, except the note's first line (the
 // title). The stored `collapsible` attribute is kept for compatibility only.
-const isCollapsibleHeading = (node: PMNode | null, pos: number): boolean => {
-  return pos > 0 && isSectionHeading(node);
-};
+const isCollapsibleHeading = (node: PMNode | null, pos: number): boolean =>
+  pos > 0 && isSectionHeading(node);
 
 // Where a heading's section ends: before the next heading of the same or a
 // higher level, or at the end of the note.
@@ -467,15 +463,14 @@ const dropEmptyHeading = (editor: Editor, newLine: boolean): boolean => {
 
 // Whether an edit inside a heading gave it its first text or took the last
 // away, which shows or hides its chevron.
-const headingTextToggled = (tr: Transaction): boolean => {
-  return tr.steps.some((step, index) => {
+const headingTextToggled = (tr: Transaction): boolean =>
+  tr.steps.some((step, index) => {
     if (!(step instanceof ReplaceStep)) return false;
     const before = tr.docs[index]!.resolve(step.from).parent;
     if (!isSectionHeading(before)) return false;
     const after = (tr.docs[index + 1] ?? tr.doc).resolve(step.from).parent;
     return isBlankHeading(before) !== isBlankHeading(after);
   });
-};
 
 const collapseKey = new PluginKey<DecorationSet>('collapsibleHeadings');
 
@@ -1132,35 +1127,33 @@ const KeyboardTaskItem = TaskItem.extend({
   },
 });
 
-export const extensions = (sortTasks: () => boolean, noteId?: string) => {
-  return [
-    StarterKit.configure({
-      codeBlock: false,
-      bulletList: false,
-      heading: { levels: [1, 2, 3, 4, 5, 6] },
-      code: { HTMLAttributes: { spellcheck: 'false' } },
-      link: { openOnClick: false },
-    }),
-    CodeBlock,
-    DashedList,
-    LineLists,
-    Arrows,
-    Monostyled,
-    CollapsibleHeadings.configure({ noteId }),
-    DashListsUnderHeadings,
-    SortTasks.configure({ enabled: sortTasks }),
-    TaskList,
-    KeyboardTaskItem.configure({
-      nested: true,
-      HTMLAttributes: { 'data-type': 'taskItem' },
-    }),
-    // Column edges can be dragged; the widths are saved on the cells.
-    TableKit.configure({
-      table: { resizable: true, cellMinWidth: CELL_MIN_WIDTH },
-    }),
-    TableColumns,
-    CaretBelow,
-    NoteLink,
-    SelectionPaint,
-  ];
-};
+export const extensions = (sortTasks: () => boolean, noteId?: string) => [
+  StarterKit.configure({
+    codeBlock: false,
+    bulletList: false,
+    heading: { levels: [1, 2, 3, 4, 5, 6] },
+    code: { HTMLAttributes: { spellcheck: 'false' } },
+    link: { openOnClick: false },
+  }),
+  CodeBlock,
+  DashedList,
+  LineLists,
+  Arrows,
+  Monostyled,
+  CollapsibleHeadings.configure({ noteId }),
+  DashListsUnderHeadings,
+  SortTasks.configure({ enabled: sortTasks }),
+  TaskList,
+  KeyboardTaskItem.configure({
+    nested: true,
+    HTMLAttributes: { 'data-type': 'taskItem' },
+  }),
+  // Column edges can be dragged; the widths are saved on the cells.
+  TableKit.configure({
+    table: { resizable: true, cellMinWidth: CELL_MIN_WIDTH },
+  }),
+  TableColumns,
+  CaretBelow,
+  NoteLink,
+  SelectionPaint,
+];

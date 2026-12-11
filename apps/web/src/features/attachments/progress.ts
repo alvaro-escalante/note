@@ -139,6 +139,5 @@ export const percent = (progress: { sent: number; size: number }) => {
   return Math.min(100, Math.floor((progress.sent / progress.size) * 100));
 };
 
-export const formatMegabytes = (bytes: number) => {
-  return `${Math.round(bytes / 1_000_000)} MB`;
-};
+export const formatMegabytes = (bytes: number) =>
+  `${Math.round(bytes / 1_000_000)} MB`;

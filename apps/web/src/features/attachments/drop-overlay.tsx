@@ -11,9 +11,7 @@ export const queueFilesForNextNote = (files: File[]): void => {
   pending.push(...files);
 };
 
-export const takePendingFiles = (): File[] => {
-  return pending.splice(0, pending.length);
-};
+export const takePendingFiles = (): File[] => pending.splice(0, pending.length);
 
 export const dispatchAttachFiles = (files: File[]): void => {
   window.dispatchEvent(

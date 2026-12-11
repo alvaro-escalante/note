@@ -25,9 +25,8 @@ export const writePrivate = (path: string, value: string | Buffer) => {
   }
 };
 
-export const isMissing = (error: unknown) => {
-  return error instanceof Error && 'code' in error && error.code === 'ENOENT';
-};
+export const isMissing = (error: unknown) =>
+  error instanceof Error && 'code' in error && error.code === 'ENOENT';
 
 export const isId = (value: unknown): value is string =>
   typeof value === 'string' &&

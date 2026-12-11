@@ -174,13 +174,12 @@ export const Sidebar = ({
   };
   indexFolders(folders);
 
-  const siblings = ({ sectionId, parentId }: Placement) => {
-    return sorted(
+  const siblings = ({ sectionId, parentId }: Placement) =>
+    sorted(
       parentId
         ? (byId.get(parentId)?.children ?? [])
         : folders.filter((row) => row.sectionId === sectionId),
     );
-  };
 
   const insideSubtree = (folderId: string, parentId: string | null) => {
     for (
@@ -576,22 +575,18 @@ export const Sidebar = ({
     );
   };
 
-  const createAction = (kind: EntityKind, placement?: Placement): Action => {
-    return {
-      label: t('New {kind}', { kind: labels[kind] }),
-      run: () => open({ mode: 'create', kind, placement }),
-    };
-  };
+  const createAction = (kind: EntityKind, placement?: Placement): Action => ({
+    label: t('New {kind}', { kind: labels[kind] }),
+    run: () => open({ mode: 'create', kind, placement }),
+  });
 
-  const deleteAction = (target: DeletableScope, name: string): Action => {
-    return {
-      label: t('Delete'),
-      run: () => open({ mode: 'delete', target, name }),
-    };
-  };
+  const deleteAction = (target: DeletableScope, name: string): Action => ({
+    label: t('Delete'),
+    run: () => open({ mode: 'delete', target, name }),
+  });
 
-  const renderFolders = (rows: Folder[], depth: number): ReactNode => {
-    return rows.map((folder) => {
+  const renderFolders = (rows: Folder[], depth: number): ReactNode =>
+    rows.map((folder) => {
       const { id, name, sectionId } = folder;
       const target = { kind: 'folder', id } as const;
       return (
@@ -635,10 +630,9 @@ export const Sidebar = ({
         </div>
       );
     });
-  };
 
-  const renderSmart = (sectionId: string | null, depth: number) => {
-    return smartFolders
+  const renderSmart = (sectionId: string | null, depth: number) =>
+    smartFolders
       .filter((smart) => smart.sectionId === sectionId)
       .map(({ id, name, filter }) => {
         const target = { kind: 'smart', id } as const;
@@ -665,7 +659,6 @@ export const Sidebar = ({
           </div>
         );
       });
-  };
 
   const closeEditor = () => {
     setEditor(undefined);

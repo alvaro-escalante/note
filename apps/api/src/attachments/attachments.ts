@@ -46,20 +46,17 @@ const uint = (value: Header) => {
   return Number(value);
 };
 
-const cleanName = (value: string) => {
-  return (
-    Array.from(
-      value
-        .split(/[/\\]/)
-        .at(-1)!
-        .replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '_')
-        .trim(),
-    )
-      .slice(0, 180)
-      .join('')
-      .replace(/^\.+$/, '') || 'attachment'
-  );
-};
+const cleanName = (value: string) =>
+  Array.from(
+    value
+      .split(/[/\\]/)
+      .at(-1)!
+      .replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '_')
+      .trim(),
+  )
+    .slice(0, 180)
+    .join('')
+    .replace(/^\.+$/, '') || 'attachment';
 
 const parseMetadata = (header: Header) => {
   if (typeof header !== 'string')
@@ -94,14 +91,12 @@ const parseMetadata = (header: Header) => {
 
 const uploadMetadata = (
   upload: Pick<Upload, 'id' | 'noteId' | 'originalName' | 'mime'>,
-) => {
-  return {
-    attachmentId: upload.id,
-    noteId: upload.noteId,
-    filename: upload.originalName,
-    filetype: upload.mime,
-  };
-};
+) => ({
+  attachmentId: upload.id,
+  noteId: upload.noteId,
+  filename: upload.originalName,
+  filetype: upload.mime,
+});
 
 const activeUpload = async (store: Storage, id: string, owner: string) => {
   const upload = await readUpload(store, id);

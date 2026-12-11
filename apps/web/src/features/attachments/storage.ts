@@ -62,17 +62,14 @@ const ACCESS_BUMP_MS = 10 * 60 * 1000;
  * so an <img> showing it breaks ("?"). Blobs shown in the UI and blobs stored
  * are therefore never the same object.
  */
-export const detachBlob = async (blob: Blob) => {
-  return new Blob([await blob.arrayBuffer()], { type: blob.type });
-};
+export const detachBlob = async (blob: Blob) =>
+  new Blob([await blob.arrayBuffer()], { type: blob.type });
 
-export const isPreviewable = (item: AttachmentItem) => {
-  return /^image\/(?:png|jpeg|gif|webp|avif|bmp|x-icon)$/i.test(item.mime);
-};
+export const isPreviewable = (item: AttachmentItem) =>
+  /^image\/(?:png|jpeg|gif|webp|avif|bmp|x-icon)$/i.test(item.mime);
 
-const imageCache = (db: AttachmentDatabase) => {
-  return globalThis.caches?.open(`notex-attachment-images:${db.name}`);
-};
+const imageCache = (db: AttachmentDatabase) =>
+  globalThis.caches?.open(`notex-attachment-images:${db.name}`);
 
 const imageKey = (id: string) =>
   new URL(`/attachments/${encodeURIComponent(id)}`, location.origin).href;

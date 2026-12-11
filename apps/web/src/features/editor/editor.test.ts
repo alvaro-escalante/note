@@ -74,8 +74,8 @@ const key = (
   element: HTMLElement,
   value: string,
   modifiers: KeyboardEventInit = {},
-) => {
-  return !element.dispatchEvent(
+) =>
+  !element.dispatchEvent(
     new KeyboardEvent('keydown', {
       key: value,
       bubbles: true,
@@ -83,7 +83,6 @@ const key = (
       ...modifiers,
     }),
   );
-};
 
 const codeView = (editor: Editor) => {
   const element = editor.view.dom.querySelector<HTMLElement>('.cm-editor');
@@ -250,11 +249,10 @@ const headingElement = (editor: Editor, text: string) => {
   return heading;
 };
 
-const toggleOf = (editor: Editor, text: string) => {
-  return headingElement(editor, text).querySelector<HTMLButtonElement>(
+const toggleOf = (editor: Editor, text: string) =>
+  headingElement(editor, text).querySelector<HTMLButtonElement>(
     '.heading-toggle',
   );
-};
 
 const collapse = (editor: Editor, text: string) => {
   const toggle = toggleOf(editor, text);
@@ -264,15 +262,14 @@ const collapse = (editor: Editor, text: string) => {
   expect(toggleOf(editor, text)?.getAttribute('aria-expanded')).toBe('false');
 };
 
-const topLevel = (editor: Editor) => {
-  return Array.from(editor.view.dom.children)
+const topLevel = (editor: Editor) =>
+  Array.from(editor.view.dom.children)
     .filter((element) => !element.matches('.ProseMirror-trailingBreak'))
     .map((element) => ({
       tag: element.tagName.toLowerCase(),
       text: element.textContent,
       hidden: element.classList.contains('heading-hidden'),
     }));
-};
 
 describe('collapsible headings', () => {
   it('adds a toggle to every heading and subheading except the title', () => {

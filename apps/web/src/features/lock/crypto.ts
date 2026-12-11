@@ -32,9 +32,8 @@ const toBase64 = (bytes: Uint8Array) => {
     text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(text);
 };
-const fromBase64 = (text: string) => {
-  return Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
-};
+const fromBase64 = (text: string) =>
+  Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
 const random = (length: number) =>
   crypto.getRandomValues(new Uint8Array(length));
 

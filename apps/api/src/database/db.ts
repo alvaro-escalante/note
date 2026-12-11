@@ -33,10 +33,9 @@ export const migrateDatabase = async (url: string) => {
   }
 };
 
-export const write = <T>(db: Db, run: (tx: Tx) => Promise<T>) => {
-  return db.transaction(async (tx) => {
+export const write = <T>(db: Db, run: (tx: Tx) => Promise<T>) =>
+  db.transaction(async (tx) => {
     // Lock before reading mutable state or allocating a cursor; commits cannot overtake one another.
     await tx.execute(sql`select pg_advisory_xact_lock(230412, 2)`);
     return run(tx);
   });
-};

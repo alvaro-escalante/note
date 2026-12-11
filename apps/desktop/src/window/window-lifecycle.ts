@@ -22,6 +22,4 @@ export const quitWhenAllClosed = ({
 }: {
   platform: NodeJS.Platform;
   runInMenuBar: boolean;
-}): boolean => {
-  return platform !== 'darwin' && !runInMenuBar;
-};
+}): boolean => platform !== 'darwin' && !runInMenuBar;

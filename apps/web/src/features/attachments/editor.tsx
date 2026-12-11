@@ -50,47 +50,43 @@ const ResizeHandle = ({
 }: {
   column: () => HTMLElement;
   onResize(width: number | null, frame: HTMLElement | null): void;
-}) => {
-  return (
-    <span
-      className="attachment-resize-handle"
-      role="separator"
-      aria-orientation="vertical"
-      aria-label={t('Resize image')}
-      title={t('Drag to resize · double-click for full width')}
-      onDoubleClick={(event) =>
-        onResize(100, event.currentTarget.parentElement)
-      }
-      onPointerDown={(event) => {
-        const handle = event.currentTarget;
-        const element = handle.parentElement;
-        if (!element || event.button !== 0) return;
-        event.preventDefault();
-        event.stopPropagation();
-        handle.setPointerCapture(event.pointerId);
-        const start = event.clientX;
-        const from = element.getBoundingClientRect().width;
-        const full = column().clientWidth || from;
-        let width: number | null = null;
-        // Live feedback only touches the element style; the note changes once.
-        const move = (next: PointerEvent) => {
-          const percent = ((from + next.clientX - start) / full) * 100;
-          width = imageWidth(Math.min(100, Math.max(MIN_WIDTH, percent)));
-          element.style.maxWidth = `${width ?? 100}%`;
-        };
-        const end = () => {
-          handle.removeEventListener('pointermove', move);
-          handle.removeEventListener('pointerup', end);
-          handle.removeEventListener('pointercancel', end);
-          onResize(width, element);
-        };
-        handle.addEventListener('pointermove', move);
-        handle.addEventListener('pointerup', end);
-        handle.addEventListener('pointercancel', end);
-      }}
-    />
-  );
-};
+}) => (
+  <span
+    className="attachment-resize-handle"
+    role="separator"
+    aria-orientation="vertical"
+    aria-label={t('Resize image')}
+    title={t('Drag to resize · double-click for full width')}
+    onDoubleClick={(event) => onResize(100, event.currentTarget.parentElement)}
+    onPointerDown={(event) => {
+      const handle = event.currentTarget;
+      const element = handle.parentElement;
+      if (!element || event.button !== 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      handle.setPointerCapture(event.pointerId);
+      const start = event.clientX;
+      const from = element.getBoundingClientRect().width;
+      const full = column().clientWidth || from;
+      let width: number | null = null;
+      // Live feedback only touches the element style; the note changes once.
+      const move = (next: PointerEvent) => {
+        const percent = ((from + next.clientX - start) / full) * 100;
+        width = imageWidth(Math.min(100, Math.max(MIN_WIDTH, percent)));
+        element.style.maxWidth = `${width ?? 100}%`;
+      };
+      const end = () => {
+        handle.removeEventListener('pointermove', move);
+        handle.removeEventListener('pointerup', end);
+        handle.removeEventListener('pointercancel', end);
+        onResize(width, element);
+      };
+      handle.addEventListener('pointermove', move);
+      handle.addEventListener('pointerup', end);
+      handle.addEventListener('pointercancel', end);
+    }}
+  />
+);
 
 const AttachmentNodeView = ({
   node,
@@ -169,8 +165,8 @@ const transferFiles = (transfer: DataTransfer | null) => {
   );
 };
 
-export const attachmentExtension = (options?: EditorAttachmentsOptions) => {
-  return Node.create({
+export const attachmentExtension = (options?: EditorAttachmentsOptions) =>
+  Node.create({
     name: 'attachment',
     group: 'inline',
     inline: true,
@@ -325,7 +321,6 @@ export const attachmentExtension = (options?: EditorAttachmentsOptions) => {
       ];
     },
   });
-};
 
 // Images and files never go in the title, or above it. A place there
 // becomes the start of the line below the title.
@@ -467,23 +462,21 @@ export const AttachmentPicker = ({
   editor,
 }: {
   editor: import('@tiptap/core').Editor | null;
-}) => {
-  return (
-    <label className="attachment-picker toolbar-icon" title={t('Attach files')}>
-      <Paperclip aria-hidden="true" />
-      <input
-        aria-label={t('Attach files')}
-        type="file"
-        multiple
-        disabled={!editor?.isEditable}
-        onChange={(event) => {
-          const files = Array.from(event.currentTarget.files ?? []);
-          event.currentTarget.value = '';
-          editor?.commands.addAttachments(files);
-        }}
-      />
-    </label>
-  );
-};
+}) => (
+  <label className="attachment-picker toolbar-icon" title={t('Attach files')}>
+    <Paperclip aria-hidden="true" />
+    <input
+      aria-label={t('Attach files')}
+      type="file"
+      multiple
+      disabled={!editor?.isEditable}
+      onChange={(event) => {
+        const files = Array.from(event.currentTarget.files ?? []);
+        event.currentTarget.value = '';
+        editor?.commands.addAttachments(files);
+      }}
+    />
+  </label>
+);
 
 export { attachmentHref };

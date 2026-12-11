@@ -52,8 +52,8 @@ type Kind = keyof typeof tables;
 
 // Fastify serializes Date fields with Date.toJSON. Do that explicitly here
 // so the same helpers are typed against the JSON wire contract.
-const wire = <T extends { serverSeq: string }>(row: T) => {
-  return Object.fromEntries(
+const wire = <T extends { serverSeq: string }>(row: T) =>
+  Object.fromEntries(
     Object.entries<unknown>(row).map(([key, value]) => [
       key,
       value instanceof Date ? value.toISOString() : value,
@@ -65,7 +65,6 @@ const wire = <T extends { serverSeq: string }>(row: T) => {
         : V
       : never;
   };
-};
 
 const readChanges = async (
   tx: Tx,
@@ -129,8 +128,8 @@ const pull = async (
   cursor: string,
   limit: number,
   progress: boolean,
-): Promise<SyncPullResponse> => {
-  return db.transaction(
+): Promise<SyncPullResponse> =>
+  db.transaction(
     async (tx) => {
       const kinds = Object.keys(tables) as Kind[];
       const branches = kinds.map((kind) => {
@@ -195,7 +194,6 @@ const pull = async (
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' },
   );
-};
 
 const apply = async (
   tx: Tx,
@@ -308,8 +306,8 @@ const perform = async (
   db: Db,
   userId: string,
   op: SyncOperation,
-): Promise<SyncPushResult> => {
-  return write(db, async (tx) => {
+): Promise<SyncPushResult> =>
+  write(db, async (tx) => {
     const { opId } = op;
     const digest = hashJson(op);
     const [prior] = await tx
@@ -359,7 +357,6 @@ const perform = async (
     });
     return result;
   });
-};
 
 const assertAccount = (request: FastifyRequest) => {
   const account = request.headers['x-notex-account'];

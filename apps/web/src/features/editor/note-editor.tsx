@@ -109,11 +109,8 @@ const SOURCE_APPLY_MS = 400;
 // The phone layout, which has no right-click menu.
 const phoneLayout = () => !!window.matchMedia?.('(max-width: 760px)').matches;
 
-const isTableNodeSelection = (selection: Selection) => {
-  return (
-    selection instanceof NodeSelection && selection.node.type.name === 'table'
-  );
-};
+const isTableNodeSelection = (selection: Selection) =>
+  selection instanceof NodeSelection && selection.node.type.name === 'table';
 
 type LinkSelection = {
   from: number;
@@ -1255,10 +1252,8 @@ const FocusButton = () => {
 };
 
 /** A key shortcut beside a format menu item, as the context menu shows it. */
-const FormatShortcut = ({ binding }: { binding: string }) => {
-  return (
-    <kbd className="format-shortcut" aria-hidden="true">
-      {shortcutLabel(binding)}
-    </kbd>
-  );
-};
+const FormatShortcut = ({ binding }: { binding: string }) => (
+  <kbd className="format-shortcut" aria-hidden="true">
+    {shortcutLabel(binding)}
+  </kbd>
+);

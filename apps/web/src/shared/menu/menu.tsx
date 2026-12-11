@@ -8,9 +8,9 @@ import { type ButtonHTMLAttributes, type ReactNode, type Ref } from 'react';
  */
 
 /** The thin three-dot icon used by every "..." trigger. */
-export const MoreIcon = () => {
-  return <Ellipsis aria-hidden="true" className="more-icon" />;
-};
+export const MoreIcon = () => (
+  <Ellipsis aria-hidden="true" className="more-icon" />
+);
 
 /** A "..." trigger button, styled like "More workspace options". */
 export const MoreButton = ({
@@ -19,18 +19,16 @@ export const MoreButton = ({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   ref?: Ref<HTMLButtonElement>;
-}) => {
-  return (
-    <button
-      ref={ref}
-      type="button"
-      className={`toolbar-icon more-trigger${className ? ` ${className}` : ''}`}
-      {...props}
-    >
-      <MoreIcon />
-    </button>
-  );
-};
+}) => (
+  <button
+    ref={ref}
+    type="button"
+    className={`toolbar-icon more-trigger${className ? ` ${className}` : ''}`}
+    {...props}
+  >
+    <MoreIcon />
+  </button>
+);
 
 /** One menu row: optional icon, label, then a shortcut or trailing content. */
 export const MenuItem = ({
@@ -49,31 +47,27 @@ export const MenuItem = ({
   checked?: boolean;
   trailing?: ReactNode;
   ref?: Ref<HTMLButtonElement>;
-}) => {
-  return (
-    <button
-      ref={ref}
-      type="button"
-      className={`menu-item${className ? ` ${className}` : ''}`}
-      {...props}
-    >
-      {checked !== undefined && (
-        <span className="menu-check" aria-hidden="true">
-          {checked && <Check />}
-        </span>
-      )}
-      {icon}
-      <span className="menu-label">{children}</span>
-      {shortcut && (
-        <kbd className="menu-shortcut" aria-hidden="true">
-          {shortcut}
-        </kbd>
-      )}
-      {trailing}
-    </button>
-  );
-};
+}) => (
+  <button
+    ref={ref}
+    type="button"
+    className={`menu-item${className ? ` ${className}` : ''}`}
+    {...props}
+  >
+    {checked !== undefined && (
+      <span className="menu-check" aria-hidden="true">
+        {checked && <Check />}
+      </span>
+    )}
+    {icon}
+    <span className="menu-label">{children}</span>
+    {shortcut && (
+      <kbd className="menu-shortcut" aria-hidden="true">
+        {shortcut}
+      </kbd>
+    )}
+    {trailing}
+  </button>
+);
 
-export const MenuSeparator = () => {
-  return <hr className="menu-separator" />;
-};
+export const MenuSeparator = () => <hr className="menu-separator" />;

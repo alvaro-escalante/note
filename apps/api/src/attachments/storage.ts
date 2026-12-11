@@ -111,15 +111,14 @@ export const withUploadLock = <T>(
   db: Db,
   id: string,
   run: (tx: Tx) => Promise<T>,
-) => {
-  return db.transaction(async (tx) => {
+) =>
+  db.transaction(async (tx) => {
     const [result] = await tx.execute<{ locked: boolean }>(
       sql`select pg_try_advisory_xact_lock(230413, hashtext(${id})) as locked`,
     );
     if (!result?.locked) throw httpError(423, 'Upload is busy');
     return run(tx);
   });
-};
 
 export const hashPayload = async (path: string, declaredMime: string) => {
   const hash = createHash('sha256');

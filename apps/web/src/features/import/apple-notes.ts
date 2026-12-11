@@ -64,13 +64,12 @@ const linkPattern =
 const rewriteLinks = (
   markdown: string,
   place: (href: string) => string | undefined,
-) => {
-  return markdown.replace(linkPattern, (whole, bang, label, raw) => {
+) =>
+  markdown.replace(linkPattern, (whole, bang, label, raw) => {
     const href = String(raw).replace(/^<|>$/g, '').trim();
     if (!href || isWebAddress(href)) return whole;
     return place(decode(href.split('#')[0]!)) ?? (bang ? label : whole);
   });
-};
 
 const firstLine = (markdown: string) =>
   markdown

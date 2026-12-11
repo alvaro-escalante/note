@@ -19,28 +19,19 @@ export const LockIcon = ({
   centered?: boolean;
   /** Names the icon for screen readers; without it the icon is decorative. */
   label?: string;
-}) => {
-  return (
-    <svg
-      className={`lock-icon${className ? ` ${className}` : ''}`}
-      data-open={isOpen || undefined}
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox={centered ? '-2 0 24 24' : '0 0 24 24'}
-      {...(label
-        ? { role: 'img', 'aria-label': label }
-        : { 'aria-hidden': true })}
-    >
-      <path className="lock-shackle" d={isOpen ? open : closed} />
-      <rect
-        className="lock-body"
-        width="16"
-        height="13"
-        x="2"
-        y="10"
-        rx="2.5"
-      />
-    </svg>
-  );
-};
+}) => (
+  <svg
+    className={`lock-icon${className ? ` ${className}` : ''}`}
+    data-open={isOpen || undefined}
+    xmlns="http://www.w3.org/2000/svg"
+    width="24"
+    height="24"
+    viewBox={centered ? '-2 0 24 24' : '0 0 24 24'}
+    {...(label
+      ? { role: 'img', 'aria-label': label }
+      : { 'aria-hidden': true })}
+  >
+    <path className="lock-shackle" d={isOpen ? open : closed} />
+    <rect className="lock-body" width="16" height="13" x="2" y="10" rx="2.5" />
+  </svg>
+);

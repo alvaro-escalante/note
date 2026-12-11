@@ -9,10 +9,8 @@ export const RepositoryProvider = ({
 }: {
   repository: NotesRepository;
   children: ReactNode;
-}) => {
-  return (
-    <RepositoryContext.Provider value={repository}>
-      {children}
-    </RepositoryContext.Provider>
-  );
-};
+}) => (
+  <RepositoryContext.Provider value={repository}>
+    {children}
+  </RepositoryContext.Provider>
+);

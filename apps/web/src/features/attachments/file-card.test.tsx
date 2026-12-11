@@ -14,17 +14,16 @@ const item: AttachmentItem = {
   size: 2_400_000,
 };
 
-const fakeService = (open: () => Promise<Blob | undefined>) => {
-  return {
+const fakeService = (open: () => Promise<Blob | undefined>) =>
+  ({
     progress: emptyUploadProgress(),
     downloadFile: vi.fn(open),
     cancel: vi.fn(() => Promise.resolve()),
     resume: vi.fn(() => Promise.resolve()),
     pause: vi.fn(() => Promise.resolve()),
-  } as unknown as AttachmentService & {
+  }) as unknown as AttachmentService & {
     downloadFile: ReturnType<typeof vi.fn>;
   };
-};
 
 afterEach(() => {
   vi.restoreAllMocks();

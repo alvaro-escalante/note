@@ -127,11 +127,10 @@ const shownFlags = (
   doc: PMNode,
   decorations: DecorationSet,
   window: Range | null,
-) => {
-  return window
+) =>
+  window
     ? DecorationSet.create(doc, decorations.find(window.from, window.to))
     : decorations;
-};
 
 const caretIn = (state: EditorState, range: Range) =>
   state.selection.empty &&

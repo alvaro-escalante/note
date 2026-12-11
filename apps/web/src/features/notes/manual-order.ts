@@ -18,11 +18,10 @@ const placed = (row: Placed): row is Placed & { position: number } =>
  * Sorts by manual position. Stable: rows without one keep the order they
  * came in (newest first) and lead the placed ones.
  */
-export const sortManually = <T extends Placed>(rows: readonly T[]): T[] => {
-  return [...rows].sort((a, b) =>
+export const sortManually = <T extends Placed>(rows: readonly T[]): T[] =>
+  [...rows].sort((a, b) =>
     placed(a) ? (placed(b) ? a.position - b.position : 1) : placed(b) ? -1 : 0,
   );
-};
 
 /**
  * The position changes that make `order` (the rows as they should now show,

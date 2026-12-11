@@ -69,14 +69,13 @@ export const noteDetail = {
   bodyText: notes.bodyText,
 };
 
-const matchTag = (db: Db, tag: string) => {
-  return exists(
+const matchTag = (db: Db, tag: string) =>
+  exists(
     db
       .select({ tagId: noteTags.tagId })
       .from(noteTags)
       .where(and(eq(noteTags.noteId, notes.id), eq(noteTags.tagId, tag))),
   );
-};
 
 const sortBy = {
   edited: desc(notes.editedAt),
@@ -202,14 +201,13 @@ const recordSave = async (
   }
 };
 
-export const readNote = async (db: Db | Tx, id: string) => {
-  return synced(
+export const readNote = async (db: Db | Tx, id: string) =>
+  synced(
     first(
       await db.select(noteDetail).from(notes).where(eq(notes.id, id)),
       'Note',
     ),
   );
-};
 
 type NoteMutation =
   | Omit<
