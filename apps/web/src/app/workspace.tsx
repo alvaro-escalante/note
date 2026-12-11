@@ -1,20 +1,6 @@
 import { id as uuid, type NoteBody } from '@note/shared';
-import branding from '../../../desktop/src/shared/branding.json' with { type: 'json' };
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ChevronLeft,
-  ChevronRight,
-  ListPlus,
-  LogOut,
-  PanelLeft,
-  Redo2,
-  RefreshCw,
-  Rows3,
-  Search,
-  SlidersHorizontal,
-  SquarePen,
-  Undo2,
-} from 'lucide-react';
+import { ListPlus, SquarePen } from 'lucide-react';
 import {
   Suspense,
   useCallback,
@@ -71,14 +57,12 @@ import { ListRows } from '../features/lists/list-rows.js';
 import { ColumnTabs } from '../features/lists/column-tabs.js';
 import { SettingsDialog } from '../features/settings/settings-dialog.js';
 import { NoteMenu, type NoteMenuTarget } from '../features/notes/note-menu.js';
-import { MoreIcon } from '../shared/menu/menu.js';
 import {
   ConfirmDeleteDialog,
   type DeleteRequest,
 } from '../features/notes/confirm-delete.js';
 import { EditorSkeleton, NoteListSkeleton } from './note-skeleton.js';
 import { useSync, type SyncRuntime } from '../data/hooks/use-sync.js';
-import { AttachmentsIcon } from '../features/attachments/attachments-icon.js';
 import { AttachmentService } from '../features/attachments/service.js';
 import {
   DropOverlay,
@@ -91,7 +75,8 @@ import {
 } from '../features/attachments/storage.js';
 import { desktop } from '../platform/desktop.js';
 import { DesktopUpdateBanner } from '../platform/desktop-update.js';
-import { ToolbarPopover } from './toolbar.js';
+import { AppBar } from './app-bar/app-bar.js';
+import { WorkspaceMenu } from './app-bar/workspace-menu.js';
 import {
   spellChecker,
   type SpellingSettings,
@@ -1355,206 +1340,66 @@ export const Workspace = ({
             ? 'local'
             : 'saved';
 
+  const signOut = () =>
+    run(async () => {
+      if (!(await settleDraftsForSignOut(drafts))) return;
+      if (
+        runtime &&
+        (await runtime.pendingCount()) &&
+        !window.confirm(
+          t(
+            'There are unsynced changes on this device. Sign out and keep them for your next sign-in?',
+          ),
+        )
+      )
+        return;
+      await repo.logout();
+      client.removeQueries({
+        predicate: (query) => query.queryKey[0] !== 'session',
+      });
+      await client.resetQueries({
+        queryKey: ['session'],
+        exact: true,
+      });
+      navigate('/app', { replace: true });
+    });
   return (
     <div className="workspace" data-mobile={panes.mobile}>
-      <header className="app-bar">
-        <strong className="app-brand">
-          <img src="/icon-192.png" alt="" width={28} height={28} />
-          {branding.APP_NAME}
-        </strong>
-        <div
-          className="toolbar-group desktop-toggle"
-          role="group"
-          aria-label="Panes"
-        >
-          <button
-            className="toolbar-icon"
-            aria-label="Sidebar"
-            title="Sidebar"
-            aria-pressed={panes.sidebar}
-            onClick={() => panes.toggle('sidebar')}
-          >
-            <PanelLeft aria-hidden="true" />
-          </button>
-          <button
-            className="toolbar-icon"
-            aria-label={t('Note list')}
-            title={t('Note list')}
-            aria-pressed={panes.list}
-            onClick={() => panes.toggle('list')}
-          >
-            <Rows3 aria-hidden="true" />
-          </button>
-        </div>
-        <div
-          className="toolbar-group desktop-toggle"
-          role="group"
-          aria-label={t('Note history')}
-        >
-          <button
-            className="toolbar-icon"
-            aria-label={t('Back')}
-            title={t('Back')}
-            disabled={!canGo(noteHistory, -1)}
-            onClick={() => travel(-1)}
-          >
-            <ChevronLeft aria-hidden="true" />
-          </button>
-          <button
-            className="toolbar-icon"
-            aria-label={t('Forward')}
-            title={t('Forward')}
-            disabled={!canGo(noteHistory, 1)}
-            onClick={() => travel(1)}
-          >
-            <ChevronRight aria-hidden="true" />
-          </button>
-        </div>
-        <button
-          className="mobile-back"
-          onClick={() =>
-            panes.show(panes.mobile === 'editor' ? 'list' : 'sidebar')
+      <AppBar
+        panes={panes}
+        kind={kind}
+        canBack={canGo(noteHistory, -1)}
+        canForward={canGo(noteHistory, 1)}
+        travel={travel}
+        attachments={
+          attachments && {
+            open: kind === 'attachments',
+            toggle: kind === 'attachments' ? closeAttachments : openAttachments,
           }
-          hidden={panes.mobile === 'sidebar'}
-          aria-label={
-            panes.mobile === 'editor'
-              ? t('Back to notes')
-              : t('Back to folders')
-          }
-        >
-          <ChevronLeft aria-hidden="true" />
-          {panes.mobile === 'editor'
-            ? kind === 'list'
-              ? t('Lists')
-              : t('Notes')
-            : t('Folders')}
-        </button>
-        {attachments && (
-          <div className="toolbar-group">
-            <button
-              className="toolbar-icon"
-              aria-label={t('Attachments')}
-              title={t('Attachments')}
-              aria-pressed={kind === 'attachments'}
-              onClick={
-                kind === 'attachments' ? closeAttachments : openAttachments
-              }
-            >
-              <AttachmentsIcon />
-            </button>
-          </div>
-        )}
-        <div className="toolbar-group workspace-more">
-          {phoneUndo.available && (
-            <button
-              className="toolbar-icon phone-undo"
-              aria-label={t('Undo')}
-              title={t('Undo')}
-              disabled={!phoneUndo.canUndo}
-              onClick={phoneUndo.undo}
-            >
-              <Undo2 aria-hidden="true" />
-            </button>
-          )}
-          <ToolbarPopover
-            label={t('More workspace options')}
-            icon={<MoreIcon />}
+        }
+        menu={
+          <WorkspaceMenu
+            phoneUndo={phoneUndo}
+            history={history}
             onOpenChange={setWorkspaceMenuOpen}
-          >
-            {history.available && (
-              <>
-                <button
-                  className="menu-item phone-only"
-                  onClick={history.undo}
-                  disabled={!history.canUndo}
-                >
-                  <Undo2 aria-hidden="true" />
-                  {t('Undo')}
-                </button>
-                <button
-                  className="menu-item phone-only"
-                  onClick={history.redo}
-                  disabled={!history.canRedo}
-                >
-                  <Redo2 aria-hidden="true" />
-                  {t('Redo')}
-                </button>
-                <hr className="menu-separator phone-only" />
-              </>
-            )}
-            {engine && (
-              <button
-                className="menu-item"
-                onClick={() => void flush()}
-                disabled={sync.status === 'syncing' || sync.status === 'auth'}
-              >
-                <RefreshCw aria-hidden="true" />
-                {t('Sync now')}
-              </button>
-            )}
-            <hr className="menu-separator" />
-            <button
-              className="menu-item"
-              onClick={(event) => {
-                event.currentTarget
-                  .closest<HTMLElement>('[popover]')
-                  ?.hidePopover();
-                setSettingsOpen(true);
-              }}
-            >
-              <SlidersHorizontal aria-hidden="true" />
-              {t('Settings')}
-            </button>
-            <hr className="menu-separator" />
-            <button
-              className="menu-item sign-out"
-              disabled={actions.isPending}
-              onClick={() =>
-                run(async () => {
-                  if (!(await settleDraftsForSignOut(drafts))) return;
-                  if (
-                    runtime &&
-                    (await runtime.pendingCount()) &&
-                    !window.confirm(
-                      t(
-                        'There are unsynced changes on this device. Sign out and keep them for your next sign-in?',
-                      ),
-                    )
-                  )
-                    return;
-                  await repo.logout();
-                  client.removeQueries({
-                    predicate: (query) => query.queryKey[0] !== 'session',
-                  });
-                  await client.resetQueries({
-                    queryKey: ['session'],
-                    exact: true,
-                  });
-                  navigate('/app', { replace: true });
-                })
+            sync={
+              engine && {
+                now: () => void flush(),
+                disabled: sync.status === 'syncing' || sync.status === 'auth',
               }
-            >
-              <LogOut aria-hidden="true" />
-              {t('Sign out')}
-            </button>
-          </ToolbarPopover>
-        </div>
-        <label className="search-pill" data-list-hidden={!panes.list}>
-          <Search aria-hidden="true" />
-          <input
-            ref={searchInput}
-            aria-label={t('Search notes')}
-            type="search"
-            maxLength={500}
-            placeholder={t('Search notes')}
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setSearchPage(0);
-            }}
+            }
+            openSettings={() => setSettingsOpen(true)}
+            signOut={signOut}
+            signingOut={actions.isPending}
           />
-        </label>
-      </header>
+        }
+        searchInput={searchInput}
+        search={search}
+        changeSearch={(value) => {
+          setSearch(value);
+          setSearchPage(0);
+        }}
+      />
       {desktop && <DesktopUpdateBanner drafts={drafts} />}
       {settingsOpen && (
         <SettingsDialog
