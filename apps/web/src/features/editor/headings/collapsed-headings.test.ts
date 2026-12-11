@@ -2,7 +2,7 @@ import { Editor } from '@tiptap/core';
 import type { Content } from '@tiptap/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { collapsedKey } from './collapsed-store.js';
-import { extensions, headingRowAt } from './extensions.js';
+import { extensions, headingRowAt } from '../extensions.js';
 
 const mounted: { editor: Editor; element: HTMLElement }[] = [];
 

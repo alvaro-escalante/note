@@ -1,6 +1,6 @@
 import { Editor } from '@tiptap/core';
 import { afterEach, expect, it, vi } from 'vitest';
-import { extensions } from './extensions.js';
+import { extensions } from '../extensions.js';
 import { TableMap } from '@tiptap/pm/tables';
 import {
   addAndEnter,

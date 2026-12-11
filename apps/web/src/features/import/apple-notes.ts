@@ -5,7 +5,7 @@ import type { AttachmentService } from '../attachments/service.js';
 import { attachmentExtension } from '../attachments/editor.js';
 import { MAX_UPLOAD_BYTES } from '../attachments/storage.js';
 import { extensions } from '../editor/extensions.js';
-import { markdownToDoc } from '../editor/markdown-paste.js';
+import { markdownToDoc } from '../editor/markdown/markdown-paste.js';
 
 // Apple Notes (macOS 26 / iOS 26) exports a note as a .md file; a note with
 // images or files comes as a folder holding the .md and its media, linked

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { styles } from '../../../test/styles.js';
+import { styles } from '../../../../test/styles.js';
 
 // Splits a selector list on its top-level commas only.
 const selectorList = (list: string) => {

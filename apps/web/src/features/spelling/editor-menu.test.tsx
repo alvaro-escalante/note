@@ -3,7 +3,7 @@ import { TextSelection } from '@tiptap/pm/state';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { extensions } from '../editor/extensions.js';
-import { shortcutLabel } from '../editor/format-commands.js';
+import { shortcutLabel } from '../editor/toolbar/format-commands.js';
 import { EditorMenu } from './editor-menu.js';
 
 const editors: Editor[] = [];

@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { MenuItem } from '../../shared/menu/menu.js';
+import { MenuItem } from '../../../shared/menu/menu.js';
 import { CircleX } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
-import type { NoteSummary } from '../../data/repository.js';
-import { t } from '../../shared/i18n/i18n.js';
-import { useRepository } from '../../data/hooks/use-repository.js';
+import type { NoteSummary } from '../../../data/repository.js';
+import { t } from '../../../shared/i18n/i18n.js';
+import { useRepository } from '../../../data/hooks/use-repository.js';
 
 type NoteTarget = Pick<NoteSummary, 'id' | 'title'>;
 export type LinkTarget = { href: string } | { note: NoteTarget };

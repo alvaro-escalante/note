@@ -11,7 +11,7 @@ const load = async (desktop: boolean) => {
   if (desktop) Object.assign(window, { notexDesktop: {} });
   vi.resetModules();
   const { extensions } = await import('./extensions.js');
-  const { formatShortcuts } = await import('./format-commands.js');
+  const { formatShortcuts } = await import('./toolbar/format-commands.js');
   const element = document.createElement('div');
   document.body.append(element);
   const editor = new Editor({

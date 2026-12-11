@@ -5,10 +5,10 @@ import {
   useSyncExternalStore,
   type ComponentProps,
 } from 'react';
-import { UploadIndicator } from '../attachments/upload-indicator.js';
-import type { Note, NoteSummary } from '../../data/repository.js';
-import type { Draft, Drafts } from './drafts.js';
-import { locale, t } from '../../shared/i18n/i18n.js';
+import { UploadIndicator } from '../../attachments/upload-indicator.js';
+import type { Note, NoteSummary } from '../../../data/repository.js';
+import type { Draft, Drafts } from '../drafts.js';
+import { locale, t } from '../../../shared/i18n/i18n.js';
 
 const date = new Intl.DateTimeFormat(locale === 'es' ? 'es-ES' : 'en-GB', {
   day: 'numeric',

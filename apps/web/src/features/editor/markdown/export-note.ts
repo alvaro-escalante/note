@@ -1,9 +1,9 @@
 import type { Editor } from '@tiptap/core';
-import { desktop } from '../../platform/desktop.js';
-import { saveBlob } from '../downloads/save.js';
+import { desktop } from '../../../platform/desktop.js';
+import { saveBlob } from '../../downloads/save.js';
 import { docToMarkdown } from './markdown-serialize.js';
-import { t } from '../../shared/i18n/i18n.js';
-import { copyToClipboard } from '../../platform/clipboard.js';
+import { t } from '../../../shared/i18n/i18n.js';
+import { copyToClipboard } from '../../../platform/clipboard.js';
 
 // Download the open note as Markdown or PDF. Everything is built locally
 // from the editor state; nothing waits for the network.

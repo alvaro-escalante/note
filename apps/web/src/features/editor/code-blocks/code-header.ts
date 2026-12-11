@@ -1,6 +1,6 @@
 import { languages } from '@codemirror/language-data';
-import { t } from '../../shared/i18n/i18n.js';
-import { copyToClipboard } from '../../platform/clipboard.js';
+import { t } from '../../../shared/i18n/i18n.js';
+import { copyToClipboard } from '../../../platform/clipboard.js';
 
 const icons = import.meta.glob<string>('./language-icons/*.svg', {
   eager: true,

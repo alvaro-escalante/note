@@ -1,8 +1,8 @@
 import { Editor, type JSONContent } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { attachmentExtension } from '../attachments/index.js';
-import { extensions } from './extensions.js';
+import { attachmentExtension } from '../../attachments/index.js';
+import { extensions } from '../extensions.js';
 import { markdownToDoc } from './markdown-paste.js';
 import { docToMarkdown, selectionToText } from './markdown-serialize.js';
 

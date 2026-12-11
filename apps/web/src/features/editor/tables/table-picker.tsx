@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { ChevronRight, Table } from 'lucide-react';
-import { t } from '../../shared/i18n/i18n.js';
+import { t } from '../../../shared/i18n/i18n.js';
 
 const MAX = 8;
 const DEFAULT = { rows: 3, cols: 3 };

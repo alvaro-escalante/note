@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import type { Note } from '../../data/repository.js';
+import type { Note } from '../../../data/repository.js';
 import { NoteFooter, type SaveStatus } from './note-footer.js';
 
 const editedAt = '2026-11-20T01:49:00.000Z';

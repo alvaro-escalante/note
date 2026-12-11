@@ -24,13 +24,13 @@ import {
 } from '@tiptap/pm/transform';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
-import { CodeBlock } from './code-block.js';
-import { CELL_MIN_WIDTH, TableColumns } from './table-columns.js';
+import { CodeBlock } from './code-blocks/code-block.js';
+import { CELL_MIN_WIDTH, TableColumns } from './tables/table-columns.js';
 import { CaretBelow } from './caret-below.js';
 import { SelectionPaint } from './selection-paint.js';
-import { selectionToText } from './markdown-serialize.js';
-import { readCollapsed, saveCollapsed } from './collapsed-store.js';
-import { appStyleKeys, formatCommands } from './format-commands.js';
+import { selectionToText } from './markdown/markdown-serialize.js';
+import { readCollapsed, saveCollapsed } from './headings/collapsed-store.js';
+import { appStyleKeys, formatCommands } from './toolbar/format-commands.js';
 import { t } from '../../shared/i18n/i18n.js';
 
 const inlineOnly = (tr: Transaction) =>

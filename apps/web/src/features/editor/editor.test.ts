@@ -1,4 +1,4 @@
-import { formatCommands } from './format-commands.js';
+import { formatCommands } from './toolbar/format-commands.js';
 import { language } from '@codemirror/language';
 import { languages } from '@codemirror/language-data';
 import { EditorState } from '@codemirror/state';

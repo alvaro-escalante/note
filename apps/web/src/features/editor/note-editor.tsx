@@ -49,13 +49,13 @@ import {
   CodeBlockIcon,
   MarkdownIcon,
   PdfIcon,
-} from './toolbar-icons.js';
+} from './toolbar/toolbar-icons.js';
 import {
   copyNote,
   downloadMarkdown,
   downloadPdf,
   exportFileName,
-} from './export-note.js';
+} from './markdown/export-note.js';
 import { trackDownload } from '../downloads/toast.js';
 import { desktop } from '../../platform/desktop.js';
 import { hashBody } from '../../data/localContent.js';
@@ -69,19 +69,26 @@ import {
   formatState,
   shortcutLabel,
   textStyles,
-} from './format-commands.js';
-import { LinkDialog, noteLabel, type LinkTarget } from './link-dialog.js';
-import { TablePicker } from './table-picker.js';
+} from './toolbar/format-commands.js';
+import {
+  LinkDialog,
+  noteLabel,
+  type LinkTarget,
+} from './toolbar/link-dialog.js';
+import { TablePicker } from './tables/table-picker.js';
 import { belowContent, caretBelowContent } from './caret-below.js';
-import { markdownToDoc, pasteMarkdown } from './markdown-paste.js';
-import { docToMarkdown, selectionToText } from './markdown-serialize.js';
-import { cleanClipboard } from './sanitize-paste.js';
+import { markdownToDoc, pasteMarkdown } from './markdown/markdown-paste.js';
+import {
+  docToMarkdown,
+  selectionToText,
+} from './markdown/markdown-serialize.js';
+import { cleanClipboard } from './markdown/sanitize-paste.js';
 import { saveTiming } from '../../data/save-config.js';
 import {
   ATTACH_FILES_EVENT,
   takePendingFiles,
 } from '../attachments/drop-overlay.js';
-import { DraftNoteFooter, type SaveStatus } from './note-footer.js';
+import { DraftNoteFooter, type SaveStatus } from './footer/note-footer.js';
 import {
   defaultSpelling,
   spellChecker,

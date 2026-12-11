@@ -1,4 +1,4 @@
-import type { SyncState } from '../../data/sync-engine.js';
+import type { SyncState } from '../../../data/sync-engine.js';
 import type { SaveStatus } from './note-footer.js';
 
 /** The open note's footer status, from sync and its unsynced edits. */

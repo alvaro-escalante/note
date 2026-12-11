@@ -19,7 +19,7 @@ import {
   formatState,
   shortcutLabel,
   textStyles,
-} from '../editor/format-commands.js';
+} from '../editor/toolbar/format-commands.js';
 import { spellChecker, type SpellingSettings } from './checker.js';
 import { LANGUAGE_NAMES, type SuggestionGroup } from './engine.js';
 import { noteChecksSpelling } from './extension.js';
@@ -31,7 +31,7 @@ import {
   tableAt,
   tableShortcuts,
   toggleFitColumns,
-} from '../editor/table-columns.js';
+} from '../editor/tables/table-columns.js';
 
 export type EditorMenuTarget = {
   point: { x: number; y: number };

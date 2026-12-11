@@ -5,7 +5,7 @@ import { desktop } from '../../platform/desktop.js';
 import { errorText, unauthorized } from '../../shared/errors.js';
 import { useColumnRows } from './use-column-rows.js';
 import { useNoteOperations } from '../../features/notes/hooks/use-note-operations.js';
-import { saveStatusOf } from '../../features/editor/save-status.js';
+import { saveStatusOf } from '../../features/editor/footer/save-status.js';
 import { signOutDevice } from '../../features/auth/sign-out.js';
 import { useOpenFirstNote } from './use-open-first-note.js';
 import { useNoteCreation } from '../../features/notes/hooks/use-note-creation.js';

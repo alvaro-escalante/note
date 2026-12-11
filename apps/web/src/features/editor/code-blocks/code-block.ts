@@ -21,7 +21,7 @@ import { Plugin, Selection, TextSelection } from '@tiptap/pm/state';
 import { insertPoint } from '@tiptap/pm/transform';
 import { chevron, createCodeHeader, PLAIN_TEXT } from './code-header.js';
 import { detectLanguage } from './detect-language.js';
-import { t } from '../../shared/i18n/i18n.js';
+import { t } from '../../../shared/i18n/i18n.js';
 
 const fence = /^```([\w+#.-]*)[ \t]$/;
 
