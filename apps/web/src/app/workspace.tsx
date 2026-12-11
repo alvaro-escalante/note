@@ -82,6 +82,7 @@ import { useNoteHistory } from './hooks/use-note-history.js';
 import { useAppCommands } from './hooks/use-app-commands.js';
 import { useDiscardBlank } from '../features/notes/hooks/use-discard-blank.js';
 import { applyBulk, lockedCount, noteAfter } from '../features/notes/bulk.js';
+import { listActions } from '../features/lists/list-actions.js';
 import { useNoteLock } from '../features/lock/hooks/use-note-lock.js';
 import { useWhatsNewOnStartup } from './hooks/use-whats-new-on-startup.js';
 import { useNoteEditLocks } from '../features/notes/hooks/use-note-edit-locks.js';
@@ -1030,6 +1031,14 @@ export const Workspace = ({
       });
       navigate('/app', { replace: true });
     });
+  const lists = listActions({
+    repo,
+    run,
+    changed: listChanged,
+    openId: listId,
+    closed: () => navigate('/app'),
+    confirm: setDeleteRequest,
+  });
   return (
     <div className="workspace" data-mobile={panes.mobile}>
       <AppBar
@@ -1190,32 +1199,8 @@ export const Workspace = ({
               selected={listId}
               openList={openList}
               reorder={reorderLists}
-              pin={(list) =>
-                run(async () => {
-                  await repo.updateList!(list.id, { pinned: !list.pinned });
-                  listChanged();
-                })
-              }
-              remove={(lists) => {
-                const remove = (forGood: boolean) =>
-                  run(async () => {
-                    for (const list of lists) {
-                      await repo.deleteList!(list.id);
-                      if (forGood) await repo.purgeList!(list.id);
-                    }
-                    listChanged();
-                    if (lists.some((list) => list.id === listId))
-                      navigate('/app');
-                  });
-                setDeleteRequest({
-                  noun: 'list',
-                  titles: lists.map((list) => list.title),
-                  confirm: () => remove(false),
-                  confirmPermanent: repo.purgeList
-                    ? () => remove(true)
-                    : undefined,
-                });
-              }}
+              pin={lists.pin}
+              remove={lists.remove}
             />
           )}
           {!listsMode &&
@@ -1250,27 +1235,8 @@ export const Workspace = ({
                 rows={deletedLists.data}
                 selected={listId}
                 openList={openList}
-                restore={(lists) =>
-                  run(async () => {
-                    for (const list of lists) await repo.restoreList!(list.id);
-                    listChanged();
-                  })
-                }
-                purge={(lists) =>
-                  setDeleteRequest({
-                    noun: 'list',
-                    permanent: true,
-                    titles: lists.map((list) => list.title),
-                    confirm: () =>
-                      run(async () => {
-                        for (const list of lists)
-                          await repo.purgeList!(list.id);
-                        listChanged();
-                        if (lists.some((list) => list.id === listId))
-                          navigate('/app');
-                      }),
-                  })
-                }
+                restore={lists.restore}
+                purge={lists.purge}
               />
             </>
           )}
