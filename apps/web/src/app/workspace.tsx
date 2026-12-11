@@ -1,6 +1,5 @@
 import { id as uuid, type NoteBody } from '@note/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ListPlus, SquarePen } from 'lucide-react';
 import {
   Suspense,
   useCallback,
@@ -54,14 +53,13 @@ import {
   type PositionChange,
 } from '../features/notes/manual-order.js';
 import { ListRows } from '../features/lists/list-rows.js';
-import { ColumnTabs } from '../features/lists/column-tabs.js';
 import { SettingsDialog } from '../features/settings/settings-dialog.js';
 import { NoteMenu, type NoteMenuTarget } from '../features/notes/note-menu.js';
 import {
   ConfirmDeleteDialog,
   type DeleteRequest,
 } from '../features/notes/confirm-delete.js';
-import { EditorSkeleton, NoteListSkeleton } from './note-skeleton.js';
+import { EditorSkeleton } from './note-skeleton.js';
 import { useSync, type SyncRuntime } from '../data/hooks/use-sync.js';
 import { AttachmentService } from '../features/attachments/service.js';
 import {
@@ -76,6 +74,10 @@ import {
 import { desktop } from '../platform/desktop.js';
 import { DesktopUpdateBanner } from '../platform/desktop-update.js';
 import { AppBar } from './app-bar/app-bar.js';
+import { WorkspaceNotices } from './workspace-notices.js';
+import { ColumnHeader } from './notes-column/column-header.js';
+import { ColumnStatus } from './notes-column/column-status.js';
+import { SearchPager } from './notes-column/search-pager.js';
 import { WorkspaceMenu } from './app-bar/workspace-menu.js';
 import {
   spellChecker,
@@ -94,7 +96,6 @@ import { useRepository } from '../data/hooks/use-repository.js';
 import { useEditorHistory } from '../features/editor/hooks/use-editor-history.js';
 import { useEditorUndo } from '../features/editor/hooks/use-editor-undo.js';
 import { findFolder, flattenFolders } from '../features/sidebar/folders.js';
-import { LoginForm } from '../features/auth/login-form.js';
 import { NoteTags } from '../features/notes/note-tags.js';
 import { NoteActions } from '../features/notes/note-actions.js';
 import { SelectionPanel } from '../features/notes/selection-panel.js';
@@ -1443,68 +1444,32 @@ export const Workspace = ({
           <WhatsNewDialog close={() => setWhatsNewOpen(false)} />
         </Suspense>
       )}
-      {engine && sync.initial && sync.status === 'syncing' && (
-        <div className="initial-sync" role="status">
-          <label>
-            Downloading notes{' '}
-            <progress
-              max={sync.total || 1}
-              value={
-                sync.total === undefined
-                  ? undefined
-                  : Math.min(sync.rows, sync.total || 1)
+      <WorkspaceNotices
+        initialSync={
+          engine && sync.initial && sync.status === 'syncing' ? sync : undefined
+        }
+        storageWarning={storageWarning}
+        needsLogin={needsLogin}
+        onLogin={() => {
+          setExpired(false);
+          setActionError('');
+          void client.invalidateQueries();
+          drafts.retry();
+          engine?.retry();
+        }}
+        actionError={actionError}
+        dismissError={() => setActionError('')}
+        retryNote={
+          provisional?.failed
+            ? {
+                pending: create.isPending,
+                retry: () =>
+                  persistNewNote(provisional.input, provisional.scope),
               }
-            />
-          </label>
-        </div>
-      )}
-      {storageWarning && (
-        <p className="notice" role="alert">
-          {storageWarning}
-        </p>
-      )}
-      {needsLogin && (
-        <div className="notice">
-          <p>
-            {t(
-              'Sign in again to sync. Your local notes and pending changes are kept.',
-            )}
-          </p>
-          <LoginForm
-            onLogin={() => {
-              setExpired(false);
-              setActionError('');
-              void client.invalidateQueries();
-              drafts.retry();
-              engine?.retry();
-            }}
-          />
-        </div>
-      )}
-      {actionError && (
-        <div role="alert" className="notice">
-          {actionError}{' '}
-          <button onClick={() => setActionError('')}>{t('Dismiss')}</button>
-        </div>
-      )}
-      {provisional?.failed && (
-        <div className="notice" role="status">
-          {t(
-            'Could not create the new note on this device. Keep this window open to retry.',
-          )}
-          <button
-            disabled={create.isPending}
-            onClick={() => persistNewNote(provisional.input, provisional.scope)}
-          >
-            {t('Retry note creation')}
-          </button>
-        </div>
-      )}
-      {taxonomyError && (
-        <div role="alert" className="notice">
-          {errorText(taxonomyError)}
-        </div>
-      )}
+            : undefined
+        }
+        taxonomyError={taxonomyError}
+      />
       <div className="panes" data-mobile={panes.mobile}>
         <aside
           className="pane sidebar"
@@ -1525,96 +1490,67 @@ export const Workspace = ({
           />
         </aside>
         <ResizableNoteList hidden={!panes.list} editorRef={editorPane}>
-          <header className="list-tools">
-            {scopeImage && (
-              <img className="list-cover" src={scopeImage} alt="" />
-            )}
-            <div className="list-heading">
-              <h1>{q ? t('Search Results') : (scopeName ?? t('Notes'))}</h1>
-              {listsMode
-                ? listRows.isSuccess && (
-                    <p>
-                      {listRows.data.length}{' '}
-                      {listRows.data.length === 1 ? t('list') : t('lists')}
-                    </p>
-                  )
-                : (q ? hits.isSuccess : notes.isSuccess) && (
-                    <p>
-                      {rows.length} {rows.length === 1 ? 'note' : 'notes'}
-                      {q ? ' on this page' : ''}
-                    </p>
-                  )}
-            </div>
-            <button
-              className="toolbar-icon list-new"
-              aria-label={listsMode ? t('New list') : t('New note')}
-              title={listsMode ? t('New list') : t('New note')}
-              onClick={newNote}
-              disabled={
-                !listsMode &&
-                (create.isPending || !!provisional || (!runtime && needsLogin))
+          <ColumnHeader
+            image={scopeImage}
+            title={q ? t('Search Results') : (scopeName ?? t('Notes'))}
+            searching={!!q}
+            listsMode={listsMode}
+            listCount={listRows.isSuccess ? listRows.data.length : undefined}
+            noteCount={
+              (q ? hits.isSuccess : notes.isSuccess) ? rows.length : undefined
+            }
+            create={newNote}
+            createDisabled={
+              !listsMode &&
+              (create.isPending || !!provisional || (!runtime && needsLogin))
+            }
+            tab={
+              listsTab
+                ? { value: columnTab, change: changeColumnTab }
+                : undefined
+            }
+          />
+          <ColumnStatus
+            listsMode={listsMode}
+            noLists={listRows.isSuccess && !listRows.data.length}
+            error={listError}
+            loading={q ? hits.isPending : notes.isPending}
+            empty={rows.length === 0}
+            searching={!!q}
+          />
+          {listsMode && (
+            <ListRows
+              rows={shownLists}
+              selected={listId}
+              openList={openList}
+              reorder={reorderLists}
+              pin={(list) =>
+                run(async () => {
+                  await repo.updateList!(list.id, { pinned: !list.pinned });
+                  listChanged();
+                })
               }
-            >
-              {listsMode ? (
-                <ListPlus aria-hidden="true" />
-              ) : (
-                <SquarePen aria-hidden="true" />
-              )}
-            </button>
-            {listsTab && (
-              <ColumnTabs value={columnTab} change={changeColumnTab} />
-            )}
-          </header>
-          {listsMode ? (
-            <>
-              {listRows.isSuccess && !listRows.data.length && (
-                <p className="list-empty">{t('No lists here.')}</p>
-              )}
-              <ListRows
-                rows={shownLists}
-                selected={listId}
-                openList={openList}
-                reorder={reorderLists}
-                pin={(list) =>
+              remove={(lists) => {
+                const remove = (forGood: boolean) =>
                   run(async () => {
-                    await repo.updateList!(list.id, { pinned: !list.pinned });
+                    for (const list of lists) {
+                      await repo.deleteList!(list.id);
+                      if (forGood) await repo.purgeList!(list.id);
+                    }
                     listChanged();
-                  })
-                }
-                remove={(lists) => {
-                  const remove = (forGood: boolean) =>
-                    run(async () => {
-                      for (const list of lists) {
-                        await repo.deleteList!(list.id);
-                        if (forGood) await repo.purgeList!(list.id);
-                      }
-                      listChanged();
-                      if (lists.some((list) => list.id === listId))
-                        navigate('/app');
-                    });
-                  setDeleteRequest({
-                    noun: 'list',
-                    titles: lists.map((list) => list.title),
-                    confirm: () => remove(false),
-                    confirmPermanent: repo.purgeList
-                      ? () => remove(true)
-                      : undefined,
+                    if (lists.some((list) => list.id === listId))
+                      navigate('/app');
                   });
-                }}
-              />
-            </>
-          ) : listError ? (
-            <p className="list-empty" role="alert">
-              {errorText(listError)}
-            </p>
-          ) : (q ? hits.isPending : notes.isPending) ? (
-            <NoteListSkeleton />
-          ) : (
-            rows.length === 0 && (
-              <p className="list-empty">
-                {q ? t('No matching notes.') : t('No notes here.')}
-              </p>
-            )
+                setDeleteRequest({
+                  noun: 'list',
+                  titles: lists.map((list) => list.title),
+                  confirm: () => remove(false),
+                  confirmPermanent: repo.purgeList
+                    ? () => remove(true)
+                    : undefined,
+                });
+              }}
+            />
           )}
           {!listsMode &&
             listGroups.map((group) => (
@@ -1673,20 +1609,11 @@ export const Workspace = ({
             </>
           )}
           {q && (searchPage > 0 || rows.length === 50) && (
-            <div className="inline-form">
-              <button
-                disabled={searchPage === 0}
-                onClick={() => setSearchPage(searchPage - 1)}
-              >
-                Previous
-              </button>
-              <button
-                disabled={rows.length < 50}
-                onClick={() => setSearchPage(searchPage + 1)}
-              >
-                Next
-              </button>
-            </div>
+            <SearchPager
+              page={searchPage}
+              hasNext={rows.length >= 50}
+              go={setSearchPage}
+            />
           )}
         </ResizableNoteList>
         <main ref={editorPane} className="pane editor-pane" aria-label="Editor">
