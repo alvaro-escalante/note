@@ -25,13 +25,7 @@ import {
   MarkdownIcon,
   PdfIcon,
 } from './toolbar/toolbar-icons.js';
-import {
-  downloadMarkdown,
-  downloadPdf,
-  exportFileName,
-} from './markdown/export-note.js';
-import { trackDownload } from '../downloads/toast.js';
-import { desktop } from '../../platform/desktop.js';
+import { downloadMarkdown, downloadPdf } from './markdown/export-note.js';
 import type { Note, NoteSummary } from '../../data/repository.js';
 import { type Drafts } from './drafts.js';
 import { extensions } from './extensions.js';
@@ -65,6 +59,7 @@ import {
   type AttachmentService,
 } from '../attachments/index.js';
 import { t } from '../../shared/i18n/i18n.js';
+import { exportNote } from './markdown/export-download.js';
 import { useEditorLifecycle } from './hooks/use-editor-lifecycle.js';
 import { useRemoteBody } from './hooks/use-remote-body.js';
 import { useCaretBelow } from './hooks/use-caret-below.js';
@@ -139,23 +134,6 @@ export const NoteEditor = ({
   const linkOpen = useRef(false);
   linkOpen.current = !!linkSelection;
   const [attachmentError, setAttachmentError] = useState('');
-  const exportNote = (run: typeof downloadPdf) => {
-    if (!editor) return false;
-    const pdf = run === downloadPdf;
-    const fail = (error: unknown) =>
-      setAttachmentError(
-        error instanceof Error ? error.message : t('Could not export note.'),
-      );
-    // A browser prints the PDF through its own dialog: no card for that.
-    if (pdf && !desktop?.printPdf) {
-      void run(editor, note.title).catch(fail);
-      return true;
-    }
-    void trackDownload(exportFileName(note.title, pdf ? 'pdf' : 'md'), () =>
-      run(editor, note.title),
-    ).catch(() => undefined);
-    return true;
-  };
   const [editorMenu, setEditorMenu] = useState<EditorMenuTarget>();
   const closeEditorMenu = useCallback(() => setEditorMenu(undefined), []);
   const editable = !note.deletedAt && !locked;
@@ -605,12 +583,19 @@ export const NoteEditor = ({
           >
             {command(
               t('Download as PDF'),
-              () => exportNote(downloadPdf),
+              () =>
+                exportNote(editor, note.title, downloadPdf, setAttachmentError),
               <PdfIcon />,
             )}
             {command(
               t('Download as Markdown'),
-              () => exportNote(downloadMarkdown),
+              () =>
+                exportNote(
+                  editor,
+                  note.title,
+                  downloadMarkdown,
+                  setAttachmentError,
+                ),
               <MarkdownIcon />,
             )}
           </div>
