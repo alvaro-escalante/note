@@ -70,7 +70,8 @@ import {
   sortManually,
   type PositionChange,
 } from '../features/notes/manual-order.js';
-import { ColumnTabs, ListRows } from '../features/lists/list-rows.js';
+import { ListRows } from '../features/lists/list-rows.js';
+import { ColumnTabs } from '../features/lists/column-tabs.js';
 import { SettingsDialog } from '../features/settings/settings-dialog.js';
 import { NoteMenu, type NoteMenuTarget } from '../features/notes/note-menu.js';
 import { MoreIcon } from '../shared/menu/menu.js';

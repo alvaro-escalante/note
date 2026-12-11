@@ -1,12 +1,14 @@
-import { Check, ListChecks, Menu, Pin, Trash2 } from 'lucide-react';
+import { Check, ListChecks, Menu, Pin } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ListSummary } from '../../data/repository.js';
-import { MenuItem, MoreButton } from '../../shared/menu/menu.js';
-import { NoteMenu, type NoteMenuTarget } from '../notes/note-menu.js';
+import { MoreButton } from '../../shared/menu/menu.js';
+import type { NoteMenuTarget } from '../notes/note-menu.js';
 import { t } from '../../shared/i18n/i18n.js';
 import { useRowReorder } from '../notes/hooks/use-row-reorder.js';
 import './lists.css';
 import { dragOffset } from '../notes/row-drag.js';
+import { ListSelectionBar } from './list-selection-bar.js';
+import { ListRowMenu } from './list-row-menu.js';
 
 export const listProgress = (list: Pick<ListSummary, 'total' | 'done'>) => {
   if (!list.total) return t('No items');
@@ -110,39 +112,13 @@ export const ListRows = ({
   return (
     <div className="note-section">
       {selecting && (
-        <div className="list-selection" role="toolbar">
-          <span>
-            {picked.size === 1
-              ? t('1 list selected')
-              : t('{count} lists selected', { count: picked.size })}
-          </span>
-          {restore && (
-            <button type="button" onClick={() => act(restore)}>
-              {t('Restore')}
-            </button>
-          )}
-          {purge && (
-            <button
-              type="button"
-              className="destructive"
-              onClick={() => act(purge)}
-            >
-              {t('Delete Immediately')}
-            </button>
-          )}
-          {remove && (
-            <button
-              type="button"
-              className="destructive"
-              onClick={() => act(remove)}
-            >
-              {t('Delete')}
-            </button>
-          )}
-          <button type="button" onClick={() => setPicked(new Set())}>
-            {t('Cancel')}
-          </button>
-        </div>
+        <ListSelectionBar
+          count={picked.size}
+          restore={restore && (() => act(restore))}
+          purge={purge && (() => act(purge))}
+          remove={remove && (() => act(remove))}
+          cancel={() => setPicked(new Set())}
+        />
       )}
       <ul
         ref={list}
@@ -256,96 +232,17 @@ export const ListRows = ({
         })}
       </ul>
       {menu && target && (
-        <NoteMenu
-          target={menu}
-          label={t('List actions')}
+        <ListRowMenu
+          menu={menu}
+          target={target}
           close={() => setMenu(undefined)}
-        >
-          {restore && (
-            <MenuItem
-              onClick={() => {
-                setMenu(undefined);
-                restore(menuRows(target));
-              }}
-            >
-              {t('Restore')}
-            </MenuItem>
-          )}
-          {purge && (
-            <MenuItem
-              className="destructive"
-              icon={<Trash2 aria-hidden="true" />}
-              onClick={() => {
-                setMenu(undefined);
-                purge(menuRows(target));
-              }}
-            >
-              {t('Delete Immediately')}
-            </MenuItem>
-          )}
-          {pin && (
-            <MenuItem
-              icon={
-                <Pin
-                  aria-hidden="true"
-                  className="pin-icon"
-                  data-pinned={target.pinned || undefined}
-                />
-              }
-              onClick={() => {
-                setMenu(undefined);
-                pin(target);
-              }}
-            >
-              {target.pinned ? t('Unpin List') : t('Pin List')}
-            </MenuItem>
-          )}
-          {remove && (
-            <MenuItem
-              icon={<Trash2 aria-hidden="true" />}
-              onClick={() => {
-                setMenu(undefined);
-                remove(menuRows(target));
-              }}
-            >
-              {menuRows(target).length > 1
-                ? t('Delete {count} lists', { count: menuRows(target).length })
-                : t('Delete')}
-            </MenuItem>
-          )}
-        </NoteMenu>
+          menuRows={menuRows}
+          pin={pin}
+          remove={remove}
+          restore={restore}
+          purge={purge}
+        />
       )}
-    </div>
-  );
-};
-
-/** Notes | Lists, under the folder name in the notes column. */
-export const ColumnTabs = ({
-  value,
-  change,
-}: {
-  value: 'notes' | 'lists';
-  change: (value: 'notes' | 'lists') => void;
-}) => {
-  return (
-    <div
-      className="column-tabs"
-      role="tablist"
-      aria-label={t('Show')}
-      data-value={value}
-    >
-      <span className="column-tabs-thumb" aria-hidden="true" />
-      {(['notes', 'lists'] as const).map((tab) => (
-        <button
-          key={tab}
-          type="button"
-          role="tab"
-          aria-selected={value === tab}
-          onClick={() => change(tab)}
-        >
-          {tab === 'notes' ? t('Notes') : t('Lists')}
-        </button>
-      ))}
     </div>
   );
 };
