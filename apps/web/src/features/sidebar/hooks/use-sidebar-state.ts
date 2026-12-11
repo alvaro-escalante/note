@@ -1,13 +1,6 @@
 import { rename, smartFilter } from '@note/shared';
 import { useMutation } from '@tanstack/react-query';
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type DragEvent,
-  type FormEvent,
-} from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { Folder } from '../../../data/repository.js';
 import { t } from '../../../shared/i18n/i18n.js';
 import { useRepository } from '../../../data/hooks/use-repository.js';
@@ -15,28 +8,25 @@ import {
   type Placement,
   type Positioned,
   unsectioned,
-  placementOf,
   samePlacement,
   placementKey,
-  sorted,
   appendPosition,
   positionUpdates,
 } from '../positions.js';
 import { readRange } from '../smart-fields.js';
 import {
-  folderEdge,
   labels,
   scopeKey,
   type Action,
   type DeletableScope,
-  type DropEdge,
   type Editor,
   type EntityKind,
-  type EntityScope,
   type Mutation,
-  type Scope,
   type SidebarProps,
 } from '../model.js';
+
+import { useSidebarDrag } from './use-sidebar-drag.js';
+import { useFolderTree } from './use-folder-tree.js';
 
 /** The sidebar's state: the open menu and form, drag and drop, and writes. */
 export const useSidebarState = (props: SidebarProps) => {
@@ -56,8 +46,6 @@ export const useSidebarState = (props: SidebarProps) => {
   const [menu, setMenu] = useState<string>();
   const [editor, setEditor] = useState<Editor>();
   const [formError, setFormError] = useState<string>();
-  const [drag, setDrag] = useState<EntityScope>();
-  const [drop, setDrop] = useState<{ key: string; edge: DropEdge }>();
   const idPrefix = useId();
   const editorId = `${idPrefix}-form`;
   const imageInput = useRef<HTMLInputElement>(null);
@@ -74,34 +62,8 @@ export const useSidebarState = (props: SidebarProps) => {
         ?.querySelector<HTMLElement>('input, select, button')
         ?.focus();
   }, [menu, editor, idPrefix, editorId]);
-  const sectionsInOrder = sorted(sections);
-  const byId = new Map<string, Folder>();
-  const indexFolders = (branch: Folder[]) => {
-    for (const folder of branch) {
-      byId.set(folder.id, folder);
-      indexFolders(folder.children);
-    }
-  };
-  indexFolders(folders);
-
-  const siblings = ({ sectionId, parentId }: Placement) =>
-    sorted(
-      parentId
-        ? (byId.get(parentId)?.children ?? [])
-        : folders.filter((row) => row.sectionId === sectionId),
-    );
-
-  const insideSubtree = (folderId: string, parentId: string | null) => {
-    for (
-      let cursor = parentId;
-      cursor;
-      cursor = byId.get(cursor)?.parentId ?? null
-    ) {
-      if (cursor === folderId) return true;
-    }
-    return false;
-  };
-
+  const { sectionsInOrder, byId, siblings, insideSubtree, moveDestinations } =
+    useFolderTree(sections, folders);
   const mutation = useMutation({
     retry: false,
     mutationFn: ({ write }: Mutation) => write(),
@@ -159,30 +121,6 @@ export const useSidebarState = (props: SidebarProps) => {
     await repo.moveFolder(folder.id, target);
     for (const { id, position } of updates)
       await repo.reorderFolder(id, position);
-  };
-
-  const moveDestinations = (folder: Folder) => {
-    const destinations: { placement: Placement; label: string }[] = [];
-    const add = (branch: Folder[], prefix: string) => {
-      for (const child of branch) {
-        if (child.id === folder.id) continue;
-        const label = `${prefix} / ${child.name}`;
-        destinations.push({
-          placement: { sectionId: child.sectionId, parentId: child.id },
-          label,
-        });
-        add(sorted(child.children), label);
-      }
-    };
-    for (const section of [
-      { id: null, name: t('Unsectioned') },
-      ...sectionsInOrder,
-    ]) {
-      const placement = { sectionId: section.id, parentId: null };
-      destinations.push({ placement, label: section.name });
-      add(siblings(placement), section.name);
-    }
-    return destinations;
   };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -277,84 +215,21 @@ export const useSidebarState = (props: SidebarProps) => {
     );
   };
 
-  const dropAction = (
-    target: Scope,
-    edge: DropEdge,
-  ): (() => void) | undefined => {
-    if (!drag || pending || editor || scopeKey(drag) === scopeKey(target))
-      return;
-    if (drag.kind === 'section' && target.kind === 'section') {
-      const source = sectionsInOrder.find(({ id }) => id === drag.id);
-      const index = sectionsInOrder
-        .filter(({ id }) => id !== drag.id)
-        .findIndex(({ id }) => id === target.id);
-      if (source && index >= 0 && edge !== 'inside') {
-        return () =>
-          order(
-            'section',
-            sectionsInOrder,
-            source,
-            index + Number(edge === 'after'),
-          );
-      }
-    }
-    if (
-      drag.kind === 'smart' &&
-      edge === 'inside' &&
-      (target.kind === 'unsectioned' || target.kind === 'section')
-    ) {
-      const sectionId = 'id' in target ? target.id : null;
-      const source = smartFolders.find(({ id }) => id === drag.id);
-      if (source && source.sectionId !== sectionId)
-        return () =>
-          run(() => repo.updateSmartFolder(source.id, { sectionId }));
-    }
-    if (drag.kind !== 'folder') return;
-    const source = byId.get(drag.id);
-    if (!source) return;
-    if (
-      edge === 'inside' &&
-      (target.kind === 'section' ||
-        target.kind === 'unsectioned' ||
-        target.kind === 'folder')
-    ) {
-      const folder = target.kind === 'folder' ? byId.get(target.id) : undefined;
-      const placement = folder
-        ? { sectionId: folder.sectionId, parentId: folder.id }
-        : { sectionId: 'id' in target ? target.id : null, parentId: null };
-      if (
-        samePlacement(source, placement) ||
-        insideSubtree(source.id, placement.parentId)
-      )
-        return;
-      return () => run(() => writePlacement(source, placement));
-    }
-    if (target.kind !== 'folder' || edge === 'inside') return;
-    const folder = byId.get(target.id);
-    if (!folder || insideSubtree(source.id, folder.parentId)) return;
-    const placement = placementOf(folder);
-    const rows = siblings(placement);
-    const index = rows
-      .filter(({ id }) => id !== source.id)
-      .findIndex(({ id }) => id === folder.id);
-    if (index < 0) return;
-    const insertion = index + Number(edge === 'after');
-    return samePlacement(source, placement)
-      ? () => order('folder', rows, source, insertion)
-      : () => run(() => writePlacement(source, placement, insertion));
-  };
-
-  const dropEdge = (
-    event: DragEvent<HTMLDivElement>,
-    target: Scope,
-  ): DropEdge => {
-    const { top, height } = event.currentTarget.getBoundingClientRect();
-    const fraction = height ? (event.clientY - top) / height : 0.5;
-    if (drag?.kind === 'section') return fraction < 0.5 ? 'before' : 'after';
-    if (target.kind === 'folder') return folderEdge(fraction);
-    return 'inside';
-  };
-
+  const { drag, setDrag, drop, setDrop, dropAction, dropEdge } = useSidebarDrag(
+    {
+      pending,
+      editor,
+      sectionsInOrder,
+      smartFolders,
+      byId,
+      siblings,
+      insideSubtree,
+      order,
+      run,
+      writePlacement,
+      repo,
+    },
+  );
   const createAction = (kind: EntityKind, placement?: Placement): Action => ({
     label: t('New {kind}', { kind: labels[kind] }),
     run: () => open({ mode: 'create', kind, placement }),
