@@ -1,13 +1,6 @@
-import { noteBody, type NoteBody } from '@note/shared';
-import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { noteBody } from '@note/shared';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
-import {
-  NodeSelection,
-  TextSelection,
-  Selection,
-  type Transaction,
-} from '@tiptap/pm/state';
-import { undoDepth } from '@tiptap/pm/history';
+import { NodeSelection, Selection } from '@tiptap/pm/state';
 import {
   Bold,
   Check,
@@ -22,14 +15,7 @@ import {
   Rows3,
   Trash2,
 } from 'lucide-react';
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import { ToolbarPopover } from '../../app/toolbar.js';
 import { MoreButton } from '../../shared/menu/menu.js';
 import {
@@ -46,11 +32,9 @@ import {
 } from './markdown/export-note.js';
 import { trackDownload } from '../downloads/toast.js';
 import { desktop } from '../../platform/desktop.js';
-import { hashBody } from '../../data/localContent.js';
 import type { Note, NoteSummary } from '../../data/repository.js';
-import { sameBody, type Drafts } from './drafts.js';
+import { type Drafts } from './drafts.js';
 import { extensions } from './extensions.js';
-import { clearActiveEditor, setActiveEditor } from './active-editor.js';
 import {
   formatCommands,
   formatShortcuts,
@@ -60,18 +44,9 @@ import {
 } from './toolbar/format-commands.js';
 import { LinkDialog, type LinkTarget } from './toolbar/link-dialog.js';
 import { TablePicker } from './tables/table-picker.js';
-import { belowContent, caretBelowContent } from './caret-below.js';
-import { markdownToDoc, pasteMarkdown } from './markdown/markdown-paste.js';
-import {
-  docToMarkdown,
-  selectionToText,
-} from './markdown/markdown-serialize.js';
+import { pasteMarkdown } from './markdown/markdown-paste.js';
+import { selectionToText } from './markdown/markdown-serialize.js';
 import { cleanClipboard } from './markdown/sanitize-paste.js';
-import { saveTiming } from '../../data/save-config.js';
-import {
-  ATTACH_FILES_EVENT,
-  takePendingFiles,
-} from '../attachments/drop-overlay.js';
 import { DraftNoteFooter, type SaveStatus } from './footer/note-footer.js';
 import {
   defaultSpelling,
@@ -90,6 +65,13 @@ import {
   type AttachmentService,
 } from '../attachments/index.js';
 import { t } from '../../shared/i18n/i18n.js';
+import { useEditorLifecycle } from './hooks/use-editor-lifecycle.js';
+import { useRemoteBody } from './hooks/use-remote-body.js';
+import { useCaretBelow } from './hooks/use-caret-below.js';
+import {
+  SOURCE_EDIT,
+  useMarkdownSource,
+} from './markdown/hooks/use-markdown-source.js';
 import {
   applyLink,
   linkAtSelection,
@@ -102,9 +84,6 @@ import {
   FocusButton,
   FormatShortcut,
 } from './toolbar/toolbar-buttons.js';
-
-const SOURCE_EDIT = 'markdownSource';
-const SOURCE_APPLY_MS = 400;
 
 // The phone layout, which has no right-click menu.
 const phoneLayout = () => !!window.matchMedia?.('(max-width: 760px)').matches;
@@ -177,15 +156,9 @@ export const NoteEditor = ({
     ).catch(() => undefined);
     return true;
   };
-  // The Markdown source view: a plain text editor over the same document.
-  const [sourceMode, setSourceMode] = useState(false);
-  const sourceRef = useRef<HTMLTextAreaElement>(null);
-  // The Markdown last generated from, or applied to, the document.
-  const sourceBase = useRef('');
   const [editorMenu, setEditorMenu] = useState<EditorMenuTarget>();
   const closeEditorMenu = useCallback(() => setEditorMenu(undefined), []);
   const editable = !note.deletedAt && !locked;
-  const richTools = editable && !sourceMode;
   const restoreScroll = useCallback(
     (element: HTMLDivElement | null) => {
       if (element) element.scrollTop = scrollPositions?.get(note.id) ?? 0;
@@ -199,8 +172,6 @@ export const NoteEditor = ({
       ? noteBody.parse(pending())
       : (pending ?? note.body);
   });
-  const lastIncoming = useRef(note.body);
-  const lastConflict = useRef<NoteBody | undefined>(undefined);
   const lastEdit = useRef(-Infinity);
   const editor = useEditor({
     // Suspense can delay committing this component after its initial render.
@@ -268,217 +239,12 @@ export const NoteEditor = ({
       } else if (linkOpen.current) setLinkSelection(undefined);
     },
   });
-  useEffect(() => {
-    if (!editor) return;
-    const attach = (files: readonly File[]) => {
-      if (files.length) editor.commands.addAttachments(files);
-    };
-    attach(takePendingFiles());
-    const listener = (event: Event) =>
-      attach((event as CustomEvent<File[]>).detail ?? []);
-    window.addEventListener(ATTACH_FILES_EVENT, listener);
-    return () => window.removeEventListener(ATTACH_FILES_EVENT, listener);
-  }, [editor]);
-  useEffect(() => {
-    if (!editor) return;
-    setActiveEditor(editor, undoDepth);
-    return () => clearActiveEditor(editor);
-  }, [editor]);
-  useEffect(() => {
-    if (!editor || editor.isDestroyed) return;
-    editor.setEditable(editable, false);
-    editor.view.dom.setAttribute('aria-readonly', String(!editable));
-  }, [editor, editable]);
-  useLayoutEffect(() => {
-    if (!focusOnOpen || !editor || editor.isDestroyed) return;
-    const { view } = editor;
-    const selection = Selection.atStart(view.state.doc);
-    if (!view.state.selection.eq(selection))
-      view.dispatch(view.state.tr.setSelection(selection));
-    view.focus();
-  }, [editor, focusOnOpen]);
-  useEffect(() => {
-    if (!editor) return;
-    const next = note.body;
-    let doc: ProseMirrorNode | undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let cancelled = false;
-    const apply = async () => {
-      clearTimeout(timer);
-      if (cancelled || editor.isDestroyed || drafts.get(note.id).pending)
-        return;
-      const conflict = drafts.get(note.id).conflictBody;
-      const confirmedConflict =
-        conflict &&
-        conflict !== lastConflict.current &&
-        sameBody(conflict, next);
-      if (!confirmedConflict && lastIncoming.current === next) return;
-      if (!confirmedConflict && drafts.isOwnBody(note)) {
-        lastIncoming.current = next;
-        return;
-      }
-      const accept = () => {
-        lastIncoming.current = next;
-        lastConflict.current = conflict;
-      };
-      const delay =
-        lastEdit.current + saveTiming.remoteApplyIdleMs - Date.now();
-      if (editor.view.composing || (editor.isFocused && delay > 0)) {
-        timer = setTimeout(() => void apply(), Math.max(delay, 50));
-        return;
-      }
-      doc ??= editor.schema.nodeFromJSON(next);
-      const current = editor.state.doc;
-      if (current.eq(doc)) {
-        accept();
-        return;
-      }
-      let isEcho = false;
-      if (note.bodyHash && globalThis.crypto?.subtle) {
-        try {
-          isEcho =
-            (await hashBody(noteBody.parse(bodyJSON(current)))) ===
-            note.bodyHash;
-        } catch (error) {
-          console.warn('Could not hash the editor document', error);
-        }
-      }
-      if (
-        cancelled ||
-        editor.isDestroyed ||
-        drafts.get(note.id).pending ||
-        editor.state.doc !== current
-      )
-        return;
-      if (editor.view.composing) {
-        timer = setTimeout(() => void apply(), 50);
-        return;
-      }
-      accept();
-      if (isEcho) return;
-      const { state, view } = editor;
-      // Note-level settings (such as spell checking) live on the doc node.
-      const incoming = doc;
-      const withAttrs = (tr: typeof state.tr) => {
-        for (const [name, value] of Object.entries(incoming.attrs))
-          if (tr.doc.attrs[name] !== value) tr.setDocAttribute(name, value);
-        return tr;
-      };
-      const diffStart = current.content.findDiffStart(doc.content);
-      if (diffStart === null) {
-        view.dispatch(
-          withAttrs(state.tr)
-            .setMeta('preventUpdate', true)
-            .setMeta('addToHistory', false),
-        );
-        return;
-      }
-      const start = diffStart;
-      const end = current.content.findDiffEnd(doc.content);
-      const overlap = Math.max(0, start - Math.min(end?.a ?? 0, end?.b ?? 0));
-      const patch = withAttrs(
-        state.tr.replace(
-          start,
-          (end?.a ?? current.content.size) + overlap,
-          doc.slice(start, (end?.b ?? doc.content.size) + overlap),
-        ),
-      );
-      // Some structural changes cannot be represented by the minimal slice.
-      const tr = patch.doc.eq(doc)
-        ? patch
-        : withAttrs(state.tr.replaceWith(0, current.content.size, doc.content));
-      if (tr !== patch && state.selection instanceof TextSelection) {
-        const { anchor, head } = state.selection;
-        const max = tr.doc.content.size;
-        tr.setSelection(
-          TextSelection.between(
-            tr.doc.resolve(Math.min(anchor, max)),
-            tr.doc.resolve(Math.min(head, max)),
-          ),
-        );
-      }
-      view.dispatch(
-        tr.setMeta('preventUpdate', true).setMeta('addToHistory', false),
-      );
-    };
-    const reconcile = () => void apply();
-    reconcile();
-    const unsubscribe = drafts.subscribe(reconcile);
-    editor.on('blur', reconcile);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-      unsubscribe();
-      editor.off('blur', reconcile);
-    };
-  }, [editor, drafts, note]);
-  useEffect(() => {
-    if (!editor || !sourceMode) return;
-    const textarea = sourceRef.current;
-    if (!textarea) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const apply = () => {
-      clearTimeout(timer);
-      timer = undefined;
-      const text = textarea.value;
-      if (editor.isDestroyed || text === sourceBase.current) return;
-      sourceBase.current = text;
-      const { state, view } = editor;
-      const doc = markdownToDoc(text, state.schema, textarea.ownerDocument);
-      view.dispatch(
-        state.tr
-          .replaceWith(0, state.doc.content.size, doc.content)
-          .setMeta(SOURCE_EDIT, true),
-      );
-    };
-    // Parsing waits for a pause in typing, off the keystroke path.
-    const input = () => {
-      clearTimeout(timer);
-      timer = setTimeout(apply, SOURCE_APPLY_MS);
-    };
-    // Remote changes refresh the source while it has no local edits.
-    const transaction = ({ transaction }: { transaction: Transaction }) => {
-      if (
-        !transaction.docChanged ||
-        transaction.getMeta(SOURCE_EDIT) ||
-        timer !== undefined ||
-        textarea.value !== sourceBase.current
-      )
-        return;
-      sourceBase.current = docToMarkdown(editor.state.doc);
-      textarea.value = sourceBase.current;
-    };
-    textarea.addEventListener('input', input);
-    editor.on('transaction', transaction);
-    return () => {
-      textarea.removeEventListener('input', input);
-      editor.off('transaction', transaction);
-      // Leaving the view, or the note, keeps what was typed.
-      if (timer !== undefined) apply();
-    };
-  }, [editor, sourceMode]);
-  // A click in the space under the note starts a line below it.
-  useEffect(() => {
-    const scroller = editor?.view.dom.closest<HTMLElement>('.editor-scroll');
-    if (!editor || !scroller || sourceMode) return;
-    const mousedown = (event: MouseEvent) => {
-      if (
-        event.button !== 0 ||
-        !(
-          event.target === scroller ||
-          (event.target instanceof Element &&
-            event.target.classList.contains('editor-content'))
-        ) ||
-        !editor.isEditable ||
-        !belowContent(editor.view, event.clientY)
-      )
-        return;
-      event.preventDefault();
-      caretBelowContent(editor.view);
-    };
-    scroller.addEventListener('mousedown', mousedown);
-    return () => scroller.removeEventListener('mousedown', mousedown);
-  }, [editor, sourceMode]);
+  useEditorLifecycle({ editor, editable, focusOnOpen });
+  useRemoteBody({ editor, drafts, note, lastEdit });
+  const { sourceMode, sourceRef, sourceBase, toggleSource } =
+    useMarkdownSource(editor);
+  const richTools = editable && !sourceMode;
+  useCaretBelow(editor, sourceMode);
   const formatting = useEditorState({
     editor,
     selector: ({ editor }) => {
@@ -496,11 +262,6 @@ export const NoteEditor = ({
     selector: ({ editor }) => !editor || noteChecksSpelling(editor.state.doc),
   });
   if (!editor) return null;
-  const toggleSource = () => {
-    if (!sourceMode) sourceBase.current = docToMarkdown(editor.state.doc);
-    else requestAnimationFrame(() => editor.isDestroyed || editor.view.focus());
-    setSourceMode(!sourceMode);
-  };
   // Keep keyboard focus in the format popover while choosing items there.
   const focusChain = () =>
     document.activeElement?.closest('.toolbar-popover')
