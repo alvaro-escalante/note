@@ -8,7 +8,6 @@ import {
   Selection,
   type Transaction,
 } from '@tiptap/pm/state';
-import { CellSelection } from '@tiptap/pm/tables';
 import { undoDepth } from '@tiptap/pm/history';
 import {
   Bold,
@@ -87,7 +86,6 @@ import {
 import { EditorMenu, type EditorMenuTarget } from '../spelling/editor-menu.js';
 import {
   bodyJSON,
-  misspellingAt,
   noteChecksSpelling,
   Spelling,
 } from '../spelling/extension.js';
@@ -97,6 +95,7 @@ import {
   type AttachmentService,
 } from '../attachments/index.js';
 import { t } from '../../shared/i18n/i18n.js';
+import { followLink, openContextMenu } from './editor-events.js';
 import {
   CopyNoteButton,
   RelockButton,
@@ -249,69 +248,9 @@ export const NoteEditor = ({
       clipboardTextSerializer: (_slice, view) =>
         selectionToText(view.state.selection),
       handleDOMEvents: {
-        contextmenu: (view, event) => {
-          // Shift keeps the browser's own menu.
-          if (event.shiftKey) return false;
-          event.preventDefault();
-          const at = view.posAtCoords({
-            left: event.clientX,
-            top: event.clientY,
-          });
-          const cell =
-            event.target instanceof Element &&
-            event.target.closest('td, th') !== null;
-          // The table items act on the cell clicked, so the caret moves
-          // there unless the selection is already in that cell or spans cells.
-          if (cell && at) {
-            const { selection, doc } = view.state;
-            const $at = doc.resolve(at.pos);
-            const inCell = (depth: number) =>
-              ['tableCell', 'tableHeader'].includes($at.node(depth).type.name);
-            let depth = $at.depth;
-            while (depth > 0 && !inCell(depth)) depth--;
-            const outside =
-              depth > 0 &&
-              !(selection instanceof CellSelection) &&
-              (selection.from < $at.start(depth) ||
-                selection.to > $at.end(depth));
-            if (outside)
-              view.dispatch(
-                view.state.tr.setSelection(TextSelection.near($at)),
-              );
-          }
-          setEditorMenu({
-            point: { x: event.clientX, y: event.clientY },
-            flag: at ? misspellingAt(view.state, at.pos) : undefined,
-            table: cell,
-          });
-          return true;
-        },
-        click: (_view, event) => {
-          const link =
-            event.target instanceof Element
-              ? event.target.closest<HTMLElement>('[data-note-id]')
-              : null;
-          if (!link?.dataset.noteId) {
-            const external =
-              event.target instanceof Element
-                ? event.target.closest<HTMLAnchorElement>('a[href]')
-                : null;
-            if (
-              !external ||
-              (!event.metaKey && !event.ctrlKey && _view.editable)
-            )
-              return false;
-            event.preventDefault();
-            if (
-              ['http:', 'https:', 'mailto:', 'tel:'].includes(external.protocol)
-            )
-              window.open(external.href, '_blank', 'noopener,noreferrer');
-            return true;
-          }
-          event.preventDefault();
-          navigate.current(link.dataset.noteId);
-          return true;
-        },
+        contextmenu: (view, event) =>
+          openContextMenu(view, event, setEditorMenu),
+        click: (view, event) => followLink(view, event, navigate.current),
       },
     },
     onUpdate: ({ editor, transaction }) => {
