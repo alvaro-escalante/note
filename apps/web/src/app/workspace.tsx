@@ -19,7 +19,7 @@ import {
   settleDraftsForSignOut,
   type Drafts,
 } from '../features/editor/drafts.js';
-import { isLockedBody, unlockKey } from '../features/lock/crypto.js';
+import { isLockedBody } from '../features/lock/crypto.js';
 import { LockPasswordDialog } from '../features/lock/password-dialog.js';
 import { usePanes } from './panes.js';
 import { ResizableNoteList } from './resizable-note-list.js';
@@ -35,10 +35,7 @@ import {
 import { ListRows } from '../features/lists/list-rows.js';
 import { SettingsDialog } from '../features/settings/settings-dialog.js';
 import { NoteMenu, type NoteMenuTarget } from '../features/notes/note-menu.js';
-import {
-  ConfirmDeleteDialog,
-  type DeleteRequest,
-} from '../features/notes/confirm-delete.js';
+import { ConfirmDeleteDialog } from '../features/notes/confirm-delete.js';
 import { type SyncRuntime } from '../data/hooks/use-sync.js';
 import { AttachmentService } from '../features/attachments/service.js';
 import {
@@ -79,13 +76,14 @@ import { useRememberView } from './hooks/use-remember-view.js';
 import { useNoteHistory } from './hooks/use-note-history.js';
 import { useNoteStore } from './hooks/use-note-store.js';
 import { useColumnRows } from './hooks/use-column-rows.js';
+import { useNoteDeletion } from '../features/notes/hooks/use-note-deletion.js';
 import {
   useNoteCreation,
   type Provisional,
 } from '../features/notes/hooks/use-note-creation.js';
 import { useAppCommands } from './hooks/use-app-commands.js';
 import { useDiscardBlank } from '../features/notes/hooks/use-discard-blank.js';
-import { applyBulk, lockedCount, noteAfter } from '../features/notes/bulk.js';
+import { applyBulk } from '../features/notes/bulk.js';
 import { listActions } from '../features/lists/list-actions.js';
 import { useNoteLock } from '../features/lock/hooks/use-note-lock.js';
 import { useWhatsNewOnStartup } from './hooks/use-whats-new-on-startup.js';
@@ -482,6 +480,15 @@ export const Workspace = ({
   useEffect(() => {
     desktop?.syncStatus(sync.status);
   }, [sync.status]);
+  const activeNoteRef = useRef<Note | undefined>(undefined);
+  // Locked notes (lock/): one password, asked for in a dialog.
+  const { lockPrompt, lockVerifier, lockNote, removeLock } = useNoteLock({
+    repo,
+    drafts,
+    settings: settings.data?.data,
+    closeMenu,
+    noteSaved,
+  });
   const mutateNote = (note: NoteSummary, operation: () => Promise<unknown>) =>
     run(async () => {
       await drafts.flush(note.id);
@@ -493,7 +500,6 @@ export const Workspace = ({
     });
   const noteIdRef = useRef(noteId);
   noteIdRef.current = noteId;
-  const [deleteRequest, setDeleteRequest] = useState<DeleteRequest>();
   const rowsRef = useRef<NoteSummary[]>([]);
   const { picked, setPicked, pickedRef, pick, clearPicked } = usePickedNotes(
     rowsRef,
@@ -505,95 +511,21 @@ export const Workspace = ({
       void client.invalidateQueries({ queryKey: ['note', id], exact: true });
     updateLists();
   };
-  // Every delete path asks first (menus, right-click, keyboard).
-  const requestDelete = (targets: NoteSummary[], permanent = false) => {
-    if (!targets.length) return;
-    // Deleting a locked note asks for the lock password, even when it is
-    // open: one ask covers the whole batch.
-    const locked = lockedCount(targets, activeNoteRef.current);
-    const verifier = lockVerifier;
-    // For good: from Recently Deleted, or straight away (Delete Immediately),
-    // which moves the notes there first and purges them in the same save, so
-    // the server and other devices drop them and their attachments as when
-    // Recently Deleted is emptied.
-    const purge = (alreadyDeleted: boolean) => {
-      setPicked(new Set());
-      const removed = new Set(targets.map(({ id }) => id));
-      run(async () => {
-        if (!alreadyDeleted)
-          for (const { id } of targets) await drafts.flush(id);
-        await bulkNotes(
-          targets.flatMap(({ id }) => [
-            ...(alreadyDeleted ? [] : [{ id, action: 'delete' as const }]),
-            { id, action: 'purge' as const },
-          ]),
-        );
-        if (noteIdRef.current && removed.has(noteIdRef.current))
-          navigate('/app', { replace: true });
-      });
-    };
-    setDeleteRequest({
-      titles: targets.map((note) => note.title),
-      permanent,
-      locked,
-      verify: async (password) =>
-        !!verifier && !!(await unlockKey(verifier, password)),
-      confirmPermanent: () => purge(false),
-      confirm: () => {
-        if (permanent) return purge(true);
-        setPicked(new Set());
-        if (targets.length > 1) {
-          const removed = new Set(targets.map(({ id }) => id));
-          run(async () => {
-            await bulkNotes(
-              targets.map(({ id }) => ({ id, action: 'delete' as const })),
-            );
-            if (noteIdRef.current && removed.has(noteIdRef.current))
-              navigate('/app', { replace: true });
-          });
-          return;
-        }
-        // The list as it was: the next note down, or else the one above.
-        const list = rowsRef.current;
-        const removed = new Set(targets.map(({ id }) => id));
-        for (const note of targets)
-          mutateNote(note, async () => {
-            await repo.deleteNote(note.id);
-            // Cached lists must not offer it as a view's first note.
-            client.setQueriesData<NoteSummary[]>(
-              {
-                queryKey: ['notes'],
-                predicate: ({ queryKey }) =>
-                  (queryKey[1] as Partial<Scope> | undefined)?.kind !== 'trash',
-              },
-              (cached) => cached?.filter(({ id }) => id !== note.id),
-            );
-            if (noteIdRef.current !== note.id) return;
-            const next = noteAfter(list, note.id, removed);
-            if (next && !isPhoneLayout())
-              navigate(notePath(next.id), { replace: true });
-            else {
-              navigate('/app', { replace: true });
-              usePanes.getState().show('list');
-            }
-          });
-      },
+  const { deleteRequest, setDeleteRequest, requestDelete, requestDeleteRef } =
+    useNoteDeletion({
+      run,
+      mutateNote,
+      bulkNotes,
+      drafts,
+      setPicked,
+      openId: noteIdRef,
+      rows: rowsRef,
+      activeNote: activeNoteRef,
+      lockVerifier,
     });
-  };
-  const requestDeleteRef = useRef(requestDelete);
-  requestDeleteRef.current = requestDelete;
   const toggleNoteLock = (id: string) => {
     if (toggleEditLock(id)) void drafts.flush(id);
   };
-  const activeNoteRef = useRef<Note | undefined>(undefined);
-  // Locked notes (lock/): one password, asked for in a dialog.
-  const { lockPrompt, lockVerifier, lockNote, removeLock } = useNoteLock({
-    repo,
-    drafts,
-    settings: settings.data?.data,
-    closeMenu,
-    noteSaved,
-  });
   const noteActions = (note: NoteSummary) => (
     <>
       <NoteActions
