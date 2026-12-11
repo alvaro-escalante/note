@@ -1,5 +1,5 @@
 import { id as uuid } from '@note/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -52,6 +52,7 @@ import { useRememberView } from './hooks/use-remember-view.js';
 import { useNoteHistory } from './hooks/use-note-history.js';
 import { useNoteStore } from './hooks/use-note-store.js';
 import { useColumnRows } from './hooks/use-column-rows.js';
+import { useWorkspaceQueries } from './hooks/use-workspace-queries.js';
 import { useColumnTab } from './hooks/use-column-tab.js';
 import { signOutDevice } from '../features/auth/sign-out.js';
 import { reorderActions } from '../features/notes/reorder.js';
@@ -80,7 +81,6 @@ import { NoteEditor, WhatsNewDialog } from './lazy-views.js';
 import {
   columnTabKey,
   sameScope,
-  filters,
   scopeExists,
   scopeName,
   type Taxonomy,
@@ -193,43 +193,22 @@ export const Workspace = ({
   const phoneUndo = useEditorUndo(
     panes.mobile === 'editor' && isPhoneLayout() && kind === 'note',
   );
-  const notes = useQuery({
-    queryKey: ['notes', scope],
-    enabled: !q,
-    queryFn: () =>
-      scope.kind === 'smart'
-        ? repo.smartNotes(scope.id)
-        : repo.notes({ ...filters(scope), sort: 'edited' }),
-  });
-  const listRows = useQuery({
-    queryKey: ['lists', scope.kind === 'folder' ? scope.id : null],
-    enabled: listsMode,
-    queryFn: () => repo.lists!(scope.kind === 'folder' ? scope.id : null),
-  });
-  const deletedLists = useQuery({
-    queryKey: ['lists', 'deleted'],
-    enabled: !q && scope.kind === 'trash' && !!repo.deletedLists,
-    queryFn: () => repo.deletedLists!(),
-  });
-  const hits = useQuery({
-    queryKey: ['search', q, searchPage],
-    enabled: !!q,
-    queryFn: () => repo.search(q, searchPage * 50),
-  });
-  const selected = useQuery({
-    queryKey: ['note', noteId],
-    enabled: !!noteId && noteId !== provisional?.note.id,
-    queryFn: () => repo.note(noteId!),
-  });
-  const backlinks = useQuery({
-    queryKey: ['backlinks', noteId],
-    enabled: !!noteId && !!selected.data && !selected.data.deletedAt,
-    queryFn: () => repo.backlinks(noteId!),
-  });
-  const pendingNote = useQuery({
-    queryKey: ['note-pending', noteId],
-    enabled: !!noteId && !!runtime,
-    queryFn: () => runtime!.pendingNote(noteId!),
+  const {
+    notes,
+    listRows,
+    deletedLists,
+    hits,
+    selected,
+    backlinks,
+    pendingNote,
+  } = useWorkspaceQueries({
+    scope,
+    q,
+    searchPage,
+    listsMode,
+    noteId,
+    provisionalId: provisional?.note.id,
+    runtime,
   });
   const taxonomy: Taxonomy = {
     sections: sections.data,
