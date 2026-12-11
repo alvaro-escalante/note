@@ -57,8 +57,9 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   await run(`(async () => {
-    const [{ NoteEditor, emptyBody }, { Drafts }, { ApiRepository }] = await Promise.all([
-      import('/src/editor/note-editor.tsx'), import('/src/editor/drafts.ts'), import('/src/data/repository.ts')
+    const [{ NoteEditor }, { emptyBody }, { newDrafts }, { ApiRepository }] = await Promise.all([
+      import('/src/features/editor/note-editor.tsx'), import('/src/features/notes/new-note.ts'),
+      import('/src/features/editor/drafts.ts'), import('/src/data/repository.ts')
     ]);
     const deps = [...performance.getEntriesByType('resource')].map(({name}) => name);
     const dep = (name) => deps.find((url) => new URL(url).pathname.endsWith('/' + name + '.js'));
@@ -74,7 +75,7 @@ try {
     const note = {id, body: emptyBody, bodyText:'', title:'', preview:'', bodyHash:'', tagIds:[],
       pinned:false, folderId:null, version:1, serverSeq:'1', deletedAt:null, createdAt:editedAt, updatedAt:editedAt, editedAt};
     repo.updateNote = async (_, update) => ({...note, ...update});
-    const drafts = new Drafts(repo, () => {});
+    const drafts = newDrafts(repo, () => {});
     const opened = [];
     createRoot(container).render(React.createElement(NoteEditor, {
       note, drafts, sortTasks: false, openNote: (id) => opened.push(id),
