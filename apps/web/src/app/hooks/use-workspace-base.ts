@@ -20,7 +20,13 @@ import { settingsActions } from '../../features/settings/settings-actions.js';
 import { type Provisional } from '../../features/notes/hooks/use-note-creation.js';
 import { useWhatsNewOnStartup } from './use-whats-new-on-startup.js';
 import { useNoteEditLocks } from '../../features/notes/hooks/use-note-edit-locks.js';
-import { columnTabKey, scopeExists, type Taxonomy } from '../scope.js';
+import {
+  columnTabKey,
+  sameScope,
+  scopeExists,
+  type Taxonomy,
+} from '../scope.js';
+import type { Scope } from '../../features/sidebar/model.js';
 import { useWorkspaceView } from './use-workspace-view.js';
 
 /** The workspace's view, data and stores, before its notes. */
@@ -50,6 +56,7 @@ export const useWorkspaceBase = ({
     openFirstIn,
     openNote,
     showScope,
+    selectScope: pickScope,
   } = workspaceView;
   const rowsRef = useRef<NoteSummary[]>([]);
   /** New notes and lists made on this device, not yet given any content. */
@@ -90,6 +97,14 @@ export const useWorkspaceBase = ({
     clearError: () => setActionError(''),
   });
   const { columnTab, setColumnTab, listsMode, openList } = column;
+  /** A view picked in the sidebar always opens on its notes, not Lists. */
+  const selectScope = (next: Scope) => {
+    if (columnTab === 'lists' && !sameScope(scope, next)) {
+      setColumnTab('notes');
+      localStorage.setItem(columnTabKey, 'notes');
+    }
+    pickScope(next);
+  };
   const { sections, folders, tags, smart, settings, spelling } =
     useWorkspaceData(repo);
   // 'import': only the Import section, from the Mac app's File menu.
@@ -164,6 +179,7 @@ export const useWorkspaceBase = ({
   });
   return {
     ...workspaceView,
+    selectScope,
     ...actionRunner,
     ...noteStore,
     ...column,
