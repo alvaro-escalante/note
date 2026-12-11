@@ -9,7 +9,7 @@ import { t } from '../shared/i18n/i18n.js';
 import { EditorContent } from './editor-content.js';
 import { NoteEditor } from './lazy-views.js';
 import { useWorkspace } from './hooks/use-workspace.js';
-import { SelectionPanel } from './selection-panel.js';
+import { WorkspaceSelection } from './workspace-selection.js';
 import { isPhoneLayout } from '../shared/layout.js';
 import { errorText } from '../shared/errors.js';
 
@@ -54,7 +54,8 @@ export const EditorPane = () => {
     newNote,
   } = useWorkspace();
   const content: Omit<ComponentProps<typeof EditorContent>, 'renderEditor'> = {
-    panel: showSelection && !isPhoneLayout() ? <SelectionPanel /> : undefined,
+    panel:
+      showSelection && !isPhoneLayout() ? <WorkspaceSelection /> : undefined,
     list:
       kind === 'list' && listId
         ? {

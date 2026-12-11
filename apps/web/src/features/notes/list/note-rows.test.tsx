@@ -1,7 +1,7 @@
 import { act, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { styles } from '../../../test/styles.js';
-import type { NoteSummary } from '../../data/repository.js';
+import { styles } from '../../../../test/styles.js';
+import type { NoteSummary } from '../../../data/repository.js';
 import { NoteRows, rowPills, type RowPills } from './note-rows.js';
 
 const at = '2026-01-03T00:00:00.000Z';

@@ -7,16 +7,16 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import type { NoteSummary, SearchHit } from '../../data/repository.js';
+import type { NoteSummary, SearchHit } from '../../../data/repository.js';
 import { Snippet } from './snippet.js';
-import { MoreButton } from '../../shared/menu/menu.js';
-import type { NoteMenuTarget } from './note-menu.js';
-import type { AttachmentService } from '../attachments/service.js';
-import { AttachmentImage } from '../attachments/view.js';
-import { t } from '../../shared/i18n/i18n.js';
-import { LockIcon } from '../lock/lock-icon.js';
-import { PencilIcon } from './pencil-icon.js';
-import { lockSession } from '../lock/session.js';
+import { MoreButton } from '../../../shared/menu/menu.js';
+import type { NoteMenuTarget } from '../menu/note-menu.js';
+import type { AttachmentService } from '../../attachments/service.js';
+import { AttachmentImage } from '../../attachments/view.js';
+import { t } from '../../../shared/i18n/i18n.js';
+import { LockIcon } from '../../lock/lock-icon.js';
+import { PencilIcon } from '../pencil-icon.js';
+import { lockSession } from '../../lock/session.js';
 import { useRowReorder } from './hooks/use-row-reorder.js';
 import { dragOffset } from './row-drag.js';
 

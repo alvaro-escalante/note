@@ -1,6 +1,6 @@
 import type { ListSummary } from '../../data/repository.js';
 import type { useRepository } from '../../data/hooks/use-repository.js';
-import type { DeleteRequest } from '../notes/confirm-delete.js';
+import type { DeleteRequest } from '../notes/menu/confirm-delete.js';
 
 /**
  * What the Lists rows do: pin, delete (asking first), restore and delete for

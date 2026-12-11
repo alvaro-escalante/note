@@ -1,4 +1,7 @@
-import type { BulkNoteOperation, NoteSummary } from '../../data/repository.js';
+import type {
+  BulkNoteOperation,
+  NoteSummary,
+} from '../../../data/repository.js';
 import { SelectionPanel } from './selection-panel.js';
 
 /** Acts on every picked note at once: move, pin, delete, restore. */

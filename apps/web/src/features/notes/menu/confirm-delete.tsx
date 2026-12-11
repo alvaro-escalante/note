@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { LockPasswordInput } from '../lock/password-input.js';
-import { t } from '../../shared/i18n/i18n.js';
+import { LockPasswordInput } from '../../lock/password-input.js';
+import { t } from '../../../shared/i18n/i18n.js';
 
 export type DeleteRequest = {
   /** Titles of the notes to delete; one entry per note. */

@@ -1,9 +1,9 @@
 import { Copy, Pin, SquarePen, Trash2 } from 'lucide-react';
-import { type Folder, type NoteSummary } from '../../data/repository.js';
-import { MenuItem, MenuSeparator } from '../../shared/menu/menu.js';
-import { t } from '../../shared/i18n/i18n.js';
-import { LockIcon } from '../lock/lock-icon.js';
-import { PencilIcon } from './pencil-icon.js';
+import { type Folder, type NoteSummary } from '../../../data/repository.js';
+import { MenuItem, MenuSeparator } from '../../../shared/menu/menu.js';
+import { t } from '../../../shared/i18n/i18n.js';
+import { LockIcon } from '../../lock/lock-icon.js';
+import { PencilIcon } from '../pencil-icon.js';
 import { MoveToMenu } from './move-to-menu.js';
 
 export const NoteActions = ({

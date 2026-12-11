@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accentPresets, saveAccent } from '../settings/accent.js';
+import { accentPresets, saveAccent } from '../../settings/accent.js';
 import {
   clampedRowMix,
   contrast,

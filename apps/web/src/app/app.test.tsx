@@ -24,7 +24,7 @@ import {
   type NotesRepository,
 } from '../data/repository.js';
 import { readPanes, usePanes } from './panes.js';
-import { Snippet } from '../features/notes/snippet.js';
+import { Snippet } from '../features/notes/list/snippet.js';
 import { createVerifier } from '../features/lock/crypto.js';
 
 const user = {

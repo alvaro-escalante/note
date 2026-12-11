@@ -5,7 +5,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import type { ListItem } from '../../../data/repository.js';
-import { holdMs } from '../../notes/row-drag.js';
+import { holdMs } from '../../notes/list/row-drag.js';
 import {
   beginDrag,
   dragSlop,

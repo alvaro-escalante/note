@@ -1,6 +1,9 @@
-import type { BulkNoteOperation, NoteSummary } from '../../data/repository.js';
-import type { useRepository } from '../../data/hooks/use-repository.js';
-import { isLockedBody } from '../lock/crypto.js';
+import type {
+  BulkNoteOperation,
+  NoteSummary,
+} from '../../../data/repository.js';
+import type { useRepository } from '../../../data/hooks/use-repository.js';
+import { isLockedBody } from '../../lock/crypto.js';
 import type { NoteBody } from '@note/shared';
 
 type Repository = ReturnType<typeof useRepository>;

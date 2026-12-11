@@ -1,8 +1,8 @@
 import { ChevronDown, Tag as TagIcon } from 'lucide-react';
 import { useState } from 'react';
-import { type NoteSummary, type Tag } from '../../data/repository.js';
-import { MenuItem } from '../../shared/menu/menu.js';
-import { t } from '../../shared/i18n/i18n.js';
+import { type NoteSummary, type Tag } from '../../../data/repository.js';
+import { MenuItem } from '../../../shared/menu/menu.js';
+import { t } from '../../../shared/i18n/i18n.js';
 
 export const NoteTags = ({
   note,

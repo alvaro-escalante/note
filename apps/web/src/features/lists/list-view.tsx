@@ -2,7 +2,7 @@ import { ChevronDown, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ListItem } from '../../data/repository.js';
-import type { NoteMenuTarget } from '../notes/note-menu.js';
+import type { NoteMenuTarget } from '../notes/menu/note-menu.js';
 import { t } from '../../shared/i18n/i18n.js';
 import { nextPosition } from './order.js';
 import './lists.css';

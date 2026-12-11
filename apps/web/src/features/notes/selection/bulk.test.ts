@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { NoteSummary } from '../../data/repository.js';
+import type { NoteSummary } from '../../../data/repository.js';
 import { noteAfter } from './bulk.js';
 
 const rows = ['a', 'b', 'c', 'd'].map((id) => ({ id }) as NoteSummary);

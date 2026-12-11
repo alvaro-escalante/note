@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { defaultRowAccent, selectedRowColors } from '../notes/row-tint.js';
+import { defaultRowAccent, selectedRowColors } from '../notes/list/row-tint.js';
 import { t } from '../../shared/i18n/i18n.js';
 
 /**

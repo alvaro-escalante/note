@@ -1,10 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
-import type { NoteSummary } from '../../data/repository.js';
-import { useRepository } from '../../data/hooks/use-repository.js';
-import { copyToClipboard } from '../../platform/clipboard.js';
-import { notePath } from './new-note.js';
+import type { NoteSummary } from '../../../data/repository.js';
+import { useRepository } from '../../../data/hooks/use-repository.js';
+import { copyToClipboard } from '../../../platform/clipboard.js';
+import { notePath } from '../new-note.js';
 import { NoteActions } from './note-actions.js';
-import { NoteTags } from './note-tags.js';
+import { NoteTags } from '../list/note-tags.js';
 
 /** A note's menu (notes column and editor): its actions, then its tags. */
 export const NoteMenuActions = ({

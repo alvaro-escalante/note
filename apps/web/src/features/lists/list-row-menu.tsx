@@ -1,7 +1,7 @@
 import { Pin, Trash2 } from 'lucide-react';
 import type { ListSummary } from '../../data/repository.js';
 import { MenuItem } from '../../shared/menu/menu.js';
-import { NoteMenu, type NoteMenuTarget } from '../notes/note-menu.js';
+import { NoteMenu, type NoteMenuTarget } from '../notes/menu/note-menu.js';
 import { t } from '../../shared/i18n/i18n.js';
 
 /** A list row's menu; `menuRows` is what Restore/Delete act on. */

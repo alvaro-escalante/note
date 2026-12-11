@@ -2,11 +2,11 @@ import { Check, ListChecks, Menu, Pin } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ListSummary } from '../../data/repository.js';
 import { MoreButton } from '../../shared/menu/menu.js';
-import type { NoteMenuTarget } from '../notes/note-menu.js';
+import type { NoteMenuTarget } from '../notes/menu/note-menu.js';
 import { t } from '../../shared/i18n/i18n.js';
-import { useRowReorder } from '../notes/hooks/use-row-reorder.js';
+import { useRowReorder } from '../notes/list/hooks/use-row-reorder.js';
 import './lists.css';
-import { dragOffset } from '../notes/row-drag.js';
+import { dragOffset } from '../notes/list/row-drag.js';
 import { ListSelectionBar } from './list-selection-bar.js';
 import { ListRowMenu } from './list-row-menu.js';
 

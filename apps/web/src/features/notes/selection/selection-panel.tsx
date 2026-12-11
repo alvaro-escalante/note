@@ -1,6 +1,6 @@
-import { type Folder } from '../../data/repository.js';
-import { t } from '../../shared/i18n/i18n.js';
-import { flattenFolders } from '../sidebar/folders.js';
+import { type Folder } from '../../../data/repository.js';
+import { t } from '../../../shared/i18n/i18n.js';
+import { flattenFolders } from '../../sidebar/folders.js';
 
 /** With several notes selected: their count and the bulk actions. */
 export const SelectionPanel = ({

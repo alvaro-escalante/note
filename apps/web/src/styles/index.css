@@ -8,7 +8,7 @@
 @import '../features/editor/toolbar/format-menu.css';
 @import '../app/layout.css';
 @import '../features/sidebar/sidebar.css';
-@import '../features/notes/note-list.css';
+@import '../features/notes/list/note-list.css';
 @import '../features/editor/footer/editor-footer.css';
 @import '../features/editor/editor-content.css';
 @import '../features/editor/tables/tables-and-images.css';
@@ -23,9 +23,9 @@
 @import '../features/attachments/file-card/file-card.css';
 @import '../features/spelling/spelling.css';
 @import '../features/settings/settings-pages.css';
-@import '../features/notes/confirm-delete.css';
-@import '../features/notes/pills-and-icons.css';
+@import '../features/notes/menu/confirm-delete.css';
+@import '../features/notes/list/pills-and-icons.css';
 @import '../features/downloads/downloads.css';
 @import '../features/lock/lock.css';
-@import '../features/notes/multi-select.css';
+@import '../features/notes/selection/multi-select.css';
 @import '../features/whats-new/whats-new.css';

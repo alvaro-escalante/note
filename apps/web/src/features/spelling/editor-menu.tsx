@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { desktop } from '../../platform/desktop.js';
-import { NoteMenu } from '../notes/note-menu.js';
+import { NoteMenu } from '../notes/menu/note-menu.js';
 import { MenuItem, MenuSeparator } from '../../shared/menu/menu.js';
 import {
   formatAvailability,

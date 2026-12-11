@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { styles } from '../../../test/styles.js';
 import { MenuItem, MoreButton } from './menu.js';
-import { NoteMenu } from '../../features/notes/note-menu.js';
+import { NoteMenu } from '../../features/notes/menu/note-menu.js';
 import { ToolbarPopover } from '../../app/toolbar.js';
 
 const sources = import.meta.glob<string>(

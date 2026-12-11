@@ -4,7 +4,7 @@ import {
   type RefObject,
   type SetStateAction,
 } from 'react';
-import type { NoteSummary } from '../../../data/repository.js';
+import type { NoteSummary } from '../../../../data/repository.js';
 
 /**
  * Keyboard shortcuts in the note list: Cmd+Backspace (or Cmd+Delete)

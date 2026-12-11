@@ -11,7 +11,7 @@ import { useOpenFirstNote } from './use-open-first-note.js';
 import { useNoteCreation } from '../../features/notes/hooks/use-note-creation.js';
 import { useAppCommands } from './use-app-commands.js';
 import { useDiscardBlank } from '../../features/notes/hooks/use-discard-blank.js';
-import { useNoteListShortcuts } from '../../features/notes/hooks/use-note-list-shortcuts.js';
+import { useNoteListShortcuts } from '../../features/notes/list/hooks/use-note-list-shortcuts.js';
 import { isPhoneLayout } from '../../shared/layout.js';
 
 type WorkspaceBase = ReturnType<typeof useWorkspaceBase>;

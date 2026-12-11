@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState, type RefObject } from 'react';
-import type { NoteSummary } from '../../../data/repository.js';
-import { isPhoneLayout } from '../../../shared/layout.js';
+import type { NoteSummary } from '../../../../data/repository.js';
+import { isPhoneLayout } from '../../../../shared/layout.js';
 
 /**
  * Multi-selection in the note list: Cmd-click, Shift-click, Cmd+A, or a

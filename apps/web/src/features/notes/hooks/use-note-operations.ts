@@ -9,9 +9,9 @@ import { useRepository } from '../../../data/hooks/use-repository.js';
 import type { Drafts } from '../../editor/drafts.js';
 import { useNoteLock } from '../../lock/hooks/use-note-lock.js';
 import { t } from '../../../shared/i18n/i18n.js';
-import { applyBulk } from '../bulk.js';
+import { applyBulk } from '../selection/bulk.js';
 import { useNoteDeletion } from './use-note-deletion.js';
-import { usePickedNotes } from './use-picked-notes.js';
+import { usePickedNotes } from '../selection/hooks/use-picked-notes.js';
 
 /**
  * What can be done to notes from the column, the menus and the editor:

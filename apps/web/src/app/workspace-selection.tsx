@@ -1,8 +1,8 @@
-import { PickedNotesPanel } from '../features/notes/picked-notes-panel.js';
+import { PickedNotesPanel } from '../features/notes/selection/picked-notes-panel.js';
 import { useWorkspace } from './hooks/use-workspace.js';
 
 /** What to do with the picked notes: in the editor pane, or a phone bar. */
-export const SelectionPanel = () => {
+export const WorkspaceSelection = () => {
   const {
     pickedNotes,
     scope,

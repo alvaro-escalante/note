@@ -1,6 +1,6 @@
 import { WorkspaceContext } from './workspace-context.js';
 import { SidebarPane } from './sidebar-pane.js';
-import { SelectionPanel } from './selection-panel.js';
+import { WorkspaceSelection } from './workspace-selection.js';
 import { ResizableNoteList } from './resizable-note-list.js';
 import { desktop } from '../platform/desktop.js';
 import { DesktopUpdateBanner } from '../platform/desktop-update.js';
@@ -33,7 +33,7 @@ export const Workspace = (props: WorkspaceProps) => {
           <EditorPane />
           {showSelection && isPhoneLayout() && (
             <div className="selection-bar">
-              <SelectionPanel />
+              <WorkspaceSelection />
             </div>
           )}
           <NoteDialogs />
