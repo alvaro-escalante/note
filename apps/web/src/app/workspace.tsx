@@ -61,6 +61,7 @@ import { useRememberView } from './hooks/use-remember-view.js';
 import { useNoteHistory } from './hooks/use-note-history.js';
 import { useNoteStore } from './hooks/use-note-store.js';
 import { useColumnRows } from './hooks/use-column-rows.js';
+import { useOpenFirstNote } from './hooks/use-open-first-note.js';
 import { useAttachmentsRoute } from './hooks/use-attachments-route.js';
 import { PickedNotesPanel } from '../features/notes/picked-notes-panel.js';
 import { NoteMenuActions } from '../features/notes/note-menu-actions.js';
@@ -509,43 +510,19 @@ export const Workspace = ({
     folders: folders.data,
     tags: tags.data,
   });
-  // On startup and when a sidebar view is picked, open the first pinned note,
-  // or else the first note. Phone layouts keep starting on the list.
-  useEffect(() => {
-    const target = openFirstIn.current;
-    if (!target) return;
-    // Only startup yields to a view named in the URL. After a sidebar pick the
-    // URL can still hold the previous note, because the router applies
-    // navigation in a later render than the scope.
-    if (q || (target === 'startup' && (kind || rawId))) {
-      openFirstIn.current = undefined;
-      return;
-    }
-    if (!notes.data || (target !== 'startup' && target !== scope)) return;
-    // Wait until a restored view is known to exist (or has fallen back).
-    if (target === 'startup' && !exists) return;
-    openFirstIn.current = undefined;
-    // The Lists tab opens nothing by itself.
-    if (target !== 'startup' && listsModeRef.current) return;
-    // Opening an empty folder starts its first note.
-    if (target !== 'startup' && target.kind === 'folder' && !rows.length) {
-      newNoteRef.current();
-      return;
-    }
-    const remembered =
-      target === 'startup'
-        ? rows.find(({ id }) => id === restored?.noteId)
-        : undefined;
-    // Phones start on the list, unless there is a note to go back to.
-    if (remembered) {
-      navigate(notePath(remembered.id), { replace: true });
-      if (isPhoneLayout()) usePanes.getState().show('editor');
-      return;
-    }
-    const first = rows[0];
-    if (first && !isPhoneLayout())
-      navigate(notePath(first.id), { replace: true });
-  }, [kind, rawId, q, scope, exists, notes.data, rows, navigate, restored]);
+  useOpenFirstNote({
+    openFirstIn,
+    kind,
+    rawId,
+    q,
+    scope,
+    exists,
+    notes: notes.data,
+    rows,
+    rememberedId: restored?.noteId,
+    listsMode: listsModeRef,
+    newNote: newNoteRef,
+  });
   rowsRef.current = rows;
   useNoteListShortcuts({
     rowsRef,
