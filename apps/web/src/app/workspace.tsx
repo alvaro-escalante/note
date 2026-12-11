@@ -15,8 +15,6 @@ import { ResizableNoteList } from './resizable-note-list.js';
 import { Sidebar, type Scope } from '../features/sidebar/sidebar.js';
 import { lastViewKey, readLastView } from './last-view.js';
 import { canGo } from '../features/notes/note-history.js';
-import { NoteRows } from '../features/notes/note-rows.js';
-import { ListRows } from '../features/lists/list-rows.js';
 import { SettingsDialog } from '../features/settings/settings-dialog.js';
 import { NoteMenu, type NoteMenuTarget } from '../features/notes/note-menu.js';
 import { ConfirmDeleteDialog } from '../features/notes/confirm-delete.js';
@@ -36,15 +34,12 @@ import { DesktopUpdateBanner } from '../platform/desktop-update.js';
 import { AppBar } from './app-bar/app-bar.js';
 import { WorkspaceNotices } from './workspace-notices.js';
 import { EditorContent } from './editor-content.js';
-import { ColumnHeader } from './notes-column/column-header.js';
-import { ColumnStatus } from './notes-column/column-status.js';
-import { SearchPager } from './notes-column/search-pager.js';
+import { NotesColumn } from './notes-column/notes-column.js';
 import { WorkspaceMenu } from './app-bar/workspace-menu.js';
 import { t } from '../shared/i18n/i18n.js';
 import { useRepository } from '../data/hooks/use-repository.js';
 import { useEditorHistory } from '../features/editor/hooks/use-editor-history.js';
 import { useEditorUndo } from '../features/editor/hooks/use-editor-undo.js';
-import { findFolder } from '../features/sidebar/folders.js';
 import { errorText, unauthorized } from '../shared/errors.js';
 import { useSaveOnLeave } from './hooks/use-save-on-leave.js';
 import { useWorkspaceData } from './hooks/use-workspace-data.js';
@@ -57,7 +52,6 @@ import { useActionRunner } from './hooks/use-action-runner.js';
 import { useWorkspaceQueries } from './hooks/use-workspace-queries.js';
 import { useColumnTab } from './hooks/use-column-tab.js';
 import { signOutDevice } from '../features/auth/sign-out.js';
-import { reorderActions } from '../features/notes/reorder.js';
 import { useOpenFirstNote } from './hooks/use-open-first-note.js';
 import { useAttachmentsRoute } from './hooks/use-attachments-route.js';
 import { PickedNotesPanel } from '../features/notes/picked-notes-panel.js';
@@ -72,7 +66,6 @@ import {
 import { useAppCommands } from './hooks/use-app-commands.js';
 import { useDiscardBlank } from '../features/notes/hooks/use-discard-blank.js';
 import { applyBulk } from '../features/notes/bulk.js';
-import { listActions } from '../features/lists/list-actions.js';
 import { useNoteLock } from '../features/lock/hooks/use-note-lock.js';
 import { useWhatsNewOnStartup } from './hooks/use-whats-new-on-startup.js';
 import { useNoteEditLocks } from '../features/notes/hooks/use-note-edit-locks.js';
@@ -84,7 +77,6 @@ import {
   columnTabKey,
   sameScope,
   scopeExists,
-  scopeName,
   type Taxonomy,
 } from './scope.js';
 import { notePath } from '../features/notes/new-note.js';
@@ -460,7 +452,6 @@ export const Workspace = ({
   });
   // A new folder, tag, section or search starts a new selection.
   useEffect(() => clearPicked(), [scope, q, clearPicked]);
-  const listError = q ? hits.error : notes.error;
   const taxonomyError =
     sections.error ??
     folders.error ??
@@ -470,21 +461,7 @@ export const Workspace = ({
   const isProvisional = !!provisional && provisional.note.id === noteId;
   const activeNote = isProvisional ? provisional.note : selected.data;
   activeNoteRef.current = activeNote;
-  const columnTitle = scopeName(scope, taxonomy);
-  const scopeImage =
-    !q && scope.kind === 'folder'
-      ? findFolder(folders.data ?? [], scope.id)?.image
-      : undefined;
   const pickedNotes = rows.filter((note) => picked.has(note.id));
-  const reorder = reorderActions({
-    repo,
-    client,
-    run,
-    scope,
-    lists: shownLists,
-    bulkNotes,
-    listsChanged: listChanged,
-  });
   const canReorder =
     !q &&
     scope.kind !== 'trash' &&
@@ -543,14 +520,6 @@ export const Workspace = ({
       if (await signOutDevice({ repo, client, drafts, runtime }))
         navigate('/app', { replace: true });
     });
-  const lists = listActions({
-    repo,
-    run,
-    changed: listChanged,
-    openId: listId,
-    closed: () => navigate('/app'),
-    confirm: setDeleteRequest,
-  });
   return (
     <div className="workspace" data-mobile={panes.mobile}>
       <AppBar
@@ -667,88 +636,51 @@ export const Workspace = ({
           />
         </aside>
         <ResizableNoteList hidden={!panes.list} editorRef={editorPane}>
-          <ColumnHeader
-            image={scopeImage}
-            title={q ? t('Search Results') : (columnTitle ?? t('Notes'))}
-            searching={!!q}
-            listsMode={listsMode}
-            listCount={listRows.isSuccess ? listRows.data.length : undefined}
-            noteCount={
-              (q ? hits.isSuccess : notes.isSuccess) ? rows.length : undefined
-            }
-            create={newNote}
-            createDisabled={
-              !listsMode &&
-              (create.isPending || !!provisional || (!runtime && needsLogin))
-            }
+          <NotesColumn
+            scope={scope}
+            q={q}
+            taxonomy={taxonomy}
+            page={searchPage}
+            setPage={setSearchPage}
             tab={
               listsTab
                 ? { value: columnTab, change: changeColumnTab }
                 : undefined
             }
-          />
-          <ColumnStatus
             listsMode={listsMode}
-            noLists={listRows.isSuccess && !listRows.data.length}
-            error={listError}
-            loading={q ? hits.isPending : notes.isPending}
-            empty={rows.length === 0}
-            searching={!!q}
+            notes={notes}
+            hits={hits}
+            lists={listRows}
+            deletedLists={deletedLists}
+            rows={rows}
+            groups={listGroups}
+            shownLists={shownLists}
+            listId={listId}
+            openList={openList}
+            create={newNote}
+            createDisabled={
+              !listsMode &&
+              (create.isPending || !!provisional || (!runtime && needsLogin))
+            }
+            row={{
+              selected: noteId,
+              menu: menu?.source === 'list' ? menu.id : undefined,
+              openNote,
+              setMenu,
+              lockedNotes,
+              attachments,
+              pills,
+              picked,
+              selecting: picked.size > 0 && isPhoneLayout(),
+              pick,
+              reveal,
+            }}
+            canReorder={canReorder}
+            run={run}
+            bulkNotes={bulkNotes}
+            listsChanged={listChanged}
+            confirm={setDeleteRequest}
           />
-          {listsMode && (
-            <ListRows
-              rows={shownLists}
-              selected={listId}
-              openList={openList}
-              reorder={reorder.lists}
-              pin={lists.pin}
-              remove={lists.remove}
-            />
-          )}
-          {!listsMode &&
-            listGroups.map((group) => (
-              <NoteRows
-                key={group.label ?? 'all'}
-                label={group.label}
-                rows={group.notes}
-                virtual={rows.length > 100}
-                selected={noteId}
-                menu={menu?.source === 'list' ? menu.id : undefined}
-                openNote={openNote}
-                setMenu={setMenu}
-                lockedNotes={lockedNotes}
-                attachments={attachments}
-                pills={pills}
-                picked={picked}
-                selecting={picked.size > 0 && isPhoneLayout()}
-                pick={pick}
-                reveal={reveal}
-                reorder={
-                  canReorder
-                    ? (id, from, to) => reorder.notes(group.notes, id, from, to)
-                    : undefined
-                }
-              />
-            ))}
-          {scope.kind === 'trash' && !q && !!deletedLists.data?.length && (
-            <>
-              <h2 className="list-rows-heading">{t('Lists')}</h2>
-              <ListRows
-                rows={deletedLists.data}
-                selected={listId}
-                openList={openList}
-                restore={lists.restore}
-                purge={lists.purge}
-              />
-            </>
-          )}
-          {q && (searchPage > 0 || rows.length === 50) && (
-            <SearchPager
-              page={searchPage}
-              hasNext={rows.length >= 50}
-              go={setSearchPage}
-            />
-          )}
         </ResizableNoteList>
         <main ref={editorPane} className="pane editor-pane" aria-label="Editor">
           <EditorContent
