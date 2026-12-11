@@ -55,6 +55,12 @@ Conventions:
   `Object.create`. Upload progress is plain data plus functions.
   Library classes (Dexie, tus, ProseMirror, marked) are used as the library
   expects.
+- Five data-layer services stay classes on purpose: `SyncEngine`,
+  `LocalRepository`, `ApiRepository`, `LocalProjection` and
+  `AttachmentService`. TypeScript cannot infer their types from a prototype
+  object, so converting them would mean hundreds of lines of hand-written
+  types beside the sync code. The tus upload store in the API extends the
+  library's `DataStore`, as tus requires.
 - Stylesheets live next to the code they style. `styles/index.css` imports
   every sheet in cascade order; keep new rules in the sheet of their feature
   and add a new sheet to `index.css` where it belongs in that order.
