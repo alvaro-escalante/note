@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { folderThumbnail } from './folder-image.js';
 import { t } from '../../shared/i18n/i18n.js';
 import { createIcons, type SidebarProps } from './model.js';
@@ -7,7 +8,7 @@ import { useSidebarState } from './hooks/use-sidebar-state.js';
 import { SidebarForm } from './sidebar-form.js';
 import { SidebarTree } from './sidebar-tree.js';
 
-export const Sidebar = (props: SidebarProps) => {
+const SidebarView = (props: SidebarProps) => {
   const sidebar = useSidebarState(props);
   const {
     repo,
@@ -95,3 +96,7 @@ export const Sidebar = (props: SidebarProps) => {
     </SidebarContext>
   );
 };
+
+/** Memoized: the workspace re-renders on every note switch, the sidebar
+ * only when its own props change. */
+export const Sidebar = memo(SidebarView);

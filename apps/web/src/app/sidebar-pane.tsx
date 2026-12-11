@@ -1,6 +1,9 @@
 import { Sidebar } from '../features/sidebar/sidebar.js';
 import { t } from '../shared/i18n/i18n.js';
 import { useWorkspace } from './hooks/use-workspace.js';
+import { useStableCallback } from '../shared/hooks/use-stable-callback.js';
+
+const none: never[] = [];
 
 /** The sidebar: sections, folders, tags and smart folders. */
 export const SidebarPane = () => {
@@ -17,6 +20,8 @@ export const SidebarPane = () => {
     rows,
     structuralChange,
   } = useWorkspace();
+  const select = useStableCallback(selectScope);
+  const changed = useStableCallback(structuralChange);
   return (
     <aside
       className="pane sidebar"
@@ -25,15 +30,15 @@ export const SidebarPane = () => {
     >
       <Sidebar
         scope={scope}
-        select={selectScope}
-        sections={sections.data ?? []}
-        folders={folders.data ?? []}
-        tags={tags.data ?? []}
-        smartFolders={smart.data ?? []}
+        select={select}
+        sections={sections.data ?? none}
+        folders={folders.data ?? none}
+        tags={tags.data ?? none}
+        smartFolders={smart.data ?? none}
         collapsed={panes.collapsed}
         activeCount={!q && notes.isSuccess ? rows.length : undefined}
         toggleSection={panes.toggleSection}
-        changed={structuralChange}
+        changed={changed}
       />
     </aside>
   );
