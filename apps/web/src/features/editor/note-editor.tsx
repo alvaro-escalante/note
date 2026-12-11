@@ -33,7 +33,6 @@ import {
   formatCommands,
   formatShortcuts,
   formatState,
-  shortcutLabel,
   textStyles,
 } from './toolbar/format-commands.js';
 import { LinkDialog, type LinkTarget } from './toolbar/link-dialog.js';
@@ -59,6 +58,12 @@ import {
   type AttachmentService,
 } from '../attachments/index.js';
 import { t } from '../../shared/i18n/i18n.js';
+import {
+  blockItem,
+  command,
+  formatItem,
+  tableItem,
+} from './toolbar/toolbar-items.js';
 import { exportNote } from './markdown/export-download.js';
 import { useEditorLifecycle } from './hooks/use-editor-lifecycle.js';
 import { useRemoteBody } from './hooks/use-remote-body.js';
@@ -264,97 +269,6 @@ export const NoteEditor = ({
   };
   const insertLink = (target: LinkTarget, name: string) =>
     !!linkSelection && applyLink(editor, linkSelection, target, name);
-  const command = (
-    label: string,
-    run: () => boolean,
-    icon?: React.ReactNode,
-  ) => (
-    <button
-      type="button"
-      key={label}
-      className={icon ? 'toolbar-icon' : undefined}
-      title={icon ? label : undefined}
-      aria-label={label}
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={run}
-    >
-      {icon ?? label}
-    </button>
-  );
-  const formatItem = (
-    label: string,
-    pressed: boolean | undefined,
-    run: () => boolean,
-    icon?: React.ReactNode,
-    shortcut?: string,
-  ) => (
-    <button
-      type="button"
-      key={label}
-      aria-label={label}
-      title={
-        icon
-          ? shortcut
-            ? `${label} (${shortcutLabel(shortcut)})`
-            : label
-          : undefined
-      }
-      aria-pressed={!!pressed}
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={run}
-    >
-      {icon ?? label}
-    </button>
-  );
-  const blockItem = (
-    label: string,
-    marker: React.ReactNode,
-    pressed: boolean | undefined,
-    run: () => boolean,
-    shortcut?: string,
-  ) => (
-    <button
-      type="button"
-      key={label}
-      aria-label={label}
-      aria-pressed={!!pressed}
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={run}
-    >
-      {pressed && <Check aria-hidden="true" />}
-      <span>
-        <span className="format-marker" aria-hidden="true">
-          {marker}
-        </span>
-        {label}
-      </span>
-      {shortcut && <FormatShortcut binding={shortcut} />}
-    </button>
-  );
-  // A table command closes the format popover: the table it changes is
-  // under the popover on small screens.
-  const tableItem = (
-    label: string,
-    marker: React.ReactNode,
-    run: () => boolean,
-  ) => (
-    <button
-      type="button"
-      key={label}
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={(event) => {
-        event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover?.();
-        run();
-      }}
-    >
-      <span>
-        <span className="format-marker" aria-hidden="true">
-          {marker}
-        </span>
-        {label}
-      </span>
-    </button>
-  );
   const toolbar = !note.deletedAt && (
     <div
       className="editor-toolbar"
