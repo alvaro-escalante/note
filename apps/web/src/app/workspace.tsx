@@ -3,7 +3,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { type Note, type NoteSummary } from '../data/repository.js';
-import { type Drafts } from '../features/editor/drafts.js';
 import { isLockedBody } from '../features/lock/crypto.js';
 import { LockPasswordDialog } from '../features/lock/password-dialog.js';
 import { usePanes } from './panes.js';
@@ -16,15 +15,11 @@ import { NoteMenu, type NoteMenuTarget } from '../features/notes/note-menu.js';
 import { ConfirmDeleteDialog } from '../features/notes/confirm-delete.js';
 import { type SyncRuntime } from '../data/hooks/use-sync.js';
 import { AttachmentService } from '../features/attachments/service.js';
-import {
-  DropOverlay,
-  attachDroppedFiles,
-} from '../features/attachments/drop-overlay.js';
 import { desktop } from '../platform/desktop.js';
 import { DesktopUpdateBanner } from '../platform/desktop-update.js';
 import { AppBar } from './app-bar/app-bar.js';
 import { WorkspaceNotices } from './workspace-notices.js';
-import { EditorContent } from './editor-content.js';
+import { EditorPane } from './editor-pane.js';
 import { NotesColumn } from './notes-column/notes-column.js';
 import { WorkspaceMenu } from './app-bar/workspace-menu.js';
 import { t } from '../shared/i18n/i18n.js';
@@ -60,7 +55,7 @@ import { useWhatsNewOnStartup } from './hooks/use-whats-new-on-startup.js';
 import { useNoteEditLocks } from '../features/notes/hooks/use-note-edit-locks.js';
 import { useNoteListShortcuts } from '../features/notes/hooks/use-note-list-shortcuts.js';
 import { isPhoneLayout } from '../shared/layout.js';
-import { NoteEditor, WhatsNewDialog } from './lazy-views.js';
+import { WhatsNewDialog } from './lazy-views.js';
 import {
   columnTabKey,
   sameScope,
@@ -453,35 +448,6 @@ export const Workspace = ({
         requestDelete={requestDelete}
       />
     ) : undefined;
-  const renderEditor = (note: Note, noteDrafts: Drafts) => (
-    <NoteEditor
-      note={note}
-      drafts={noteDrafts}
-      sortTasks={settings.data?.data.moveCheckedItems === true}
-      spelling={spelling}
-      onSpellingChange={saveSpelling}
-      openNote={openNote}
-      attachments={attachments}
-      focusOnOpen={focusNote === note.id}
-      saveStatus={saveStatus}
-      syncMessage={sync.status === 'error' ? sync.message : undefined}
-      backlinks={backlinks.data}
-      retry={() => void flush()}
-      scrollPositions={scrollPositions.current}
-      locked={lockedNotes.has(note.id)}
-      menuOpen={menu?.id === note.id && menu.source === 'editor'}
-      onNoteActions={
-        isProvisional
-          ? undefined
-          : (anchor) =>
-              setMenu(
-                menu?.anchor === anchor
-                  ? undefined
-                  : { id: note.id, anchor, source: 'editor' },
-              )
-      }
-    />
-  );
   const menuNote =
     menu && selected.data?.id === menu.id
       ? selected.data
@@ -655,30 +621,28 @@ export const Workspace = ({
             confirm={setDeleteRequest}
           />
         </ResizableNoteList>
-        <main ref={editorPane} className="pane editor-pane" aria-label="Editor">
-          <EditorContent
-            panel={
-              selectionPanel && !isPhoneLayout() ? selectionPanel : undefined
-            }
-            list={
+        <EditorPane
+          paneRef={editorPane}
+          content={{
+            panel:
+              selectionPanel && !isPhoneLayout() ? selectionPanel : undefined,
+            list:
               kind === 'list' && listId
                 ? {
                     id: listId,
                     focusTitle: newListId === listId,
                     onError: (error) => setActionError(errorText(error)),
                   }
-                : undefined
-            }
-            attachments={
+                : undefined,
+            attachments:
               kind === 'attachments' && attachments
                 ? { service: attachments, ...attachmentsRoute.view }
-                : undefined
-            }
-            invalidLink={!!rawId && !noteId}
-            error={selected.isError ? selected.error : undefined}
-            note={activeNote}
-            loading={!!noteId}
-            lock={{
+                : undefined,
+            invalidLink: !!rawId && !noteId,
+            error: selected.isError ? selected.error : undefined,
+            note: activeNote,
+            loading: !!noteId,
+            lock: {
               // A new folder, tag or section, or (on a phone) going back to
               // the list, remounts it: that locks the note again.
               key: `${JSON.stringify(scope)}:${
@@ -687,23 +651,29 @@ export const Workspace = ({
               verifier: lockVerifier,
               repository: repo,
               onSaved: noteSaved,
-            }}
-            drafts={drafts}
-            renderEditor={renderEditor}
-          />
-          <DropOverlay
-            title={
-              activeNote ? activeNote.title || t('Untitled note') : undefined
-            }
-            onFiles={(files) =>
-              attachDroppedFiles(files, {
-                noteOpen: !!activeNote,
-                newNote,
-                report: setActionError,
-              })
-            }
-          />
-        </main>
+            },
+            drafts,
+          }}
+          editor={{
+            sortTasks: settings.data?.data.moveCheckedItems === true,
+            spelling,
+            onSpellingChange: saveSpelling,
+            openNote,
+            attachments,
+            saveStatus,
+            syncMessage: sync.status === 'error' ? sync.message : undefined,
+            backlinks: backlinks.data,
+            retry: () => void flush(),
+            scrollPositions: scrollPositions.current,
+          }}
+          focusNote={focusNote}
+          lockedNotes={lockedNotes}
+          menu={menu}
+          setMenu={setMenu}
+          noteMenu={!isProvisional}
+          newNote={newNote}
+          report={setActionError}
+        />
         {selectionPanel && isPhoneLayout() && (
           <div className="selection-bar">{selectionPanel}</div>
         )}
