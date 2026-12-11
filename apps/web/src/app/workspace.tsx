@@ -79,6 +79,10 @@ import { useRememberView } from './hooks/use-remember-view.js';
 import { useNoteHistory } from './hooks/use-note-history.js';
 import { useNoteStore } from './hooks/use-note-store.js';
 import { useColumnRows } from './hooks/use-column-rows.js';
+import {
+  useNoteCreation,
+  type Provisional,
+} from '../features/notes/hooks/use-note-creation.js';
 import { useAppCommands } from './hooks/use-app-commands.js';
 import { useDiscardBlank } from '../features/notes/hooks/use-discard-blank.js';
 import { applyBulk, lockedCount, noteAfter } from '../features/notes/bulk.js';
@@ -98,14 +102,7 @@ import {
   scopeName,
   type Taxonomy,
 } from './scope.js';
-import {
-  notePath,
-  type NewNote,
-  emptyBody,
-  newNoteFolder,
-  provisionalNote,
-  scopeForNewNote,
-} from '../features/notes/new-note.js';
+import { notePath } from '../features/notes/new-note.js';
 
 export const Workspace = ({
   account,
@@ -143,12 +140,7 @@ export const Workspace = ({
     setActionError,
   );
   const [focusNote, setFocusNote] = useState<string>();
-  const [provisional, setProvisional] = useState<{
-    input: NewNote;
-    note: Note;
-    scope: Scope;
-    failed?: boolean;
-  }>();
+  const [provisional, setProvisional] = useState<Provisional>();
   const searchInput = useRef<HTMLInputElement>(null);
   const editorPane = useRef<HTMLElement>(null);
   const scrollPositions = useRef(new Map<string, number>());
@@ -430,72 +422,29 @@ export const Workspace = ({
       hits.error,
       selected.error,
     ].some(unauthorized);
-  const create = useMutation({
-    mutationFn: ({ input }: { input: NewNote; optimisticScope?: Scope }) =>
-      repo.createNote(input),
-    onSuccess: (note, { optimisticScope }) => {
-      if (optimisticScope) {
-        client.setQueryData(['note', note.id], note);
-        client.setQueryData<NoteSummary[]>(
-          ['notes', optimisticScope],
-          (rows) =>
-            rows?.some((row) => row.id === note.id)
-              ? rows
-              : [note, ...(rows ?? [])],
-        );
-        setProvisional((current) =>
-          current?.note.id === note.id ? undefined : current,
-        );
-        updateLists();
-        return;
-      }
-      if (desktop) setFocusNote(note.id);
-      client.setQueryData(['note', note.id], note);
-      const next = scopeForNewNote(scope, q, note.folderId);
-      if (next !== scope) {
-        setSearch('');
-        setScope(next);
-      }
-      updateLists();
-      openNote(note.id);
-    },
-    onError: (error, { input: { id } }) => {
-      setProvisional((current) =>
-        current?.note.id === id ? { ...current, failed: true } : current,
-      );
+  const { create, persistNewNote, newNote } = useNoteCreation({
+    provisional,
+    setProvisional,
+    setFocusNote,
+    scope,
+    setScope,
+    q,
+    clearSearch: () => setSearch(''),
+    folders: folders.data,
+    drafts,
+    runtime,
+    blocked: !runtime && needsLogin,
+    fresh: fresh.current,
+    listsMode: listsModeRef,
+    newList,
+    openNote,
+    notesChanged: updateLists,
+    onError: (error) => {
       setActionError(errorText(error));
       if (unauthorized(error)) setExpired(true);
     },
+    clearError: () => setActionError(''),
   });
-  const persistNewNote = (input: NewNote, optimisticScope: Scope) => {
-    const pending = create.mutateAsync({ input, optimisticScope });
-    drafts.trackCreation(input.id, pending);
-  };
-  const newNote = () => {
-    if (listsModeRef.current) return newList();
-    if (create.isPending || provisional || (!runtime && needsLogin)) return;
-    setActionError('');
-    const input = {
-      id: crypto.randomUUID(),
-      body: emptyBody,
-      editedAt: new Date().toISOString(),
-      folderId: newNoteFolder(scope, folders.data),
-      pinned: scope.kind === 'pinned',
-    };
-    fresh.current.add(input.id);
-    if (!runtime) {
-      create.mutate({ input });
-      return;
-    }
-    const nextScope = scopeForNewNote(scope, q, input.folderId ?? null);
-    const note = provisionalNote(input);
-    setSearch('');
-    setScope(nextScope);
-    setFocusNote(note.id);
-    setProvisional({ input, note, scope: nextScope });
-    openNote(note.id);
-    persistNewNote(input, nextScope);
-  };
   const newNoteRef = useRef(newNote);
   newNoteRef.current = newNote;
   const openAttachments = () => {
