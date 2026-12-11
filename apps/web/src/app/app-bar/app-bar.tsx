@@ -1,11 +1,5 @@
 import branding from '../../../../desktop/src/shared/branding.json' with { type: 'json' };
-import {
-  ChevronLeft,
-  ChevronRight,
-  PanelLeft,
-  Rows3,
-  Search,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, PanelLeft, Rows3 } from 'lucide-react';
 import { useMemo } from 'react';
 import { t } from '../../shared/i18n/i18n.js';
 import { AttachmentsIcon } from '../../features/attachments/attachments-icon.js';
@@ -15,6 +9,8 @@ import { canGo } from '../../features/notes/note-history.js';
 import { WorkspaceMenu } from './workspace-menu.js';
 import { isPhoneLayout } from '../../shared/layout.js';
 import { useStableCallback } from '../../shared/hooks/use-stable-callback.js';
+import { usePhoneLayout } from '../../shared/hooks/use-phone-layout.js';
+import { SearchField } from '../search/search-field.js';
 
 type Panes = ReturnType<typeof usePanes.getState>;
 
@@ -32,9 +28,6 @@ export const AppBar = () => {
     travel,
     attachments: service,
     attachmentsRoute,
-    searchInput,
-    search,
-    changeSearch,
     engine,
     sync,
     flush,
@@ -42,6 +35,8 @@ export const AppBar = () => {
     signOut,
     busy,
   } = useWorkspace();
+  // Phones show the search at the top of the notes column instead.
+  const phone = usePhoneLayout();
   const canBack = canGo(noteHistory, -1);
   const canForward = canGo(noteHistory, 1);
   // Set where attachments are kept: the Attachments toggle.
@@ -147,18 +142,7 @@ export const AppBar = () => {
         signOut={stableSignOut}
         signingOut={busy}
       />
-      <label className="search-pill" data-list-hidden={!panes.list}>
-        <Search aria-hidden="true" />
-        <input
-          ref={searchInput}
-          aria-label={t('Search notes')}
-          type="search"
-          maxLength={500}
-          placeholder={t('Search notes')}
-          value={search}
-          onChange={(event) => changeSearch(event.target.value)}
-        />
-      </label>
+      {!phone && <SearchField />}
     </header>
   );
 };

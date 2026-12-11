@@ -5,6 +5,14 @@
   /* Subtle full-width divider between the list header and the first note. */
   border-bottom: 1px solid var(--line);
 }
+/* The notes column's header (folder name, count, Notes | Lists) stays at
+   the top while its rows scroll under it; above dragged rows. */
+.note-list > .list-tools {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--list);
+}
 .list-heading {
   min-width: 0;
 }

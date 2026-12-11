@@ -16,6 +16,14 @@
   .workspace[data-mobile='list'] .search-pill {
     display: inline-flex;
   }
+  /* The search tops the notes column and scrolls away under its header. */
+  .workspace[data-mobile='list'] .note-list > .search-pill {
+    display: flex;
+    margin: var(--space-2) var(--space-2) 0;
+  }
+  .note-list > .search-pill input[type='search'] {
+    width: 100%;
+  }
   :root {
     --app-bar-pad: var(--space-2);
   }

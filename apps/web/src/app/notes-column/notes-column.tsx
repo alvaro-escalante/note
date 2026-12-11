@@ -15,6 +15,8 @@ import { SearchPager } from './search-pager.js';
 import { useWorkspace } from '../hooks/use-workspace.js';
 import { isPhoneLayout } from '../../shared/layout.js';
 import { useStableCallback } from '../../shared/hooks/use-stable-callback.js';
+import { usePhoneLayout } from '../../shared/hooks/use-phone-layout.js';
+import { SearchField } from '../search/search-field.js';
 
 /**
  * The notes column: header, then the view's notes (under Pinned and Notes),
@@ -115,6 +117,8 @@ export const NotesColumn = () => {
       ),
     [groups, canReorder, reorderNotes],
   );
+  // Phones: the search scrolls away under the header, which stays put.
+  const phone = usePhoneLayout();
   const shown = q ? hits : notes;
   const image =
     !q && scope.kind === 'folder'
@@ -122,6 +126,7 @@ export const NotesColumn = () => {
       : undefined;
   return (
     <>
+      {phone && <SearchField />}
       <ColumnHeader
         image={image}
         title={
