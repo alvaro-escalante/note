@@ -1,6 +1,6 @@
 import { type NoteBody } from '@note/shared';
 import type { Note } from '../../data/repository.js';
-import type { Scope } from '../sidebar/sidebar.js';
+import type { Scope } from '../sidebar/model.js';
 import { useRepository } from '../../data/hooks/use-repository.js';
 
 export const notePath = (id: string) => `/app/note/${id}`;

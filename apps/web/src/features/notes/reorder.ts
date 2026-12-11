@@ -5,7 +5,7 @@ import type {
   NoteSummary,
 } from '../../data/repository.js';
 import type { useRepository } from '../../data/hooks/use-repository.js';
-import type { Scope } from '../sidebar/sidebar.js';
+import type { Scope } from '../sidebar/model.js';
 import { applyPositions, moveRow } from './manual-order.js';
 
 /**

@@ -11,7 +11,7 @@ import { usePanes } from '../../../app/panes.js';
 import { isPhoneLayout } from '../../../shared/layout.js';
 import type { Drafts } from '../../editor/drafts.js';
 import { unlockKey, type LockVerifier } from '../../lock/crypto.js';
-import type { Scope } from '../../sidebar/sidebar.js';
+import type { Scope } from '../../sidebar/model.js';
 import { lockedCount, noteAfter } from '../bulk.js';
 import type { DeleteRequest } from '../confirm-delete.js';
 import { notePath } from '../new-note.js';

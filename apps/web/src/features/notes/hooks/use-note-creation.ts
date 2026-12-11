@@ -5,7 +5,7 @@ import { useRepository } from '../../../data/hooks/use-repository.js';
 import type { SyncRuntime } from '../../../data/hooks/use-sync.js';
 import { desktop } from '../../../platform/desktop.js';
 import type { Drafts } from '../../editor/drafts.js';
-import type { Scope } from '../../sidebar/sidebar.js';
+import type { Scope } from '../../sidebar/model.js';
 import {
   emptyBody,
   newNoteFolder,

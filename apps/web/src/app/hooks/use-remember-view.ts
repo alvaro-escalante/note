@@ -1,5 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
-import type { Scope } from '../../features/sidebar/sidebar.js';
+import type { Scope } from '../../features/sidebar/model.js';
 import { writeLastView, type LastView } from '../last-view.js';
 
 /**

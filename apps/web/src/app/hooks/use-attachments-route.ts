@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import type { NoteSummary } from '../../data/repository.js';
 import { useRepository } from '../../data/hooks/use-repository.js';
 import { notePath } from '../../features/notes/new-note.js';
-import type { Scope } from '../../features/sidebar/sidebar.js';
+import type { Scope } from '../../features/sidebar/model.js';
 import { usePanes } from '../panes.js';
 
 /**

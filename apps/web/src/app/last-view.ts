@@ -1,4 +1,4 @@
-import type { Scope } from '../features/sidebar/sidebar.js';
+import type { Scope } from '../features/sidebar/model.js';
 
 // Where this device was: the sidebar scope and the note on screen. Startup
 // reopens exactly that, the last note viewed (edited or not). Kept in

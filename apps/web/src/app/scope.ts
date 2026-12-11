@@ -1,7 +1,7 @@
 import { findFolder } from '../features/sidebar/folders.js';
 import { t } from '../shared/i18n/i18n.js';
 import { type NoteFilters } from '../data/repository.js';
-import { type Scope } from '../features/sidebar/sidebar.js';
+import { type Scope } from '../features/sidebar/model.js';
 
 export const columnTabKey = 'notex:column-tab';
 

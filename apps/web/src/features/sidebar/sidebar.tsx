@@ -1,22 +1,6 @@
-import { rename, smartFilter, type SmartFilter } from '@note/shared';
+import { rename, smartFilter } from '@note/shared';
 import { useMutation } from '@tanstack/react-query';
-import {
-  ChevronRight,
-  Folder as FolderIcon,
-  FolderInput,
-  FolderPlus,
-  FolderSearch,
-  ImageMinus,
-  ImagePlus,
-  ListFilter,
-  Notebook,
-  NotebookPen,
-  Pencil,
-  Pin,
-  Plus,
-  Tag as TagIcon,
-  Trash2,
-} from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -28,12 +12,7 @@ import {
 } from 'react';
 import { folderThumbnail } from './folder-image.js';
 import { MenuItem, MoreButton } from '../../shared/menu/menu.js';
-import type {
-  Folder,
-  Section,
-  SmartFolder,
-  Tag,
-} from '../../data/repository.js';
+import type { Folder } from '../../data/repository.js';
 import { t } from '../../shared/i18n/i18n.js';
 import { useRepository } from '../../data/hooks/use-repository.js';
 import {
@@ -48,94 +27,24 @@ import {
   positionUpdates,
 } from './positions.js';
 import { readRange, SmartFields } from './smart-fields.js';
-
-type EntityKind = 'section' | 'folder' | 'tag' | 'smart';
-const createIcons = {
-  section: NotebookPen,
-  folder: FolderPlus,
-  tag: TagIcon,
-  smart: FolderSearch,
-} satisfies Record<EntityKind, typeof FolderPlus>;
-type BuiltinKind = 'all' | 'pinned' | 'trash' | 'unsectioned';
-type EntityScope = { [K in EntityKind]: { kind: K; id: string } }[EntityKind];
-export type Scope =
-  { [K in BuiltinKind]: { kind: K } }[BuiltinKind] | EntityScope;
-
-type SidebarProps = {
-  scope: Scope;
-  select: (scope: Scope) => void;
-  sections: Section[];
-  folders: Folder[];
-  tags: Tag[];
-  smartFolders: SmartFolder[];
-  collapsed: string[];
-  activeCount?: number;
-  toggleSection: (id: string) => void;
-  changed: () => void;
-};
-type Action = { label: string; run: () => void; disabled?: boolean };
-
-const actionIcon = (label: string) => {
-  if (label === t('New {kind}', { kind: labels.folder })) return FolderPlus;
-  if (Object.values(labels).some((kind) => label === t('New {kind}', { kind })))
-    return Plus;
-  if (label === t('Rename') || label === t('Edit')) return Pencil;
-  if (label.startsWith(t('Move to'))) return FolderInput;
-  if (label === t('Add image…') || label === t('Change image…'))
-    return ImagePlus;
-  if (label === t('Remove image')) return ImageMinus;
-  if (label === t('Delete')) return Trash2;
-};
-const scopeIcons = {
-  all: Notebook,
-  pinned: Pin,
-  trash: Trash2,
-  unsectioned: ListFilter,
-  folder: FolderIcon,
-  smart: FolderSearch,
-  tag: TagIcon,
-  section: null,
-};
-type DeletableScope = EntityScope;
-type Editor =
-  | {
-      mode: 'create' | 'edit';
-      kind: EntityKind;
-      id?: string;
-      name?: string;
-      placement?: Placement;
-      filter?: SmartFilter;
-    }
-  | { mode: 'move'; folder: Folder }
-  | { mode: 'delete'; target: DeletableScope; name: string };
-type DropEdge = 'before' | 'after' | 'inside';
-type Mutation = {
-  write: () => Promise<unknown>;
-  closeEditor?: boolean;
-  removed?: EntityScope;
-};
-
-const labels = {
-  section: t('section'),
-  folder: t('folder'),
-  tag: t('tag'),
-  smart: t('smart folder'),
-};
-const nameLabels = {
-  section: t('Section name'),
-  folder: t('Folder name'),
-  tag: t('Tag name'),
-  smart: t('Smart folder name'),
-};
-const scopeKey = (scope: Scope) =>
-  'id' in scope ? `${scope.kind}:${scope.id}` : scope.kind;
-
-// A drop on a folder row: top quarter before it, bottom quarter after it,
-// the middle into it.
-const folderEdge = (fraction: number): DropEdge => {
-  if (fraction < 0.25) return 'before';
-  return fraction > 0.75 ? 'after' : 'inside';
-};
+import {
+  actionIcon,
+  createIcons,
+  folderEdge,
+  labels,
+  nameLabels,
+  scopeIcons,
+  scopeKey,
+  type Action,
+  type DeletableScope,
+  type DropEdge,
+  type Editor,
+  type EntityKind,
+  type EntityScope,
+  type Mutation,
+  type Scope,
+  type SidebarProps,
+} from './model.js';
 
 export const Sidebar = ({
   scope,

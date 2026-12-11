@@ -3,7 +3,7 @@ import type { ListSummary, Note, NoteSummary } from '../../data/repository.js';
 import { sortManually } from '../../features/notes/manual-order.js';
 import type { RowPills } from '../../features/notes/note-rows.js';
 import { flattenFolders } from '../../features/sidebar/folders.js';
-import type { Scope } from '../../features/sidebar/sidebar.js';
+import type { Scope } from '../../features/sidebar/model.js';
 import { t } from '../../shared/i18n/i18n.js';
 
 // Newest edit first, then the dragged rows in their dropped order, within

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRepository } from '../../data/hooks/use-repository.js';
 import type { SyncRuntime } from '../../data/hooks/use-sync.js';
-import type { Scope } from '../../features/sidebar/sidebar.js';
+import type { Scope } from '../../features/sidebar/model.js';
 import { filters } from '../scope.js';
 
 /**

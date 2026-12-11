@@ -3,7 +3,7 @@ import { useCallback, useRef, useState, type RefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { NoteSummary } from '../../data/repository.js';
 import { useRepository } from '../../data/hooks/use-repository.js';
-import type { Scope } from '../../features/sidebar/sidebar.js';
+import type { Scope } from '../../features/sidebar/model.js';
 import { isPhoneLayout } from '../../shared/layout.js';
 import { usePanes } from '../panes.js';
 import { columnTabKey } from '../scope.js';

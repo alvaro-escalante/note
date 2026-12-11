@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { type Scope } from '../../features/sidebar/sidebar.js';
+import { type Scope } from '../../features/sidebar/model.js';
 import { type NoteMenuTarget } from '../../features/notes/note-menu.js';
 import { notePath } from '../../features/notes/new-note.js';
 import { lastViewKey, readLastView } from '../last-view.js';
