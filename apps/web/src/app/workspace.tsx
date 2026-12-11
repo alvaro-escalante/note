@@ -26,11 +26,10 @@ import { ResizableNoteList } from './resizable-note-list.js';
 import { Sidebar, type Scope } from '../features/sidebar/sidebar.js';
 import { lastViewKey, readLastView } from './last-view.js';
 import { canGo } from '../features/notes/note-history.js';
-import { NoteRows, type RowPills } from '../features/notes/note-rows.js';
+import { NoteRows } from '../features/notes/note-rows.js';
 import {
   applyPositions,
   moveRow,
-  sortManually,
   type PositionChange,
 } from '../features/notes/manual-order.js';
 import { ListRows } from '../features/lists/list-rows.js';
@@ -69,7 +68,7 @@ import { copyToClipboard } from '../platform/clipboard.js';
 import { useRepository } from '../data/hooks/use-repository.js';
 import { useEditorHistory } from '../features/editor/hooks/use-editor-history.js';
 import { useEditorUndo } from '../features/editor/hooks/use-editor-undo.js';
-import { findFolder, flattenFolders } from '../features/sidebar/folders.js';
+import { findFolder } from '../features/sidebar/folders.js';
 import { NoteTags } from '../features/notes/note-tags.js';
 import { NoteActions } from '../features/notes/note-actions.js';
 import { SelectionPanel } from '../features/notes/selection-panel.js';
@@ -79,6 +78,7 @@ import { useWorkspaceData } from './hooks/use-workspace-data.js';
 import { useRememberView } from './hooks/use-remember-view.js';
 import { useNoteHistory } from './hooks/use-note-history.js';
 import { useNoteStore } from './hooks/use-note-store.js';
+import { useColumnRows } from './hooks/use-column-rows.js';
 import { useAppCommands } from './hooks/use-app-commands.js';
 import { useDiscardBlank } from '../features/notes/hooks/use-discard-blank.js';
 import { applyBulk, lockedCount, noteAfter } from '../features/notes/bulk.js';
@@ -715,26 +715,21 @@ export const Workspace = ({
       )}
     </>
   );
-  const rows = useMemo(() => {
-    if (q) return hits.data ?? [];
-    const sorted = [
-      ...(provisional?.scope === scope &&
-      !notes.data?.some((note) => note.id === provisional.note.id)
-        ? [provisional.note]
-        : []),
-      ...(notes.data ?? []),
-    ].sort(
-      (a, b) =>
-        Number(b.pinned) - Number(a.pinned) ||
-        Date.parse(b.editedAt) - Date.parse(a.editedAt),
-    );
-    // Newest edit first, then the dragged notes in their dropped order,
-    // within Pinned and within Notes. An edit puts a note back on top.
-    return [
-      ...sortManually(sorted.filter((note) => note.pinned)),
-      ...sortManually(sorted.filter((note) => !note.pinned)),
-    ];
-  }, [q, hits.data, notes.data, provisional, scope]);
+  const {
+    rows,
+    groups: listGroups,
+    shownLists,
+    pills,
+  } = useColumnRows({
+    q,
+    scope,
+    hits: hits.data,
+    notes: notes.data,
+    provisional,
+    lists: listRows.data,
+    folders: folders.data,
+    tags: tags.data,
+  });
   // On startup and when a sidebar view is picked, open the first pinned note,
   // or else the first note. Phone layouts keep starting on the list.
   useEffect(() => {
@@ -798,40 +793,9 @@ export const Workspace = ({
     !q && scope.kind === 'folder'
       ? findFolder(folders.data ?? [], scope.id)?.image
       : undefined;
-  const showFolderPill = q !== '' || scope.kind !== 'folder';
-  const pills = useMemo<RowPills>(
-    () => ({
-      folders: new Map(
-        flattenFolders(folders.data ?? []).map(({ folder }) => [
-          folder.id,
-          folder.name,
-        ]),
-      ),
-      tags: new Map((tags.data ?? []).map((tag) => [tag.id, tag.name])),
-      showFolder: showFolderPill,
-    }),
-    [folders.data, tags.data, showFolderPill],
-  );
-  // Search results retain their existing ranking and pagination.
-  const listGroups = useMemo(() => {
-    const pinnedCount = q ? 0 : rows.filter((note) => note.pinned).length;
-    return pinnedCount
-      ? [
-          { label: t('Pinned'), notes: rows.slice(0, pinnedCount) },
-          { label: t('Notes'), notes: rows.slice(pinnedCount) },
-        ]
-      : [{ label: undefined, notes: rows }];
-  }, [q, rows]);
   const pickedNotes = rows.filter((note) => picked.has(note.id));
   // Dragging a row saves its new place. The column shows the new order
   // at once; the store catches up after.
-  const shownLists = useMemo(() => {
-    const all = listRows.data ?? [];
-    return [
-      ...sortManually(all.filter((list) => list.pinned)),
-      ...sortManually(all.filter((list) => !list.pinned)),
-    ];
-  }, [listRows.data]);
   const reorderLists = (id: string, from: number, to: number) => {
     if (shownLists[from]?.id !== id) return;
     // Within its block: pinned lists stay above the others.
