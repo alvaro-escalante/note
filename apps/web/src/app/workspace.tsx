@@ -1,5 +1,5 @@
 import { id as uuid } from '@note/shared';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -52,6 +52,8 @@ import { useRememberView } from './hooks/use-remember-view.js';
 import { useNoteHistory } from './hooks/use-note-history.js';
 import { useNoteStore } from './hooks/use-note-store.js';
 import { useColumnRows } from './hooks/use-column-rows.js';
+import { saveStatusOf } from '../features/editor/save-status.js';
+import { useActionRunner } from './hooks/use-action-runner.js';
 import { useWorkspaceQueries } from './hooks/use-workspace-queries.js';
 import { useColumnTab } from './hooks/use-column-tab.js';
 import { signOutDevice } from '../features/auth/sign-out.js';
@@ -132,7 +134,15 @@ export const Workspace = ({
   const rowsRef = useRef<NoteSummary[]>([]);
   /** New notes and lists made on this device, not yet given any content. */
   const fresh = useRef(new Set<string>());
-  const [actionError, setActionError] = useState('');
+  const {
+    error: actionError,
+    setError: setActionError,
+    expired,
+    setExpired,
+    fail,
+    run,
+    pending: busy,
+  } = useActionRunner();
   const { lockedNotes, toggleEditLock } = useNoteEditLocks(
     account,
     setActionError,
@@ -284,24 +294,12 @@ export const Workspace = ({
       void client.invalidateQueries({ queryKey: [key] });
     updateLists();
   };
-  const actions = useMutation({
-    mutationFn: (operation: () => Promise<unknown>) => operation(),
-    onError: (error) => {
-      setActionError(errorText(error));
-      if (unauthorized(error)) setExpired(true);
-    },
-  });
-  const run = (operation: () => Promise<unknown>) => {
-    setActionError('');
-    actions.mutate(operation);
-  };
   const { saveSpelling, setMoveCheckedItems } = settingsActions({
     repo,
     client,
     run,
     cached: settings.data?.data,
   });
-  const [expired, setExpired] = useState(false);
   const needsLogin =
     sync.status === 'auth' ||
     expired ||
@@ -332,10 +330,7 @@ export const Workspace = ({
     newList,
     openNote,
     notesChanged: updateLists,
-    onError: (error) => {
-      setActionError(errorText(error));
-      if (unauthorized(error)) setExpired(true);
-    },
+    onError: fail,
     clearError: () => setActionError(''),
   });
   const newNoteRef = useRef(newNote);
@@ -409,7 +404,7 @@ export const Workspace = ({
       note={note}
       folders={folders.data ?? []}
       tags={tags.data ?? []}
-      disabled={actions.isPending}
+      disabled={busy}
       locked={lockedNotes.has(note.id)}
       toggleLock={() => toggleNoteLock(note.id)}
       encrypted={
@@ -501,7 +496,7 @@ export const Workspace = ({
         notes={pickedNotes}
         trash={scope.kind === 'trash'}
         folders={folders.data ?? []}
-        disabled={actions.isPending}
+        disabled={busy}
         clear={clearPicked}
         run={run}
         bulkNotes={bulkNotes}
@@ -537,21 +532,11 @@ export const Workspace = ({
       }
     />
   );
-  const menuNote = menu
-    ? selected.data?.id === menu.id
+  const menuNote =
+    menu && selected.data?.id === menu.id
       ? selected.data
-      : rows.find((note) => note.id === menu.id)
-    : undefined;
-  const saveStatus =
-    sync.status === 'offline'
-      ? 'offline'
-      : sync.status === 'error' || sync.status === 'auth'
-        ? 'error'
-        : noteId && sync.pushingNoteId === noteId
-          ? 'saving'
-          : pendingNote.data
-            ? 'local'
-            : 'saved';
+      : rows.find((note) => note.id === menu?.id);
+  const saveStatus = saveStatusOf(sync, noteId, pendingNote.data);
 
   const signOut = () =>
     run(async () => {
@@ -596,7 +581,7 @@ export const Workspace = ({
             }
             openSettings={() => setSettingsOpen(true)}
             signOut={signOut}
-            signingOut={actions.isPending}
+            signingOut={busy}
           />
         }
         searchInput={searchInput}
@@ -613,7 +598,7 @@ export const Workspace = ({
           spelling={spelling}
           onSpellingChange={saveSpelling}
           moveCheckedItems={settings.data?.data.moveCheckedItems === true}
-          moveCheckedItemsDisabled={!settings.data || actions.isPending}
+          moveCheckedItemsDisabled={!settings.data || busy}
           onMoveCheckedItemsChange={setMoveCheckedItems}
           onImport={async (files) => {
             const result = await importNotes(files, {
