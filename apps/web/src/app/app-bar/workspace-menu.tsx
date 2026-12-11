@@ -12,31 +12,27 @@ import { useEditorHistory } from '../../features/editor/hooks/use-editor-history
 import { useEditorUndo } from '../../features/editor/hooks/use-editor-undo.js';
 import { isPhoneLayout } from '../../shared/layout.js';
 import { ToolbarPopover } from '../toolbar.js';
+import { useWorkspace } from '../hooks/use-workspace.js';
 
 /** The app bar's "..." menu, with the phone's Undo button beside it. */
-export const WorkspaceMenu = ({
-  editorShown,
-  noteShown,
-  sync,
-  openSettings,
-  signOut,
-  signingOut,
-}: {
-  /** The editor is the pane shown on a phone. */
-  editorShown: boolean;
-  /** The route shows a note (not a list or attachments). */
-  noteShown: boolean;
-  /** Set when this device syncs: Sync now. */
-  sync?: { now: () => void; disabled: boolean };
-  openSettings: () => void;
-  signOut: () => void;
-  signingOut: boolean;
-}) => {
+export const WorkspaceMenu = () => {
+  const { panes, kind, engine, sync, flush, setSettingsOpen, signOut, busy } =
+    useWorkspace();
+  const editorShown = panes.mobile === 'editor';
+  // Set when this device syncs: Sync now.
+  const syncNow = engine && {
+    now: () => void flush(),
+    disabled: sync.status === 'syncing' || sync.status === 'auth',
+  };
+  const openSettings = () => setSettingsOpen(true);
+  const signingOut = busy;
   const [open, setOpen] = useState(false);
   // Undo and Redo in the menu, for phones without a keyboard.
   const history = useEditorHistory(open && editorShown);
   // The Undo button left of the "..." on the phone editor screen.
-  const phoneUndo = useEditorUndo(editorShown && isPhoneLayout() && noteShown);
+  const phoneUndo = useEditorUndo(
+    editorShown && isPhoneLayout() && kind === 'note',
+  );
   return (
     <div className="toolbar-group workspace-more">
       {phoneUndo.available && (
@@ -76,11 +72,11 @@ export const WorkspaceMenu = ({
             <hr className="menu-separator phone-only" />
           </>
         )}
-        {sync && (
+        {syncNow && (
           <button
             className="menu-item"
-            onClick={sync.now}
-            disabled={sync.disabled}
+            onClick={syncNow.now}
+            disabled={syncNow.disabled}
           >
             <RefreshCw aria-hidden="true" />
             {t('Sync now')}

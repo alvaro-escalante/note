@@ -1,87 +1,86 @@
-import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import type {
-  BulkNoteOperation,
-  ListSummary,
-  NoteSummary,
-} from '../../data/repository.js';
 import { useRepository } from '../../data/hooks/use-repository.js';
 import { listActions } from '../../features/lists/list-actions.js';
 import { ListRows } from '../../features/lists/list-rows.js';
-import type { DeleteRequest } from '../../features/notes/confirm-delete.js';
 import { NoteRows } from '../../features/notes/note-rows.js';
 import { reorderActions } from '../../features/notes/reorder.js';
 import { findFolder } from '../../features/sidebar/folders.js';
-import type { Scope } from '../../features/sidebar/sidebar.js';
 import { t } from '../../shared/i18n/i18n.js';
-import { scopeName, type Taxonomy } from '../scope.js';
+import { scopeName } from '../scope.js';
 import { ColumnHeader } from './column-header.js';
 import { ColumnStatus } from './column-status.js';
 import { SearchPager } from './search-pager.js';
-
-type RowProps = Parameters<typeof NoteRows>[0];
+import { useWorkspace } from '../hooks/use-workspace.js';
+import { isPhoneLayout } from '../../shared/layout.js';
 
 /**
  * The notes column: header, then the view's notes (under Pinned and Notes),
  * its lists, or search results 50 a page. Recently Deleted also lists the
  * deleted lists.
  */
-export const NotesColumn = ({
-  scope,
-  q,
-  taxonomy,
-  page,
-  setPage,
-  tab,
-  listsMode,
-  notes,
-  hits,
-  lists,
-  deletedLists,
-  rows,
-  groups,
-  shownLists,
-  listId,
-  openList,
-  create,
-  createDisabled,
-  row,
-  canReorder,
-  run,
-  bulkNotes,
-  listsChanged,
-  confirm,
-}: {
-  scope: Scope;
-  /** The search text. */
-  q: string;
-  taxonomy: Taxonomy;
-  page: number;
-  setPage: (page: number) => void;
-  /** Set in a folder: Notes | Lists. */
-  tab?: Parameters<typeof ColumnHeader>[0]['tab'];
-  listsMode: boolean;
-  notes: UseQueryResult<NoteSummary[]>;
-  hits: UseQueryResult<NoteSummary[]>;
-  lists: UseQueryResult<ListSummary[]>;
-  deletedLists: UseQueryResult<ListSummary[]>;
-  /** The notes as shown. */
-  rows: NoteSummary[];
-  groups: { label?: string; notes: NoteSummary[] }[];
-  shownLists: ListSummary[];
-  /** The list on screen. */
-  listId?: string;
-  openList: (id: string) => void;
-  create: () => void;
-  createDisabled: boolean;
-  /** What every group of note rows shares. */
-  row: Omit<RowProps, 'rows' | 'label' | 'virtual' | 'reorder'>;
-  canReorder: boolean;
-  run: (operation: () => Promise<unknown>) => void;
-  bulkNotes: (operations: BulkNoteOperation[]) => Promise<void>;
-  listsChanged: () => void;
-  confirm: (request: DeleteRequest) => void;
-}) => {
+export const NotesColumn = () => {
+  const {
+    scope,
+    q,
+    taxonomy,
+    searchPage: page,
+    setSearchPage: setPage,
+    listsTab,
+    columnTab,
+    changeColumnTab,
+    listsMode,
+    notes,
+    hits,
+    listRows: lists,
+    deletedLists,
+    rows,
+    listGroups: groups,
+    shownLists,
+    listId,
+    openList,
+    newNote: create,
+    create: creation,
+    provisional,
+    runtime,
+    needsLogin,
+    noteId,
+    menu,
+    openNote,
+    setMenu,
+    lockedNotes,
+    attachments,
+    pills,
+    picked,
+    pick,
+    reveal,
+    canReorder,
+    run,
+    bulkNotes,
+    listChanged: listsChanged,
+    setDeleteRequest: confirm,
+  } = useWorkspace();
+  // Set in a folder: Notes | Lists.
+  const tab = listsTab
+    ? { value: columnTab, change: changeColumnTab }
+    : undefined;
+  const createDisabled =
+    !listsMode &&
+    (creation.isPending || !!provisional || (!runtime && needsLogin));
+  // What every group of note rows shares.
+  const row = {
+    selected: noteId,
+    menu: menu?.source === 'list' ? menu.id : undefined,
+    openNote,
+    setMenu,
+    lockedNotes,
+    attachments,
+    pills,
+    picked,
+    selecting: picked.size > 0 && isPhoneLayout(),
+    pick,
+    reveal,
+  };
   const repo = useRepository();
   const client = useQueryClient();
   const navigate = useNavigate();
