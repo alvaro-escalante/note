@@ -3,6 +3,7 @@ import {
   Redo2,
   RefreshCw,
   SlidersHorizontal,
+  Trash2,
   Undo2,
 } from 'lucide-react';
 import { MoreIcon } from '../../shared/menu/menu.js';
@@ -22,7 +23,13 @@ type WorkspaceMenuProps = {
   openSettings: () => void;
   signOut: () => void;
   signingOut: boolean;
+  /** Set on the phone with a note open: Delete, asked first. */
+  deleteNote?: () => void;
 };
+
+/** Closes the menu around a clicked item. */
+const closeMenu = (item: HTMLElement) =>
+  item.closest<HTMLElement>('[popover]')?.hidePopover();
 
 const WorkspaceMenuView = ({
   editorShown,
@@ -31,6 +38,7 @@ const WorkspaceMenuView = ({
   openSettings,
   signOut,
   signingOut,
+  deleteNote,
 }: WorkspaceMenuProps) => {
   const [open, setOpen] = useState(false);
   // Undo and Redo in the menu, for phones without a keyboard.
@@ -76,6 +84,21 @@ const WorkspaceMenuView = ({
             <hr className="menu-separator phone-only" />
           </>
         )}
+        {deleteNote && (
+          <>
+            <button
+              className="menu-item"
+              onClick={(event) => {
+                closeMenu(event.currentTarget);
+                deleteNote();
+              }}
+            >
+              <Trash2 aria-hidden="true" />
+              {t('Delete')}
+            </button>
+            <hr className="menu-separator" />
+          </>
+        )}
         {syncNow && (
           <button
             className="menu-item"
@@ -90,9 +113,7 @@ const WorkspaceMenuView = ({
         <button
           className="menu-item"
           onClick={(event) => {
-            event.currentTarget
-              .closest<HTMLElement>('[popover]')
-              ?.hidePopover();
+            closeMenu(event.currentTarget);
             openSettings();
           }}
         >

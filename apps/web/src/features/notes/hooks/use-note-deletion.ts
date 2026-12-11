@@ -70,8 +70,10 @@ export const useNoteDeletion = ({
             { id, action: 'purge' as const },
           ]),
         );
-        if (openId.current && removed.has(openId.current))
+        if (openId.current && removed.has(openId.current)) {
           navigate('/app', { replace: true });
+          usePanes.getState().show('list');
+        }
       });
     };
     setDeleteRequest({

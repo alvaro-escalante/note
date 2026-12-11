@@ -34,6 +34,8 @@ export const AppBar = () => {
     setSettingsOpen,
     signOut,
     busy,
+    selected,
+    requestDelete,
   } = useWorkspace();
   // Phones show the search at the top of the notes column instead.
   const phone = usePhoneLayout();
@@ -49,6 +51,12 @@ export const AppBar = () => {
   const syncNow = useStableCallback(() => void flush());
   const openSettings = useStableCallback(() => setSettingsOpen(true));
   const stableSignOut = useStableCallback(signOut);
+  // Phones: Delete in the "..." menu while a note is open; it asks first,
+  // then goes back to the notes column.
+  const openNote = selected.data;
+  const deleteOpenNote = useStableCallback(() => {
+    if (openNote) requestDelete([openNote], !!openNote.deletedAt);
+  });
   // Kept while its inputs hold, so the memoized menu skips the render.
   const menuSync = useMemo(
     () => (engine ? { now: syncNow, disabled: syncDisabled } : undefined),
@@ -141,6 +149,9 @@ export const AppBar = () => {
         openSettings={openSettings}
         signOut={stableSignOut}
         signingOut={busy}
+        deleteNote={
+          phone && kind === 'note' && openNote ? deleteOpenNote : undefined
+        }
       />
       {!phone && <SearchField />}
     </header>
