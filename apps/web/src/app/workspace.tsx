@@ -66,7 +66,6 @@ import {
   type SpellingSettings,
 } from '../features/spelling/checker.js';
 import { t } from '../shared/i18n/i18n.js';
-import { isBlankBody, isBlankList } from '../features/notes/blank.js';
 import { copyToClipboard } from '../platform/clipboard.js';
 import { useRepository } from '../data/hooks/use-repository.js';
 import { useEditorHistory } from '../features/editor/hooks/use-editor-history.js';
@@ -80,6 +79,8 @@ import { useSaveOnLeave } from './hooks/use-save-on-leave.js';
 import { useWorkspaceData } from './hooks/use-workspace-data.js';
 import { useRememberView } from './hooks/use-remember-view.js';
 import { useNoteHistory } from './hooks/use-note-history.js';
+import { useAppCommands } from './hooks/use-app-commands.js';
+import { useDiscardBlank } from '../features/notes/hooks/use-discard-blank.js';
 import { useNoteLock } from '../features/lock/hooks/use-note-lock.js';
 import { useWhatsNewOnStartup } from './hooks/use-whats-new-on-startup.js';
 import { useNoteEditLocks } from '../features/notes/hooks/use-note-edit-locks.js';
@@ -566,121 +567,22 @@ export const Workspace = ({
     navigate(previous?.path ?? '/app');
     panes.show(previous?.pane ?? 'list');
   };
-  // A note or list made here and left without anything in it is not kept:
-  // once it is no longer on screen it is deleted for good (Recently Deleted
-  // stays clean too). Only ones this device made in this session qualify,
-  // and each is read again from local storage, after its edits are saved,
-  // so nothing with content is ever removed.
-  const shownId = noteId ?? listId;
-  const shownRef = useRef(shownId);
-  shownRef.current = shownId;
-  useEffect(() => {
-    if (!shownId || !fresh.current.has(shownId)) return;
-    const id = shownId;
-    const isList = kind === 'list';
-    return () => {
-      void (async () => {
-        // Let a field being left (a list's name) save first.
-        await new Promise((resolve) => setTimeout(resolve, 500));
-        if (shownRef.current === id || !fresh.current.has(id)) return;
-        if (isList) {
-          const { list, items } = await repo.list!(id);
-          if (list.deletedAt || !isBlankList(list.title, items.length)) {
-            fresh.current.delete(id);
-            return;
-          }
-          if (shownRef.current === id) return;
-          fresh.current.delete(id);
-          await repo.deleteList!(id);
-          await repo.purgeList!(id);
-          listChanged();
-          return;
-        }
-        await drafts.flushAll();
-        if (shownRef.current === id || drafts.get(id).pending) return;
-        const note = await repo.note(id);
-        if (note.deletedAt || !isBlankBody(note.body)) {
-          fresh.current.delete(id);
-          return;
-        }
-        if (shownRef.current === id) return;
-        fresh.current.delete(id);
-        await repo.deleteNote(id);
-        await repo.purgeNote(id);
-        client.removeQueries({ queryKey: ['note', id], exact: true });
-        updateLists();
-      })().catch((error: unknown) =>
-        console.error('Could not remove an empty note or list', error),
-      );
-    };
-    // Runs when the shown note or list changes, not on every render.
-  }, [shownId]);
-  useEffect(() => {
-    const perform = (command: 'sidebar' | 'list' | 'find') => {
-      const state = usePanes.getState();
-      if (command === 'find') {
-        if (!state.list) state.toggle('list');
-        state.show('list');
-        requestAnimationFrame(() => searchInput.current?.focus());
-      } else {
-        state.toggle(command);
-        state.show(command);
-      }
-    };
-    if (desktop) {
-      const bridge = desktop;
-      let active = true;
-      const consume = () => {
-        void bridge
-          .takeQuickNote()
-          .then((pending) => {
-            if (active && pending) newNoteRef.current();
-          })
-          .catch((error: unknown) => {
-            if (active) setActionError(errorText(error));
-          });
-      };
-      const remove = bridge.onCommand((command) => {
-        if (command === 'new-note') consume();
-        else if (command === 'preferences') setSettingsOpen(true);
-        else if (command === 'whats-new') setWhatsNewOpen(true);
-        else if (command === 'import') setSettingsOpen('import');
-        else perform(command);
-      });
-      consume();
-      return () => {
-        active = false;
-        remove();
-      };
-    }
-    const onKey = (event: KeyboardEvent) => {
-      if (
-        (!event.metaKey && !event.ctrlKey) ||
-        event.altKey ||
-        event.isComposing ||
-        event.repeat
-      )
-        return;
-      if (event.shiftKey && event.code === 'KeyN') {
-        event.preventDefault();
-        newNoteRef.current();
-      }
-      if (!event.shiftKey && event.code === 'KeyK') {
-        event.preventDefault();
-        perform('find');
-      }
-      if (event.shiftKey && event.code === 'KeyB') {
-        event.preventDefault();
-        perform('sidebar');
-      }
-      if (event.shiftKey && event.code === 'KeyL') {
-        event.preventDefault();
-        perform('list');
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  useDiscardBlank({
+    shownId: noteId ?? listId,
+    isList: kind === 'list',
+    fresh: fresh.current,
+    repo,
+    drafts,
+    listChanged,
+    notesChanged: updateLists,
+  });
+  useAppCommands({
+    newNote: newNoteRef,
+    searchInput,
+    onError: (error) => setActionError(errorText(error)),
+    openSettings: setSettingsOpen,
+    openWhatsNew: () => setWhatsNewOpen(true),
+  });
   useEffect(() => {
     desktop?.syncStatus(sync.status);
   }, [sync.status]);
