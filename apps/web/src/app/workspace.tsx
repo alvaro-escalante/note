@@ -1,17 +1,16 @@
 import { id as uuid } from '@note/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { type Note, type NoteSummary } from '../data/repository.js';
 import { isLockedBody } from '../features/lock/crypto.js';
 import { LockPasswordDialog } from '../features/lock/password-dialog.js';
 import { usePanes } from './panes.js';
 import { ResizableNoteList } from './resizable-note-list.js';
-import { Sidebar, type Scope } from '../features/sidebar/sidebar.js';
-import { lastViewKey, readLastView } from './last-view.js';
+import { Sidebar } from '../features/sidebar/sidebar.js';
 import { canGo } from '../features/notes/note-history.js';
 import { SettingsDialog } from '../features/settings/settings-dialog.js';
-import { NoteMenu, type NoteMenuTarget } from '../features/notes/note-menu.js';
+import { NoteMenu } from '../features/notes/note-menu.js';
 import { ConfirmDeleteDialog } from '../features/notes/confirm-delete.js';
 import { type SyncRuntime } from '../data/hooks/use-sync.js';
 import { AttachmentService } from '../features/attachments/service.js';
@@ -56,13 +55,8 @@ import { useNoteEditLocks } from '../features/notes/hooks/use-note-edit-locks.js
 import { useNoteListShortcuts } from '../features/notes/hooks/use-note-list-shortcuts.js';
 import { isPhoneLayout } from '../shared/layout.js';
 import { WhatsNewDialog } from './lazy-views.js';
-import {
-  columnTabKey,
-  sameScope,
-  scopeExists,
-  type Taxonomy,
-} from './scope.js';
-import { notePath } from '../features/notes/new-note.js';
+import { columnTabKey, scopeExists, type Taxonomy } from './scope.js';
+import { useWorkspaceView } from './hooks/use-workspace-view.js';
 
 export const Workspace = ({
   account,
@@ -82,30 +76,26 @@ export const Workspace = ({
   const repo = useRepository();
   const client = useQueryClient();
   const panes = usePanes();
-  const viewKey = lastViewKey(account);
-  // Startup goes back to the note this device last showed, in its view.
-  const [restored] = useState(() => readLastView(viewKey));
-  // Saves where this device is now; set once the view is known (below).
-  const saveView = useRef(() => {});
-  const [scope, setScope] = useState<Scope>(
-    () => restored?.scope ?? { kind: 'all' },
-  );
-  const [search, setSearch] = useState('');
-  const [searchPage, setSearchPage] = useState(0);
-  const [menu, setMenu] = useState<NoteMenuTarget>();
-  const closeMenu = useCallback(() => setMenu(undefined), []);
-  // The view whose first note should open once its list loads: "startup", a
-  // scope picked in the sidebar, or nothing.
-  const openFirstIn = useRef<Scope | 'startup' | undefined>('startup');
-  const openNote = useCallback(
-    (id: string) => {
-      openFirstIn.current = undefined;
-      setMenu(undefined);
-      navigate(notePath(id));
-      usePanes.getState().show('editor');
-    },
-    [navigate],
-  );
+  const {
+    viewKey,
+    restored,
+    saveView,
+    scope,
+    setScope,
+    search,
+    setSearch,
+    changeSearch,
+    searchPage,
+    setSearchPage,
+    menu,
+    setMenu,
+    closeMenu,
+    openFirstIn,
+    openNote,
+    reveal,
+    showScope,
+    selectScope,
+  } = useWorkspaceView(account, noteId);
   const rowsRef = useRef<NoteSummary[]>([]);
   /** New notes and lists made on this device, not yet given any content. */
   const fresh = useRef(new Set<string>());
@@ -214,11 +204,6 @@ export const Workspace = ({
     restored,
     saveView,
   });
-  // A note to scroll to in the notes column (opened from Attachments).
-  const [reveal, setReveal] = useState<string>();
-  useEffect(() => {
-    if (reveal && noteId && noteId !== reveal) setReveal(undefined);
-  }, [noteId, reveal]);
   const attachmentsRoute = useAttachmentsRoute({
     shown: kind === 'attachments' && !!attachments,
     noteId,
@@ -226,13 +211,11 @@ export const Workspace = ({
     openFirstIn,
     // Shows the note's folder (All Notes when it has none) in the column.
     showInColumn: (note) => {
-      setSearch('');
-      setSearchPage(0);
       setColumnTab('notes');
-      setScope(
+      showScope(
         note.folderId ? { kind: 'folder', id: note.folderId } : { kind: 'all' },
+        note.id,
       );
-      setReveal(note.id);
     },
     openNote,
   });
@@ -242,28 +225,13 @@ export const Workspace = ({
     column: { scope, tab: columnTab },
     repo,
     show: ({ kind, id, column }) => {
-      setSearch('');
-      setSearchPage(0);
-      setScope((current) =>
-        sameScope(current, column.scope) ? current : column.scope,
-      );
+      showScope(column.scope, kind === 'note' ? id : undefined);
       setColumnTab(column.tab);
       localStorage.setItem(columnTabKey, column.tab);
-      if (kind === 'note') {
-        setReveal(id);
-        openNote(id);
-      } else openList(id);
+      if (kind === 'note') openNote(id);
+      else openList(id);
     },
   });
-  const selectScope = (next: Scope) => {
-    setScope(next);
-    setSearch('');
-    setSearchPage(0);
-    setMenu(undefined);
-    navigate('/app');
-    panes.show('list');
-    openFirstIn.current = next;
-  };
   const structuralChange = () => {
     for (const key of ['sections', 'folders', 'tags', 'smart-folders', 'note'])
       void client.invalidateQueries({ queryKey: [key] });
@@ -494,10 +462,7 @@ export const Workspace = ({
         }
         searchInput={searchInput}
         search={search}
-        changeSearch={(value) => {
-          setSearch(value);
-          setSearchPage(0);
-        }}
+        changeSearch={changeSearch}
       />
       {desktop && <DesktopUpdateBanner drafts={drafts} />}
       {settingsOpen && (
