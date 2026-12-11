@@ -19,8 +19,6 @@ import { NotesColumn } from './notes-column/notes-column.js';
 import { WorkspaceMenu } from './app-bar/workspace-menu.js';
 import { t } from '../shared/i18n/i18n.js';
 import { useRepository } from '../data/hooks/use-repository.js';
-import { useEditorHistory } from '../features/editor/hooks/use-editor-history.js';
-import { useEditorUndo } from '../features/editor/hooks/use-editor-undo.js';
 import { errorText, unauthorized } from '../shared/errors.js';
 import { useSaveOnLeave } from './hooks/use-save-on-leave.js';
 import { useWorkspaceData } from './hooks/use-workspace-data.js';
@@ -155,15 +153,6 @@ export const Workspace = ({
   // 'import': only the Import section, from the Mac app's File menu.
   const [settingsOpen, setSettingsOpen] = useState<boolean | 'import'>(false);
   const [whatsNewOpen, setWhatsNewOpen] = useWhatsNewOnStartup();
-  // Undo and Redo in the workspace menu, for phones without a keyboard.
-  const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
-  const history = useEditorHistory(
-    workspaceMenuOpen && panes.mobile === 'editor',
-  );
-  // The Undo button left of the "..." on the phone editor screen.
-  const phoneUndo = useEditorUndo(
-    panes.mobile === 'editor' && isPhoneLayout() && kind === 'note',
-  );
   const {
     notes,
     listRows,
@@ -442,9 +431,8 @@ export const Workspace = ({
         }
         menu={
           <WorkspaceMenu
-            phoneUndo={phoneUndo}
-            history={history}
-            onOpenChange={setWorkspaceMenuOpen}
+            editorShown={panes.mobile === 'editor'}
+            noteShown={kind === 'note'}
             sync={
               engine && {
                 now: () => void flush(),
