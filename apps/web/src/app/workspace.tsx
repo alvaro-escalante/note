@@ -2,11 +2,7 @@ import { id as uuid } from '@note/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import {
-  type Note,
-  type NoteSummary,
-  type BulkNoteOperation,
-} from '../data/repository.js';
+import { type Note, type NoteSummary } from '../data/repository.js';
 import { type Drafts } from '../features/editor/drafts.js';
 import { isLockedBody } from '../features/lock/crypto.js';
 import { LockPasswordDialog } from '../features/lock/password-dialog.js';
@@ -22,13 +18,8 @@ import { type SyncRuntime } from '../data/hooks/use-sync.js';
 import { AttachmentService } from '../features/attachments/service.js';
 import {
   DropOverlay,
-  dispatchAttachFiles,
-  queueFilesForNextNote,
+  attachDroppedFiles,
 } from '../features/attachments/drop-overlay.js';
-import {
-  MAX_UPLOAD_BYTES,
-  oversizedFilesMessage,
-} from '../features/attachments/storage.js';
 import { desktop } from '../platform/desktop.js';
 import { DesktopUpdateBanner } from '../platform/desktop-update.js';
 import { AppBar } from './app-bar/app-bar.js';
@@ -47,6 +38,7 @@ import { useRememberView } from './hooks/use-remember-view.js';
 import { useNoteHistory } from './hooks/use-note-history.js';
 import { useNoteStore } from './hooks/use-note-store.js';
 import { useColumnRows } from './hooks/use-column-rows.js';
+import { useNoteOperations } from '../features/notes/hooks/use-note-operations.js';
 import { saveStatusOf } from '../features/editor/save-status.js';
 import { useActionRunner } from './hooks/use-action-runner.js';
 import { useWorkspaceQueries } from './hooks/use-workspace-queries.js';
@@ -58,18 +50,14 @@ import { PickedNotesPanel } from '../features/notes/picked-notes-panel.js';
 import { NoteMenuActions } from '../features/notes/note-menu-actions.js';
 import { settingsActions } from '../features/settings/settings-actions.js';
 import { importNotes } from '../features/import/import-notes.js';
-import { useNoteDeletion } from '../features/notes/hooks/use-note-deletion.js';
 import {
   useNoteCreation,
   type Provisional,
 } from '../features/notes/hooks/use-note-creation.js';
 import { useAppCommands } from './hooks/use-app-commands.js';
 import { useDiscardBlank } from '../features/notes/hooks/use-discard-blank.js';
-import { applyBulk } from '../features/notes/bulk.js';
-import { useNoteLock } from '../features/lock/hooks/use-note-lock.js';
 import { useWhatsNewOnStartup } from './hooks/use-whats-new-on-startup.js';
 import { useNoteEditLocks } from '../features/notes/hooks/use-note-edit-locks.js';
-import { usePickedNotes } from '../features/notes/hooks/use-picked-notes.js';
 import { useNoteListShortcuts } from '../features/notes/hooks/use-note-list-shortcuts.js';
 import { isPhoneLayout } from '../shared/layout.js';
 import { NoteEditor, WhatsNewDialog } from './lazy-views.js';
@@ -347,50 +335,35 @@ export const Workspace = ({
     desktop?.syncStatus(sync.status);
   }, [sync.status]);
   const activeNoteRef = useRef<Note | undefined>(undefined);
-  // Locked notes (lock/): one password, asked for in a dialog.
-  const { lockPrompt, lockVerifier, lockNote, removeLock } = useNoteLock({
-    repo,
+  const {
+    lockPrompt,
+    lockVerifier,
+    lockNote,
+    removeLock,
+    mutateNote,
+    picked,
+    setPicked,
+    pickedRef,
+    pick,
+    clearPicked,
+    bulkNotes,
+    deleteRequest,
+    setDeleteRequest,
+    requestDelete,
+    requestDeleteRef,
+    toggleNoteLock,
+  } = useNoteOperations({
+    run,
     drafts,
     settings: settings.data?.data,
     closeMenu,
     noteSaved,
+    notesChanged: updateLists,
+    noteId,
+    rows: rowsRef,
+    activeNote: activeNoteRef,
+    toggleEditLock,
   });
-  const mutateNote = (note: NoteSummary, operation: () => Promise<unknown>) =>
-    run(async () => {
-      await drafts.flush(note.id);
-      if (drafts.get(note.id).pending)
-        throw new Error(t('Save the pending edit before changing this note.'));
-      await operation();
-      void client.invalidateQueries({ queryKey: ['note', note.id] });
-      updateLists();
-    });
-  const noteIdRef = useRef(noteId);
-  noteIdRef.current = noteId;
-  const { picked, setPicked, pickedRef, pick, clearPicked } = usePickedNotes(
-    rowsRef,
-    noteIdRef,
-  );
-  const bulkNotes = async (operations: BulkNoteOperation[]) => {
-    await applyBulk(repo, operations);
-    for (const { id } of operations)
-      void client.invalidateQueries({ queryKey: ['note', id], exact: true });
-    updateLists();
-  };
-  const { deleteRequest, setDeleteRequest, requestDelete, requestDeleteRef } =
-    useNoteDeletion({
-      run,
-      mutateNote,
-      bulkNotes,
-      drafts,
-      setPicked,
-      openId: noteIdRef,
-      rows: rowsRef,
-      activeNote: activeNoteRef,
-      lockVerifier,
-    });
-  const toggleNoteLock = (id: string) => {
-    if (toggleEditLock(id)) void drafts.flush(id);
-  };
   const noteActions = (note: NoteSummary) => (
     <NoteMenuActions
       note={note}
@@ -722,19 +695,13 @@ export const Workspace = ({
             title={
               activeNote ? activeNote.title || t('Untitled note') : undefined
             }
-            onFiles={(files) => {
-              const message = oversizedFilesMessage(files);
-              const allowed = message
-                ? files.filter((file) => file.size <= MAX_UPLOAD_BYTES)
-                : files;
-              if (message) setActionError(message);
-              if (!allowed.length) return;
-              if (activeNote) dispatchAttachFiles(allowed);
-              else {
-                queueFilesForNextNote(allowed);
-                newNote();
-              }
-            }}
+            onFiles={(files) =>
+              attachDroppedFiles(files, {
+                noteOpen: !!activeNote,
+                newNote,
+                report: setActionError,
+              })
+            }
           />
         </main>
         {selectionPanel && isPhoneLayout() && (

@@ -2,6 +2,7 @@ import branding from '../../../../desktop/src/shared/branding.json' with { type:
 import { useEffect, useRef, useState } from 'react';
 import { dropOutbound, localDragActive, outboundActive } from './drag-out.js';
 import { t } from '../../shared/i18n/i18n.js';
+import { MAX_UPLOAD_BYTES, oversizedFilesMessage } from './storage.js';
 
 export const ATTACH_FILES_EVENT = 'notex:attach-files';
 const pending: File[] = [];
@@ -194,4 +195,33 @@ export const DropOverlay = ({
       )}
     </>
   );
+};
+
+/**
+ * Files dropped on the editor pane: attached to the open note, or to a new
+ * one. Files over the upload limit are left out and `report` says so.
+ */
+export const attachDroppedFiles = (
+  files: File[],
+  {
+    noteOpen,
+    newNote,
+    report,
+  }: {
+    noteOpen: boolean;
+    newNote: () => void;
+    report: (message: string) => void;
+  },
+) => {
+  const message = oversizedFilesMessage(files);
+  const allowed = message
+    ? files.filter((file) => file.size <= MAX_UPLOAD_BYTES)
+    : files;
+  if (message) report(message);
+  if (!allowed.length) return;
+  if (noteOpen) dispatchAttachFiles(allowed);
+  else {
+    queueFilesForNextNote(allowed);
+    newNote();
+  }
 };
