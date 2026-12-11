@@ -233,19 +233,22 @@ export class LocalRepository implements NotesRepository {
         ? db.noteSearch.get(bodyId).then((row) => (row ? [row] : []))
         : [];
     };
-    const [entities, pending, summaries, body, search, backlinkIds] =
+    const [entities, pending, loaded, body, search, backlinkIds] =
       await Promise.all([
         db.entities.toArray(),
         this.projectedOutbox(db, bodyId, withSearch),
-        bodyId
-          ? db.noteSummaries.get(bodyId).then((row) => (row ? [row] : []))
-          : db.noteSummaries.toArray(),
+        this.summaryRows(db, bodyId, backlinkTarget),
         bodyId ? db.noteBodies.get(bodyId) : undefined,
         searchRows(),
         backlinkTarget
           ? db.noteSearch.where('links').equals(backlinkTarget).primaryKeys()
           : [],
       ]);
+    // A backlinks read only needs the notes that can link to the target:
+    // those the search index lists and those with unsynced edits.
+    const summaries = backlinkTarget
+      ? await this.linkingSummaries(db, backlinkIds, pending)
+      : loaded;
     const indexed = new Map(search.map((row) => [row.id, row]));
     for (const summary of summaries) {
       entities.push({
@@ -268,6 +271,28 @@ export class LocalRepository implements NotesRepository {
         ? new Map(backlinkIds.map((id) => [id, [backlinkTarget]]))
         : new Map(search.map((row) => [row.id, row.links])),
     );
+  }
+
+  private summaryRows(
+    db: LocalDatabase,
+    bodyId?: string,
+    backlinkTarget?: string,
+  ) {
+    if (bodyId)
+      return db.noteSummaries.get(bodyId).then((row) => (row ? [row] : []));
+    return backlinkTarget ? [] : db.noteSummaries.toArray();
+  }
+
+  private async linkingSummaries(
+    db: LocalDatabase,
+    indexed: string[],
+    pending: OutboxEntry[],
+  ) {
+    const ids = new Set(indexed);
+    for (const { operation } of pending)
+      if (operation.kind === 'note') ids.add(operation.id);
+    const rows = await db.noteSummaries.bulkGet([...ids]);
+    return rows.filter((row) => row !== undefined);
   }
 
   private async projectedOutbox(
