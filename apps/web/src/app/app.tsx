@@ -8,7 +8,8 @@ import { useRepository } from '../data/hooks/use-repository.js';
 import { LoginForm } from '../features/auth/login-form.js';
 import { WorkspaceSkeleton } from './workspace-skeleton.js';
 import { errorText, unauthorized } from '../shared/errors.js';
-import { LocalWorkspace, Workspace } from './workspace.js';
+import { Workspace } from './workspace.js';
+import { LocalWorkspace } from './local-workspace.js';
 
 export const App = ({ local }: { local?: LocalRepository } = {}) => {
   const repo = useRepository();

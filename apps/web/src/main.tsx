@@ -4,7 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import branding from '../../desktop/src/shared/branding.json' with { type: 'json' };
 import { applyAccents } from './features/settings/accent.js';
 import { App } from './app/app.js';
-import { preloadEditor } from './app/workspace.js';
+import { preloadEditor } from './app/lazy-views.js';
 import { WorkspaceSkeleton } from './app/workspace-skeleton.js';
 import { RepositoryProvider } from './data/context.js';
 import { LocalRepository } from './data/localRepository.js';

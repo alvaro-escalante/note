@@ -16,7 +16,6 @@ import {
   Undo2,
 } from 'lucide-react';
 import {
-  lazy,
   Suspense,
   useCallback,
   useEffect,
@@ -26,9 +25,7 @@ import {
 } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  apiError,
   type Note,
-  type NoteFilters,
   type NoteSummary,
   type BulkNoteOperation,
   type ListSummary,
@@ -92,7 +89,6 @@ import {
   MAX_UPLOAD_BYTES,
   oversizedFilesMessage,
 } from '../features/attachments/storage.js';
-import type { LocalRepository } from '../data/localRepository.js';
 import { desktop } from '../platform/desktop.js';
 import { DesktopUpdateBanner } from '../platform/desktop-update.js';
 import { ToolbarPopover } from './toolbar.js';
@@ -126,157 +122,24 @@ import { useNoteEditLocks } from '../features/notes/hooks/use-note-edit-locks.js
 import { usePickedNotes } from '../features/notes/hooks/use-picked-notes.js';
 import { useNoteListShortcuts } from '../features/notes/hooks/use-note-list-shortcuts.js';
 import { isPhoneLayout } from '../shared/layout.js';
-
-export const notePath = (id: string) => `/app/note/${id}`;
-
-export type NewNote = Parameters<
-  ReturnType<typeof useRepository>['createNote']
->[0];
-
-export const emptyBody: NoteBody = {
-  type: 'doc',
-  content: [{ type: 'paragraph' }],
-};
-
-/**
- * Starts loading the editor without waiting for a note to open, so its chunks
- * download and parse while the shell opens IndexedDB and renders the list.
- */
-let editorModule:
-  Promise<typeof import('../features/editor/note-editor.js')> | undefined;
-export const preloadEditor = () =>
-  (editorModule ??= import('../features/editor/note-editor.js'));
-
-export const NoteEditor = lazy(() =>
-  preloadEditor().then(({ NoteEditor }) => ({ default: NoteEditor })),
-);
-
-export const ListView = lazy(() =>
-  import('../features/lists/list-view.js').then(({ ListView }) => ({
-    default: ListView,
-  })),
-);
-
-export const columnTabKey = 'notex:column-tab';
-
-/** Where the notes column was when a note or list opened; see note-history.ts. */
-export type HistoryColumn = { scope: Scope; tab: 'notes' | 'lists' };
-
-export const scopeId = (scope: Scope) => ('id' in scope ? scope.id : undefined);
-
-export const sameScope = (a: Scope, b: Scope) =>
-  a.kind === b.kind && scopeId(a) === scopeId(b);
-
-// The release notes and their window load only when shown or checked.
-export const loadWhatsNew = () => import('../features/whats-new/whats-new.js');
-
-export const WhatsNewDialog = lazy(() =>
-  loadWhatsNew().then(({ WhatsNewDialog }) => ({ default: WhatsNewDialog })),
-);
-
-export const AttachmentsView = lazy(() =>
-  import('../features/attachments/view.js').then(({ AttachmentsView }) => ({
-    default: AttachmentsView,
-  })),
-);
-
-export const filters = (scope: Scope): NoteFilters => {
-  switch (scope.kind) {
-    case 'pinned':
-      return { pinned: true };
-    case 'trash':
-      return { deleted: true };
-    case 'unsectioned':
-      return { sectionId: null };
-    case 'section':
-      return { sectionId: scope.id };
-    case 'folder':
-      return { folderId: scope.id };
-    case 'tag':
-      return { tagId: scope.id };
-    default:
-      return {};
-  }
-};
-
-export const LocalWorkspace = ({
-  local,
-  account,
-}: {
-  local: LocalRepository;
-  account: string;
-}) => {
-  const [binding, setBinding] = useState<{
-    runtime: SyncRuntime;
-    attachments: AttachmentService;
-    uploads: (signal: AbortSignal) => Promise<void>;
-  }>();
-  const [failure, setFailure] = useState<string>();
-  useEffect(() => {
-    let active = true;
-    let generation = 0;
-    const unsubscribe = local.observeSession(() => {
-      const current = ++generation;
-      void Promise.all([local.bindSync(), local.database()]).then(
-        ([bound, db]) => {
-          if (!active || current !== generation) return;
-          const runtime: SyncRuntime = {
-            ...bound,
-            account,
-            recoveryPrefix: `notex:recover:${db.name}:`,
-            observeLocalWrites: (listener) =>
-              local.observeLocalWrites(listener),
-            pendingCount: async () =>
-              (await bound.pendingCount()) +
-              (await db.pendingAttachments
-                .filter(
-                  (row) => row.blob !== undefined || row.terminate === true,
-                )
-                .count()),
-          };
-          let authError = false;
-          const attachments = new AttachmentService({
-            db,
-            noteOnServer: (id) => local.noteOnServer(id, db),
-            onUnauthorized: () => {
-              authError = true;
-            },
-            onUploaded: () => window.dispatchEvent(new Event('notex-upload')),
-            onQueueChanged: () =>
-              window.dispatchEvent(new Event('notex-upload')),
-          });
-          setBinding({
-            runtime,
-            attachments,
-            uploads: async (signal) => {
-              authError = false;
-              await attachments.drain(signal);
-              if (authError)
-                throw apiError(401, t('Sign in again to upload attachments.'));
-            },
-          });
-          setFailure(undefined);
-        },
-        (error: unknown) => {
-          if (!active || current !== generation) return;
-          setBinding(undefined);
-          if (!unauthorized(error)) setFailure(errorText(error));
-        },
-      );
-    });
-    return () => {
-      active = false;
-      unsubscribe();
-    };
-  }, [local, account]);
-  if (!binding)
-    return (
-      <main className="login">
-        {failure ? <p role="alert">{failure}</p> : t('Opening local notes...')}
-      </main>
-    );
-  return <Workspace {...binding} account={account} />;
-};
+import {
+  NoteEditor,
+  ListView,
+  loadWhatsNew,
+  WhatsNewDialog,
+  AttachmentsView,
+} from './lazy-views.js';
+import {
+  columnTabKey,
+  type HistoryColumn,
+  sameScope,
+  filters,
+} from './scope.js';
+import {
+  notePath,
+  type NewNote,
+  emptyBody,
+} from '../features/notes/new-note.js';
 
 export const Workspace = ({
   account,
