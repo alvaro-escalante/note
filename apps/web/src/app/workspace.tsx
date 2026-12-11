@@ -21,7 +21,6 @@ import {
   type Drafts,
 } from '../features/editor/drafts.js';
 import { isLockedBody, unlockKey } from '../features/lock/crypto.js';
-import { LockedNote } from '../features/lock/locked-note.js';
 import { LockPasswordDialog } from '../features/lock/password-dialog.js';
 import { usePanes } from './panes.js';
 import { ResizableNoteList } from './resizable-note-list.js';
@@ -42,7 +41,6 @@ import {
   ConfirmDeleteDialog,
   type DeleteRequest,
 } from '../features/notes/confirm-delete.js';
-import { EditorSkeleton } from './note-skeleton.js';
 import { useSync, type SyncRuntime } from '../data/hooks/use-sync.js';
 import { AttachmentService } from '../features/attachments/service.js';
 import {
@@ -58,6 +56,7 @@ import { desktop } from '../platform/desktop.js';
 import { DesktopUpdateBanner } from '../platform/desktop-update.js';
 import { AppBar } from './app-bar/app-bar.js';
 import { WorkspaceNotices } from './workspace-notices.js';
+import { EditorContent } from './editor-content.js';
 import { ColumnHeader } from './notes-column/column-header.js';
 import { ColumnStatus } from './notes-column/column-status.js';
 import { SearchPager } from './notes-column/search-pager.js';
@@ -87,12 +86,7 @@ import { useNoteEditLocks } from '../features/notes/hooks/use-note-edit-locks.js
 import { usePickedNotes } from '../features/notes/hooks/use-picked-notes.js';
 import { useNoteListShortcuts } from '../features/notes/hooks/use-note-list-shortcuts.js';
 import { isPhoneLayout } from '../shared/layout.js';
-import {
-  NoteEditor,
-  ListView,
-  WhatsNewDialog,
-  AttachmentsView,
-} from './lazy-views.js';
+import { NoteEditor, WhatsNewDialog } from './lazy-views.js';
 import {
   columnTabKey,
   sameScope,
@@ -1441,63 +1435,48 @@ export const Workspace = ({
           )}
         </ResizableNoteList>
         <main ref={editorPane} className="pane editor-pane" aria-label="Editor">
-          {selectionPanel && !isPhoneLayout() ? (
-            selectionPanel
-          ) : kind === 'list' && listId ? (
-            <Suspense fallback={<EditorSkeleton />}>
-              <ListView
-                key={listId}
-                id={listId}
-                focusTitle={newListId === listId}
-                onError={(error) => setActionError(errorText(error))}
-              />
-            </Suspense>
-          ) : kind === 'attachments' && attachments ? (
-            <Suspense fallback={<EditorSkeleton />}>
-              <AttachmentsView
-                service={attachments}
-                openNote={openAttachmentNote}
-                back={closeAttachments}
-                loading={attachmentNotes.isPending}
-                notes={attachmentTitles}
-                noteBody={attachmentNoteBody}
-              />
-            </Suspense>
-          ) : rawId && !noteId ? (
-            <p role="alert">{t('Invalid note link.')}</p>
-          ) : selected.isError && !activeNote ? (
-            <p role="alert">{errorText(selected.error)}</p>
-          ) : !activeNote ? (
-            noteId ? (
-              <EditorSkeleton />
-            ) : (
-              <p className="empty-editor">{t('Select or create a note.')}</p>
-            )
-          ) : (
-            <article key={activeNote.id}>
-              <Suspense fallback={<EditorSkeleton />}>
-                {isLockedBody(activeNote.body) ? (
-                  <LockedNote
-                    // A new folder, tag or section, or (on a phone) going back
-                    // to the list, remounts it: that locks the note again.
-                    key={`${JSON.stringify(scope)}:${
-                      isPhoneLayout() && panes.mobile !== 'editor'
-                        ? 'away'
-                        : 'open'
-                    }`}
-                    note={activeNote}
-                    verifier={lockVerifier}
-                    repository={repo}
-                    onSaved={noteSaved}
-                  >
-                    {renderEditor}
-                  </LockedNote>
-                ) : (
-                  renderEditor(activeNote, drafts)
-                )}
-              </Suspense>
-            </article>
-          )}
+          <EditorContent
+            panel={
+              selectionPanel && !isPhoneLayout() ? selectionPanel : undefined
+            }
+            list={
+              kind === 'list' && listId
+                ? {
+                    id: listId,
+                    focusTitle: newListId === listId,
+                    onError: (error) => setActionError(errorText(error)),
+                  }
+                : undefined
+            }
+            attachments={
+              kind === 'attachments' && attachments
+                ? {
+                    service: attachments,
+                    openNote: openAttachmentNote,
+                    back: closeAttachments,
+                    loading: attachmentNotes.isPending,
+                    notes: attachmentTitles,
+                    noteBody: attachmentNoteBody,
+                  }
+                : undefined
+            }
+            invalidLink={!!rawId && !noteId}
+            error={selected.isError ? selected.error : undefined}
+            note={activeNote}
+            loading={!!noteId}
+            lock={{
+              // A new folder, tag or section, or (on a phone) going back to
+              // the list, remounts it: that locks the note again.
+              key: `${JSON.stringify(scope)}:${
+                isPhoneLayout() && panes.mobile !== 'editor' ? 'away' : 'open'
+              }`,
+              verifier: lockVerifier,
+              repository: repo,
+              onSaved: noteSaved,
+            }}
+            drafts={drafts}
+            renderEditor={renderEditor}
+          />
           <DropOverlay
             title={
               activeNote ? activeNote.title || t('Untitled note') : undefined
