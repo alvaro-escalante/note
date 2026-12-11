@@ -56,19 +56,11 @@ import { ColumnHeader } from './notes-column/column-header.js';
 import { ColumnStatus } from './notes-column/column-status.js';
 import { SearchPager } from './notes-column/search-pager.js';
 import { WorkspaceMenu } from './app-bar/workspace-menu.js';
-import {
-  spellChecker,
-  type SpellingSettings,
-} from '../features/spelling/checker.js';
 import { t } from '../shared/i18n/i18n.js';
-import { copyToClipboard } from '../platform/clipboard.js';
 import { useRepository } from '../data/hooks/use-repository.js';
 import { useEditorHistory } from '../features/editor/hooks/use-editor-history.js';
 import { useEditorUndo } from '../features/editor/hooks/use-editor-undo.js';
 import { findFolder } from '../features/sidebar/folders.js';
-import { NoteTags } from '../features/notes/note-tags.js';
-import { NoteActions } from '../features/notes/note-actions.js';
-import { SelectionPanel } from '../features/notes/selection-panel.js';
 import { errorText, unauthorized } from '../shared/errors.js';
 import { useSaveOnLeave } from './hooks/use-save-on-leave.js';
 import { useWorkspaceData } from './hooks/use-workspace-data.js';
@@ -76,6 +68,10 @@ import { useRememberView } from './hooks/use-remember-view.js';
 import { useNoteHistory } from './hooks/use-note-history.js';
 import { useNoteStore } from './hooks/use-note-store.js';
 import { useColumnRows } from './hooks/use-column-rows.js';
+import { PickedNotesPanel } from '../features/notes/picked-notes-panel.js';
+import { NoteMenuActions } from '../features/notes/note-menu-actions.js';
+import { settingsActions } from '../features/settings/settings-actions.js';
+import { importNotes } from '../features/import/import-notes.js';
 import { useNoteDeletion } from '../features/notes/hooks/use-note-deletion.js';
 import {
   useNoteCreation,
@@ -395,17 +391,12 @@ export const Workspace = ({
     setActionError('');
     actions.mutate(operation);
   };
-  // Spelling preferences sync through user settings to every device.
-  const saveSpelling = (next: SpellingSettings) => {
-    spellChecker().configure(next);
-    run(async () => {
-      const latest = await repo.settings();
-      client.setQueryData(
-        ['settings'],
-        await repo.updateSettings({ ...latest.data, spelling: next }),
-      );
-    });
-  };
+  const { saveSpelling, setMoveCheckedItems } = settingsActions({
+    repo,
+    client,
+    run,
+    cached: settings.data?.data,
+  });
   const [expired, setExpired] = useState(false);
   const needsLogin =
     sync.status === 'auth' ||
@@ -527,74 +518,26 @@ export const Workspace = ({
     if (toggleEditLock(id)) void drafts.flush(id);
   };
   const noteActions = (note: NoteSummary) => (
-    <>
-      <NoteActions
-        note={note}
-        folders={folders.data ?? []}
-        disabled={actions.isPending}
-        locked={lockedNotes.has(note.id)}
-        toggleLock={() => toggleNoteLock(note.id)}
-        encrypted={
-          note.locked === true ||
-          (activeNoteRef.current?.id === note.id &&
-            isLockedBody(activeNoteRef.current.body))
-        }
-        toggleEncryption={(encrypted) => {
-          run(() => (encrypted ? removeLock(note.id) : lockNote(note.id)));
-        }}
-        newNote={() => {
-          closeMenu();
-          newNote();
-        }}
-        copyLink={() => {
-          closeMenu();
-          run(async () => {
-            await copyToClipboard(
-              new URL(notePath(note.id), window.location.href).href,
-            );
-          });
-        }}
-        pin={() => {
-          // Stays open, like the switches, so the new state shows.
-          mutateNote(note, () =>
-            repo.updateNote(note.id, { pinned: !note.pinned }),
-          );
-        }}
-        move={(folderId) => {
-          closeMenu();
-          mutateNote(note, () => repo.updateNote(note.id, { folderId }));
-        }}
-        remove={() => {
-          closeMenu();
-          if (note.deletedAt) mutateNote(note, () => repo.restoreNote(note.id));
-          else requestDelete([note]);
-        }}
-        purge={() => {
-          closeMenu();
-          requestDelete([note], true);
-        }}
-      />
-      {!note.deletedAt && (
-        <NoteTags
-          note={note}
-          tags={tags.data ?? []}
-          disabled={actions.isPending}
-          change={(id, attached) =>
-            mutateNote(note, () => repo.tagNote(note.id, id, attached))
-          }
-          add={(name) =>
-            mutateNote(note, async () => {
-              const tag = await repo.createTag({
-                id: crypto.randomUUID(),
-                name,
-              });
-              void client.invalidateQueries({ queryKey: ['tags'] });
-              await repo.tagNote(note.id, tag.id, true);
-            })
-          }
-        />
-      )}
-    </>
+    <NoteMenuActions
+      note={note}
+      folders={folders.data ?? []}
+      tags={tags.data ?? []}
+      disabled={actions.isPending}
+      locked={lockedNotes.has(note.id)}
+      toggleLock={() => toggleNoteLock(note.id)}
+      encrypted={
+        note.locked === true ||
+        (activeNoteRef.current?.id === note.id &&
+          isLockedBody(activeNoteRef.current.body))
+      }
+      run={run}
+      mutateNote={mutateNote}
+      lockNote={lockNote}
+      removeLock={removeLock}
+      closeMenu={closeMenu}
+      newNote={newNote}
+      requestDelete={requestDelete}
+    />
   );
   const {
     rows,
@@ -726,48 +669,15 @@ export const Workspace = ({
   };
   const selectionPanel =
     pickedNotes.length >= 2 || (pickedNotes.length && isPhoneLayout()) ? (
-      <SelectionPanel
-        count={pickedNotes.length}
+      <PickedNotesPanel
+        notes={pickedNotes}
         trash={scope.kind === 'trash'}
-        allPinned={pickedNotes.every((note) => note.pinned)}
         folders={folders.data ?? []}
         disabled={actions.isPending}
-        cancel={clearPicked}
-        move={(folderId) => {
-          clearPicked();
-          run(() =>
-            bulkNotes(
-              pickedNotes.map(({ id }) => ({
-                id,
-                action: 'move' as const,
-                folderId,
-              })),
-            ),
-          );
-        }}
-        pin={() => {
-          const pinned = !pickedNotes.every((note) => note.pinned);
-          clearPicked();
-          run(() =>
-            bulkNotes(
-              pickedNotes.map(({ id }) => ({
-                id,
-                action: 'pin' as const,
-                pinned,
-              })),
-            ),
-          );
-        }}
-        remove={() => requestDelete(pickedNotes)}
-        restore={() => {
-          clearPicked();
-          run(() =>
-            bulkNotes(
-              pickedNotes.map(({ id }) => ({ id, action: 'restore' as const })),
-            ),
-          );
-        }}
-        purge={() => requestDelete(pickedNotes, true)}
+        clear={clearPicked}
+        run={run}
+        bulkNotes={bulkNotes}
+        requestDelete={requestDelete}
       />
     ) : undefined;
   const renderEditor = (note: Note, noteDrafts: Drafts) => (
@@ -891,22 +801,9 @@ export const Workspace = ({
           onSpellingChange={saveSpelling}
           moveCheckedItems={settings.data?.data.moveCheckedItems === true}
           moveCheckedItemsDisabled={!settings.data || actions.isPending}
-          onMoveCheckedItemsChange={(checked) =>
-            run(async () => {
-              client.setQueryData(
-                ['settings'],
-                await repo.updateSettings({
-                  ...settings.data?.data,
-                  moveCheckedItems: checked,
-                }),
-              );
-            })
-          }
+          onMoveCheckedItemsChange={setMoveCheckedItems}
           onImport={async (files) => {
-            // Loaded on use: it pulls in the editor schema.
-            const { importMarkdownNotes } =
-              await import('../features/import/apple-notes.js');
-            const result = await importMarkdownNotes(files, {
+            const result = await importNotes(files, {
               repo,
               attachments,
               folderId: scope.kind === 'folder' ? scope.id : null,
