@@ -6,12 +6,8 @@ import {
   type Note,
   type NoteSummary,
   type BulkNoteOperation,
-  type ListSummary,
 } from '../data/repository.js';
-import {
-  settleDraftsForSignOut,
-  type Drafts,
-} from '../features/editor/drafts.js';
+import { type Drafts } from '../features/editor/drafts.js';
 import { isLockedBody } from '../features/lock/crypto.js';
 import { LockPasswordDialog } from '../features/lock/password-dialog.js';
 import { usePanes } from './panes.js';
@@ -20,11 +16,6 @@ import { Sidebar, type Scope } from '../features/sidebar/sidebar.js';
 import { lastViewKey, readLastView } from './last-view.js';
 import { canGo } from '../features/notes/note-history.js';
 import { NoteRows } from '../features/notes/note-rows.js';
-import {
-  applyPositions,
-  moveRow,
-  type PositionChange,
-} from '../features/notes/manual-order.js';
 import { ListRows } from '../features/lists/list-rows.js';
 import { SettingsDialog } from '../features/settings/settings-dialog.js';
 import { NoteMenu, type NoteMenuTarget } from '../features/notes/note-menu.js';
@@ -61,6 +52,8 @@ import { useRememberView } from './hooks/use-remember-view.js';
 import { useNoteHistory } from './hooks/use-note-history.js';
 import { useNoteStore } from './hooks/use-note-store.js';
 import { useColumnRows } from './hooks/use-column-rows.js';
+import { signOutDevice } from '../features/auth/sign-out.js';
+import { reorderActions } from '../features/notes/reorder.js';
 import { useOpenFirstNote } from './hooks/use-open-first-note.js';
 import { useAttachmentsRoute } from './hooks/use-attachments-route.js';
 import { PickedNotesPanel } from '../features/notes/picked-notes-panel.js';
@@ -550,55 +543,20 @@ export const Workspace = ({
       ? findFolder(folders.data ?? [], scope.id)?.image
       : undefined;
   const pickedNotes = rows.filter((note) => picked.has(note.id));
-  // Dragging a row saves its new place. The column shows the new order
-  // at once; the store catches up after.
-  const reorderLists = (id: string, from: number, to: number) => {
-    if (shownLists[from]?.id !== id) return;
-    // Within its block: pinned lists stay above the others.
-    const pinned = shownLists.filter((list) => list.pinned).length;
-    const start = shownLists[from]!.pinned ? 0 : pinned;
-    const block = shownLists[from]!.pinned
-      ? shownLists.slice(0, pinned)
-      : shownLists.slice(pinned);
-    const changes = moveRow(block, from - start, to - start);
-    if (!changes.length) return;
-    client.setQueryData<ListSummary[]>(
-      ['lists', scope.kind === 'folder' ? scope.id : null],
-      (old) => (old ? applyPositions(old, changes) : old),
-    );
-    run(async () => {
-      for (const { id, position } of changes)
-        await repo.updateList!(id, { position });
-      listChanged();
-    });
-  };
+  const reorder = reorderActions({
+    repo,
+    client,
+    run,
+    scope,
+    lists: shownLists,
+    bulkNotes,
+    listsChanged: listChanged,
+  });
   const canReorder =
     !q &&
     scope.kind !== 'trash' &&
     !provisional &&
     !(picked.size > 0 && isPhoneLayout());
-  const reorderNotes = (
-    group: readonly NoteSummary[],
-    id: string,
-    from: number,
-    to: number,
-  ) => {
-    if (group[from]?.id !== id) return;
-    const changes = moveRow(group, from, to);
-    if (!changes.length) return;
-    client.setQueryData<NoteSummary[]>(['notes', scope], (old) =>
-      old ? applyPositions(old, changes) : old,
-    );
-    run(async () => {
-      await bulkNotes(
-        changes.map(({ id, position }: PositionChange) => ({
-          id,
-          action: 'position' as const,
-          position,
-        })),
-      );
-    });
-  };
   const selectionPanel =
     pickedNotes.length >= 2 || (pickedNotes.length && isPhoneLayout()) ? (
       <PickedNotesPanel
@@ -659,26 +617,8 @@ export const Workspace = ({
 
   const signOut = () =>
     run(async () => {
-      if (!(await settleDraftsForSignOut(drafts))) return;
-      if (
-        runtime &&
-        (await runtime.pendingCount()) &&
-        !window.confirm(
-          t(
-            'There are unsynced changes on this device. Sign out and keep them for your next sign-in?',
-          ),
-        )
-      )
-        return;
-      await repo.logout();
-      client.removeQueries({
-        predicate: (query) => query.queryKey[0] !== 'session',
-      });
-      await client.resetQueries({
-        queryKey: ['session'],
-        exact: true,
-      });
-      navigate('/app', { replace: true });
+      if (await signOutDevice({ repo, client, drafts, runtime }))
+        navigate('/app', { replace: true });
     });
   const lists = listActions({
     repo,
@@ -837,7 +777,7 @@ export const Workspace = ({
               rows={shownLists}
               selected={listId}
               openList={openList}
-              reorder={reorderLists}
+              reorder={reorder.lists}
               pin={lists.pin}
               remove={lists.remove}
             />
@@ -862,7 +802,7 @@ export const Workspace = ({
                 reveal={reveal}
                 reorder={
                   canReorder
-                    ? (id, from, to) => reorderNotes(group.notes, id, from, to)
+                    ? (id, from, to) => reorder.notes(group.notes, id, from, to)
                     : undefined
                 }
               />
