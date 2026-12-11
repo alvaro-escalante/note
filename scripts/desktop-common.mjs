@@ -31,7 +31,10 @@ export const nextVersion = (current, bump = 'patch') => {
     index < 0
       ? bump
       : previous
-          .map((part, i) => (i < index ? part : i === index ? part + 1 : 0))
+          .map((part, i) => {
+            if (i < index) return part;
+            return i === index ? part + 1 : 0;
+          })
           .join('.');
   for (const [i, part] of versionParts(next).entries()) {
     if (part > previous[i]) break;

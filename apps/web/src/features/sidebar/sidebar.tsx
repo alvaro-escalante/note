@@ -130,6 +130,13 @@ const nameLabels = {
 const scopeKey = (scope: Scope) =>
   'id' in scope ? `${scope.kind}:${scope.id}` : scope.kind;
 
+// A drop on a folder row: top quarter before it, bottom quarter after it,
+// the middle into it.
+const folderEdge = (fraction: number): DropEdge => {
+  if (fraction < 0.25) return 'before';
+  return fraction > 0.75 ? 'after' : 'inside';
+};
+
 export const Sidebar = ({
   scope,
   select,
@@ -282,14 +289,10 @@ export const Sidebar = ({
     setFormError(undefined);
     if (editor.mode === 'delete') {
       const { target } = editor;
-      const remove =
-        target.kind === 'section'
-          ? repo.deleteSection
-          : target.kind === 'folder'
-            ? repo.deleteFolder
-            : target.kind === 'tag'
-              ? repo.deleteTag
-              : repo.deleteSmartFolder;
+      let remove = repo.deleteSmartFolder;
+      if (target.kind === 'section') remove = repo.deleteSection;
+      else if (target.kind === 'folder') remove = repo.deleteFolder;
+      else if (target.kind === 'tag') remove = repo.deleteTag;
       run(() => remove.call(repo, target.id), {
         closeEditor: true,
         removed: target,
@@ -445,8 +448,7 @@ export const Sidebar = ({
     const { top, height } = event.currentTarget.getBoundingClientRect();
     const fraction = height ? (event.clientY - top) / height : 0.5;
     if (drag?.kind === 'section') return fraction < 0.5 ? 'before' : 'after';
-    if (target.kind === 'folder')
-      return fraction < 0.25 ? 'before' : fraction > 0.75 ? 'after' : 'inside';
+    if (target.kind === 'folder') return folderEdge(fraction);
     return 'inside';
   };
 
@@ -668,14 +670,16 @@ export const Sidebar = ({
 
   const renderEditor = () => {
     if (!editor) return null;
-    const title =
-      editor.mode === 'delete'
-        ? t('Delete {kind}', { kind: labels[editor.target.kind] })
-        : editor.mode === 'move'
-          ? t('Move {name}', { name: editor.folder.name })
-          : t(editor.mode === 'create' ? 'New {kind}' : 'Edit {kind}', {
-              kind: labels[editor.kind],
-            });
+    let title: string;
+    if (editor.mode === 'delete')
+      title = t('Delete {kind}', { kind: labels[editor.target.kind] });
+    else if (editor.mode === 'move')
+      title = t('Move {name}', { name: editor.folder.name });
+    else
+      title = t(editor.mode === 'create' ? 'New {kind}' : 'Edit {kind}', {
+        kind: labels[editor.kind],
+      });
+    const submitLabels = { delete: t('Delete'), move: t('Move') };
     const destinations =
       editor.mode === 'move' ? moveDestinations(editor.folder) : [];
     return (
@@ -687,7 +691,7 @@ export const Sidebar = ({
       >
         <strong>{title}</strong>
         <fieldset disabled={pending}>
-          {editor.mode === 'delete' ? (
+          {editor.mode === 'delete' && (
             <>
               <p>Delete “{editor.name}”?</p>
               {editor.target.kind === 'section' && (
@@ -704,54 +708,54 @@ export const Sidebar = ({
                 </p>
               )}
             </>
-          ) : editor.mode === 'move' ? (
-            <label>
-              Destination
-              <select
-                name="destination"
-                defaultValue={placementKey(editor.folder)}
-              >
-                {destinations.map(({ label, placement }) => (
-                  <option
-                    key={placementKey(placement)}
-                    value={placementKey(placement)}
-                  >
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : (
-            <>
-              <label>
-                <span className="sr-only">{t('Name')}</span>
-                <input
-                  name="name"
-                  autoComplete="off"
-                  placeholder={nameLabels[editor.kind]}
-                  required
-                  maxLength={200}
-                  defaultValue={editor.name}
-                />
-              </label>
-              {editor.kind === 'smart' && (
-                <SmartFields
-                  sections={sectionsInOrder}
-                  tags={tags}
-                  sectionId={editor.placement?.sectionId}
-                  filter={editor.filter}
-                />
-              )}
-            </>
           )}
+          {editor.mode !== 'delete' &&
+            (editor.mode === 'move' ? (
+              <label>
+                Destination
+                <select
+                  name="destination"
+                  defaultValue={placementKey(editor.folder)}
+                >
+                  {destinations.map(({ label, placement }) => (
+                    <option
+                      key={placementKey(placement)}
+                      value={placementKey(placement)}
+                    >
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <>
+                <label>
+                  <span className="sr-only">{t('Name')}</span>
+                  <input
+                    name="name"
+                    autoComplete="off"
+                    placeholder={nameLabels[editor.kind]}
+                    required
+                    maxLength={200}
+                    defaultValue={editor.name}
+                  />
+                </label>
+                {editor.kind === 'smart' && (
+                  <SmartFields
+                    sections={sectionsInOrder}
+                    tags={tags}
+                    sectionId={editor.placement?.sectionId}
+                    filter={editor.filter}
+                  />
+                )}
+              </>
+            ))}
           {formError && <p role="alert">{formError}</p>}
           <div className="sidebar-form-actions">
             <button type="submit">
-              {editor.mode === 'delete'
-                ? t('Delete')
-                : editor.mode === 'move'
-                  ? t('Move')
-                  : t('Save')}
+              {editor.mode === 'delete' || editor.mode === 'move'
+                ? submitLabels[editor.mode]
+                : t('Save')}
             </button>
             <button type="button" onClick={closeEditor}>
               {t('Cancel')}

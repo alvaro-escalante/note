@@ -19,9 +19,11 @@ const placed = (row: Placed): row is Placed & { position: number } =>
  * came in (newest first) and lead the placed ones.
  */
 export const sortManually = <T extends Placed>(rows: readonly T[]): T[] =>
-  [...rows].sort((a, b) =>
-    placed(a) ? (placed(b) ? a.position - b.position : 1) : placed(b) ? -1 : 0,
-  );
+  [...rows].sort((a, b) => {
+    if (placed(a) && placed(b)) return a.position - b.position;
+    if (placed(a)) return 1;
+    return placed(b) ? -1 : 0;
+  });
 
 /**
  * The position changes that make `order` (the rows as they should now show,
@@ -56,14 +58,11 @@ export const placeInOrder = (
     const lo = index > 0 ? next[index - 1] : undefined;
     const hi = keep[end];
     for (let k = 1; k <= count; k += 1) {
-      const value =
-        lo !== undefined && hi !== undefined
-          ? lo + Math.floor(((hi - lo) * k) / (count + 1))
-          : lo !== undefined
-            ? lo + orderStep * k
-            : hi !== undefined
-              ? hi - orderStep * (count + 1 - k)
-              : orderStep * k;
+      let value = orderStep * k;
+      if (lo !== undefined && hi !== undefined)
+        value = lo + Math.floor(((hi - lo) * k) / (count + 1));
+      else if (lo !== undefined) value = lo + orderStep * k;
+      else if (hi !== undefined) value = hi - orderStep * (count + 1 - k);
       const previous = next[next.length - 1];
       if (
         value < min ||

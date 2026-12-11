@@ -83,12 +83,8 @@ export const revealScrollbarsWhileScrolling = (root: Document = document) => {
   };
 
   const onScroll = (event: Event) => {
-    const element =
-      event.target instanceof Element
-        ? event.target
-        : event.target === root
-          ? root.documentElement
-          : null;
+    const page = event.target === root ? root.documentElement : null;
+    const element = event.target instanceof Element ? event.target : page;
     if (!element || element.closest('.scroll-thumbs')) return;
     if (!dragging) target = element;
     if (!frame) frame = requestAnimationFrame(place);

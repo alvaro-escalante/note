@@ -61,23 +61,22 @@ export const DesktopUpdateBanner = ({ drafts }: { drafts?: Drafts }) => {
       busy.current = false;
     }
   };
+  const message = () => {
+    if (update.status === 'failed')
+      return t(
+        'Could not install the update. Quit and reopen {app} to try again.',
+        { app: branding.APP_NAME },
+      );
+    if (update.status === 'restarting')
+      return t('Installing the update and restarting…');
+    return t('{app} {version} is ready to install.', {
+      app: branding.APP_NAME,
+      version: update.version,
+    });
+  };
   return (
     <aside className="desktop-update" aria-label={t('App update')}>
-      <span role="status">
-        {update.status === 'failed'
-          ? t(
-              'Could not install the update. Quit and reopen {app} to try again.',
-              {
-                app: branding.APP_NAME,
-              },
-            )
-          : update.status === 'restarting'
-            ? t('Installing the update and restarting…')
-            : t('{app} {version} is ready to install.', {
-                app: branding.APP_NAME,
-                version: update.version,
-              })}
-      </span>
+      <span role="status">{message()}</span>
       {update.status === 'ready' && (
         <button type="button" disabled={saving} onClick={() => void apply()}>
           {saving ? t('Saving edits…') : t('Restart to update')}

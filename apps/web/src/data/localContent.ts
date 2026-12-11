@@ -66,6 +66,14 @@ const leadImage = (body: NoteBody): NoteThumbnail | undefined => {
   }
 };
 
+// Text between a block's children: none inside a line, a tab between
+// table cells, a line break between other blocks.
+const separatorFor = (type: string) => {
+  if (['paragraph', 'heading', 'codeBlock', 'noteLink'].includes(type))
+    return '';
+  return type === 'tableRow' ? '\t' : '\n';
+};
+
 export const readContent = (body: NoteBody) => {
   const links = new Set<string>();
   const add = (value: unknown) => {
@@ -93,13 +101,7 @@ export const readContent = (body: NoteBody) => {
       typeof node.attrs?.label === 'string'
     )
       return node.attrs.label;
-    return children.join(
-      ['paragraph', 'heading', 'codeBlock', 'noteLink'].includes(node.type)
-        ? ''
-        : node.type === 'tableRow'
-          ? '\t'
-          : '\n',
-    );
+    return children.join(separatorFor(node.type));
   };
   const bodyText = render(body).replace(/\r\n?/g, '\n');
   return {

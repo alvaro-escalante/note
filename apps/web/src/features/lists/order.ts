@@ -24,12 +24,10 @@ export const placeItem = (
   const prev = rest[to - 1];
   const next = rest[to];
   if (!prev && !next) return [];
-  const candidate =
-    prev && next
-      ? Math.floor((prev.position + next.position) / 2)
-      : next
-        ? next.position - positionStep
-        : prev!.position + positionStep;
+  let candidate: number;
+  if (prev && next) candidate = Math.floor((prev.position + next.position) / 2);
+  else if (next) candidate = next.position - positionStep;
+  else candidate = prev!.position + positionStep;
   if (
     candidate >= 0 &&
     candidate <= maxPosition &&

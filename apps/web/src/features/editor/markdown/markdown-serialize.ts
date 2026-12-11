@@ -139,11 +139,24 @@ const inline = (node: PMNode, asHTML = false): string => {
 const paragraph = (node: PMNode) =>
   inline(node).split('\n').map(escapeLineStart).join('\n');
 
-const indent = (text: string, first: string, rest: string) =>
-  text
+const indent = (text: string, first: string, rest: string) => {
+  // Blank lines after the first get no indent.
+  const prefix = (line: string, index: number) => {
+    if (index === 0) return first;
+    return line ? rest : '';
+  };
+  return text
     .split('\n')
-    .map((line, index) => (index === 0 ? first : line ? rest : '') + line)
+    .map((line, index) => prefix(line, index) + line)
     .join('\n');
+};
+
+const listMarker = (list: PMNode, item: PMNode, number: number) => {
+  const type = list.type.name;
+  if (type === 'orderedList') return `${number}. `;
+  if (type === 'taskList') return `- [${item.attrs.checked ? 'x' : ' '}] `;
+  return list.attrs.dashed ? '+ ' : '- ';
+};
 
 const list = (node: PMNode) => {
   const type = node.type.name;
@@ -154,14 +167,7 @@ const list = (node: PMNode) => {
   });
   const items: string[] = [];
   node.forEach((item, _offset, index) => {
-    const marker =
-      type === 'orderedList'
-        ? `${start + index}. `
-        : type === 'taskList'
-          ? `- [${item.attrs.checked ? 'x' : ' '}] `
-          : node.attrs.dashed
-            ? '+ '
-            : '- ';
+    const marker = listMarker(node, item, start + index);
     const width = type === 'taskList' ? 2 : marker.length;
     items.push(indent(blocks(item.content), marker, ' '.repeat(width)));
   });
@@ -222,11 +228,8 @@ const block = (node: PMNode): string => {
     case 'table':
       return table(node);
     default:
-      return node.isTextblock
-        ? paragraph(node)
-        : node.isLeaf
-          ? escapeText(node.textContent)
-          : blocks(node.content);
+      if (node.isTextblock) return paragraph(node);
+      return node.isLeaf ? escapeText(node.textContent) : blocks(node.content);
   }
 };
 

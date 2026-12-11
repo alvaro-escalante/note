@@ -122,12 +122,10 @@ export const CodeBlock = Node.create<
       const start =
         direction < 0 ? $edge.pos - code.nodeSize + 1 : $edge.pos + 1;
       const text = code.textContent;
-      const offset =
-        direction > 0
-          ? 0
-          : by === 'char'
-            ? text.length
-            : text.lastIndexOf('\n') + 1;
+      // Entering from below lands on the last character, or line.
+      const fromBelow =
+        by === 'char' ? text.length : text.lastIndexOf('\n') + 1;
+      const offset = direction > 0 ? 0 : fromBelow;
       view.dispatch(
         state.tr
           .setSelection(TextSelection.create(state.doc, start + offset))

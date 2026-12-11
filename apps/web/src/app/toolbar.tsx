@@ -2,6 +2,13 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 
 const LEAVE_GRACE_MS = 250;
 
+/** Arrow keys move focus: Down and Right forward, Up and Left back. */
+const arrowStep = (key: string) => {
+  if (key === 'ArrowDown' || key === 'ArrowRight') return 1;
+  if (key === 'ArrowUp' || key === 'ArrowLeft') return -1;
+  return 0;
+};
+
 export const ToolbarPopover = ({
   label,
   icon,
@@ -108,12 +115,7 @@ export const ToolbarPopover = ({
   }, [persistent]);
 
   const moveFocus = (event: React.KeyboardEvent<HTMLElement>) => {
-    const step =
-      event.key === 'ArrowDown' || event.key === 'ArrowRight'
-        ? 1
-        : event.key === 'ArrowUp' || event.key === 'ArrowLeft'
-          ? -1
-          : 0;
+    const step = arrowStep(event.key);
     const element = panel.current;
     if (!step || !element) return;
     const items = Array.from(

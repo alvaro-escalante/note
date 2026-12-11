@@ -12,8 +12,10 @@ const activeList = (id: string) =>
   and(eq(lists.id, id), isNull(lists.deletedAt));
 const activeItem = (id: string) =>
   and(eq(listItems.id, id), isNull(listItems.deletedAt));
-const date = (value: string | null | undefined) =>
-  value === undefined ? undefined : value === null ? null : new Date(value);
+const date = (value: string | null | undefined) => {
+  if (value === undefined) return undefined;
+  return value === null ? null : new Date(value);
+};
 
 const requireFolder = async (tx: Tx, id: string | null | undefined) => {
   if (!id) return;

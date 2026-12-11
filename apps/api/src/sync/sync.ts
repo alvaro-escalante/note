@@ -179,20 +179,15 @@ const pull = async (
         progress && hasMore && cursor === '0'
           ? await tx.execute<{ count: string }>(countRemaining())
           : undefined;
+      let remaining: number | undefined;
+      if (progress && !hasMore) remaining = 0;
+      else if (counts)
+        remaining = counts.reduce((total, row) => total + Number(row.count), 0);
       return {
         changes,
         nextCursor,
         hasMore,
-        ...(progress && !hasMore
-          ? { remaining: 0 }
-          : counts
-            ? {
-                remaining: counts.reduce(
-                  (total, row) => total + Number(row.count),
-                  0,
-                ),
-              }
-            : {}),
+        ...(remaining === undefined ? {} : { remaining }),
       };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' },

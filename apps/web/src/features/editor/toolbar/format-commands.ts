@@ -23,12 +23,9 @@ export const shortcutLabel = (binding: string, mac = isMac) => {
   const parts = binding.split('-');
   const key = parts.pop()!.toUpperCase();
   if (!mac)
-    return [
-      ...parts.map((part) =>
-        part === 'Mod' ? 'Ctrl' : part === 'Alt' ? 'Alt' : part,
-      ),
-      key,
-    ].join('+');
+    return [...parts.map((part) => (part === 'Mod' ? 'Ctrl' : part)), key].join(
+      '+',
+    );
   // macOS order: Control, Option, Shift, Command.
   const glyphs = { Ctrl: '⌃', Alt: '⌥', Shift: '⇧', Mod: '⌘' } as const;
   return (

@@ -59,6 +59,32 @@ export const downloadToasts = {
  * Shows a card for a download. The task reports progress (0..1) when it can
  * and resolves with the saved path on desktop.
  */
+const downloadError = (error: unknown) => {
+  if (!navigator.onLine) return "Can't download while offline.";
+  return error instanceof Error ? error.message : t('Download failed.');
+};
+
+/** The line under the file name: progress, where it went, or the error. */
+const toastDetail = (toast: DownloadToast) => {
+  if (toast.state === 'running')
+    return toast.progress === undefined
+      ? t('Preparing download…')
+      : t('Downloading… {percent}%', {
+          percent: Math.round(toast.progress * 100),
+        });
+  if (toast.state === 'done')
+    return toast.path
+      ? t('Saved to {folder}', { folder: folderName(toast.path) })
+      : t('Download ready');
+  return toast.error;
+};
+
+const StateBadge = ({ state }: { state: DownloadToast['state'] }) => {
+  if (state === 'done') return <Check size={10} strokeWidth={3} />;
+  if (state === 'error') return <TriangleAlert size={10} strokeWidth={2.5} />;
+  return <span className="download-toast-spinner" />;
+};
+
 export const trackDownload = async <T extends string | undefined | void>(
   name: string,
   task: (progress: (fraction: number) => void) => Promise<T>,
@@ -91,11 +117,7 @@ export const trackDownload = async <T extends string | undefined | void>(
     }
     patch(id, {
       state: 'error',
-      error: !navigator.onLine
-        ? "Can't download while offline."
-        : error instanceof Error
-          ? error.message
-          : t('Download failed.'),
+      error: downloadError(error),
     });
     setTimeout(() => dismissDownload(id), ERROR_MS);
     throw error;
@@ -123,17 +145,7 @@ export const DownloadToasts = () => {
               {toast.name}
             </span>
             <span className="download-toast-detail">
-              {toast.state === 'running'
-                ? toast.progress === undefined
-                  ? t('Preparing download…')
-                  : t('Downloading… {percent}%', {
-                      percent: Math.round(toast.progress * 100),
-                    })
-                : toast.state === 'done'
-                  ? toast.path
-                    ? t('Saved to {folder}', { folder: folderName(toast.path) })
-                    : t('Download ready')
-                  : toast.error}
+              {toastDetail(toast)}
               {toast.state === 'done' &&
                 toast.path &&
                 desktop?.showInFolder && (
@@ -194,13 +206,7 @@ const FileTile = ({
     >
       <FileGlyph kind={kind} size={18} />
       <span className="download-toast-badge">
-        {state === 'done' ? (
-          <Check size={10} strokeWidth={3} />
-        ) : state === 'error' ? (
-          <TriangleAlert size={10} strokeWidth={2.5} />
-        ) : (
-          <span className="download-toast-spinner" />
-        )}
+        <StateBadge state={state} />
       </span>
     </span>
   );

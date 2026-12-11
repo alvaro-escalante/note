@@ -69,6 +69,7 @@ export const LockPasswordDialog = ({ prompt }: { prompt: LockPrompt }) => {
       setBusy(false);
     }
   };
+  const submitLabel = prompt.mode === 'enter' ? 'OK' : t('Lock Note');
   return (
     <dialog
       ref={dialog}
@@ -147,11 +148,7 @@ export const LockPasswordDialog = ({ prompt }: { prompt: LockPrompt }) => {
               {t('Cancel')}
             </button>
             <button type="submit" className="lock-primary">
-              {busy
-                ? t('Working…')
-                : prompt.mode === 'enter'
-                  ? 'OK'
-                  : t('Lock Note')}
+              {busy ? t('Working…') : submitLabel}
             </button>
           </div>
         </fieldset>

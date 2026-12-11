@@ -146,46 +146,48 @@ export const EditorMenu = ({
     <NoteMenu target={menuTarget} label={t('Editor actions')} close={close}>
       {flag && (
         <>
-          {suggestions === undefined ? (
+          {suggestions === undefined && (
             <p className="menu-item spelling-pending">{t('Checking…')}</p>
-          ) : suggestions.length ? (
-            suggestions.map(({ language, words }, index) => (
-              <div
-                key={language}
-                className="spelling-suggestions"
-                role="group"
-                aria-label={LANGUAGE_NAMES[language]}
-              >
-                {index > 0 && <MenuSeparator />}
-                {suggestions.length > 1 && (
-                  <p className="spelling-language" aria-hidden="true">
-                    {LANGUAGE_NAMES[language]}
-                  </p>
-                )}
-                {words.map((suggestion) =>
-                  item(
-                    suggestion,
-                    () => {
-                      if (!flagStillThere()) return;
-                      editor.view.dispatch(
-                        editor.state.tr.insertText(
-                          suggestion,
-                          flag.from,
-                          flag.to,
-                        ),
-                      );
-                      editor.view.focus();
-                    },
-                    !editable,
-                  ),
-                )}
-              </div>
-            ))
-          ) : (
-            <p className="menu-item spelling-pending">
-              {t('No Guesses Found')}
-            </p>
           )}
+          {suggestions &&
+            (suggestions.length ? (
+              suggestions.map(({ language, words }, index) => (
+                <div
+                  key={language}
+                  className="spelling-suggestions"
+                  role="group"
+                  aria-label={LANGUAGE_NAMES[language]}
+                >
+                  {index > 0 && <MenuSeparator />}
+                  {suggestions.length > 1 && (
+                    <p className="spelling-language" aria-hidden="true">
+                      {LANGUAGE_NAMES[language]}
+                    </p>
+                  )}
+                  {words.map((suggestion) =>
+                    item(
+                      suggestion,
+                      () => {
+                        if (!flagStillThere()) return;
+                        editor.view.dispatch(
+                          editor.state.tr.insertText(
+                            suggestion,
+                            flag.from,
+                            flag.to,
+                          ),
+                        );
+                        editor.view.focus();
+                      },
+                      !editable,
+                    ),
+                  )}
+                </div>
+              ))
+            ) : (
+              <p className="menu-item spelling-pending">
+                {t('No Guesses Found')}
+              </p>
+            ))}
           <MenuSeparator />
           {item(t('Add to Dictionary'), () =>
             onSpellingChange({

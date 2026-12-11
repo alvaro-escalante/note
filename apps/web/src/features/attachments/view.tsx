@@ -46,6 +46,13 @@ import { usePopover } from './hooks/use-popover.js';
 import { useStillAttached } from './hooks/use-still-attached.js';
 import { useAttachmentEntries } from './hooks/use-attachment-entries.js';
 
+/** The ring for an upload still waiting in the queue. */
+const pendingRing = (state?: string): RingKind | undefined => {
+  if (state === 'paused') return 'wait';
+  if (state === 'failed') return 'err';
+  return undefined;
+};
+
 export const AttachmentImage = ({
   service,
   item,
@@ -129,11 +136,7 @@ export const AttachmentCard = ({
     pending.state !== 'uploaded';
   const kind: RingKind | undefined = live
     ? live.status
-    : pending?.state === 'paused'
-      ? 'wait'
-      : pending?.state === 'failed'
-        ? 'err'
-        : undefined;
+    : pendingRing(pending?.state);
   const showRing =
     kind !== undefined &&
     (kind !== 'uploading' || ringShown) &&
@@ -245,6 +248,14 @@ export const AttachmentCard = ({
 
   const fileKind = fileKind_(name, item.mime);
   const type = fileTypeLabel(name, item.mime);
+  const uploadStatus = () => {
+    if (kind === 'wait') return t('Waiting for connection');
+    if (pending?.state === 'failed') return pending.error ?? t('Upload failed');
+    return t('{sent} of {total}', {
+      sent: formatMegabytes(sent),
+      total: formatMegabytes(item.size),
+    });
+  };
   const onKey = (event: KeyboardEvent) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
@@ -287,16 +298,7 @@ export const AttachmentCard = ({
         </span>
         <span className="file-card-meta">
           {busy ? (
-            kind === 'wait' ? (
-              t('Waiting for connection')
-            ) : pending?.state === 'failed' ? (
-              (pending.error ?? t('Upload failed'))
-            ) : (
-              t('{sent} of {total}', {
-                sent: formatMegabytes(sent),
-                total: formatMegabytes(item.size),
-              })
-            )
+            uploadStatus()
           ) : (
             <>
               {t('Download')} <b>{type}</b>
@@ -567,13 +569,11 @@ const AttachmentRow = ({
   const name = item.originalName;
   const kind = fileKind_(name, item.mime);
   const sizeKnown = Number.isFinite(item.size) && item.size >= 0;
+  const uploading =
+    pending?.state === 'failed' ? t('Upload failed') : t('Uploading…');
   const meta = [
     noteTitle || 'Untitled',
-    available
-      ? sizeKnown && formatFileSize(item.size)
-      : pending?.state === 'failed'
-        ? t('Upload failed')
-        : t('Uploading…'),
+    available ? sizeKnown && formatFileSize(item.size) : uploading,
   ].filter(Boolean);
   return (
     <li className="attachment-row">
@@ -687,6 +687,31 @@ export const AttachmentsView = ({
       : all?.filter(({ item }) => notes?.has(item.noteId) ?? true),
     noteBody,
   );
+  let content: ReactNode;
+  if (failure) content = <p role="alert">{failure}</p>;
+  else if (!entries)
+    content = (
+      <p role="status" className="attachment-loading">
+        {t('Loading attachments')}{' '}
+        <progress aria-label={t('Loading attachments')} />
+      </p>
+    );
+  else if (!entries.length)
+    content = <p className="attachments-empty">{t('No attachments yet.')}</p>;
+  else
+    content = (
+      <ul className="attachment-list">
+        {entries.map((entry) => (
+          <AttachmentRow
+            key={entry.item.id}
+            entry={entry}
+            service={service}
+            noteTitle={notes?.get(entry.item.noteId)}
+            openNote={openNote}
+          />
+        ))}
+      </ul>
+    );
   return (
     <section className="attachments-view" aria-labelledby="attachments-title">
       <header className="attachments-header">
@@ -703,28 +728,7 @@ export const AttachmentsView = ({
         )}
         <h2 id="attachments-title">{t('Attachments')}</h2>
       </header>
-      {failure ? (
-        <p role="alert">{failure}</p>
-      ) : !entries ? (
-        <p role="status" className="attachment-loading">
-          {t('Loading attachments')}{' '}
-          <progress aria-label={t('Loading attachments')} />
-        </p>
-      ) : !entries.length ? (
-        <p className="attachments-empty">{t('No attachments yet.')}</p>
-      ) : (
-        <ul className="attachment-list">
-          {entries.map((entry) => (
-            <AttachmentRow
-              key={entry.item.id}
-              entry={entry}
-              service={service}
-              noteTitle={notes?.get(entry.item.noteId)}
-              openNote={openNote}
-            />
-          ))}
-        </ul>
-      )}
+      {content}
     </section>
   );
 };

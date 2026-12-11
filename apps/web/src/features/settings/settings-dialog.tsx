@@ -95,87 +95,89 @@ export const SettingsDialog = ({
             <X aria-hidden="true" />
           </button>
         </header>
-        {only === 'import' ? (
+        {only === 'import' && (
           <div className="settings-page">
-            {onImport && <ImportSettingsSection onImport={onImport} />}
-          </div>
-        ) : page === 'dictionary' ? (
-          <PersonalDictionary
-            spelling={spelling}
-            onChange={onSpellingChange}
-            back={showMain}
-          />
-        ) : (
-          <div className="settings-page">
-            {onWhatsNew && (
-              <section className="spelling-section">
-                <h3>{t('About')}</h3>
-                <div className="spelling-group">
-                  <button
-                    type="button"
-                    className="spelling-row settings-link"
-                    onClick={onWhatsNew}
-                  >
-                    <span>{t("What's new")}</span>
-                    <ChevronRight aria-hidden="true" />
-                  </button>
-                </div>
-              </section>
-            )}
-            <section className="spelling-section">
-              <h3>{t('Font')}</h3>
-              <div className="settings-panel">
-                <NoteFontOptions />
-              </div>
-            </section>
-            <section className="spelling-section">
-              <h3>{t('Text size')}</h3>
-              <div className="settings-panel">
-                <NoteSizeOptions label={t('Text size')} />
-              </div>
-            </section>
-            <section className="spelling-section">
-              <h3>{t('Accent colour')}</h3>
-              <div className="settings-panel">
-                <AccentPicker
-                  scope="notes"
-                  label={t('Notes')}
-                  hint={t('Links and checked items')}
-                />
-                <AccentPicker
-                  scope="system"
-                  label={t('System')}
-                  hint={t('Focus rings, selections and buttons')}
-                />
-              </div>
-            </section>
-            <section className="spelling-section">
-              <h3>{t('Checklists')}</h3>
-              <div className="spelling-group">
-                <label className="menu-switch spelling-row">
-                  <span>{t('Move checked items down')}</span>
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    checked={moveCheckedItems}
-                    disabled={moveCheckedItemsDisabled}
-                    onChange={(event) =>
-                      onMoveCheckedItemsChange(event.target.checked)
-                    }
-                  />
-                </label>
-              </div>
-            </section>
-            <MacSettingsSections />
-            <SpellingSettingsSection
-              spelling={spelling}
-              onChange={onSpellingChange}
-              onOpenDictionary={() => setPage('dictionary')}
-              dictionaryButton={dictionaryButton}
-            />
             {onImport && <ImportSettingsSection onImport={onImport} />}
           </div>
         )}
+        {only !== 'import' &&
+          (page === 'dictionary' ? (
+            <PersonalDictionary
+              spelling={spelling}
+              onChange={onSpellingChange}
+              back={showMain}
+            />
+          ) : (
+            <div className="settings-page">
+              {onWhatsNew && (
+                <section className="spelling-section">
+                  <h3>{t('About')}</h3>
+                  <div className="spelling-group">
+                    <button
+                      type="button"
+                      className="spelling-row settings-link"
+                      onClick={onWhatsNew}
+                    >
+                      <span>{t("What's new")}</span>
+                      <ChevronRight aria-hidden="true" />
+                    </button>
+                  </div>
+                </section>
+              )}
+              <section className="spelling-section">
+                <h3>{t('Font')}</h3>
+                <div className="settings-panel">
+                  <NoteFontOptions />
+                </div>
+              </section>
+              <section className="spelling-section">
+                <h3>{t('Text size')}</h3>
+                <div className="settings-panel">
+                  <NoteSizeOptions label={t('Text size')} />
+                </div>
+              </section>
+              <section className="spelling-section">
+                <h3>{t('Accent colour')}</h3>
+                <div className="settings-panel">
+                  <AccentPicker
+                    scope="notes"
+                    label={t('Notes')}
+                    hint={t('Links and checked items')}
+                  />
+                  <AccentPicker
+                    scope="system"
+                    label={t('System')}
+                    hint={t('Focus rings, selections and buttons')}
+                  />
+                </div>
+              </section>
+              <section className="spelling-section">
+                <h3>{t('Checklists')}</h3>
+                <div className="spelling-group">
+                  <label className="menu-switch spelling-row">
+                    <span>{t('Move checked items down')}</span>
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={moveCheckedItems}
+                      disabled={moveCheckedItemsDisabled}
+                      onChange={(event) =>
+                        onMoveCheckedItemsChange(event.target.checked)
+                      }
+                    />
+                  </label>
+                </div>
+              </section>
+              <MacSettingsSections />
+              <SpellingSettingsSection
+                spelling={spelling}
+                onChange={onSpellingChange}
+                onOpenDictionary={() => setPage('dictionary')}
+                dictionaryButton={dictionaryButton}
+              />
+              {onImport && <ImportSettingsSection onImport={onImport} />}
+            </div>
+          ))}
       </div>
     </div>,
     document.body,

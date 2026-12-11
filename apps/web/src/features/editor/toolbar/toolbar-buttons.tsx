@@ -13,12 +13,12 @@ export const CopyNoteButton = ({ editor }: { editor: Editor }) => {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const label =
-    state === 'copied'
-      ? t('Copied')
-      : state === 'failed'
-        ? t('Clipboard unavailable')
-        : t('Copy Note');
+  const labels = {
+    idle: t('Copy Note'),
+    copied: t('Copied'),
+    failed: t('Clipboard unavailable'),
+  };
+  const label = labels[state];
   const copy = () => {
     clearTimeout(timer.current);
     void copyNote(editor).then(

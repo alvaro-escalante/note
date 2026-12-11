@@ -16,6 +16,14 @@ const canonical = (value: Json): string => {
 export const hashJson = (value: Json) =>
   createHash('sha256').update(canonical(value)).digest('hex');
 
+// Text between a block's children: none inside a line, a tab between
+// table cells, a line break between other blocks.
+const separatorFor = (type: string) => {
+  if (['paragraph', 'heading', 'codeBlock', 'noteLink'].includes(type))
+    return '';
+  return type === 'tableRow' ? '\t' : '\n';
+};
+
 export const derive = (body: NoteBody) => {
   const links = new Set<string>();
   const link = (target: unknown) => {
@@ -43,17 +51,7 @@ export const derive = (body: NoteBody) => {
     ) {
       return node.attrs.label;
     }
-    const separator = [
-      'paragraph',
-      'heading',
-      'codeBlock',
-      'noteLink',
-    ].includes(node.type)
-      ? ''
-      : node.type === 'tableRow'
-        ? '\t'
-        : '\n';
-    return children.join(separator);
+    return children.join(separatorFor(node.type));
   };
   const bodyText = render(body).replace(/\r\n?/g, '\n');
   return {

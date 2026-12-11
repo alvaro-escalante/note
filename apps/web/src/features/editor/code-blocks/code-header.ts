@@ -201,7 +201,8 @@ export const createCodeHeader = ({
     empty.textContent = rows.length ? '' : t('No matching languages');
     active = -1;
     const current = matches.findIndex(({ name }) => name === selected);
-    activate(rows.length ? (initial && current >= 0 ? current : 0) : -1);
+    const first = initial && current >= 0 ? current : 0;
+    activate(rows.length ? first : -1);
   };
 
   const open = () => {

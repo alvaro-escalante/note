@@ -9,13 +9,17 @@ import { useRepository } from '../../../data/hooks/use-repository.js';
 type NoteTarget = Pick<NoteSummary, 'id' | 'title'>;
 export type LinkTarget = { href: string } | { note: NoteTarget };
 
+// A typed address gets https:// unless it already names a scheme.
+const withScheme = (text: string) => {
+  if (/^(https?:\/\/|mailto:|tel:)/i.test(text)) return text;
+  return /^[\w-]+(?:\.[\w-]+)+(?::\d+)?(?:[/?#].*)?$/u.test(text)
+    ? `https://${text}`
+    : '';
+};
+
 const webLink = (value: string) => {
   const text = value.trim();
-  const candidate = /^(https?:\/\/|mailto:|tel:)/i.test(text)
-    ? text
-    : /^[\w-]+(?:\.[\w-]+)+(?::\d+)?(?:[/?#].*)?$/u.test(text)
-      ? `https://${text}`
-      : '';
+  const candidate = withScheme(text);
   if (!candidate || /\s/u.test(candidate)) return;
   try {
     const url = new URL(candidate);
@@ -93,11 +97,8 @@ export const LinkDialog = ({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          const destination = choice
-            ? { note: choice }
-            : href
-              ? { href }
-              : undefined;
+          const webDestination = href ? { href } : undefined;
+          const destination = choice ? { note: choice } : webDestination;
           if (!destination) {
             setError(t('Enter a valid URL or choose a note from the results.'));
           } else if (onApply(destination, name.trim())) {

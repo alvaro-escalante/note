@@ -48,6 +48,16 @@ const signIn = () => apiError(401, 'Sign in to open local notes');
 const syncedKey = (kind: SyncChange['kind'], id: string) => `${kind}:${id}`;
 const rowId = (change: SyncChange) =>
   change.kind === 'settings' ? change.row.userId : change.row.id;
+/** The sync operation for one bulk change to a note. */
+const bulkOperation = (change: BulkNoteOperation) => {
+  if (change.action === 'move')
+    return { action: 'move', input: { folderId: change.folderId } };
+  if (change.action === 'pin')
+    return { action: 'update', input: { pinned: change.pinned } };
+  if (change.action === 'position')
+    return { action: 'update', input: { position: change.position } };
+  return { action: change.action };
+};
 const newer = (a: string, b: string) => BigInt(a) > BigInt(b);
 
 const combine = (
@@ -217,6 +227,12 @@ export class LocalRepository implements NotesRepository {
     withSearch = false,
     backlinkTarget?: string,
   ) {
+    const searchRows = () => {
+      if (withSearch) return db.noteSearch.toArray();
+      return bodyId
+        ? db.noteSearch.get(bodyId).then((row) => (row ? [row] : []))
+        : [];
+    };
     const [entities, pending, summaries, body, search, backlinkIds] =
       await Promise.all([
         db.entities.toArray(),
@@ -225,11 +241,7 @@ export class LocalRepository implements NotesRepository {
           ? db.noteSummaries.get(bodyId).then((row) => (row ? [row] : []))
           : db.noteSummaries.toArray(),
         bodyId ? db.noteBodies.get(bodyId) : undefined,
-        withSearch
-          ? db.noteSearch.toArray()
-          : bodyId
-            ? db.noteSearch.get(bodyId).then((row) => (row ? [row] : []))
-            : [],
+        searchRows(),
         backlinkTarget
           ? db.noteSearch.where('links').equals(backlinkTarget).primaryKeys()
           : [],
@@ -344,22 +356,26 @@ export class LocalRepository implements NotesRepository {
           scope,
           kind === 'note' ? target : undefined,
         );
-        if (
-          action === 'create' &&
-          (kind === 'note'
-            ? view.notes.has(target) || view.purgedNotes.has(target)
-            : kind === 'section'
-              ? view.sections.has(target)
-              : kind === 'folder'
-                ? view.folders.has(target)
-                : kind === 'tag'
-                  ? view.tags.has(target)
-                  : kind === 'list'
-                    ? view.lists.has(target) || view.purgedNotes.has(target)
-                    : kind === 'listItem'
-                      ? view.listItems.has(target)
-                      : view.smartFolders.has(target))
-        )
+        // The entity a create names is already there (or purged).
+        const exists = () => {
+          switch (kind) {
+            case 'note':
+              return view.notes.has(target) || view.purgedNotes.has(target);
+            case 'section':
+              return view.sections.has(target);
+            case 'folder':
+              return view.folders.has(target);
+            case 'tag':
+              return view.tags.has(target);
+            case 'list':
+              return view.lists.has(target) || view.purgedNotes.has(target);
+            case 'listItem':
+              return view.listItems.has(target);
+            default:
+              return view.smartFolders.has(target);
+          }
+        };
+        if (action === 'create' && exists())
           throw apiError(409, 'This ID is already in use');
         // A locked note only turns back into plain text through Remove Lock.
         // Any other plain edit (say, pending from before it was locked) is
@@ -476,13 +492,7 @@ export class LocalRepository implements NotesRepository {
         opId: crypto.randomUUID(),
         kind: 'note',
         id: shared.id.parse(change.id),
-        ...(change.action === 'move'
-          ? { action: 'move', input: { folderId: change.folderId } }
-          : change.action === 'pin'
-            ? { action: 'update', input: { pinned: change.pinned } }
-            : change.action === 'position'
-              ? { action: 'update', input: { position: change.position } }
-              : { action: change.action }),
+        ...bulkOperation(change),
       }),
     );
     await db.transaction(

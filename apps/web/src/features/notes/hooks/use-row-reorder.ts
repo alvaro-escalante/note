@@ -93,12 +93,11 @@ export const useRowReorder = ({
     const pane = current.pane;
     if (!pane || press.current !== current) return;
     const box = pane.getBoundingClientRect();
-    const speed =
-      current.y < box.top + edge
-        ? -((box.top + edge - current.y) / edge) * maxScrollSpeed
-        : current.y > box.bottom - edge
-          ? ((current.y - (box.bottom - edge)) / edge) * maxScrollSpeed
-          : 0;
+    let speed = 0;
+    if (current.y < box.top + edge)
+      speed = -((box.top + edge - current.y) / edge) * maxScrollSpeed;
+    else if (current.y > box.bottom - edge)
+      speed = ((current.y - (box.bottom - edge)) / edge) * maxScrollSpeed;
     if (speed) {
       const before = pane.scrollTop;
       pane.scrollTop += Math.max(

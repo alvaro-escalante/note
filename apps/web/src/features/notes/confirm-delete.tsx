@@ -24,27 +24,21 @@ export const deleteDialogText = ({
   noun = 'note',
 }: Pick<DeleteRequest, 'titles' | 'permanent' | 'noun'>) => {
   const forGood = permanent ? t(' permanently') : '';
-  const title =
+  const untitled = noun === 'list' ? t('New List') : t('Untitled note');
+  const many = { count: titles.length, forGood };
+  let title: string;
+  if (titles.length === 1)
+    title = t('Delete "{title}"{forGood}?', {
+      title: titles[0] || untitled,
+      forGood,
+    });
+  else if (noun === 'list') title = t('Delete {count} lists{forGood}?', many);
+  else title = t('Delete {count} notes{forGood}?', many);
+  const moves =
     titles.length === 1
-      ? t('Delete "{title}"{forGood}?', {
-          title:
-            titles[0] || (noun === 'list' ? t('New List') : t('Untitled note')),
-          forGood,
-        })
-      : noun === 'list'
-        ? t('Delete {count} lists{forGood}?', {
-            count: titles.length,
-            forGood,
-          })
-        : t('Delete {count} notes{forGood}?', {
-            count: titles.length,
-            forGood,
-          });
-  const text = permanent
-    ? "This can't be undone."
-    : titles.length === 1
       ? t('It will move to Recently Deleted for 30 days.')
       : t('They will move to Recently Deleted for 30 days.');
+  const text = permanent ? "This can't be undone." : moves;
   return { title, text };
 };
 

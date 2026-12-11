@@ -313,12 +313,8 @@ export const mutateNote = async (
     const pinned = input.pinned ?? current.pinned;
     // Editing a note puts it back on top in manual order: it loses its
     // dragged place and sorts with the newest unplaced notes.
-    const position =
-      input.position !== undefined
-        ? input.position
-        : changed
-          ? null
-          : current.position;
+    const kept = changed ? null : current.position;
+    const position = input.position === undefined ? kept : input.position;
     if (
       !changed &&
       folderId === current.folderId &&

@@ -20,6 +20,8 @@ export default tseslint.config(
     rules: {
       // An arrow whose body is only a return uses a concise body: () => (...).
       'arrow-body-style': ['error', 'as-needed'],
+      // Sonar S3358.
+      'no-nested-ternary': 'error',
       // Sonar S4624.
       'no-restricted-syntax': [
         'error',

@@ -100,15 +100,16 @@ const mount = async () => {
       })
     : undefined;
   if (native) setSystemBarsStyle(native.systemBars);
-  const repository = native
-    ? new LocalRepository(native.auth, native.database, true)
-    : desktop && desktopAuth
-      ? new LocalRepository(
-          desktopAuth,
-          `notex-desktop:${(await desktop.settings()).apiOrigin}`,
-          true,
-        )
-      : new LocalRepository();
+  let repository: LocalRepository;
+  if (native)
+    repository = new LocalRepository(native.auth, native.database, true);
+  else if (desktop && desktopAuth)
+    repository = new LocalRepository(
+      desktopAuth,
+      `notex-desktop:${(await desktop.settings()).apiOrigin}`,
+      true,
+    );
+  else repository = new LocalRepository();
   root.render(
     <QueryClientProvider client={client}>
       <RepositoryProvider repository={repository}>

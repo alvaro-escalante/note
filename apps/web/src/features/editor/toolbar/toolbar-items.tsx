@@ -6,6 +6,9 @@ import { FormatShortcut } from './toolbar-buttons.js';
 // Toolbar and format popover buttons. They keep the editor's selection:
 // mousedown does not take focus.
 
+const withShortcut = (label: string, shortcut?: string) =>
+  shortcut ? `${label} (${shortcutLabel(shortcut)})` : label;
+
 export const command = (
   label: string,
   run: () => boolean,
@@ -34,13 +37,7 @@ export const formatItem = (
     type="button"
     key={label}
     aria-label={label}
-    title={
-      icon
-        ? shortcut
-          ? `${label} (${shortcutLabel(shortcut)})`
-          : label
-        : undefined
-    }
+    title={icon ? withShortcut(label, shortcut) : undefined}
     aria-pressed={!!pressed}
     onMouseDown={(event) => event.preventDefault()}
     onClick={run}

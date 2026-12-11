@@ -86,6 +86,7 @@ export const NoteFooter = ({
   const syncFailed = status === 'error' && draft.status !== 'error';
   const detail = statusDetail ? `: ${statusDetail}` : '';
   const syncTitle = `${t('Sync paused')}${detail}. ${t('Click to retry.')}`;
+  const errorLabel = draft.status === 'error' ? label : '';
   return (
     <footer className="editor-footer">
       <span className="editor-footer-status">
@@ -106,11 +107,7 @@ export const NoteFooter = ({
             aria-label={note.deletedAt ? undefined : label || undefined}
           >
             {Icon && <Icon aria-hidden="true" />}
-            {note.deletedAt
-              ? t('Recently deleted')
-              : draft.status === 'error'
-                ? label
-                : ''}
+            {note.deletedAt ? t('Recently deleted') : errorLabel}
           </span>
         )}
         {draft.status === 'error' && (

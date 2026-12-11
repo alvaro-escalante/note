@@ -6,6 +6,15 @@ export type RingKind = 'wait' | 'uploading' | 'retry' | 'err' | 'done';
 const R = 18;
 const C = 2 * Math.PI * R;
 
+/** The ring's middle: an icon for a state, or the percent uploaded. */
+const RingCenter = ({ kind, percent }: { kind: RingKind; percent: number }) => {
+  if (kind === 'wait') return <Pause size={14} aria-hidden="true" />;
+  if (kind === 'retry' || kind === 'err')
+    return <RefreshCw size={14} aria-hidden="true" />;
+  if (kind === 'done') return <Check size={14} aria-hidden="true" />;
+  return <span className="upload-ring-percent">{percent}%</span>;
+};
+
 export const ringGeometry = (kind: RingKind, p: number, dark = false) => {
   const track = dark ? 'rgba(255,255,255,0.35)' : 'var(--border-strong)';
   let col = dark ? '#fff' : '#EF9F27';
@@ -42,16 +51,7 @@ export const ProgressRing = ({
   onRetry?(): void;
 }) => {
   const { track, col, dash, off } = ringGeometry(kind, percent, dark);
-  const center =
-    kind === 'wait' ? (
-      <Pause size={14} aria-hidden="true" />
-    ) : kind === 'retry' || kind === 'err' ? (
-      <RefreshCw size={14} aria-hidden="true" />
-    ) : kind === 'done' ? (
-      <Check size={14} aria-hidden="true" />
-    ) : (
-      <span className="upload-ring-percent">{percent}%</span>
-    );
+  const center = <RingCenter kind={kind} percent={percent} />;
   const ring = (
     <span
       className={`upload-ring upload-ring-${kind}${dark ? ' upload-ring-dark' : ''}`}
