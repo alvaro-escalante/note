@@ -1,5 +1,4 @@
 import { noteBody, type NoteBody } from '@note/shared';
-import { getMarkRange } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import {
@@ -59,11 +58,7 @@ import {
   shortcutLabel,
   textStyles,
 } from './toolbar/format-commands.js';
-import {
-  LinkDialog,
-  noteLabel,
-  type LinkTarget,
-} from './toolbar/link-dialog.js';
+import { LinkDialog, type LinkTarget } from './toolbar/link-dialog.js';
 import { TablePicker } from './tables/table-picker.js';
 import { belowContent, caretBelowContent } from './caret-below.js';
 import { markdownToDoc, pasteMarkdown } from './markdown/markdown-paste.js';
@@ -95,6 +90,11 @@ import {
   type AttachmentService,
 } from '../attachments/index.js';
 import { t } from '../../shared/i18n/i18n.js';
+import {
+  applyLink,
+  linkAtSelection,
+  type LinkSelection,
+} from './toolbar/link-editing.js';
 import { followLink, openContextMenu } from './editor-events.js';
 import {
   CopyNoteButton,
@@ -111,15 +111,6 @@ const phoneLayout = () => !!window.matchMedia?.('(max-width: 760px)').matches;
 
 const isTableNodeSelection = (selection: Selection) =>
   selection instanceof NodeSelection && selection.node.type.name === 'table';
-
-type LinkSelection = {
-  from: number;
-  to: number;
-  doc: ProseMirrorNode;
-  name: string;
-  href: string;
-  shortcut?: boolean;
-};
 
 export const NoteEditor = ({
   note,
@@ -525,90 +516,15 @@ export const NoteEditor = ({
       : chain.deleteTable().run();
   };
   const openLink = () => {
-    const { doc, selection, schema } = editor.state;
-    const { $from } = selection;
-    const link = schema.marks.link;
-    const existing = link && getMarkRange($from, link);
-    const editing = existing && selection.to <= existing.to;
-    const { from, to } = editing ? existing : selection;
-    setLinkSelection({
-      from,
-      to,
-      doc,
-      name: doc.textBetween(from, to, ' '),
-      href:
-        editing && link
-          ? (link.isInSet(doc.resolve(from).nodeAfter?.marks ?? [])?.attrs
-              .href ?? '')
-          : '',
-    });
+    setLinkSelection(linkAtSelection(editor));
     return true;
   };
   const dismissLink = () => {
     setLinkSelection(undefined);
     editor.commands.focus();
   };
-  const applyLink = (target: LinkTarget, name: string) => {
-    if (!linkSelection || !editor.isEditable) return false;
-    const { from, to, doc, shortcut } = linkSelection;
-    if (editor.state.doc !== doc) return false;
-    const { schema, tr } = editor.state;
-    const link = schema.marks.link;
-    const noteLink = schema.nodes.noteLink;
-    if ('note' in target) {
-      const $from = doc.resolve(from);
-      if (
-        !noteLink ||
-        !$from.sameParent(doc.resolve(to)) ||
-        !$from.parent.inlineContent ||
-        $from.parent.type.spec.code
-      )
-        return false;
-      const node = noteLink.create({
-        noteId: target.note.id,
-        label: name || noteLabel(target.note),
-      });
-      tr.replaceWith(
-        from,
-        to,
-        shortcut || from === to ? [node, schema.text(' ')] : node,
-      );
-      if (!tr.doc.nodeAt(from)?.eq(node)) return false;
-      tr.setSelection(
-        TextSelection.create(
-          tr.doc,
-          from + node.nodeSize + (shortcut || from === to ? 1 : 0),
-        ),
-      );
-    } else {
-      if (!link) return false;
-      const mark = link.create({ href: target.href });
-      if (!shortcut && from !== to && name === linkSelection.name.trim()) {
-        let textOnly = true;
-        doc.nodesBetween(from, to, (node) => {
-          if (node.isInline && !node.isText) textOnly = false;
-        });
-        if (!textOnly) return false;
-        tr.removeMark(from, to, link).addMark(from, to, mark);
-        if (!tr.doc.rangeHasMark(from, to, link)) return false;
-      } else {
-        const $from = doc.resolve(from);
-        if (
-          !$from.sameParent(doc.resolve(to)) ||
-          !$from.parent.type.allowsMarkType(link)
-        )
-          return false;
-        const marks = link.removeFromSet($from.marks());
-        const content = schema.text(name || target.href, mark.addToSet(marks));
-        if (!mark.isInSet(content.marks)) return false;
-        tr.replaceWith(from, to, content);
-        tr.setSelection(TextSelection.create(tr.doc, from + content.nodeSize));
-      }
-      tr.removeStoredMark(link);
-    }
-    if (tr.docChanged) editor.view.dispatch(tr.scrollIntoView());
-    return true;
-  };
+  const insertLink = (target: LinkTarget, name: string) =>
+    !!linkSelection && applyLink(editor, linkSelection, target, name);
   const command = (
     label: string,
     run: () => boolean,
@@ -1011,7 +927,7 @@ export const NoteEditor = ({
           noteId={note.id}
           initialUrl={linkSelection.href}
           initialName={linkSelection.name}
-          onApply={applyLink}
+          onApply={insertLink}
           onDismiss={dismissLink}
           onRemove={
             linkSelection.href
