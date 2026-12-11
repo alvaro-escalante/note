@@ -100,6 +100,9 @@ import {
   notePath,
   type NewNote,
   emptyBody,
+  newNoteFolder,
+  provisionalNote,
+  scopeForNewNote,
 } from '../features/notes/new-note.js';
 
 export const Workspace = ({
@@ -474,16 +477,11 @@ export const Workspace = ({
       }
       if (desktop) setFocusNote(note.id);
       client.setQueryData(['note', note.id], note);
-      if (
-        q ||
-        !['all', 'folder', 'unsectioned', 'section', 'pinned'].includes(
-          scope.kind,
-        )
-      ) {
+      const next = scopeForNewNote(scope, q, note.folderId);
+      if (next !== scope) {
         setSearch('');
-        setScope({ kind: 'all' });
+        setScope(next);
       }
-      if (scope.kind === 'section' && !note.folderId) setScope({ kind: 'all' });
       updateLists();
       openNote(note.id);
     },
@@ -507,12 +505,7 @@ export const Workspace = ({
       id: crypto.randomUUID(),
       body: emptyBody,
       editedAt: new Date().toISOString(),
-      folderId:
-        scope.kind === 'folder'
-          ? scope.id
-          : scope.kind === 'section'
-            ? folders.data?.find((folder) => folder.sectionId === scope.id)?.id
-            : null,
+      folderId: newNoteFolder(scope, folders.data),
       pinned: scope.kind === 'pinned',
     };
     fresh.current.add(input.id);
@@ -520,28 +513,8 @@ export const Workspace = ({
       create.mutate({ input });
       return;
     }
-    const nextScope =
-      q ||
-      !['all', 'folder', 'unsectioned', 'section', 'pinned'].includes(
-        scope.kind,
-      ) ||
-      (scope.kind === 'section' && !input.folderId)
-        ? { kind: 'all' as const }
-        : scope;
-    const note: Note = {
-      ...input,
-      folderId: input.folderId ?? null,
-      bodyHash: '',
-      title: '',
-      preview: '',
-      bodyText: '',
-      createdAt: input.editedAt,
-      updatedAt: input.editedAt,
-      deletedAt: null,
-      tagIds: [],
-      serverSeq: '0',
-      version: 0,
-    };
+    const nextScope = scopeForNewNote(scope, q, input.folderId ?? null);
+    const note = provisionalNote(input);
     setSearch('');
     setScope(nextScope);
     setFocusNote(note.id);
