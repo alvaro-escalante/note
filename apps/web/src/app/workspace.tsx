@@ -38,13 +38,7 @@ import { usePanes } from './panes.js';
 import { ResizableNoteList } from './resizable-note-list.js';
 import { Sidebar, type Scope } from '../features/sidebar/sidebar.js';
 import { lastViewKey, readLastView } from './last-view.js';
-import {
-  canGo,
-  emptyHistory,
-  step,
-  visit,
-  type NoteHistory,
-} from '../features/notes/note-history.js';
+import { canGo } from '../features/notes/note-history.js';
 import { NoteRows, type RowPills } from '../features/notes/note-rows.js';
 import {
   applyPositions,
@@ -86,12 +80,6 @@ import {
 import { t } from '../shared/i18n/i18n.js';
 import { isBlankBody, isBlankList } from '../features/notes/blank.js';
 import { copyToClipboard } from '../platform/clipboard.js';
-import {
-  markSeen,
-  readSeen,
-  startupAction,
-  usedBefore,
-} from '../features/whats-new/releases.js';
 import { useRepository } from '../data/hooks/use-repository.js';
 import { useEditorHistory } from '../features/editor/hooks/use-editor-history.js';
 import { useEditorUndo } from '../features/editor/hooks/use-editor-undo.js';
@@ -103,7 +91,8 @@ import { errorText, unauthorized } from '../shared/errors.js';
 import { useSaveOnLeave } from './hooks/use-save-on-leave.js';
 import { useWorkspaceData } from './hooks/use-workspace-data.js';
 import { useRememberView } from './hooks/use-remember-view.js';
-import { useTravelShortcuts } from '../features/notes/hooks/use-travel-shortcuts.js';
+import { useNoteHistory } from './hooks/use-note-history.js';
+import { useWhatsNewOnStartup } from './hooks/use-whats-new-on-startup.js';
 import { useNoteEditLocks } from '../features/notes/hooks/use-note-edit-locks.js';
 import { usePickedNotes } from '../features/notes/hooks/use-picked-notes.js';
 import { useNoteListShortcuts } from '../features/notes/hooks/use-note-list-shortcuts.js';
@@ -111,15 +100,16 @@ import { isPhoneLayout } from '../shared/layout.js';
 import {
   NoteEditor,
   ListView,
-  loadWhatsNew,
   WhatsNewDialog,
   AttachmentsView,
 } from './lazy-views.js';
 import {
   columnTabKey,
-  type HistoryColumn,
   sameScope,
   filters,
+  scopeExists,
+  scopeName,
+  type Taxonomy,
 } from './scope.js';
 import {
   notePath,
@@ -257,23 +247,7 @@ export const Workspace = ({
     useWorkspaceData(repo);
   // 'import': only the Import section, from the Mac app's File menu.
   const [settingsOpen, setSettingsOpen] = useState<boolean | 'import'>(false);
-  const [whatsNewOpen, setWhatsNewOpen] = useState(false);
-  // Read before this device remembers a view: a fresh install has none.
-  const [firstRun] = useState(() => readSeen() === null && !usedBefore());
-  useEffect(() => {
-    if (import.meta.env.MODE === 'test') return;
-    // After startup settles: the first launch after a release shows its notes.
-    const timer = window.setTimeout(() => {
-      void loadWhatsNew()
-        .then(({ latestVersion }) => {
-          const action = startupAction(latestVersion, readSeen(), firstRun);
-          if (action === 'show') setWhatsNewOpen(true);
-          else if (action === 'mark' && latestVersion) markSeen(latestVersion);
-        })
-        .catch(() => undefined);
-    }, 1500);
-    return () => window.clearTimeout(timer);
-  }, [firstRun]);
+  const [whatsNewOpen, setWhatsNewOpen] = useWhatsNewOnStartup();
   // Undo and Redo in the workspace menu, for phones without a keyboard.
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
   const history = useEditorHistory(
@@ -385,21 +359,25 @@ export const Workspace = ({
     enabled: !!noteId && !!runtime,
     queryFn: () => runtime!.pendingNote(noteId!),
   });
+  const taxonomy: Taxonomy = {
+    sections: sections.data,
+    folders: folders.data,
+    tags: tags.data,
+    smart: smart.data,
+  };
   // A restored folder, tag, section or smart folder may be gone by now.
-  const scopeExists =
-    scope.kind === 'folder'
-      ? folders.data && !!findFolder(folders.data, scope.id)
-      : scope.kind === 'section'
-        ? sections.data?.some(({ id }) => id === scope.id)
-        : scope.kind === 'tag'
-          ? tags.data?.some(({ id }) => id === scope.id)
-          : scope.kind === 'smart'
-            ? smart.data?.some(({ id }) => id === scope.id)
-            : true;
+  const exists = scopeExists(scope, taxonomy);
   useEffect(() => {
-    if (scopeExists === false) setScope({ kind: 'all' });
-  }, [scopeExists]);
-  useRememberView({ viewKey, scope, noteId, scopeExists, restored, saveView });
+    if (exists === false) setScope({ kind: 'all' });
+  }, [exists]);
+  useRememberView({
+    viewKey,
+    scope,
+    noteId,
+    scopeExists: exists,
+    restored,
+    saveView,
+  });
   // The view whose first note should open once its list loads: "startup", a
   // scope picked in the sidebar, or nothing.
   const openFirstIn = useRef<Scope | 'startup' | undefined>('startup');
@@ -421,58 +399,25 @@ export const Workspace = ({
     },
     [navigate],
   );
-  // Back and Forward between the notes and lists shown in this window, with
-  // the app bar arrows, Cmd+[ / Cmd+] and a mouse's side buttons; see
-  // note-history.ts. Each step also puts the notes column back as it was
-  // (folder, Notes | Lists), so the item shows selected there. One deleted
-  // since is skipped.
-  const [noteHistory, setNoteHistory] =
-    useState<NoteHistory<HistoryColumn>>(emptyHistory);
-  const noteHistoryRef = useRef(noteHistory);
-  noteHistoryRef.current = noteHistory;
-  const columnRef = useRef<HistoryColumn>({ scope, tab: columnTab });
-  columnRef.current = { scope, tab: columnTab };
-  useEffect(() => {
-    const id = noteId ?? listId;
-    if (!id) return;
-    const entry = {
-      kind: noteId ? 'note' : 'list',
-      id,
-      column: columnRef.current,
-    } as const;
-    setNoteHistory((current) => visit(current, entry));
-  }, [noteId, listId]);
-  const travel = useCallback(
-    (by: -1 | 1) => {
-      void step(noteHistoryRef.current, by, ({ kind, id }) =>
-        (kind === 'note'
-          ? repo.note(id)
-          : (repo.list?.(id).then(({ list }) => list) ??
-            Promise.reject(new Error('No lists')))
-        ).then(
-          (item) => !item.deletedAt,
-          () => false,
-        ),
-      ).then((next) => {
-        if (!next) return;
-        const { kind, id, column } = next.entry;
-        setNoteHistory(next.history);
-        setSearch('');
-        setSearchPage(0);
-        setScope((current) =>
-          sameScope(current, column.scope) ? current : column.scope,
-        );
-        setColumnTab(column.tab);
-        localStorage.setItem(columnTabKey, column.tab);
-        if (kind === 'note') {
-          setReveal(id);
-          openNote(id);
-        } else openList(id);
-      });
+  const { noteHistory, travel } = useNoteHistory({
+    noteId,
+    listId,
+    column: { scope, tab: columnTab },
+    repo,
+    show: ({ kind, id, column }) => {
+      setSearch('');
+      setSearchPage(0);
+      setScope((current) =>
+        sameScope(current, column.scope) ? current : column.scope,
+      );
+      setColumnTab(column.tab);
+      localStorage.setItem(columnTabKey, column.tab);
+      if (kind === 'note') {
+        setReveal(id);
+        openNote(id);
+      } else openList(id);
     },
-    [repo, openNote, openList],
-  );
-  useTravelShortcuts(travel);
+  });
   const selectScope = (next: Scope) => {
     setScope(next);
     setSearch('');
@@ -1149,22 +1094,7 @@ export const Workspace = ({
   const isProvisional = !!provisional && provisional.note.id === noteId;
   const activeNote = isProvisional ? provisional.note : selected.data;
   activeNoteRef.current = activeNote;
-  const scopeName =
-    scope.kind === 'all'
-      ? t('All Notes')
-      : scope.kind === 'pinned'
-        ? t('Pinned')
-        : scope.kind === 'trash'
-          ? t('Recently Deleted')
-          : scope.kind === 'unsectioned'
-            ? 'Unsectioned'
-            : scope.kind === 'section'
-              ? sections.data?.find(({ id }) => id === scope.id)?.name
-              : scope.kind === 'folder'
-                ? findFolder(folders.data ?? [], scope.id)?.name
-                : scope.kind === 'tag'
-                  ? tags.data?.find(({ id }) => id === scope.id)?.name
-                  : smart.data?.find(({ id }) => id === scope.id)?.name;
+  const columnTitle = scopeName(scope, taxonomy);
   const scopeImage =
     !q && scope.kind === 'folder'
       ? findFolder(folders.data ?? [], scope.id)?.image
@@ -1492,7 +1422,7 @@ export const Workspace = ({
         <ResizableNoteList hidden={!panes.list} editorRef={editorPane}>
           <ColumnHeader
             image={scopeImage}
-            title={q ? t('Search Results') : (scopeName ?? t('Notes'))}
+            title={q ? t('Search Results') : (columnTitle ?? t('Notes'))}
             searching={!!q}
             listsMode={listsMode}
             listCount={listRows.isSuccess ? listRows.data.length : undefined}
