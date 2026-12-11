@@ -1,13 +1,6 @@
 import { id as uuid } from '@note/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   type Note,
@@ -68,6 +61,7 @@ import { useRememberView } from './hooks/use-remember-view.js';
 import { useNoteHistory } from './hooks/use-note-history.js';
 import { useNoteStore } from './hooks/use-note-store.js';
 import { useColumnRows } from './hooks/use-column-rows.js';
+import { useAttachmentsRoute } from './hooks/use-attachments-route.js';
 import { PickedNotesPanel } from '../features/notes/picked-notes-panel.js';
 import { NoteMenuActions } from '../features/notes/note-menu-actions.js';
 import { settingsActions } from '../features/settings/settings-actions.js';
@@ -251,42 +245,6 @@ export const Workspace = ({
       (error: unknown) => setActionError(errorText(error)),
     );
   };
-  const attachmentNotes = useQuery({
-    queryKey: ['notes', 'attachment-view'],
-    enabled: kind === 'attachments' && !!attachments,
-    queryFn: () => repo.notes(),
-  });
-  const attachmentTitles = useMemo(
-    () =>
-      new Map(
-        attachmentNotes.data?.map(({ id, title }) => [id, title] as const),
-      ),
-    [attachmentNotes.data],
-  );
-  // Opening a note from Attachments moves the notes column to that note's
-  // folder (All Notes when it has none), so its card shows highlighted.
-  const openAttachmentNote = (id: string) => {
-    const listed = attachmentNotes.data?.find((note) => note.id === id);
-    void (listed ? Promise.resolve(listed) : repo.note(id)).then(
-      (note) => {
-        setSearch('');
-        setSearchPage(0);
-        setColumnTab('notes');
-        setScope(
-          note.folderId
-            ? { kind: 'folder', id: note.folderId }
-            : { kind: 'all' },
-        );
-        setReveal(id);
-        openNote(id);
-      },
-      () => openNote(id),
-    );
-  };
-  const attachmentNoteBody = useCallback(
-    async (id: string) => (await repo.note(id)).body,
-    [repo],
-  );
   const hits = useQuery({
     queryKey: ['search', q, searchPage],
     enabled: !!q,
@@ -329,10 +287,6 @@ export const Workspace = ({
   // The view whose first note should open once its list loads: "startup", a
   // scope picked in the sidebar, or nothing.
   const openFirstIn = useRef<Scope | 'startup' | undefined>('startup');
-  // The note open before Attachments, for its Back button.
-  const attachmentsReturn = useRef<
-    { path: string; pane: typeof panes.mobile } | undefined
-  >(undefined);
   // A note to scroll to in the notes column (opened from Attachments).
   const [reveal, setReveal] = useState<string>();
   useEffect(() => {
@@ -347,6 +301,23 @@ export const Workspace = ({
     },
     [navigate],
   );
+  const attachmentsRoute = useAttachmentsRoute({
+    shown: kind === 'attachments' && !!attachments,
+    noteId,
+    listId,
+    openFirstIn,
+    // Shows the note's folder (All Notes when it has none) in the column.
+    showInColumn: (note) => {
+      setSearch('');
+      setSearchPage(0);
+      setColumnTab('notes');
+      setScope(
+        note.folderId ? { kind: 'folder', id: note.folderId } : { kind: 'all' },
+      );
+      setReveal(note.id);
+    },
+    openNote,
+  });
   const { noteHistory, travel } = useNoteHistory({
     noteId,
     listId,
@@ -436,22 +407,6 @@ export const Workspace = ({
   });
   const newNoteRef = useRef(newNote);
   newNoteRef.current = newNote;
-  const openAttachments = () => {
-    openFirstIn.current = undefined;
-    attachmentsReturn.current = {
-      path: noteId ? notePath(noteId) : listId ? `/app/list/${listId}` : '/app',
-      pane: panes.mobile,
-    };
-    navigate('/app/attachments');
-    panes.show('editor');
-  };
-  // Back from Attachments (its back button, or the Attachments icon again)
-  // returns to the note, list or column shown before it opened.
-  const closeAttachments = () => {
-    const previous = attachmentsReturn.current;
-    navigate(previous?.path ?? '/app');
-    panes.show(previous?.pane ?? 'list');
-  };
   useDiscardBlank({
     shownId: noteId ?? listId,
     isList: kind === 'list',
@@ -767,7 +722,10 @@ export const Workspace = ({
         attachments={
           attachments && {
             open: kind === 'attachments',
-            toggle: kind === 'attachments' ? closeAttachments : openAttachments,
+            toggle:
+              kind === 'attachments'
+                ? attachmentsRoute.close
+                : attachmentsRoute.open,
           }
         }
         menu={
@@ -968,14 +926,7 @@ export const Workspace = ({
             }
             attachments={
               kind === 'attachments' && attachments
-                ? {
-                    service: attachments,
-                    openNote: openAttachmentNote,
-                    back: closeAttachments,
-                    loading: attachmentNotes.isPending,
-                    notes: attachmentTitles,
-                    noteBody: attachmentNoteBody,
-                  }
+                ? { service: attachments, ...attachmentsRoute.view }
                 : undefined
             }
             invalidLink={!!rawId && !noteId}
