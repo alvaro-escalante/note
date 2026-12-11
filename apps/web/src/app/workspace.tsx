@@ -17,7 +17,6 @@ import {
 } from '../data/repository.js';
 import {
   settleDraftsForSignOut,
-  newDrafts,
   type Drafts,
 } from '../features/editor/drafts.js';
 import { isLockedBody, unlockKey } from '../features/lock/crypto.js';
@@ -41,7 +40,7 @@ import {
   ConfirmDeleteDialog,
   type DeleteRequest,
 } from '../features/notes/confirm-delete.js';
-import { useSync, type SyncRuntime } from '../data/hooks/use-sync.js';
+import { type SyncRuntime } from '../data/hooks/use-sync.js';
 import { AttachmentService } from '../features/attachments/service.js';
 import {
   DropOverlay,
@@ -79,6 +78,7 @@ import { useSaveOnLeave } from './hooks/use-save-on-leave.js';
 import { useWorkspaceData } from './hooks/use-workspace-data.js';
 import { useRememberView } from './hooks/use-remember-view.js';
 import { useNoteHistory } from './hooks/use-note-history.js';
+import { useNoteStore } from './hooks/use-note-store.js';
 import { useAppCommands } from './hooks/use-app-commands.js';
 import { useDiscardBlank } from '../features/notes/hooks/use-discard-blank.js';
 import { applyBulk, lockedCount, noteAfter } from '../features/notes/bulk.js';
@@ -152,43 +152,15 @@ export const Workspace = ({
   const searchInput = useRef<HTMLInputElement>(null);
   const editorPane = useRef<HTMLElement>(null);
   const scrollPositions = useRef(new Map<string, number>());
-  const updateLists = useCallback(() => {
-    for (const key of ['notes', 'search', 'link-picker', 'backlinks'])
-      void client.invalidateQueries({ queryKey: [key] });
-  }, [client]);
-  const [noteSaved] = useState(() => (note: Note) => {
-    const queryKey = ['note', note.id];
-    // A liveQuery-triggered read may have captured the pre-save body.
-    void client.cancelQueries({ queryKey, exact: true });
-    client.setQueryData<Note>(queryKey, (cached) =>
-      !cached || BigInt(note.serverSeq) >= BigInt(cached.serverSeq)
-        ? note
-        : cached,
-    );
-    if (runtime) {
-      client.setQueryData(['note-pending', note.id], true);
-      void client.invalidateQueries({ queryKey, exact: true });
-    }
-    updateLists();
-  });
-  const [drafts] = useState(() =>
-    newDrafts(
-      repo,
-      noteSaved,
-      (at) =>
-        window.dispatchEvent(new CustomEvent('notex-edit', { detail: at })),
-      runtime?.recoveryPrefix,
-    ),
-  );
   const {
+    updateLists,
+    noteSaved,
+    drafts,
     engine,
-    state: sync,
+    sync,
     storageWarning,
-  } = useSync(runtime, uploads, drafts.flushAll);
-  const flush = useCallback(async () => {
-    await drafts.flushAll();
-    void engine?.flush();
-  }, [drafts, engine]);
+    flush,
+  } = useNoteStore({ runtime, uploads });
   useEffect(() => {
     if (noteId) usePanes.getState().show('editor');
   }, [noteId]);
@@ -777,7 +749,7 @@ export const Workspace = ({
     }
     if (!notes.data || (target !== 'startup' && target !== scope)) return;
     // Wait until a restored view is known to exist (or has fallen back).
-    if (target === 'startup' && !scopeExists) return;
+    if (target === 'startup' && !exists) return;
     openFirstIn.current = undefined;
     // The Lists tab opens nothing by itself.
     if (target !== 'startup' && listsModeRef.current) return;
@@ -799,17 +771,7 @@ export const Workspace = ({
     const first = rows[0];
     if (first && !isPhoneLayout())
       navigate(notePath(first.id), { replace: true });
-  }, [
-    kind,
-    rawId,
-    q,
-    scope,
-    scopeExists,
-    notes.data,
-    rows,
-    navigate,
-    restored,
-  ]);
+  }, [kind, rawId, q, scope, exists, notes.data, rows, navigate, restored]);
   rowsRef.current = rows;
   useNoteListShortcuts({
     rowsRef,
