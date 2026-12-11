@@ -45,9 +45,7 @@ const inject = (
   url: string,
   headers: Record<string, string> = {},
   payload?: Buffer,
-) => {
-  return app!.inject({ method, url, headers: { cookie, ...headers }, payload });
-};
+) => app!.inject({ method, url, headers: { cookie, ...headers }, payload });
 
 const note = async () => {
   const id = randomUUID();

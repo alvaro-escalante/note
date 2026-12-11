@@ -467,7 +467,10 @@ const start = async () => {
         if (!globalShortcut.register(next, () => command('new-note')))
           throw new Error('Shortcut unavailable');
       } catch {
-        shortcutWarning = `${next} is unavailable. ${lastShortcut ? `${lastShortcut} is still active.` : 'No global shortcut is active.'}`;
+        const active = lastShortcut
+          ? `${lastShortcut} is still active.`
+          : 'No global shortcut is active.';
+        shortcutWarning = `${next} is unavailable. ${active}`;
         return;
       }
     }

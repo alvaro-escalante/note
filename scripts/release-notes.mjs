@@ -42,9 +42,7 @@ const stampFile = (file, version, date) => {
 export const stampReleaseNotesFile = (
   version,
   date = new Date().toLocaleDateString('sv-SE'),
-) => {
-  return {
-    en: stampFile(releaseNotes, version, date),
-    es: stampFile(releaseNotesEs, version, date),
-  };
-};
+) => ({
+  en: stampFile(releaseNotes, version, date),
+  es: stampFile(releaseNotesEs, version, date),
+});

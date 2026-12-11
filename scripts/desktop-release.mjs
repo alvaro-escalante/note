@@ -135,30 +135,26 @@ export const preflight = (tag, push, call = command) => {
   return repo;
 };
 
-const pushCommand = (tag) => {
-  return [
-    'push',
-    '--atomic',
-    '--no-follow-tags',
-    'origin',
-    'refs/heads/main:refs/heads/main',
-    `refs/tags/${tag}:refs/tags/${tag}`,
-  ];
-};
+const pushCommand = (tag) => [
+  'push',
+  '--atomic',
+  '--no-follow-tags',
+  'origin',
+  'refs/heads/main:refs/heads/main',
+  `refs/tags/${tag}:refs/tags/${tag}`,
+];
 
 const checks = ['lint', 'test', 'build'];
 
 // One universal DMG runs on Intel and Apple Silicon, and one APK on Android,
 // both with the same version. dist:desktop and dist:android write each
 // .sha256 and remove older builds once the new one succeeds.
-export const releasePackages = (version) => {
-  return {
-    dmgs: [join(releaseDir, universalDmg(version))],
-    apks: [join(releaseDir, androidApk(version))],
-    buildArgs: ['dist:desktop', '--publish', 'never'],
-    androidArgs: ['dist:android'],
-  };
-};
+export const releasePackages = (version) => ({
+  dmgs: [join(releaseDir, universalDmg(version))],
+  apks: [join(releaseDir, androidApk(version))],
+  buildArgs: ['dist:desktop', '--publish', 'never'],
+  androidArgs: ['dist:android'],
+});
 
 const release = async (args) => {
   const { bump, push, dryRun } = releaseOptions(args);

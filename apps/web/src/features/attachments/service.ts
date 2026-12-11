@@ -364,10 +364,11 @@ export class AttachmentService {
       const status = httpStatus(error);
       if (status === 401) throw this.unauthorized();
       else if (!cancelled) {
+        const code = status ? ` (HTTP ${status})` : '';
         const message =
           status === 413
             ? t('This file exceeds the server upload limit.')
-            : `${t('Upload failed')}${status ? ` (HTTP ${status})` : ''}.`;
+            : `${t('Upload failed')}${code}.`;
         await this.mutate(row.id, (current) =>
           current.state === 'queued'
             ? { state: 'failed', error: message }

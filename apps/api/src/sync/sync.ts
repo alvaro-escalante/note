@@ -132,6 +132,7 @@ const pull = async (
   db.transaction(
     async (tx) => {
       const kinds = Object.keys(tables) as Kind[];
+      const unionAll = sql` union all `;
       const branches = kinds.map((kind) => {
         const table = tables[kind];
         const key = 'id' in table ? table.id : table.userId;
@@ -143,8 +144,9 @@ const pull = async (
         return sql`(select ${kind}::text as kind, ${key} as id, ${table.serverSeq} as seq
         from ${table} where ${where} order by ${table.serverSeq} limit ${limit + 1})`;
       });
+      const candidates = sql.join(branches, unionAll);
       const window = await tx.execute<{ kind: Kind; id: string }>(sql`
-      select kind, id from (${sql.join(branches, sql` union all `)}) as candidates
+      select kind, id from (${candidates}) as candidates
       order by seq limit ${limit + 1}`);
       const page = window.slice(0, limit);
       const changes: SyncChange[] = [];
@@ -159,22 +161,23 @@ const pull = async (
       );
       const nextCursor = changes.at(-1)?.row.serverSeq ?? cursor;
       const hasMore = window.length > limit;
+      // How many changes are left after this page, by kind.
+      const countRemaining = () =>
+        sql.join(
+          kinds.map((kind) => {
+            const table = tables[kind];
+            const after = gt(table.serverSeq, BigInt(nextCursor));
+            const where =
+              kind === 'settings'
+                ? and(after, eq(userSettings.userId, userId))
+                : after;
+            return sql`select count(*) as count from ${table} where ${where}`;
+          }),
+          unionAll,
+        );
       const counts =
         progress && hasMore && cursor === '0'
-          ? await tx.execute<{ count: string }>(
-              sql`${sql.join(
-                kinds.map((kind) => {
-                  const table = tables[kind];
-                  const after = gt(table.serverSeq, BigInt(nextCursor));
-                  const where =
-                    kind === 'settings'
-                      ? and(after, eq(userSettings.userId, userId))
-                      : after;
-                  return sql`select count(*) as count from ${table} where ${where}`;
-                }),
-                sql` union all `,
-              )}`,
-            )
+          ? await tx.execute<{ count: string }>(countRemaining())
           : undefined;
       return {
         changes,

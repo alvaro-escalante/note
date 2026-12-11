@@ -10,10 +10,26 @@ export default tseslint.config(
       '**/coverage/**',
       '**/drizzle/**',
       'eslint.config.js',
+      // Old Claude Code worktrees (excluded from git).
+      '.claude/**',
     ],
   },
   js.configs.recommended,
   tseslint.configs.recommended,
+  {
+    rules: {
+      // An arrow whose body is only a return uses a concise body: () => (...).
+      'arrow-body-style': ['error', 'as-needed'],
+      // Sonar S4624.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'TemplateLiteral TemplateLiteral',
+          message: 'Refactor this code to not use nested template literals.',
+        },
+      ],
+    },
+  },
   {
     files: ['apps/web/src/**/*.{ts,tsx}'],
     ignores: [

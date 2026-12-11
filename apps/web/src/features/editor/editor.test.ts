@@ -675,8 +675,10 @@ describe('a heading with no text', () => {
 });
 
 describe('dash lines under a new heading', () => {
-  const list = (...items: string[]) =>
-    `<ul>${items.map((item) => `<li><p>${item}</p></li>`).join('')}</ul>`;
+  const list = (...items: string[]) => {
+    const rows = items.map((item) => `<li><p>${item}</p></li>`).join('');
+    return `<ul>${rows}</ul>`;
+  };
   const subheading = (html: string, at: number) => {
     const editor = mount(html);
     editor.commands.setTextSelection(at);

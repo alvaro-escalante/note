@@ -21,7 +21,7 @@ export const LockIcon = ({
   label?: string;
 }) => (
   <svg
-    className={`lock-icon${className ? ` ${className}` : ''}`}
+    className={className ? `lock-icon ${className}` : 'lock-icon'}
     data-open={isOpen || undefined}
     xmlns="http://www.w3.org/2000/svg"
     width="24"

@@ -23,7 +23,11 @@ export const MoreButton = ({
   <button
     ref={ref}
     type="button"
-    className={`toolbar-icon more-trigger${className ? ` ${className}` : ''}`}
+    className={
+      className
+        ? `toolbar-icon more-trigger ${className}`
+        : 'toolbar-icon more-trigger'
+    }
     {...props}
   >
     <MoreIcon />
@@ -51,7 +55,7 @@ export const MenuItem = ({
   <button
     ref={ref}
     type="button"
-    className={`menu-item${className ? ` ${className}` : ''}`}
+    className={className ? `menu-item ${className}` : 'menu-item'}
     {...props}
   >
     {checked !== undefined && (

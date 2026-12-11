@@ -478,7 +478,8 @@ export const attachmentRoutes = async (
           const id =
             method === 'OPTIONS' ? undefined : (data?.id ?? params(request));
           if (method === 'POST') headers.delete('content-type');
-          const url = `http://localhost/uploads${id && method !== 'POST' ? `/${id}` : ''}`;
+          const path = id && method !== 'POST' ? `/${id}` : '';
+          const url = `http://localhost/uploads${path}`;
           const run = () => {
             const init: RequestInit & { duplex?: 'half' } = { method, headers };
             if (withBody) {

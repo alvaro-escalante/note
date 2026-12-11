@@ -61,6 +61,15 @@ renderer.list = (list: Tokens.List) => {
       ? html.replace(/^<ul>/, '<ul data-dashed>')
       : html;
   }
+  const taskList = (items: Tokens.ListItem[]) => {
+    const rows = items
+      .map(({ checked, tokens }) => {
+        const content = renderer.parser.parse(tokens);
+        return `<li data-type="taskItem" data-checked="${Boolean(checked)}">${content}</li>`;
+      })
+      .join('');
+    return `<ul data-type="taskList">${rows}</ul>`;
+  };
   let output = '';
   for (let start = 0; start < list.items.length;) {
     const task = list.items[start]?.task;
@@ -68,12 +77,7 @@ renderer.list = (list: Tokens.List) => {
     while (end < list.items.length && list.items[end]?.task === task) end++;
     const items = list.items.slice(start, end);
     output += task
-      ? `<ul data-type="taskList">${items
-          .map(({ checked, tokens }) => {
-            const content = renderer.parser.parse(tokens);
-            return `<li data-type="taskItem" data-checked="${Boolean(checked)}">${content}</li>`;
-          })
-          .join('')}</ul>`
+      ? taskList(items)
       : Renderer.prototype.list.call(renderer, {
           ...list,
           start: list.start === '' ? '' : list.start + start,
@@ -84,10 +88,8 @@ renderer.list = (list: Tokens.List) => {
   return output;
 };
 
-renderer.checkbox = () => {
-  // Notex renders its own checkbox from the task item's checked attribute.
-  return '';
-};
+// Notex renders its own checkbox from the task item's checked attribute.
+renderer.checkbox = () => '';
 
 const isWebAddress = (href: string) =>
   /^(https?:\/\/|mailto:|tel:)/i.test(href);

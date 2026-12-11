@@ -88,10 +88,10 @@ export const command = (
       throw new Error(`${program} is required but was not found on PATH.`);
     throw result.error;
   }
-  if (!allowed.includes(result.status))
-    throw new Error(
-      `${program} ${args.join(' ')} failed (${result.signal ?? `exit ${result.status}`}).`,
-    );
+  if (!allowed.includes(result.status)) {
+    const reason = result.signal ?? `exit ${result.status}`;
+    throw new Error(`${program} ${args.join(' ')} failed (${reason}).`);
+  }
   return { status: result.status, out: result.stdout?.trim() ?? '' };
 };
 

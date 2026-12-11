@@ -19,11 +19,13 @@ const idle: Draft = { status: 'saved' };
 
 const stable = (value: unknown): string => {
   if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`;
-  if (value && typeof value === 'object')
-    return `{${Object.entries(value)
+  if (value && typeof value === 'object') {
+    const fields = Object.entries(value)
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([key, item]) => `${JSON.stringify(key)}:${stable(item)}`)
-      .join(',')}}`;
+      .join(',');
+    return `{${fields}}`;
+  }
   return JSON.stringify(value);
 };
 export const sameBody = (a: NoteBody, b: NoteBody) =>

@@ -84,7 +84,8 @@ export const NoteFooter = ({
   const edited = new Date(note.editedAt);
   // A stalled sync is only a small cloud here; clicking it retries.
   const syncFailed = status === 'error' && draft.status !== 'error';
-  const syncTitle = `${t('Sync paused')}${statusDetail ? `: ${statusDetail}` : ''}. ${t('Click to retry.')}`;
+  const detail = statusDetail ? `: ${statusDetail}` : '';
+  const syncTitle = `${t('Sync paused')}${detail}. ${t('Click to retry.')}`;
   return (
     <footer className="editor-footer">
       <span className="editor-footer-status">

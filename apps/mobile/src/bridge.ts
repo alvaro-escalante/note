@@ -57,8 +57,8 @@ const load = async (): Promise<Credential | undefined> => {
   }
 };
 
-const request = (path: string, init: RequestInit) => {
-  return fetch(new URL(path, serverOrigin), {
+const request = (path: string, init: RequestInit) =>
+  fetch(new URL(path, serverOrigin), {
     ...init,
     credentials: 'omit',
     redirect: 'error',
@@ -69,7 +69,6 @@ const request = (path: string, init: RequestInit) => {
       'Could not reach the notes server. Check your connection.',
     );
   });
-};
 
 const revoke = (credential: Credential) =>
   request(`/auth/tokens/${credential.id}`, {

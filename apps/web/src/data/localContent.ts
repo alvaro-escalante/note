@@ -10,10 +10,11 @@ import { saveTiming } from './save-config.js';
 const canonical = (value: Json): string => {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
   if (value !== null && typeof value === 'object') {
-    return `{${Object.keys(value)
+    const fields = Object.keys(value)
       .sort()
       .map((key) => `${JSON.stringify(key)}:${canonical(value[key]!)}`)
-      .join(',')}}`;
+      .join(',');
+    return `{${fields}}`;
   }
   return JSON.stringify(value);
 };
