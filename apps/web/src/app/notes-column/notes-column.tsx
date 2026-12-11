@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useRepository } from '../../data/hooks/use-repository.js';
 import { listActions } from '../../features/lists/list-actions.js';
@@ -13,6 +14,7 @@ import { ColumnStatus } from './column-status.js';
 import { SearchPager } from './search-pager.js';
 import { useWorkspace } from '../hooks/use-workspace.js';
 import { isPhoneLayout } from '../../shared/layout.js';
+import { useStableCallback } from '../../shared/hooks/use-stable-callback.js';
 
 /**
  * The notes column: header, then the view's notes (under Pinned and Notes),
@@ -101,6 +103,18 @@ export const NotesColumn = () => {
     bulkNotes,
     listsChanged,
   });
+  // Stable per group, so the memoized rows skip renders that change nothing.
+  const reorderNotes = useStableCallback(reorder.notes);
+  const groupReorders = useMemo(
+    () =>
+      groups.map((group) =>
+        canReorder
+          ? (id: string, from: number, to: number) =>
+              reorderNotes(group.notes, id, from, to)
+          : undefined,
+      ),
+    [groups, canReorder, reorderNotes],
+  );
   const shown = q ? hits : notes;
   const image =
     !q && scope.kind === 'folder'
@@ -140,18 +154,14 @@ export const NotesColumn = () => {
         />
       )}
       {!listsMode &&
-        groups.map((group) => (
+        groups.map((group, index) => (
           <NoteRows
             key={group.label ?? 'all'}
             label={group.label}
             rows={group.notes}
             virtual={rows.length > 100}
             {...row}
-            reorder={
-              canReorder
-                ? (id, from, to) => reorder.notes(group.notes, id, from, to)
-                : undefined
-            }
+            reorder={groupReorders[index]}
           />
         ))}
       {scope.kind === 'trash' && !q && !!deletedLists.data?.length && (

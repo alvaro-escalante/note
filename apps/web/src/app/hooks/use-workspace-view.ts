@@ -5,6 +5,7 @@ import { type NoteMenuTarget } from '../../features/notes/menu/note-menu.js';
 import { notePath } from '../../features/notes/new-note.js';
 import { lastViewKey, readLastView } from '../last-view.js';
 import { usePanes } from '../panes.js';
+import { useStableCallback } from '../../shared/hooks/use-stable-callback.js';
 import { sameScope } from '../scope.js';
 
 /**
@@ -28,15 +29,14 @@ export const useWorkspaceView = (account: string, noteId?: string) => {
   // The view whose first note should open once its list loads: "startup", a
   // scope picked in the sidebar, or nothing.
   const openFirstIn = useRef<Scope | 'startup' | undefined>('startup');
-  const openNote = useCallback(
-    (id: string) => {
-      openFirstIn.current = undefined;
-      setMenu(undefined);
-      navigate(notePath(id));
-      usePanes.getState().show('editor');
-    },
-    [navigate],
-  );
+  // Stable: navigate changes with every route, and the note rows are
+  // memoized on this.
+  const openNote = useStableCallback((id: string) => {
+    openFirstIn.current = undefined;
+    setMenu(undefined);
+    navigate(notePath(id));
+    usePanes.getState().show('editor');
+  });
   // A note to scroll to in the notes column (opened from Attachments).
   const [reveal, setReveal] = useState<string>();
   useEffect(() => {
