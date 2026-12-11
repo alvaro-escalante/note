@@ -6,12 +6,15 @@ import {
   Rows3,
   Search,
 } from 'lucide-react';
+import { useMemo } from 'react';
 import { t } from '../../shared/i18n/i18n.js';
 import { AttachmentsIcon } from '../../features/attachments/attachments-icon.js';
 import type { usePanes } from '../panes.js';
 import { useWorkspace } from '../hooks/use-workspace.js';
 import { canGo } from '../../features/notes/note-history.js';
 import { WorkspaceMenu } from './workspace-menu.js';
+import { isPhoneLayout } from '../../shared/layout.js';
+import { useStableCallback } from '../../shared/hooks/use-stable-callback.js';
 
 type Panes = ReturnType<typeof usePanes.getState>;
 
@@ -32,6 +35,12 @@ export const AppBar = () => {
     searchInput,
     search,
     changeSearch,
+    engine,
+    sync,
+    flush,
+    setSettingsOpen,
+    signOut,
+    busy,
   } = useWorkspace();
   const canBack = canGo(noteHistory, -1);
   const canForward = canGo(noteHistory, 1);
@@ -41,6 +50,15 @@ export const AppBar = () => {
     toggle:
       kind === 'attachments' ? attachmentsRoute.close : attachmentsRoute.open,
   };
+  const syncDisabled = sync.status === 'syncing' || sync.status === 'auth';
+  const syncNow = useStableCallback(() => void flush());
+  const openSettings = useStableCallback(() => setSettingsOpen(true));
+  const stableSignOut = useStableCallback(signOut);
+  // Kept while its inputs hold, so the memoized menu skips the render.
+  const menuSync = useMemo(
+    () => (engine ? { now: syncNow, disabled: syncDisabled } : undefined),
+    [engine, syncNow, syncDisabled],
+  );
   return (
     <header className="app-bar">
       <strong className="app-brand">
@@ -121,7 +139,14 @@ export const AppBar = () => {
           </button>
         </div>
       )}
-      <WorkspaceMenu />
+      <WorkspaceMenu
+        editorShown={panes.mobile === 'editor'}
+        phoneNote={isPhoneLayout() && kind === 'note'}
+        syncNow={menuSync}
+        openSettings={openSettings}
+        signOut={stableSignOut}
+        signingOut={busy}
+      />
       <label className="search-pill" data-list-hidden={!panes.list}>
         <Search aria-hidden="true" />
         <input

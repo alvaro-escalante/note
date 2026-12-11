@@ -7,32 +7,36 @@ import {
 } from 'lucide-react';
 import { MoreIcon } from '../../shared/menu/menu.js';
 import { t } from '../../shared/i18n/i18n.js';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { useEditorHistory } from '../../features/editor/hooks/use-editor-history.js';
 import { useEditorUndo } from '../../features/editor/hooks/use-editor-undo.js';
-import { isPhoneLayout } from '../../shared/layout.js';
 import { ToolbarPopover } from '../toolbar.js';
-import { useWorkspace } from '../hooks/use-workspace.js';
 
-/** The app bar's "..." menu, with the phone's Undo button beside it. */
-export const WorkspaceMenu = () => {
-  const { panes, kind, engine, sync, flush, setSettingsOpen, signOut, busy } =
-    useWorkspace();
-  const editorShown = panes.mobile === 'editor';
-  // Set when this device syncs: Sync now.
-  const syncNow = engine && {
-    now: () => void flush(),
-    disabled: sync.status === 'syncing' || sync.status === 'auth',
-  };
-  const openSettings = () => setSettingsOpen(true);
-  const signingOut = busy;
+type WorkspaceMenuProps = {
+  /** The phone shows the editor screen. */
+  editorShown: boolean;
+  /** The phone layout with a note open: the Undo button shows. */
+  phoneNote: boolean;
+  /** Set when this device syncs: Sync now. */
+  syncNow?: { now: () => void; disabled: boolean };
+  openSettings: () => void;
+  signOut: () => void;
+  signingOut: boolean;
+};
+
+const WorkspaceMenuView = ({
+  editorShown,
+  phoneNote,
+  syncNow,
+  openSettings,
+  signOut,
+  signingOut,
+}: WorkspaceMenuProps) => {
   const [open, setOpen] = useState(false);
   // Undo and Redo in the menu, for phones without a keyboard.
   const history = useEditorHistory(open && editorShown);
   // The Undo button left of the "..." on the phone editor screen.
-  const phoneUndo = useEditorUndo(
-    editorShown && isPhoneLayout() && kind === 'note',
-  );
+  const phoneUndo = useEditorUndo(editorShown && phoneNote);
   return (
     <div className="toolbar-group workspace-more">
       {phoneUndo.available && (
@@ -108,3 +112,10 @@ export const WorkspaceMenu = () => {
     </div>
   );
 };
+
+/**
+ * The app bar's "..." menu, with the phone's Undo button beside it.
+ * Memoized: the app bar re-renders on every note switch, the menu only
+ * when its own props change.
+ */
+export const WorkspaceMenu = memo(WorkspaceMenuView);
