@@ -81,6 +81,7 @@ import { useRememberView } from './hooks/use-remember-view.js';
 import { useNoteHistory } from './hooks/use-note-history.js';
 import { useAppCommands } from './hooks/use-app-commands.js';
 import { useDiscardBlank } from '../features/notes/hooks/use-discard-blank.js';
+import { applyBulk, lockedCount, noteAfter } from '../features/notes/bulk.js';
 import { useNoteLock } from '../features/lock/hooks/use-note-lock.js';
 import { useWhatsNewOnStartup } from './hooks/use-whats-new-on-startup.js';
 import { useNoteEditLocks } from '../features/notes/hooks/use-note-edit-locks.js';
@@ -576,25 +577,8 @@ export const Workspace = ({
     rowsRef,
     noteIdRef,
   );
-  // Saved together where the store allows: one local transaction.
   const bulkNotes = async (operations: BulkNoteOperation[]) => {
-    if (repo.bulkNotes) await repo.bulkNotes(operations);
-    else
-      for (const operation of operations) {
-        if (operation.action === 'move')
-          await repo.updateNote(operation.id, { folderId: operation.folderId });
-        else if (operation.action === 'pin')
-          await repo.updateNote(operation.id, { pinned: operation.pinned });
-        else if (operation.action === 'position')
-          await repo.updateNote(operation.id, {
-            position: operation.position,
-          });
-        else if (operation.action === 'delete')
-          await repo.deleteNote(operation.id);
-        else if (operation.action === 'restore')
-          await repo.restoreNote(operation.id);
-        else await repo.purgeNote(operation.id);
-      }
+    await applyBulk(repo, operations);
     for (const { id } of operations)
       void client.invalidateQueries({ queryKey: ['note', id], exact: true });
     updateLists();
@@ -604,12 +588,7 @@ export const Workspace = ({
     if (!targets.length) return;
     // Deleting a locked note asks for the lock password, even when it is
     // open: one ask covers the whole batch.
-    const locked = targets.filter(
-      (note) =>
-        note.locked === true ||
-        (activeNoteRef.current?.id === note.id &&
-          isLockedBody(activeNoteRef.current.body)),
-    ).length;
+    const locked = lockedCount(targets, activeNoteRef.current);
     const verifier = lockVerifier;
     // For good: from Recently Deleted, or straight away (Delete Immediately),
     // which moves the notes there first and purges them in the same save, so
@@ -668,13 +647,7 @@ export const Workspace = ({
               (cached) => cached?.filter(({ id }) => id !== note.id),
             );
             if (noteIdRef.current !== note.id) return;
-            const index = list.findIndex(({ id }) => id === note.id);
-            const left = ({ id }: NoteSummary) => !removed.has(id);
-            const next =
-              index < 0
-                ? undefined
-                : (list.slice(index + 1).find(left) ??
-                  list.slice(0, index).reverse().find(left));
+            const next = noteAfter(list, note.id, removed);
             if (next && !isPhoneLayout())
               navigate(notePath(next.id), { replace: true });
             else {
