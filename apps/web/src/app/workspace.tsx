@@ -1,17 +1,13 @@
 import { id as uuid } from '@note/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { type Note, type NoteSummary } from '../data/repository.js';
 import { isLockedBody } from '../features/lock/crypto.js';
-import { LockPasswordDialog } from '../features/lock/password-dialog.js';
 import { usePanes } from './panes.js';
 import { ResizableNoteList } from './resizable-note-list.js';
 import { Sidebar } from '../features/sidebar/sidebar.js';
 import { canGo } from '../features/notes/note-history.js';
-import { SettingsDialog } from '../features/settings/settings-dialog.js';
-import { NoteMenu } from '../features/notes/note-menu.js';
-import { ConfirmDeleteDialog } from '../features/notes/confirm-delete.js';
 import { type SyncRuntime } from '../data/hooks/use-sync.js';
 import { AttachmentService } from '../features/attachments/service.js';
 import { desktop } from '../platform/desktop.js';
@@ -54,8 +50,8 @@ import { useWhatsNewOnStartup } from './hooks/use-whats-new-on-startup.js';
 import { useNoteEditLocks } from '../features/notes/hooks/use-note-edit-locks.js';
 import { useNoteListShortcuts } from '../features/notes/hooks/use-note-list-shortcuts.js';
 import { isPhoneLayout } from '../shared/layout.js';
-import { WhatsNewDialog } from './lazy-views.js';
 import { columnTabKey, scopeExists, type Taxonomy } from './scope.js';
+import { NoteDialogs, WorkspaceDialogs } from './workspace-dialogs.js';
 import { useWorkspaceView } from './hooks/use-workspace-view.js';
 
 export const Workspace = ({
@@ -465,15 +461,18 @@ export const Workspace = ({
         changeSearch={changeSearch}
       />
       {desktop && <DesktopUpdateBanner drafts={drafts} />}
-      {settingsOpen && (
-        <SettingsDialog
-          only={settingsOpen === 'import' ? 'import' : undefined}
-          spelling={spelling}
-          onSpellingChange={saveSpelling}
-          moveCheckedItems={settings.data?.data.moveCheckedItems === true}
-          moveCheckedItemsDisabled={!settings.data || busy}
-          onMoveCheckedItemsChange={setMoveCheckedItems}
-          onImport={async (files) => {
+      <WorkspaceDialogs
+        settingsOpen={settingsOpen}
+        setSettingsOpen={setSettingsOpen}
+        whatsNewOpen={whatsNewOpen}
+        setWhatsNewOpen={setWhatsNewOpen}
+        settings={{
+          spelling,
+          onSpellingChange: saveSpelling,
+          moveCheckedItems: settings.data?.data.moveCheckedItems === true,
+          moveCheckedItemsDisabled: !settings.data || busy,
+          onMoveCheckedItemsChange: setMoveCheckedItems,
+          onImport: async (files) => {
             const result = await importNotes(files, {
               repo,
               attachments,
@@ -481,19 +480,9 @@ export const Workspace = ({
             });
             updateLists();
             return result;
-          }}
-          onWhatsNew={() => {
-            setSettingsOpen(false);
-            setWhatsNewOpen(true);
-          }}
-          close={() => setSettingsOpen(false)}
-        />
-      )}
-      {whatsNewOpen && (
-        <Suspense fallback={null}>
-          <WhatsNewDialog close={() => setWhatsNewOpen(false)} />
-        </Suspense>
-      )}
+          },
+        }}
+      />
       <WorkspaceNotices
         initialSync={
           engine && sync.initial && sync.status === 'syncing' ? sync : undefined
@@ -642,25 +631,15 @@ export const Workspace = ({
         {selectionPanel && isPhoneLayout() && (
           <div className="selection-bar">{selectionPanel}</div>
         )}
-        {lockPrompt && <LockPasswordDialog prompt={lockPrompt} />}
-        {deleteRequest && (
-          <ConfirmDeleteDialog
-            request={deleteRequest}
-            close={() => setDeleteRequest(undefined)}
-          />
-        )}
-        {menu && menuNote && (
-          <NoteMenu
-            key={menu.id}
-            target={menu}
-            label={t('Actions for {name}', {
-              name: menuNote.title || t('Untitled note'),
-            })}
-            close={closeMenu}
-          >
-            {noteActions(menuNote)}
-          </NoteMenu>
-        )}
+        <NoteDialogs
+          lockPrompt={lockPrompt}
+          deleteRequest={deleteRequest}
+          closeDelete={() => setDeleteRequest(undefined)}
+          menu={menu}
+          menuNote={menuNote}
+          closeMenu={closeMenu}
+          actions={noteActions}
+        />
       </div>
     </div>
   );
