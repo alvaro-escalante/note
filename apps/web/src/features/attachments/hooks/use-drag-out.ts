@@ -4,12 +4,12 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { desktop } from '../../../platform/desktop.js';
-import { startOutbound } from '../drag-out.js';
+import { startOutbound } from '../download/drag-out.js';
 import { type NodeViewProps } from '@tiptap/react';
 import type { AttachmentService } from '../service.js';
 import { isPreviewable, type AttachmentItem } from '../storage.js';
-import { attachmentHref } from '../href.js';
-import { downloadUrl } from '../drag-out.js';
+import { attachmentHref } from '../download/href.js';
+import { downloadUrl } from '../download/drag-out.js';
 
 export const useDragOut = (
   service: AttachmentService,

@@ -3,7 +3,7 @@ import { afterEach, expect, it } from 'vitest';
 import { extensions } from '../editor/extensions.js';
 import { NodeSelection } from '@tiptap/pm/state';
 import { attachmentExtension } from './editor.js';
-import { startImageMove } from './drag-out.js';
+import { startImageMove } from './download/drag-out.js';
 
 const editors: Editor[] = [];
 afterEach(() => {

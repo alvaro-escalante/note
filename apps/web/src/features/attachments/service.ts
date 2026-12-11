@@ -14,8 +14,8 @@ import {
   type AttachmentItem,
   type PendingAttachment,
 } from './storage.js';
-import { downscaleImage } from './preview-image.js';
-import { uploadProgress, type UploadProgressStore } from './progress.js';
+import { downscaleImage } from './preview/preview-image.js';
+import { uploadProgress, type UploadProgressStore } from './upload/progress.js';
 import {
   attachmentHref,
   attachmentHttpError,
@@ -26,7 +26,7 @@ import {
 } from './transport.js';
 import { t } from '../../shared/i18n/i18n.js';
 import { apiError } from '../../data/repository.js';
-import { clearUpload, setUpload } from './progress.js';
+import { clearUpload, setUpload } from './upload/progress.js';
 
 // Saving goes through memory; uploads are capped at the same size.
 const MAX_SAVED_DOWNLOAD_BYTES = MAX_UPLOAD_BYTES;

@@ -1,5 +1,5 @@
 import { Check, Pause, RefreshCw, X } from 'lucide-react';
-import { t } from '../../shared/i18n/i18n.js';
+import { t } from '../../../shared/i18n/i18n.js';
 
 export type RingKind = 'wait' | 'uploading' | 'retry' | 'err' | 'done';
 

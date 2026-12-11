@@ -1,7 +1,7 @@
 import type { Upload } from 'tus-js-client';
 import type { PendingAttachment } from './storage.js';
 import { apiAuthorization, apiFetch, apiUrl } from '../../data/api.js';
-import { attachmentHref } from './href.js';
+import { attachmentHref } from './download/href.js';
 export { attachmentHref };
 
 type Tus = typeof import('tus-js-client');

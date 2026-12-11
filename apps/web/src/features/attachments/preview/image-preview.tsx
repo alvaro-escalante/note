@@ -6,7 +6,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
-import { t } from '../../shared/i18n/i18n.js';
+import { t } from '../../../shared/i18n/i18n.js';
 import { clampZoom, pinchZoom, type Zoom } from './zoom.js';
 
 const TAP_MOVE = 10;

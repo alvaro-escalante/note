@@ -1,6 +1,6 @@
 import { Check, TriangleAlert, X } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
-import { fileTile, FileGlyph } from '../attachments/file-glyph.js';
+import { fileTile, FileGlyph } from '../attachments/file-card/file-glyph.js';
 import { downloadCancelled } from '../../../../desktop/src/shared/contract.js';
 import { desktop } from '../../platform/desktop.js';
 import { t } from '../../shared/i18n/i18n.js';

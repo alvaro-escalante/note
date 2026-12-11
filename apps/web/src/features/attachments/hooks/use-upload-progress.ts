@@ -4,7 +4,7 @@ import {
   subscribeUpload,
   uploadProgress,
   type UploadProgressStore,
-} from '../progress.js';
+} from '../upload/progress.js';
 
 export const useUploadProgress = (
   id: string,

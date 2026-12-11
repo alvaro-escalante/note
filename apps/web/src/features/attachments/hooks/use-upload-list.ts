@@ -4,7 +4,7 @@ import {
   subscribeUploads,
   uploadProgress,
   type UploadProgressStore,
-} from '../progress.js';
+} from '../upload/progress.js';
 
 export const useUploadList = (store: UploadProgressStore = uploadProgress) =>
   useSyncExternalStore(

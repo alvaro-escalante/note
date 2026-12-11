@@ -1,6 +1,6 @@
 import type { Editor } from '@tiptap/core';
 import type { EditorView } from '@tiptap/pm/view';
-import type { AttachmentItem } from './storage.js';
+import type { AttachmentItem } from '../storage.js';
 
 // An image dragged out of a note to Finder on the Mac. macOS owns that drag,
 // so if it comes back into the window it arrives as a file drop: instead of

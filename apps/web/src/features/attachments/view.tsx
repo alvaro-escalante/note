@@ -18,15 +18,15 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { FileGlyph } from './file-glyph.js';
+import { FileGlyph } from './file-card/file-glyph.js';
 import {
   FILE_KIND_COLOR,
   fileKind as fileKind_,
   fileTypeLabel,
   formatFileSize,
-} from './file-type.js';
-import { ProgressRing, type RingKind } from './progress-ring.js';
-import { formatMegabytes, percent } from './progress.js';
+} from './file-card/file-type.js';
+import { ProgressRing, type RingKind } from './upload/progress-ring.js';
+import { formatMegabytes, percent } from './upload/progress.js';
 import { type AttachmentEntry, type AttachmentService } from './service.js';
 import {
   detachBlob,
@@ -34,10 +34,10 @@ import {
   MAX_IMAGE_PREVIEW_BYTES,
   type AttachmentItem,
 } from './storage.js';
-import { attachmentHref } from './href.js';
+import { attachmentHref } from './download/href.js';
 import { t } from '../../shared/i18n/i18n.js';
 import { copyToClipboard } from '../../platform/clipboard.js';
-import { ImagePreview } from './image-preview.js';
+import { ImagePreview } from './preview/image-preview.js';
 import { useUploadProgress } from './hooks/use-upload-progress.js';
 import { useRingVisible } from './hooks/use-ring-visible.js';
 import { useImageClick } from './hooks/use-image-click.js';

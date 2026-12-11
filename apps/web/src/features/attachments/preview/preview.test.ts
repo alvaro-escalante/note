@@ -4,9 +4,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 import {
   openLocalDatabase,
   type LocalDatabase,
-} from '../../data/localDatabase.js';
-import { AttachmentService } from './service.js';
-import { readCachedAttachment } from './storage.js';
+} from '../../../data/localDatabase.js';
+import { AttachmentService } from '../service.js';
+import { readCachedAttachment } from '../storage.js';
 
 const small = new Blob([new Uint8Array(300 * 1024)], { type: 'image/webp' });
 vi.mock('./preview-image.js', () => ({

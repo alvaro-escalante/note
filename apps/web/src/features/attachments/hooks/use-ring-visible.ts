@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { RING_DELAY_MS, type UploadProgress } from '../progress.js';
+import { RING_DELAY_MS, type UploadProgress } from '../upload/progress.js';
 
 // The ring is only worth showing for uploads that are not instant.
 export const useRingVisible = (progress?: UploadProgress) => {

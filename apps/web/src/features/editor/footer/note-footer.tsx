@@ -5,7 +5,7 @@ import {
   useSyncExternalStore,
   type ComponentProps,
 } from 'react';
-import { UploadIndicator } from '../../attachments/upload-indicator.js';
+import { UploadIndicator } from '../../attachments/upload/upload-indicator.js';
 import type { Note, NoteSummary } from '../../../data/repository.js';
 import type { Draft, Drafts } from '../drafts.js';
 import { locale, t } from '../../../shared/i18n/i18n.js';

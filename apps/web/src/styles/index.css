@@ -18,9 +18,9 @@
 @import '../app/skeletons.css';
 @import '../app/phone.css';
 @import './utilities.css';
-@import '../features/attachments/uploads.css';
-@import '../features/attachments/image-preview.css';
-@import '../features/attachments/file-card.css';
+@import '../features/attachments/upload/uploads.css';
+@import '../features/attachments/preview/image-preview.css';
+@import '../features/attachments/file-card/file-card.css';
 @import '../features/spelling/spelling.css';
 @import '../features/settings/settings-pages.css';
 @import '../features/notes/confirm-delete.css';

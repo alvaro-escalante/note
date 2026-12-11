@@ -1,10 +1,14 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { AttachmentService } from './service.js';
-import type { AttachmentItem } from './storage.js';
-import { DownloadToasts } from '../downloads/toast.js';
-import { AttachmentCard } from './view.js';
-import { emptyUploadProgress, flushUploads, setUpload } from './progress.js';
+import type { AttachmentService } from '../service.js';
+import type { AttachmentItem } from '../storage.js';
+import { DownloadToasts } from '../../downloads/toast.js';
+import { AttachmentCard } from '../view.js';
+import {
+  emptyUploadProgress,
+  flushUploads,
+  setUpload,
+} from '../upload/progress.js';
 
 const item: AttachmentItem = {
   id: '11111111-1111-1111-1111-111111111111',

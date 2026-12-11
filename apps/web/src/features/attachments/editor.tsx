@@ -1,5 +1,9 @@
 import { mergeAttributes, Node } from '@tiptap/core';
-import { endImageMove, movingImageIn, startImageMove } from './drag-out.js';
+import {
+  endImageMove,
+  movingImageIn,
+  startImageMove,
+} from './download/drag-out.js';
 import { Paperclip } from 'lucide-react';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey } from '@tiptap/pm/state';
@@ -12,7 +16,7 @@ import {
 import { AttachmentCard } from './view.js';
 import type { AttachmentService } from './service.js';
 import { isPreviewable, type AttachmentItem } from './storage.js';
-import { attachmentHref } from './href.js';
+import { attachmentHref } from './download/href.js';
 import { t } from '../../shared/i18n/i18n.js';
 import { useDragOut } from './hooks/use-drag-out.js';
 import { useAttachmentEntries } from './hooks/use-attachment-entries.js';

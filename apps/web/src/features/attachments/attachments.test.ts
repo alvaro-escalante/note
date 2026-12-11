@@ -10,7 +10,7 @@ import { AttachmentService } from './service.js';
 import { type AttachmentDatabase } from './storage.js';
 import { AttachmentsView } from './view.js';
 import { attachmentHttpError } from './transport.js';
-import { flushUploads, readUpload } from './progress.js';
+import { flushUploads, readUpload } from './upload/progress.js';
 
 const noteId = 'c29b79b2-ecde-44e1-af8f-22ce262f1a82';
 const file = () =>
