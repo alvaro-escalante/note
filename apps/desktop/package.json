@@ -28,7 +28,8 @@
       "dist/*.cjs",
       "dist/*.node",
       "dist/shared/branding.json",
-      "!dist/**/*.test.js"
+      "!dist/**/*.test.js",
+      "!dist/release/**"
     ],
     "asarUnpack": [
       "dist/*.node"
