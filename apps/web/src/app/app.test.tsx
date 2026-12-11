@@ -1111,6 +1111,56 @@ describe('workspace', { timeout: 30_000 }, () => {
     expect(screen.queryByRole('textbox', { name: 'Note body' })).toBeNull();
   });
 
+  it('goes back to Notes and opens the first note when a folder is picked on Lists', async () => {
+    const folder = plans();
+    const work = {
+      ...folder,
+      id: '00000000-0000-4000-8000-0000000000bb',
+      name: 'Work',
+    } as Folder;
+    const all = [noteNamed('One', 1, folder.id), noteNamed('Two', 2, work.id)];
+    const list = {
+      ...section,
+      id: '00000000-0000-4000-8000-0000000000aa',
+      folderId: folder.id,
+      title: 'Compra',
+      pinned: false,
+      createdAt: section.updatedAt,
+    };
+    mount(
+      fake({
+        folders: async () => [folder, work],
+        note: async (id) => all.find((note) => note.id === id)!,
+        notes: async (filter) =>
+          all.filter(
+            (note) => !filter?.folderId || note.folderId === filter.folderId,
+          ),
+        backlinks: async () => [],
+        lists: async () => [{ ...list, total: 0, done: 0 }],
+        list: async () => ({ list, items: [] }),
+      }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /^Plans/ }));
+    await shown('One');
+    fireEvent.click(screen.getByRole('tab', { name: 'Lists' }));
+    await screen.findByRole('textbox', { name: 'List name' });
+    const pickWork = () =>
+      fireEvent.click(
+        within(
+          screen.getByRole('complementary', { name: 'Folders and views' }),
+        ).getAllByRole('button', { name: /^Work/ })[0]!,
+      );
+    pickWork();
+    await shown('Two');
+    expect(
+      screen.getByRole('tab', { name: 'Notes' }).getAttribute('aria-selected'),
+    ).toBe('true');
+    fireEvent.click(screen.getByRole('tab', { name: 'Lists' }));
+    await screen.findByRole('textbox', { name: 'List name' });
+    pickWork();
+    await shown('Two');
+  });
+
   it('goes back from a list to the note before it, with Notes selected in the column', async () => {
     const folder = plans();
     const all = [noteNamed('One', 1, folder.id)];

@@ -20,12 +20,7 @@ import { settingsActions } from '../../features/settings/settings-actions.js';
 import { type Provisional } from '../../features/notes/hooks/use-note-creation.js';
 import { useWhatsNewOnStartup } from './use-whats-new-on-startup.js';
 import { useNoteEditLocks } from '../../features/notes/hooks/use-note-edit-locks.js';
-import {
-  columnTabKey,
-  sameScope,
-  scopeExists,
-  type Taxonomy,
-} from '../scope.js';
+import { columnTabKey, scopeExists, type Taxonomy } from '../scope.js';
 import type { Scope } from '../../features/sidebar/model.js';
 import { useWorkspaceView } from './use-workspace-view.js';
 
@@ -99,7 +94,7 @@ export const useWorkspaceBase = ({
   const { columnTab, setColumnTab, listsMode, openList } = column;
   /** A view picked in the sidebar always opens on its notes, not Lists. */
   const selectScope = (next: Scope) => {
-    if (columnTab === 'lists' && !sameScope(scope, next)) {
+    if (columnTab === 'lists') {
       setColumnTab('notes');
       localStorage.setItem(columnTabKey, 'notes');
     }
