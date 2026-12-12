@@ -154,6 +154,8 @@ export const SidebarTree = () => {
               target={target}
               name={name}
               options={{
+                // A section's name opens or closes it, like its arrow.
+                pick: () => toggleSection(id),
                 prefix: (
                   <button
                     type="button"

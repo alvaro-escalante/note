@@ -19,7 +19,13 @@ export const SidebarRow = ({
 }: {
   target: Scope;
   name: string;
-  options?: { actions?: Action[]; prefix?: ReactNode; depth?: number };
+  options?: {
+    actions?: Action[];
+    prefix?: ReactNode;
+    depth?: number;
+    /** Runs instead of showing the row's view (a section opens or closes). */
+    pick?: () => void;
+  };
 }) => {
   const {
     menu,
@@ -37,7 +43,7 @@ export const SidebarRow = ({
     select,
     activeCount,
   } = useSidebar();
-  const { actions, prefix, depth = 0 } = options;
+  const { actions, prefix, depth = 0, pick } = options;
   const key = scopeKey(target);
   const selected = scopeKey(scope) === key;
   const canDrag =
@@ -111,7 +117,8 @@ export const SidebarRow = ({
         aria-current={selected ? 'page' : undefined}
         onClick={() => {
           setMenu(undefined);
-          select(target);
+          if (pick) pick();
+          else select(target);
         }}
       >
         {Icon && <Icon aria-hidden="true" />}
