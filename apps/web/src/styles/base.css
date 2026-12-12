@@ -36,7 +36,7 @@
   --selected: #e8e6e3;
   /* Column lines in a table's header row, which --line would match. */
   --table-header-line: rgba(0, 0, 0, 0.16);
-  --sidebar-row-active: var(--selected);
+  --sidebar-row-active: #ebe9e5;
   --selection: #eed5ae;
   --hover: #eeece8;
   --format-hover: #ededed;
