@@ -23,15 +23,21 @@ Folders are named for what the app does, not for kinds of file. Each app's
 ```
 apps/web/src
   main.tsx        entry: boots the app
-  app/            App (session gate), Workspace (the three panes), toolbar,
-                  panes store, skeletons, and the workspace's own hooks
+  app/            App (session gate), Workspace (the panes), panes store,
+                  skeletons; app-bar/, notes-column/, search/ and hooks/
+                  (the workspace's state, shared through WorkspaceContext)
   features/       one folder per part of the app, each with its components,
                   logic, stylesheets, tests and hooks/:
     auth/ notes/ sidebar/ editor/ lists/ attachments/ lock/ spelling/
     settings/ import/ downloads/ whats-new/
+                  Big features are split again into sub-feature folders:
+    editor/       code-blocks/ markdown/ tables/ headings/ footer/ toolbar/
+    notes/        list/ (rows, drag, order) menu/ selection/
+    attachments/  upload/ preview/ file-card/ download/
   data/           local database, repositories, sync engine and workers
   platform/       Mac and Android bridges, clipboard, system bars, shell CSS
-  shared/         pieces every feature uses: menu, i18n, errors, layout
+  shared/         pieces every feature uses: menu, i18n, errors, layout,
+                  scrollbars, hooks/ (e.g. use-stable-callback)
   styles/         global sheets (base, utilities, font) and index.css
 apps/api/src      index.ts + auth/ notes/ lists/ attachments/ sidebar/ tags/
                   sync/ (routes per feature), server/ (app, config, CORS,
@@ -45,7 +51,12 @@ Conventions:
 
 - Functions are arrow functions (`const name = () => {}`). Components too.
 - Every custom hook has its own file, `hooks/use-<name>.ts`, in the folder of
-  the feature it serves.
+  the feature (or sub-feature) it serves.
+- Files stay small, around 300 lines at most; split a bigger one by what its
+  parts do.
+- An arrow whose body is only a return uses a concise body (`() => (...)`).
+  ESLint enforces this (`arrow-body-style`) along with no nested template
+  literals and no nested ternaries (Sonar S4624 and S3358).
 - No classes in our own code where it can be avoided. Errors are plain
   `Error`s made by `apiError()`, `httpError()` and `attachmentHttpError()`
   and recognised by `isApiError()` and the like. Dexie databases are opened
@@ -71,7 +82,11 @@ Conventions:
 opens the local database and renders `App` (`app/app.tsx`). The workspace
 (`app/workspace.tsx`) holds the three panes: the sidebar
 (`features/sidebar/`: sections, folders, tags, smart folders), the note list
-(`features/notes/note-rows.tsx`, virtualised above 100 rows) and the editor.
+(`features/notes/list/note-rows.tsx`, virtualised above 100 rows) and the
+editor. Its state lives in `app/hooks/use-workspace-state.ts` and reaches the
+panes through `WorkspaceContext` (read with `useWorkspace()`). Panes that
+need not change on every note switch (sidebar, note rows, the "..." menu)
+are memoized and get stable callbacks (`useStableCallback`).
 
 React Query is the UI's read cache. Its query functions call the
 `LocalRepository`, never the network, so lists and notes come from IndexedDB.
@@ -91,7 +106,7 @@ Zustand holds small UI state such as pane visibility (`app/panes.ts`).
 - `search.worker.ts`: full-text search over the local search rows, with a
   bounded token cache, in a worker.
 - `features/editor/drafts.ts`: keystrokes go to an in-memory draft that is saved to
-  IndexedDB after 1 s of inactivity (`save-config.ts`), and flushed when you
+  IndexedDB after 1 s of inactivity (`data/save-config.ts`), and flushed when you
   switch notes, leave the window or sign out.
 
 ### Sync
@@ -116,10 +131,13 @@ Zustand holds small UI state such as pane visibility (`app/panes.ts`).
 ### Editor (`src/features/editor`)
 
 Tiptap (ProseMirror) for rich text; `extensions.ts` lists the node types.
-Code blocks (`code-block.ts`) are CodeMirror views inside ProseMirror. Offscreen
+Code blocks (`code-blocks/code-block.ts`) are CodeMirror views inside ProseMirror. Offscreen
 blocks show plain text and mount CodeMirror only when visible or focused.
 Language grammars load on demand from `@codemirror/language-data`. Markdown
-paste is `markdown-paste.ts` (marked); export is `export-note.ts`.
+paste is `markdown/markdown-paste.ts` (marked); export is
+`markdown/export-note.ts`. The note editor itself is `note-editor.tsx`, with
+its toolbar in `toolbar/`, the footer (save status, backlinks) in `footer/`
+and collapsible headings in `headings/`.
 
 ### Attachments (`src/features/attachments`)
 

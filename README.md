@@ -2,8 +2,11 @@
 
 A single-user notes app with a React PWA, a TipTap editor, and CodeMirror syntax
 highlighting. PostgreSQL backs the Fastify API. Both the web app and the macOS
-desktop app support offline editing and resumable attachments. The Apple Notes
-importer is not implemented.
+desktop app support offline editing and resumable attachments. Notes exported
+from Apple Notes can be imported from Settings > Import.
+
+How the code is organised (apps, feature folders, conventions, sync) is in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Local development
 
