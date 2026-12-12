@@ -19,7 +19,6 @@ import { isPreviewable, type AttachmentItem } from './storage.js';
 import { attachmentHref } from './download/href.js';
 import { t } from '../../shared/i18n/i18n.js';
 import { useDragOut } from './hooks/use-drag-out.js';
-import { desktop } from '../../platform/desktop.js';
 import { useAttachmentEntries } from './hooks/use-attachment-entries.js';
 
 interface EditorAttachmentsOptions {
@@ -146,9 +145,6 @@ const AttachmentNodeView = ({
         controls={editor.isEditable}
         onError={onError}
         onRemove={editor.isEditable ? deleteNode : undefined}
-        // Only the Mac app needs the move grip: there a plain drag takes the
-        // image out to Finder. Elsewhere dragging the image moves it.
-        movable={image && editor.isEditable && !!desktop?.dragOut}
         noteTitle={() => editor.state.doc.firstChild?.textContent || 'Untitled'}
       />
       {image && editor.isEditable && (

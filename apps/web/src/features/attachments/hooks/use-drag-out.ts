@@ -51,7 +51,7 @@ export const useDragOut = (
     // Fetch the original as soon as the mouse goes down, so it is ready
     // by the time the drag starts.
     onPointerDown: (event: ReactPointerEvent) => {
-      if (event.metaKey || event.ctrlKey || movesInNote(event.target)) return;
+      if (event.metaKey || event.ctrlKey) return;
       held.current = true;
       window.addEventListener('pointerup', () => (held.current = false), {
         once: true,
@@ -65,7 +65,6 @@ export const useDragOut = (
       if (
         event.metaKey ||
         event.ctrlKey ||
-        movesInNote(event.target) ||
         (event.target as HTMLElement).closest?.('.attachment-resize-handle')
       )
         return;
@@ -82,9 +81,3 @@ export const useDragOut = (
     },
   };
 };
-
-// The move grip, or Cmd (Ctrl elsewhere) held, moves an image within the
-// note instead of dragging it out to Finder.
-export const movesInNote = (target: EventTarget) =>
-  target instanceof Element &&
-  target.closest('.attachment-image-move') !== null;

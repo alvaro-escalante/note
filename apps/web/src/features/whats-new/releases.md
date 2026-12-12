@@ -28,7 +28,7 @@ Tidier folders and a header that stays put
 - Switching between notes is faster.
 - The What's new window's close button works wherever you click it.
 - The arrow that folds a heading's section is a little bigger.
-- In the browser and on the phone, images no longer show a move button: drag the image itself to move it.
+- Images no longer show a move button: drag the image itself to move it.
 
 ## Note 1.9.1 · 2026-12-10
 

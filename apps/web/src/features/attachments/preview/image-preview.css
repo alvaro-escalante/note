@@ -2,8 +2,7 @@
 .attachment-image-frame > .attachment-image {
   cursor: zoom-in;
 }
-/* Moving an image: the grip, or the image itself in an editable note. */
-.attachment-image-move,
+/* Moving an image: the image itself in an editable note. */
 .tiptap[contenteditable='true'] .attachment-image-frame > .attachment-image {
   cursor: grab;
 
