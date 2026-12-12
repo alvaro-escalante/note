@@ -18,6 +18,8 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+## Note 1.9.3 · 2026-12-12
+
 Tidier folders and a header that stays put
 
 - Picking a folder while Lists is showing switches back to Notes. On the computer its first note opens; on the phone you stay on the folder's notes.

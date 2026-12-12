@@ -9,6 +9,8 @@ release missing here shows its English notes.
 
 ## Next
 
+## Note 1.9.3 · 2026-12-12
+
 Carpetas más ordenadas y una cabecera que se queda en su sitio
 
 - Al elegir una carpeta mientras se ven las Listas, se vuelve a Notas. En el ordenador se abre su primera nota; en el móvil te quedas en las notas de la carpeta.
