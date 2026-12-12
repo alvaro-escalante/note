@@ -11,3 +11,6 @@ coverage/
 .attachment-test-*/
 apps/web/dist-mobile/
 apps/mobile/android/app/build/
+
+# Private ops (backup scripts with home network/server details); kept locally only
+ops/
