@@ -27,6 +27,7 @@ Tidier folders and a header that stays put
 - The selected folder's highlight now reaches both edges of the sidebar, in a lighter colour.
 - Switching between notes is faster.
 - The What's new window's close button works wherever you click it.
+- The arrow that folds a heading's section is a little bigger.
 
 ## Note 1.9.1 · 2026-12-10
 

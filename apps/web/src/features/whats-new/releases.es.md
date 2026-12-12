@@ -18,6 +18,7 @@ Carpetas más ordenadas y una cabecera que se queda en su sitio
 - El resaltado de la carpeta seleccionada llega ahora a ambos bordes de la barra lateral, con un color más claro.
 - Cambiar de una nota a otra es más rápido.
 - El botón de cerrar de la ventana de Novedades funciona dondequiera que hagas clic.
+- La flecha que pliega la sección de un encabezado es un poco más grande.
 
 ## Note 1.9.1 · 2026-12-10
 
