@@ -19,6 +19,7 @@ Carpetas más ordenadas y una cabecera que se queda en su sitio
 - Cambiar de una nota a otra es más rápido.
 - El botón de cerrar de la ventana de Novedades funciona dondequiera que hagas clic.
 - La flecha que pliega la sección de un encabezado es un poco más grande.
+- En el navegador y en el móvil, las imágenes ya no muestran un botón de mover: arrastra la propia imagen para moverla.
 
 ## Note 1.9.1 · 2026-12-10
 
