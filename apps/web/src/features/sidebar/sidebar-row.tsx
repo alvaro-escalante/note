@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { type CSSProperties, type ReactNode } from 'react';
 import { MenuItem, MoreButton } from '../../shared/menu/menu.js';
 import { t } from '../../shared/i18n/i18n.js';
 import {
@@ -49,6 +49,7 @@ export const SidebarRow = ({
     <div
       className={`sidebar-row sidebar-row-${target.kind}${selected ? ' sidebar-row-active' : ''}`}
       data-depth={depth}
+      style={depth ? ({ '--depth': depth } as CSSProperties) : undefined}
       data-drop={drop?.key === key ? drop.edge : undefined}
       onContextMenu={
         actions && !pending && !editor

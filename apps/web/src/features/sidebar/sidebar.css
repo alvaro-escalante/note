@@ -71,7 +71,9 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
-  padding: 7px 0;
+  /* Nested rows indent inside the row, so the active and hover fills
+     still reach the sidebar's edges. */
+  padding: 7px 0 7px calc(var(--depth, 0) * 0.7rem);
 }
 /* Hover fills the whole row (same box as the active row), not just the
    label button, so it sits flush against its neighbours. */
@@ -88,9 +90,6 @@
 .sidebar > .sidebar {
   border: 0;
   padding: 0;
-}
-.sidebar-children {
-  margin-left: 0.7rem;
 }
 .sidebar-toolbar,
 .sidebar-form-actions {
