@@ -9,6 +9,15 @@ release missing here shows its English notes.
 
 ## Next
 
+Carpetas más ordenadas y una cabecera que se queda en su sitio
+
+- Al elegir una carpeta mientras se ven las Listas, se vuelve a Notas. En el ordenador se abre su primera nota; en el móvil te quedas en las notas de la carpeta.
+- El nombre de la carpeta y el selector Notas | Listas se quedan arriba en la columna de notas al desplazarte. En el móvil la búsqueda se desliza por debajo.
+- En el móvil, el menú ... tiene Eliminar mientras hay una nota abierta. Pregunta antes y luego te lleva de vuelta a las notas.
+- Hacer clic en el nombre de una sección de la barra lateral abre o cierra sus carpetas en vez de mostrar sus notas.
+- El resaltado de la carpeta seleccionada llega ahora a ambos bordes de la barra lateral, con un color más claro.
+- Cambiar de una nota a otra es más rápido.
+
 ## Note 1.9.1 · 2026-12-10
 
 Volver atrás más fácil, y mejores vistas previas en el móvil

@@ -18,6 +18,15 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+Tidier folders and a header that stays put
+
+- Picking a folder while Lists is showing switches back to Notes. On the computer its first note opens; on the phone you stay on the folder's notes.
+- The folder name and the Notes | Lists switch stay at the top of the notes column as you scroll. On the phone the search slides up under them.
+- On the phone, the ... menu has Delete while a note is open. It asks first, then takes you back to the notes.
+- Clicking a section's name in the sidebar opens or closes its folders instead of showing its notes.
+- The selected folder's highlight now reaches both edges of the sidebar, in a lighter colour.
+- Switching between notes is faster.
+
 ## Note 1.9.1 · 2026-12-10
 
 Smoother going back, and better previews on the phone
