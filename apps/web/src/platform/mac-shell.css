@@ -9,6 +9,11 @@
 .mac-shell .app-bar :is(button, input, select, label, [popover], dialog) {
   -webkit-app-region: no-drag;
 }
+/* Dialogs and popovers can sit over the title bar's drag area (What's new's
+   close button did), which would swallow their clicks. */
+.mac-shell :is(dialog, [popover]) {
+  -webkit-app-region: no-drag;
+}
 .mac-shell body:not(:has(.workspace))::before {
   content: '';
   display: block;

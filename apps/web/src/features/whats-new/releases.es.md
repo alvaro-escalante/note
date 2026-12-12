@@ -17,6 +17,7 @@ Carpetas más ordenadas y una cabecera que se queda en su sitio
 - Hacer clic en el nombre de una sección de la barra lateral abre o cierra sus carpetas en vez de mostrar sus notas.
 - El resaltado de la carpeta seleccionada llega ahora a ambos bordes de la barra lateral, con un color más claro.
 - Cambiar de una nota a otra es más rápido.
+- En el Mac, el botón de cerrar de la ventana de Novedades funciona dondequiera que hagas clic.
 
 ## Note 1.9.1 · 2026-12-10
 
