@@ -105,6 +105,9 @@
 }
 .whats-new-close {
   position: absolute;
+  /* Above the app name row (also positioned, later in the header), which
+     overlaps the lower half of the button and took its clicks. */
+  z-index: 1;
   inset-block-start: var(--space-4);
   inset-inline-end: var(--space-4);
   display: grid;

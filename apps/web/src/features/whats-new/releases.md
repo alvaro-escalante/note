@@ -26,7 +26,7 @@ Tidier folders and a header that stays put
 - Clicking a section's name in the sidebar opens or closes its folders instead of showing its notes.
 - The selected folder's highlight now reaches both edges of the sidebar, in a lighter colour.
 - Switching between notes is faster.
-- On the Mac, the What's new window's close button works wherever you click it.
+- The What's new window's close button works wherever you click it.
 
 ## Note 1.9.1 · 2026-12-10
 
