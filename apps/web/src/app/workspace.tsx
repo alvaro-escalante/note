@@ -3,7 +3,7 @@ import { SidebarPane } from './sidebar-pane.js';
 import { WorkspaceSelection } from './workspace-selection.js';
 import { ResizableNoteList } from './resizable-note-list.js';
 import { desktop } from '../platform/desktop.js';
-import { DesktopUpdateBanner } from '../platform/desktop-update.js';
+import { UpdateDialog } from '../features/updates/update-dialog.js';
 import { AppBar } from './app-bar/app-bar.js';
 import { WorkspaceNotices } from './workspace-notices.js';
 import { EditorPane } from './editor-pane.js';
@@ -22,7 +22,7 @@ export const Workspace = (props: WorkspaceProps) => {
     <WorkspaceContext value={workspace}>
       <div className="workspace" data-mobile={panes.mobile}>
         <AppBar />
-        {desktop && <DesktopUpdateBanner drafts={drafts} />}
+        {desktop && <UpdateDialog drafts={drafts} />}
         <WorkspaceDialogs />
         <WorkspaceNotices />
         <div className="panes" data-mobile={panes.mobile}>

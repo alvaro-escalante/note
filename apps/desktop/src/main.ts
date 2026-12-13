@@ -9,6 +9,7 @@ import {
   Menu,
   nativeImage,
   nativeTheme,
+  Notification,
   protocol,
   screen,
   session,
@@ -468,29 +469,51 @@ const start = async () => {
     else if (
       name === 'preferences' ||
       name === 'whats-new' ||
-      name === 'import'
+      name === 'import' ||
+      name === 'updates'
     )
       target.webContents.once('did-finish-load', () =>
         target.webContents.send('notex:command', name),
       );
   };
-  // Check for Updates… (menu and Settings) says what it found, downloads a
-  // newer version and offers Install & Restart once it is ready.
-  const offerInstall = async (version: string) => {
-    const { response } = await dialog.showMessageBox({
-      message: t('{app} {version} is ready to install.', {
-        app: APP_NAME,
-        version,
-      }),
-      detail: t('{app} restarts to finish. Your notes and settings are kept.', {
-        app: APP_NAME,
-      }),
-      buttons: [t('Install & Restart'), t('Later')],
-      defaultId: 0,
-      cancelId: 1,
-    });
-    if (response === 0) updates.restart();
+  // Updates show in the app's own popup ('updates' command). A macOS
+  // notification says when one is found (Ask me first) or downloaded
+  // (automatic); clicking it opens the popup. Kept so its click still works.
+  let notice: Notification | undefined;
+  const notified = new Set<string>();
+  const announce = (version: string, title: string, body: string) => {
+    if (notified.has(version) || !Notification.isSupported()) return;
+    notified.add(version);
+    notice = new Notification({ title, body });
+    notice.on('click', () => command('updates'));
+    notice.show();
   };
+  // The hourly check: Ask me first only announces; automatic downloads it
+  // and installs it on the next quit.
+  const backgroundCheck = async () => {
+    if (!updater) return;
+    const { status } = updates.status();
+    if (status !== 'idle' && status !== 'available') return;
+    const release = await updater.find();
+    if (!release) return;
+    const values = { app: APP_NAME, version: release.version };
+    if (!preferences.current.autoUpdate) {
+      announce(
+        release.version,
+        t('{app} {version} is available', values),
+        t('Click to see what’s new and install it.'),
+      );
+      return;
+    }
+    await updater.download();
+    announce(
+      release.version,
+      t('{app} {version} is ready', values),
+      t('It installs when you quit {app}. Click to restart now.', values),
+    );
+  };
+  // Check for Updates… (menu and Settings): the popup when there is a newer
+  // version, otherwise a short dialog.
   const checkForUpdates = async () => {
     if (!updater) {
       await dialog.showMessageBox({
@@ -504,35 +527,27 @@ const start = async () => {
       });
       return;
     }
+    const { status } = updates.status();
+    if (status !== 'idle' && status !== 'available') {
+      command('updates');
+      return;
+    }
     try {
-      const before = updates.status();
-      if (before.status === 'ready') await offerInstall(before.version);
-      if (before.status !== 'idle') return;
-      const release = await updater.newer();
-      if (!release) {
-        await dialog.showMessageBox({
-          message: t('You’re up to date.'),
-          detail: t('{app} {version} is the newest version.', {
-            app: APP_NAME,
-            version: app.getVersion(),
-          }),
-        });
+      if (await updater.find()) {
+        command('updates');
         return;
       }
-      void dialog.showMessageBox({
-        message: t('{app} {version} is available.', {
+      await dialog.showMessageBox({
+        message: t('You’re up to date.'),
+        detail: t('{app} {version} is the newest version.', {
           app: APP_NAME,
-          version: release.version,
+          version: app.getVersion(),
         }),
-        detail: t('It is downloading now. You can keep working.'),
       });
-      await updater.prepare(release);
-      const after = updates.status();
-      if (after.status === 'ready') await offerInstall(after.version);
     } catch (error) {
       await dialog.showMessageBox({
         type: 'warning',
-        message: t('Could not update {app}.', { app: APP_NAME }),
+        message: t('Could not check for updates.'),
         detail: error instanceof Error ? error.message : String(error),
       });
     }
@@ -674,7 +689,17 @@ const start = async () => {
   handle('profile', auth.profile);
   handle('update-status', updates.status);
   handle('restart-for-update', updates.restart);
-  handle('check-for-updates', () => checkForUpdates());
+  // Not awaited: these run for a while, and IPC calls are serialized.
+  handle('check-for-updates', () => {
+    void checkForUpdates();
+  });
+  handle('download-update', () => {
+    void updater
+      ?.download()
+      .catch((error: unknown) =>
+        console.warn(`Could not download the ${APP_NAME} update.`, error),
+      );
+  });
   handle('paste', () => window?.webContents.paste());
   const saved = new Set<string>();
   handle('save-download', async (input) => {
@@ -900,15 +925,10 @@ const start = async () => {
   createWindow();
   if (updater) {
     void updater.cleanUp();
-    const check = () => {
-      if (updates.status().status !== 'idle') return;
-      void updater
-        .newer()
-        .then((release) => release && updater.prepare(release))
-        .catch((error: unknown) =>
-          console.warn(`Could not check for a ${APP_NAME} update.`, error),
-        );
-    };
+    const check = () =>
+      void backgroundCheck().catch((error: unknown) =>
+        console.warn(`Could not check for a ${APP_NAME} update.`, error),
+      );
     const first = setTimeout(check, 5_000);
     const interval = setInterval(check, 60 * 60 * 1000);
     app.once('will-quit', () => {

@@ -4,7 +4,7 @@
 // no token.
 import { execFile } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
-import { Readable } from 'node:stream';
+import { Readable, Transform } from 'node:stream';
 import type { ReadableStream } from 'node:stream/web';
 import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
@@ -96,12 +96,33 @@ export const assetText = async (
   return response.text();
 };
 
-/** Streams the asset to `path` (no quarantine flag: the app writes it). */
+/** A file of the repository at a tag, or undefined if it has none. */
+export const repoFile = async (
+  repo: string,
+  path: string,
+  ref: string,
+  signal: AbortSignal,
+  token?: string,
+) => {
+  const response = await request(
+    `${api}/repos/${repo}/contents/${path}?ref=${encodeURIComponent(ref)}`,
+    signal,
+    token,
+    'application/vnd.github.raw',
+  );
+  return response.ok ? response.text() : undefined;
+};
+
+/**
+ * Streams the asset to `path` (no quarantine flag: the app writes it),
+ * reporting bytes received and the total (0 when the server sends none).
+ */
 export const downloadAsset = async (
   asset: ReleaseAsset,
   path: string,
   signal: AbortSignal,
-  token?: string,
+  token: string | undefined,
+  onProgress: (received: number, total: number) => void,
 ) => {
   const response = await request(
     asset.url,
@@ -110,8 +131,18 @@ export const downloadAsset = async (
     'application/octet-stream',
   );
   if (!response.ok || !response.body) throw failed(response);
+  const total = Number(response.headers.get('content-length')) || 0;
+  let received = 0;
+  const count = new Transform({
+    transform(chunk: Buffer, _encoding, done) {
+      received += chunk.length;
+      onProgress(received, total);
+      done(null, chunk);
+    },
+  });
   await pipeline(
     Readable.fromWeb(response.body as ReadableStream),
+    count,
     createWriteStream(path, { flags: 'wx' }),
   );
 };

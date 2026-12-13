@@ -51,6 +51,7 @@ export const defaults: Preferences = {
   runInMenuBar: false,
   downloadFolder: '',
   askWhereToSave: false,
+  autoUpdate: false,
 };
 
 export const parsePreferences = (value: unknown): Preferences => {
@@ -94,6 +95,10 @@ export const parsePreferences = (value: unknown): Preferences => {
     typeof askWhereToSave !== 'boolean'
   )
     throw new Error('Invalid download settings.');
+  const autoUpdate =
+    'autoUpdate' in value ? value.autoUpdate : defaults.autoUpdate;
+  if (typeof autoUpdate !== 'boolean')
+    throw new Error('Invalid update settings.');
   return {
     // Empty until a server is chosen on the sign-in screen.
     apiOrigin: value.apiOrigin && parseOrigin(value.apiOrigin),
@@ -102,6 +107,7 @@ export const parsePreferences = (value: unknown): Preferences => {
     runInMenuBar: value.runInMenuBar,
     downloadFolder,
     askWhereToSave,
+    autoUpdate,
   };
 };
 

@@ -119,8 +119,9 @@ export const extractApp = async ({
   return { staging, app };
 };
 
-// $1 pid to wait for, $2 installed bundle, $3 new bundle, $4 staging folder.
-// Gives up after two minutes; on a failed swap it puts the old app back.
+// $1 pid to wait for, $2 installed bundle, $3 new bundle, $4 staging folder,
+// $5 "1" to open the app afterwards. Gives up after two minutes; on a failed
+// swap it puts the old app back.
 const swapScript = `
 i=0
 while kill -0 "$1" 2>/dev/null; do
@@ -135,11 +136,15 @@ if mv "$2" "$4/previous.app"; then
     mv "$4/previous.app" "$2"
   fi
 fi
-open "$2"
+[ "$5" = 1 ] && open "$2"
 `;
 
 /** Starts the helper that swaps in the staged app after this process exits. */
-export const swapAfterExit = (bundle: string, { staging, app }: StagedUpdate) =>
+export const swapAfterExit = (
+  bundle: string,
+  { staging, app }: StagedUpdate,
+  relaunch: boolean,
+) =>
   spawn(
     '/bin/sh',
     [
@@ -150,6 +155,7 @@ export const swapAfterExit = (bundle: string, { staging, app }: StagedUpdate) =>
       bundle,
       app,
       staging,
+      relaunch ? '1' : '0',
     ],
     { detached: true, stdio: 'ignore' },
   ).unref();

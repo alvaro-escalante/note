@@ -88,5 +88,18 @@ describe('Settings > Downloads and Mac app', () => {
     expect(saveSettings).toHaveBeenLastCalledWith(
       expect.objectContaining({ shortcut: 'Command+Option+N' }),
     );
+    // Updates: Ask me first by default, automatic when chosen.
+    expect(
+      (screen.getByRole('radio', { name: 'Ask me first' }) as HTMLInputElement)
+        .checked,
+    ).toBe(true);
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('radio', { name: 'Install updates automatically' }),
+      );
+    });
+    expect(saveSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ autoUpdate: true, runInMenuBar: true }),
+    );
   });
 });

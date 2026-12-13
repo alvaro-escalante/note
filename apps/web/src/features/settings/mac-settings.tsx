@@ -1,8 +1,10 @@
+import { ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type {
   DesktopSettings,
   Preferences,
 } from '../../../../desktop/src/shared/contract.js';
+import branding from '../../../../desktop/src/shared/branding.json' with { type: 'json' };
 import { desktop } from '../../platform/desktop.js';
 import { folderName } from '../downloads/toast.js';
 import { t } from '../../shared/i18n/i18n.js';
@@ -14,6 +16,7 @@ export const preferences = (settings: DesktopSettings): Preferences => ({
   runInMenuBar: settings.runInMenuBar,
   downloadFolder: settings.downloadFolder,
   askWhereToSave: settings.askWhereToSave,
+  autoUpdate: settings.autoUpdate,
 });
 
 /**
@@ -46,6 +49,7 @@ export const MacSettingsSections = () => {
     }
   };
   const ask = settings?.askWhereToSave ?? false;
+  const autoUpdate = settings?.autoUpdate ?? false;
   const folder = settings?.downloadPath;
   const errorText = error && (
     <p className="settings-error" role="alert">
@@ -150,6 +154,47 @@ export const MacSettingsSections = () => {
         <p id="mac-shortcut-hint" className="spelling-hint">
           {t(
             'The shortcut opens a new note from any app. Leave it blank to turn it off.',
+          )}
+        </p>
+      </section>
+      <section className="spelling-section download-settings">
+        <h3>{t('Updates')}</h3>
+        <div className="spelling-group">
+          <label className="spelling-row">
+            <span>{t('Ask me first')}</span>
+            <input
+              type="radio"
+              name="update-mode"
+              checked={!autoUpdate}
+              disabled={!settings}
+              onChange={() => void save({ autoUpdate: false })}
+            />
+          </label>
+          <label className="spelling-row">
+            <span>{t('Install updates automatically')}</span>
+            <input
+              type="radio"
+              name="update-mode"
+              checked={autoUpdate}
+              disabled={!settings}
+              onChange={() => void save({ autoUpdate: true })}
+            />
+          </label>
+          {desktop.checkForUpdates && (
+            <button
+              type="button"
+              className="spelling-row settings-link"
+              onClick={() => void desktop!.checkForUpdates!()}
+            >
+              <span>{t('Check for Updates…')}</span>
+              <ChevronRight aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        <p className="spelling-hint">
+          {t(
+            'Ask me first shows a notification when a new version is out. Automatically downloads it in the background and installs it the next time you quit {app}.',
+            { app: branding.APP_NAME },
           )}
         </p>
       </section>

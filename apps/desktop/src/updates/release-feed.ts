@@ -92,3 +92,15 @@ export const parseChecksum = (text: string, fileName: string) => {
   const match = /^([a-f\d]{64}) {2}(\S.*)\n?$/.exec(text);
   return match?.[2] === fileName ? match[1] : undefined;
 };
+
+/**
+ * The "## Note x.y.z · date" section of a releases.md, heading included, so
+ * the app can show what is new in a version before installing it.
+ */
+export const releaseSection = (markdown: string, version: string) => {
+  const text = markdown.replace(/<!--[\s\S]*?-->/g, '');
+  const escaped = version.replaceAll('.', '\\.');
+  const heading = new RegExp(String.raw`^## (?:Note\s+)?${escaped}\s*[·•—–-]`);
+  const block = text.split(/^(?=## )/m).find((part) => heading.test(part));
+  return block?.trim() || undefined;
+};

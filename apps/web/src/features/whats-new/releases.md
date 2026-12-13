@@ -19,6 +19,8 @@ updating. Settings > What's new opens it again.
 ## Next
 
 - Deleting an empty section or folder happens straight away, without asking.
+- Updates on the Mac open in a new window with what's new, a progress bar while it downloads, and Install & Restart.
+- Settings > Updates: choose Ask me first (a notification tells you a new version is out) or Install updates automatically (it downloads in the background and installs when you quit Note).
 
 ## Note 1.9.4 · 2026-12-13
 

@@ -13,6 +13,8 @@ export interface Preferences {
   downloadFolder?: string;
   /** Ask with a save panel for each download instead. */
   askWhereToSave?: boolean;
+  /** Download updates quietly and install them on quit; otherwise ask first. */
+  autoUpdate?: boolean;
 }
 
 export interface DesktopSettings extends Preferences {
@@ -32,16 +34,24 @@ export type DesktopCommand =
   | 'find'
   | 'preferences'
   | 'whats-new'
-  | 'import';
+  | 'import'
+  | 'updates';
 export type DesktopSync =
   'synced' | 'syncing' | 'offline' | 'error' | 'auth' | 'signed-out';
 
+/** A newer version: its x.y.z and, when found, its What's new section. */
+export type UpdateRelease = { version: string; notes?: string };
+
 export type DesktopUpdate =
   | { status: 'idle' }
-  | {
-      status: 'downloading' | 'ready' | 'restarting' | 'failed';
-      version: string;
-    };
+  | (UpdateRelease & { status: 'available'; error?: string })
+  | (UpdateRelease & {
+      status: 'downloading';
+      /** Bytes so far and in all; total is 0 while unknown. */
+      received: number;
+      total: number;
+    })
+  | (UpdateRelease & { status: 'ready' | 'restarting' | 'failed' });
 
 export interface DesktopBridge {
   settings(): Promise<DesktopSettings>;
@@ -58,6 +68,8 @@ export interface DesktopBridge {
   restartForUpdate(): Promise<void>;
   /** Checks GitHub for a newer version; the app shows the outcome itself. */
   checkForUpdates?(): Promise<void>;
+  /** Starts downloading the available update; progress comes as onUpdate. */
+  downloadUpdate?(): Promise<void>;
   saveDownload?(input: { name: string; bytes: ArrayBuffer }): Promise<string>;
   showInFolder?(path: string): Promise<void>;
   /** Folder picker for the downloads folder; null if cancelled. */

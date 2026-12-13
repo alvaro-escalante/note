@@ -339,12 +339,34 @@ export const es: Record<string, string> = {
     'Algunas ediciones no se han guardado en este Mac. Guárdalas antes de reiniciar.',
   'Could not restart to update. Try again.':
     'No se pudo reiniciar para actualizar. Inténtalo de nuevo.',
-  'Installing the update and restarting…':
-    'Instalando la actualización y reiniciando…',
   'Saving edits…': 'Guardando ediciones…',
   'Install & Restart': 'Instalar y reiniciar',
   'Downloading {app} {version}…': 'Descargando {app} {version}…',
   'Check for Updates…': 'Buscar actualizaciones…',
+  '{app} {version} is available': '{app} {version} está disponible',
+  '{app} {version} is ready to install':
+    '{app} {version} está lista para instalar',
+  'Installing {app} {version}…': 'Instalando {app} {version}…',
+  'Could not install {app} {version}': 'No se pudo instalar {app} {version}',
+  'You have {version}': 'Tienes la {version}',
+  'You can keep working while it downloads':
+    'Puedes seguir trabajando mientras se descarga',
+  'Quit and reopen {app} to try again.':
+    'Cierra y vuelve a abrir {app} para intentarlo de nuevo.',
+  '{app} restarts to finish. Your notes and settings are kept.':
+    '{app} se reinicia para terminar. Tus notas y ajustes se conservan.',
+  'Download progress': 'Progreso de la descarga',
+  '{received} of {total} MB': '{received} de {total} MB',
+  '{received} MB': '{received} MB',
+  'Try Again': 'Reintentar',
+  'Download & Install': 'Descargar e instalar',
+  Hide: 'Ocultar',
+  Later: 'Más tarde',
+  Updates: 'Actualizaciones',
+  'Ask me first': 'Preguntarme antes',
+  'Install updates automatically': 'Instalar actualizaciones automáticamente',
+  'Ask me first shows a notification when a new version is out. Automatically downloads it in the background and installs it the next time you quit {app}.':
+    'Preguntarme antes muestra un aviso cuando sale una versión nueva. Automáticamente la descarga en segundo plano y la instala la próxima vez que salgas de {app}.',
   Retrying: 'Reintentando',
   Failed: 'Error',
   Done: 'Listo',
@@ -394,12 +416,6 @@ export const es: Record<string, string> = {
   'Downloading… {percent}%': 'Descargando… {percent}%',
   'Saved to {folder}': 'Guardado en {folder}',
   'Dismiss {name}': 'Descartar {name}',
-  'Could not restart {app} for the update.':
-    'No se pudo reiniciar {app} para actualizar.',
-  'Could not install the update. Quit and reopen {app} to try again.':
-    'No se pudo instalar la actualización. Cierra y vuelve a abrir {app} para intentarlo de nuevo.',
-  '{app} {version} is ready to install.':
-    '{app} {version} está lista para instalar.',
   'Could not open {app}.': 'No se pudo abrir {app}.',
   '{name} exceeds the server limit of {limit}.':
     '{name} supera el límite del servidor de {limit}.',

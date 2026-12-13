@@ -47,6 +47,8 @@ export const useAppCommands = ({
           });
       };
       const remove = bridge.onCommand((command) => {
+        // The update popup listens for 'updates' itself.
+        if (command === 'updates') return;
         if (command === 'new-note') consume();
         else if (command === 'preferences') openSettings(true);
         else if (command === 'whats-new') openWhatsNew();

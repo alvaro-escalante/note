@@ -21,6 +21,7 @@ import {
   macRelease,
   parseChecksum,
   parseRepo,
+  releaseSection,
 } from '../updates/release-feed.js';
 import { hideOnClose, quitWhenAllClosed } from '../window/window-lifecycle.js';
 
@@ -248,6 +249,7 @@ test('preload exposes named operations only and never passes the IPC event to th
     'checkForUpdates',
     'chooseDownloadFolder',
     'copy',
+    'downloadUpdate',
     'dragOut',
     'login',
     'logout',
@@ -308,24 +310,43 @@ test('desktop updates only restart after a download and an explicit request', ()
   ]);
 });
 
-test('a failed update download goes back to idle so a later check retries', () => {
+test('update states: found, downloading with progress, failed, ready', () => {
   const states: string[] = [];
   const updates = desktopUpdates(
     () => undefined,
     ({ status }) => states.push(status),
   );
-  updates.downloading('1.9.4');
+  updates.available({ version: '1.9.4', notes: '## Note 1.9.4 · x' });
+  updates.downloading({ version: '1.9.4', notes: '## Note 1.9.4 · x' });
+  updates.progress(40, 100);
   assert.deepEqual(updates.status(), {
     status: 'downloading',
     version: '1.9.4',
+    notes: '## Note 1.9.4 · x',
+    received: 40,
+    total: 100,
   });
   assert.throws(updates.restart, /No desktop update/);
-  updates.dropped();
-  updates.downloading('1.9.4');
+  updates.dropped('offline');
+  assert.deepEqual(updates.status(), {
+    status: 'available',
+    version: '1.9.4',
+    notes: '## Note 1.9.4 · x',
+    error: 'offline',
+  });
+  updates.downloading({ version: '1.9.4' });
   updates.downloaded('1.9.4');
-  updates.dropped();
+  updates.dropped('late');
+  updates.available({ version: '1.9.5' });
   assert.deepEqual(updates.status(), { status: 'ready', version: '1.9.4' });
-  assert.deepEqual(states, ['downloading', 'idle', 'downloading', 'ready']);
+  assert.deepEqual(states, [
+    'available',
+    'downloading',
+    'downloading',
+    'available',
+    'downloading',
+    'ready',
+  ]);
 });
 
 test('update feed picks a newer stable release with its universal DMG', () => {
@@ -377,6 +398,25 @@ test('update feed picks a newer stable release with its universal DMG', () => {
   assert.equal(parseChecksum(`${hash}  Note.dmg\n`, 'Note.dmg'), hash);
   assert.equal(parseChecksum(`${hash}  Other.dmg\n`, 'Note.dmg'), undefined);
   assert.equal(parseChecksum('nope', 'Note.dmg'), undefined);
+  const md = [
+    '<!-- ## Note 9.9.9 · 2026-01-01 -->',
+    '## Next',
+    '',
+    '## Note 1.9.4 · 2026-12-13',
+    '',
+    'Headline',
+    '',
+    '- One',
+    '',
+    '## Note 1.9.3 · 2026-12-12',
+    '- Old',
+  ].join('\n');
+  assert.equal(
+    releaseSection(md, '1.9.4'),
+    '## Note 1.9.4 · 2026-12-13\n\nHeadline\n\n- One',
+  );
+  assert.equal(releaseSection(md, '9.9.9'), undefined);
+  assert.equal(releaseSection(md, '1.9'), undefined);
   assert.equal(parseRepo(' alvaro/note '), 'alvaro/note');
   assert.equal(parseRepo('https://github.com/a/b'), '');
   assert.equal(parseRepo(undefined), '');

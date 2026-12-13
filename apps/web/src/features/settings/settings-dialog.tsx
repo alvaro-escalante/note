@@ -25,7 +25,6 @@ export const SettingsDialog = ({
   onMoveCheckedItemsChange,
   onImport,
   onWhatsNew,
-  onCheckForUpdates,
   only,
   close,
 }: {
@@ -38,8 +37,6 @@ export const SettingsDialog = ({
   onImport?: (files: File[]) => Promise<ImportResult>;
   /** Opens the What's new window (release notes). */
   onWhatsNew?: () => void;
-  /** Mac app: checks GitHub for a newer version and offers to install it. */
-  onCheckForUpdates?: () => void;
   /** Shows only this section, under its own title. */
   only?: 'import';
   close: () => void;
@@ -112,30 +109,18 @@ export const SettingsDialog = ({
             />
           ) : (
             <div className="settings-page">
-              {(onWhatsNew || onCheckForUpdates) && (
+              {onWhatsNew && (
                 <section className="spelling-section">
                   <h3>{t('About')}</h3>
                   <div className="spelling-group">
-                    {onWhatsNew && (
-                      <button
-                        type="button"
-                        className="spelling-row settings-link"
-                        onClick={onWhatsNew}
-                      >
-                        <span>{t("What's new")}</span>
-                        <ChevronRight aria-hidden="true" />
-                      </button>
-                    )}
-                    {onCheckForUpdates && (
-                      <button
-                        type="button"
-                        className="spelling-row settings-link"
-                        onClick={onCheckForUpdates}
-                      >
-                        <span>{t('Check for Updates…')}</span>
-                        <ChevronRight aria-hidden="true" />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className="spelling-row settings-link"
+                      onClick={onWhatsNew}
+                    >
+                      <span>{t("What's new")}</span>
+                      <ChevronRight aria-hidden="true" />
+                    </button>
                   </div>
                 </section>
               )}

@@ -2,7 +2,7 @@ import branding from '../../../../desktop/src/shared/branding.json' with { type:
 import { useMutation } from '@tanstack/react-query';
 import { Lock, Mail } from 'lucide-react';
 import { desktop } from '../../platform/desktop.js';
-import { DesktopUpdateBanner } from '../../platform/desktop-update.js';
+import { UpdateDialog } from '../updates/update-dialog.js';
 import { t } from '../../shared/i18n/i18n.js';
 import { ServerField } from './server-field.js';
 import { useRepository } from '../../data/hooks/use-repository.js';
@@ -27,7 +27,7 @@ export const LoginForm = ({
   });
   return (
     <main className={full ? 'login login-screen' : 'login'}>
-      {full && desktop && <DesktopUpdateBanner />}
+      {full && desktop && <UpdateDialog />}
       <form
         className={full ? 'login-card' : undefined}
         onSubmit={(event) => {

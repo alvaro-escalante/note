@@ -40,21 +40,18 @@ const es: Record<string, string> = {
   Window: 'Ventana',
   Help: 'Ayuda',
   'Check for Updates…': 'Buscar actualizaciones…',
-  '{app} {version} is ready to install.':
-    '{app} {version} está lista para instalar.',
-  '{app} restarts to finish. Your notes and settings are kept.':
-    '{app} se reinicia para terminar. Tus notas y ajustes se conservan.',
-  'Install & Restart': 'Instalar y reiniciar',
-  Later: 'Más tarde',
+  '{app} {version} is available': '{app} {version} está disponible',
+  'Click to see what’s new and install it.':
+    'Haz clic para ver las novedades e instalarla.',
+  '{app} {version} is ready': '{app} {version} está lista',
+  'It installs when you quit {app}. Click to restart now.':
+    'Se instala cuando salgas de {app}. Haz clic para reiniciar ahora.',
+  'Could not check for updates.': 'No se pudieron buscar actualizaciones.',
   'This build of {app} cannot update itself.':
     'Esta versión de {app} no puede actualizarse sola.',
   'You’re up to date.': 'Está al día.',
   '{app} {version} is the newest version.':
     '{app} {version} es la versión más reciente.',
-  '{app} {version} is available.': '{app} {version} está disponible.',
-  'It is downloading now. You can keep working.':
-    'Se está descargando. Puedes seguir trabajando.',
-  'Could not update {app}.': 'No se pudo actualizar {app}.',
   'Move {app} to the Applications folder to update it.':
     'Mueve {app} a la carpeta Aplicaciones para actualizarla.',
   'Install a newer {app} DMG over /Applications/{app}.app. Your local notes and settings are kept.':
@@ -83,6 +80,8 @@ let spanish = false;
 export const setLanguage = (preferred: readonly string[]) => {
   spanish = !!preferred[0]?.toLowerCase().startsWith('es');
 };
+
+export const isSpanish = () => spanish;
 
 export const t = (text: string, values?: Record<string, string | number>) => {
   const out = (spanish && es[text]) || text;
