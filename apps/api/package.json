@@ -1,6 +1,7 @@
 {
   "name": "@note/api",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "dev": "pnpm --filter @note/shared build && tsx watch src/index.ts",

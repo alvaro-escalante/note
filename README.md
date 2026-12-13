@@ -189,3 +189,12 @@ proxy at port `3000` of the `note` container.
 Working on the code, local development and releasing are in
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). How the code is organised is in
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## License
+
+Copyright (C) 2026 Alvaro Escalante
+
+Note is free software under the [GNU Affero General Public License v3.0](LICENSE)
+(AGPL-3.0-only). You can use, change and share it. If you run a changed
+version for other people over a network, you must offer them its source code
+under the same license.

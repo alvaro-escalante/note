@@ -1,6 +1,7 @@
 {
   "name": "@note/desktop",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "version": "1.9.4",
   "description": "Personal notes, offline on your Mac",
