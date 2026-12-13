@@ -9,6 +9,8 @@ release missing here shows its English notes.
 
 ## Next
 
+Una nueva ventana de actualización en el Mac y borrados más rápidos
+
 - Una sección o carpeta vacía se elimina al momento, sin preguntar.
 - Las actualizaciones en el Mac se abren en una ventana nueva con las novedades, una barra de progreso mientras se descarga y Instalar y reiniciar.
 - Ajustes > Actualizaciones: elige Preguntarme antes (un aviso te dice que hay una versión nueva) o Instalar actualizaciones automáticamente (se descarga en segundo plano y se instala al salir de Note).
