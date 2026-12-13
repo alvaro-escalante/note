@@ -1,8 +1,7 @@
-<p align="center">
-  <img src="apps/web/public/icon-192.png" width="96" alt="Note icon">
-</p>
-
-<h1 align="center">Note</h1>
+<h1 align="center">
+  <img src="apps/web/public/icon-192.png" width="64" align="absmiddle" alt="">
+  Note
+</h1>
 
 <p align="center">
   Your own notes app, on your own server.<br>
