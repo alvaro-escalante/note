@@ -33,7 +33,10 @@ module.exports = {
   // Universal app without a developer account: runs on Intel and Apple
   // Silicon. Hardened runtime would need extra Electron entitlements and adds
   // nothing for a personal build, so it stays off.
-  mac: { ...build.mac, identity, hardenedRuntime: false },
+  // No secure timestamp: codesign would ask Apple's timestamp server once per
+  // file, which can stall the build for a self-signed certificate. A
+  // timestamp only matters for Developer ID notarization.
+  mac: { ...build.mac, identity, hardenedRuntime: false, timestamp: 'none' },
   // macOS 26 draws a plain .icns on a grey plate. A custom Finder icon is
   // shown as is, so give the app the transparent notebook itself. It runs
   // after signing (codesign rejects Finder metadata) and before the DMG.
