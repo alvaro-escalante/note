@@ -76,18 +76,17 @@ export const useNoteOperations = ({
       void client.invalidateQueries({ queryKey: ['note', id], exact: true });
     notesChanged();
   };
-  const { deleteRequest, setDeleteRequest, requestDelete, requestDeleteRef } =
-    useNoteDeletion({
-      run,
-      mutateNote,
-      bulkNotes,
-      drafts,
-      setPicked,
-      openId: noteIdRef,
-      rows,
-      activeNote,
-      lockVerifier,
-    });
+  const deletion = useNoteDeletion({
+    run,
+    mutateNote,
+    bulkNotes,
+    drafts,
+    setPicked,
+    openId: noteIdRef,
+    rows,
+    activeNote,
+    lockVerifier,
+  });
   const toggleNoteLock = (id: string) => {
     if (toggleEditLock(id)) void drafts.flush(id);
   };
@@ -103,10 +102,7 @@ export const useNoteOperations = ({
     pick,
     clearPicked,
     bulkNotes,
-    deleteRequest,
-    setDeleteRequest,
-    requestDelete,
-    requestDeleteRef,
+    ...deletion,
     toggleNoteLock,
   };
 };

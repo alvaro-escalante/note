@@ -19,9 +19,14 @@ export const SidebarPane = () => {
     notes,
     rows,
     structuralChange,
+    setDeleteRequest,
+    removeNotes,
+    verifyLock,
   } = useWorkspace();
   const select = useStableCallback(selectScope);
   const changed = useStableCallback(structuralChange);
+  const remove = useStableCallback(removeNotes);
+  const verify = useStableCallback(verifyLock);
   return (
     <aside
       className="pane sidebar"
@@ -39,6 +44,9 @@ export const SidebarPane = () => {
         activeCount={!q && notes.isSuccess ? rows.length : undefined}
         toggleSection={panes.toggleSection}
         changed={changed}
+        confirmDelete={setDeleteRequest}
+        removeNotes={remove}
+        verifyLock={verify}
       />
     </aside>
   );

@@ -923,6 +923,99 @@ describe('workspace', { timeout: 30_000 }, () => {
     await shown('Planned');
   });
 
+  // A section holding Plans, which holds Sub; one note in Sub, one unfiled.
+  const sectionTree = () => {
+    const calls: string[] = [];
+    const sub = {
+      ...section,
+      id: '00000000-0000-4000-8000-0000000000f2',
+      name: 'Sub',
+      sectionId: section.id,
+      parentId: '00000000-0000-4000-8000-0000000000f1',
+      image: null,
+      children: [],
+    } as unknown as Folder;
+    const top = {
+      ...sub,
+      id: '00000000-0000-4000-8000-0000000000f1',
+      name: 'Plans',
+      parentId: null,
+      children: [sub],
+    } as unknown as Folder;
+    const all = [noteNamed('One', 1), noteNamed('Inside', 2, sub.id)];
+    mount(
+      fake({
+        folders: async () => [top],
+        note: async (id) => all.find((note) => note.id === id)!,
+        notes: async (filter) =>
+          all.filter(
+            (note) => !filter?.folderId || note.folderId === filter.folderId,
+          ),
+        backlinks: async () => [],
+        deleteNote: async (id) => void calls.push(`note ${id}`),
+        deleteFolder: async (id) => void calls.push(`folder ${id}`),
+        deleteSection: async (id) => void calls.push(`section ${id}`),
+      }),
+    );
+    const ask = async (name: string) => {
+      fireEvent.click(
+        await screen.findByRole('button', { name: `Actions for ${name}` }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      return within(
+        screen.getByRole('alertdialog', { name: `Delete "${name}"?` }),
+      );
+    };
+    return { calls, ask, sub, top, inside: all[1] };
+  };
+
+  it('deletes a section keeping its folders, or with the notes inside', async () => {
+    const tree = sectionTree();
+    await shown('One');
+    let dialog = await tree.ask('Work');
+    fireEvent.click(dialog.getByRole('button', { name: 'Keep folders' }));
+    await vi.waitFor(() =>
+      expect(tree.calls).toEqual([`section ${section.id}`]),
+    );
+    tree.calls.length = 0;
+    dialog = await tree.ask('Work');
+    expect(
+      dialog.getByRole('button', { name: 'Delete notes inside' }).className,
+    ).toContain('confirm-dialog-immediate');
+    fireEvent.click(
+      dialog.getByRole('button', { name: 'Delete notes inside' }),
+    );
+    // Notes to Recently Deleted first, then folders from the deepest up.
+    await vi.waitFor(() =>
+      expect(tree.calls).toEqual([
+        `note ${tree.inside.id}`,
+        `folder ${tree.sub.id}`,
+        `folder ${tree.top.id}`,
+        `section ${section.id}`,
+      ]),
+    );
+  });
+
+  it('deletes a folder keeping its notes, or with all its notes', async () => {
+    const tree = sectionTree();
+    await shown('One');
+    let dialog = await tree.ask('Plans');
+    fireEvent.click(dialog.getByRole('button', { name: 'Keep notes' }));
+    await vi.waitFor(() =>
+      expect(tree.calls).toEqual([`folder ${tree.top.id}`]),
+    );
+    tree.calls.length = 0;
+    dialog = await tree.ask('Plans');
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete all notes' }));
+    await vi.waitFor(() =>
+      expect(tree.calls).toEqual([
+        `note ${tree.inside.id}`,
+        `folder ${tree.sub.id}`,
+        `folder ${tree.top.id}`,
+      ]),
+    );
+  });
+
   const plans = () =>
     ({
       ...section,

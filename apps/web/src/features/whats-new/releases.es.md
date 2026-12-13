@@ -16,6 +16,7 @@ Elige tu servidor en Android
 - La app de Mac se actualiza sola: busca una versión nueva cada hora y muestra Instalar y reiniciar cuando está lista. Note > Buscar actualizaciones… y Ajustes > Acerca de lo comprueban al momento.
 - La app de Mac ya no pide la contraseña del Mac después de actualizar. Guarda tu sesión en su propia carpeta en lugar del Llavero. Tras esta actualización, inicia sesión una vez más.
 - En el diálogo de eliminar, Eliminar ahora pasa a ser un botón negro, como Cancelar y Eliminar.
+- Al eliminar una sección o carpeta se abre el mismo diálogo que al eliminar una nota. Conservar carpetas (o Conservar notas) elimina solo la sección o carpeta, como antes. Eliminar las notas (o Eliminar todas las notas) elimina también sus carpetas, y sus notas pasan a Eliminadas recientemente, desde donde puedes recuperarlas.
 
 ## Note 1.9.3 · 2026-12-12
 

@@ -9,9 +9,15 @@ export type DeleteRequest = {
   permanent?: boolean;
   /** What is being deleted; notes unless said otherwise. */
   noun?: 'note' | 'list';
+  /** The line under the title, when not the usual Recently Deleted one. */
+  text?: string;
   confirm: () => void;
+  /** The red button's label; Delete unless said otherwise. */
+  confirmLabel?: string;
   /** Skips Recently Deleted: offered as Delete Immediately when given. */
   confirmPermanent?: () => void;
+  /** The black button's label; Delete Immediately unless said otherwise. */
+  permanentLabel?: string;
   /** How many of the notes are locked; those need the lock password. */
   locked?: number;
   /** Checks the lock password; true when it is right. */
@@ -22,7 +28,8 @@ export const deleteDialogText = ({
   titles,
   permanent,
   noun = 'note',
-}: Pick<DeleteRequest, 'titles' | 'permanent' | 'noun'>) => {
+  text: given,
+}: Pick<DeleteRequest, 'titles' | 'permanent' | 'noun' | 'text'>) => {
   const forGood = permanent ? t(' permanently') : '';
   const untitled = noun === 'list' ? t('New List') : t('Untitled note');
   const many = { count: titles.length, forGood };
@@ -38,7 +45,7 @@ export const deleteDialogText = ({
     titles.length === 1
       ? t('It will move to Recently Deleted for 30 days.')
       : t('They will move to Recently Deleted for 30 days.');
-  const text = permanent ? "This can't be undone." : moves;
+  const text = given ?? (permanent ? "This can't be undone." : moves);
   return { title, text };
 };
 
@@ -161,7 +168,7 @@ export const ConfirmDeleteDialog = ({
           disabled={busy}
           onClick={() => void confirm()}
         >
-          {t('Delete')}
+          {request.confirmLabel ?? t('Delete')}
         </button>
         {immediate && (
           <button
@@ -170,7 +177,7 @@ export const ConfirmDeleteDialog = ({
             disabled={busy}
             onClick={() => void confirm(true)}
           >
-            {t('Delete Immediately')}
+            {request.permanentLabel ?? t('Delete Immediately')}
           </button>
         )}
       </div>

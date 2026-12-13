@@ -43,16 +43,8 @@ export const SidebarForm = () => {
         {editor.mode === 'delete' && (
           <>
             <p>Delete “{editor.name}”?</p>
-            {editor.target.kind === 'section' && (
-              <p>
-                {t('Its folders and smart folders will become unsectioned.')}
-              </p>
-            )}
             {editor.target.kind === 'tag' && (
               <p>{t('It will be removed from every note that has it.')}</p>
-            )}
-            {editor.target.kind === 'folder' && (
-              <p>{t('Its notes and child folders will move up one level.')}</p>
             )}
           </>
         )}

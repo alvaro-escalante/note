@@ -91,10 +91,14 @@ export const es: Record<string, string> = {
   'Unpinned only': 'Solo no fijadas',
   'Require all selected tags': 'Exigir todas las etiquetas seleccionadas',
   'No tags yet': 'Aún no hay etiquetas',
-  'Its folders and smart folders will become unsectioned.':
-    'Sus carpetas y carpetas inteligentes quedarán sin sección.',
-  'Its notes and child folders will move up one level.':
-    'Sus notas y subcarpetas subirán un nivel.',
+  'Keep its folders and smart folders, unsectioned, or delete them with the notes inside. Deleted notes stay in Recently Deleted for 30 days.':
+    'Conserva sus carpetas y carpetas inteligentes, sin sección, o elimínalas junto con las notas que contienen. Las notas eliminadas quedan en Eliminadas recientemente durante 30 días.',
+  'Keep its notes and child folders, one level up, or delete them all. Deleted notes stay in Recently Deleted for 30 days.':
+    'Conserva sus notas y subcarpetas, un nivel más arriba, o elimínalo todo. Las notas eliminadas quedan en Eliminadas recientemente durante 30 días.',
+  'Keep folders': 'Conservar carpetas',
+  'Keep notes': 'Conservar notas',
+  'Delete notes inside': 'Eliminar las notas',
+  'Delete all notes': 'Eliminar todas las notas',
   'It will be removed from every note that has it.':
     'Se quitará de todas las notas que la tengan.',
   'New folder': 'Nueva carpeta',

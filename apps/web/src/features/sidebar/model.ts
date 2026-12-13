@@ -22,6 +22,7 @@ import type {
   Tag,
 } from '../../data/repository.js';
 import { t } from '../../shared/i18n/i18n.js';
+import type { DeleteRequest } from '../notes/menu/confirm-delete.js';
 import { type Placement } from './positions.js';
 
 export type EntityKind = 'section' | 'folder' | 'tag' | 'smart';
@@ -49,6 +50,12 @@ export type SidebarProps = {
   activeCount?: number;
   toggleSection: (id: string) => void;
   changed: () => void;
+  /** Opens the delete dialog (sections and folders use it). */
+  confirmDelete: (request: DeleteRequest) => void;
+  /** Moves notes to Recently Deleted, leaving the open one if it goes. */
+  removeNotes: (ids: readonly string[]) => Promise<void>;
+  /** Checks the lock password; true when it is right. */
+  verifyLock: (password: string) => Promise<boolean>;
 };
 export type Action = { label: string; run: () => void; disabled?: boolean };
 
@@ -89,7 +96,8 @@ export type DropEdge = 'before' | 'after' | 'inside';
 export type Mutation = {
   write: () => Promise<unknown>;
   closeEditor?: boolean;
-  removed?: EntityScope;
+  /** Views that go: one on screen falls back to All Notes. */
+  removed?: EntityScope[];
 };
 
 export const labels = {

@@ -25,6 +25,7 @@ Choose your server on Android
 - The Mac app updates itself: it checks for a new version every hour and shows Install & Restart when one is ready. Note > Check for Updates… and Settings > About check right away.
 - The Mac app no longer asks for your Mac password after an update. It keeps your sign-in in its own folder instead of the Keychain. After this update, sign in once more.
 - In the delete dialog, Delete Immediately is now a black button like Cancel and Delete.
+- Deleting a section or folder opens the same dialog as deleting a note. Keep folders (or Keep notes) deletes only the section or folder, as before. Delete notes inside (or Delete all notes) deletes its folders too, and their notes move to Recently Deleted, where you can restore them.
 
 ## Note 1.9.3 · 2026-12-12
 

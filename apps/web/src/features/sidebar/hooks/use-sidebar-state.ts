@@ -27,6 +27,7 @@ import {
 
 import { useSidebarDrag } from './use-sidebar-drag.js';
 import { useFolderTree } from './use-folder-tree.js';
+import { useSidebarDelete } from './use-sidebar-delete.js';
 
 /** The sidebar's state: the open menu and form, drag and drop, and writes. */
 export const useSidebarState = (props: SidebarProps) => {
@@ -69,7 +70,7 @@ export const useSidebarState = (props: SidebarProps) => {
     mutationFn: ({ write }: Mutation) => write(),
     onSuccess: (_, { closeEditor, removed }) => {
       if (closeEditor) setEditor(undefined);
-      if (removed && scopeKey(removed) === scopeKey(scope))
+      if (removed?.some((view) => scopeKey(view) === scopeKey(scope)))
         select({ kind: 'all' });
       changed();
     },
@@ -136,7 +137,7 @@ export const useSidebarState = (props: SidebarProps) => {
       else if (target.kind === 'tag') remove = repo.deleteTag;
       run(() => remove.call(repo, target.id), {
         closeEditor: true,
-        removed: target,
+        removed: [target],
       });
       return;
     }
@@ -235,9 +236,26 @@ export const useSidebarState = (props: SidebarProps) => {
     run: () => open({ mode: 'create', kind, placement }),
   });
 
+  const confirmDelete = useSidebarDelete({
+    repo,
+    run,
+    folders,
+    byId,
+    smartFolders,
+    confirmDelete: props.confirmDelete,
+    removeNotes: props.removeNotes,
+    verifyLock: props.verifyLock,
+  });
+  // Sections and folders ask in the delete dialog; tags and smart folders
+  // in the sidebar form.
   const deleteAction = (target: DeletableScope, name: string): Action => ({
     label: t('Delete'),
-    run: () => open({ mode: 'delete', target, name }),
+    run: () => {
+      setMenu(undefined);
+      if (target.kind === 'section' || target.kind === 'folder')
+        confirmDelete({ kind: target.kind, id: target.id }, name);
+      else open({ mode: 'delete', target, name });
+    },
   });
 
   const closeEditor = () => {

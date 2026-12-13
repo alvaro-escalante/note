@@ -48,6 +48,21 @@ export const useNoteDeletion = ({
   const client = useQueryClient();
   const navigate = useNavigate();
   const [deleteRequest, setDeleteRequest] = useState<DeleteRequest>();
+  const verifyLock = async (password: string) =>
+    !!lockVerifier && !!(await unlockKey(lockVerifier, password));
+  /**
+   * Moves these notes to Recently Deleted, edits saved first, and leaves
+   * the open one if it goes (a folder's Delete all notes).
+   */
+  const removeNotes = async (ids: readonly string[]) => {
+    if (!ids.length) return;
+    for (const id of ids) await drafts.flush(id);
+    await bulkNotes(ids.map((id) => ({ id, action: 'delete' as const })));
+    if (openId.current && ids.includes(openId.current)) {
+      navigate('/app', { replace: true });
+      usePanes.getState().show('list');
+    }
+  };
   // Every delete path asks first (menus, right-click, keyboard).
   const requestDelete = (targets: NoteSummary[], permanent = false) => {
     if (!targets.length) return;
@@ -80,8 +95,7 @@ export const useNoteDeletion = ({
       titles: targets.map((note) => note.title),
       permanent,
       locked,
-      verify: async (password) =>
-        !!lockVerifier && !!(await unlockKey(lockVerifier, password)),
+      verify: verifyLock,
       confirmPermanent: () => purge(false),
       confirm: () => {
         if (permanent) return purge(true);
@@ -126,5 +140,12 @@ export const useNoteDeletion = ({
   };
   const requestDeleteRef = useRef(requestDelete);
   requestDeleteRef.current = requestDelete;
-  return { deleteRequest, setDeleteRequest, requestDelete, requestDeleteRef };
+  return {
+    deleteRequest,
+    setDeleteRequest,
+    requestDelete,
+    requestDeleteRef,
+    removeNotes,
+    verifyLock,
+  };
 };

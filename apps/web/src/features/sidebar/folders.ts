@@ -19,3 +19,7 @@ export const flattenFolders = (
     { folder, depth },
     ...flattenFolders(folder.children, depth + 1),
   ]);
+
+/** These folders and everything under them, children before parents. */
+export const deepestFirst = (folders: Folder[]): Folder[] =>
+  folders.flatMap((folder) => [...deepestFirst(folder.children), folder]);
