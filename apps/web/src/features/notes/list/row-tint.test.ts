@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { accentPresets, saveAccent } from '../../settings/accent.js';
+import {
+  accentPresets,
+  goldAccent,
+  saveAccent,
+} from '../../settings/accent.js';
 import {
   clampedRowMix,
   contrast,
@@ -11,7 +15,9 @@ import {
   selectedRowColors,
 } from './row-tint.js';
 
-const accents = accentPresets.map((p) => p.color ?? defaultRowAccent);
+const accents = accentPresets.map((p) =>
+  p.color === goldAccent ? defaultRowAccent : p.color,
+);
 
 describe('selected note row tint', () => {
   for (const mode of ['dark', 'light'] as const)

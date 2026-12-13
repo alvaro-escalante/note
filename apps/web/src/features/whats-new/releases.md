@@ -18,9 +18,10 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
-A new update window on the Mac, and quicker deletes
+Blue by default, a new update window on the Mac, and quicker deletes
 
 - Deleting an empty section or folder happens straight away, without asking.
+- Blue is the new default accent colour. A colour you picked before stays. To go back to gold, pick the gold swatch in Settings > Accent colour.
 - Updates on the Mac open in a new window with what's new, a progress bar while it downloads, and Install & Restart.
 - Settings > Updates: choose Ask me first (a notification tells you a new version is out) or Install updates automatically (it downloads in the background and installs when you quit Note).
 

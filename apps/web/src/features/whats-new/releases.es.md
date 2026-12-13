@@ -9,9 +9,10 @@ release missing here shows its English notes.
 
 ## Next
 
-Una nueva ventana de actualización en el Mac y borrados más rápidos
+Azul por defecto, una nueva ventana de actualización en el Mac y borrados más rápidos
 
 - Una sección o carpeta vacía se elimina al momento, sin preguntar.
+- El azul es el nuevo color de acento por defecto. Si elegiste otro color, se mantiene. Para volver al dorado, elige la muestra dorada en Ajustes > Color de acento.
 - Las actualizaciones en el Mac se abren en una ventana nueva con las novedades, una barra de progreso mientras se descarga y Instalar y reiniciar.
 - Ajustes > Actualizaciones: elige Preguntarme antes (un aviso te dice que hay una versión nueva) o Instalar actualizaciones automáticamente (se descarga en segundo plano y se instala al salir de Note).
 

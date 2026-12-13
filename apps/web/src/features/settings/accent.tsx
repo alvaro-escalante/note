@@ -19,10 +19,15 @@ const scopes = {
   },
 } as const;
 const hex = /^#[0-9a-f]{6}$/i;
+/** Stored when someone picks Gold: the built-in gold palette. */
+export const goldAccent = 'gold';
+/** What a device that never chose a colour shows: the Blue preset. */
+export const defaultAccent = '#2f7ae5';
+const goldSwatch = '#c48a14';
 
 export const accentPresets = [
-  { name: 'Gold', color: null },
-  { name: 'Blue', color: '#2f7ae5' },
+  { name: 'Blue', color: defaultAccent },
+  { name: 'Gold', color: goldAccent },
   { name: 'Teal', color: '#1f9e95' },
   { name: 'Green', color: '#3c9a4a' },
   { name: 'Purple', color: '#8a5cd6' },
@@ -31,16 +36,18 @@ export const accentPresets = [
   { name: 'Graphite', color: '#7d7a76' },
 ] as const;
 
-export const readAccent = (scope: AccentScope = 'notes'): string | null => {
+/** A hex colour, `goldAccent`, or `defaultAccent` when nothing valid is saved. */
+export const readAccent = (scope: AccentScope = 'notes'): string => {
   try {
     const stored = localStorage.getItem(scopes[scope].key);
-    return stored && hex.test(stored) ? stored.toLowerCase() : null;
+    if (stored === goldAccent) return goldAccent;
+    return stored && hex.test(stored) ? stored.toLowerCase() : defaultAccent;
   } catch {
-    return null;
+    return defaultAccent;
   }
 };
 
-/** `null` restores the built-in gold palette exactly. */
+/** Anything but a hex colour (`goldAccent`, `null`) is the built-in gold palette. */
 export const applyAccent = (
   color: string | null,
   scope: AccentScope = 'notes',
@@ -71,6 +78,7 @@ export const saveAccent = (
   applyAccent(color, scope);
   try {
     const { key } = scopes[scope];
+    // `null` forgets the choice, so the device follows the default again.
     if (color) localStorage.setItem(key, color.toLowerCase());
     else localStorage.removeItem(key);
   } catch {
@@ -94,11 +102,11 @@ export const AccentPicker = ({
   hint?: string;
 }) => {
   const [accent, setAccent] = useState(() => readAccent(scope));
-  const choose = (color: string | null) => {
+  const choose = (color: string) => {
     setAccent(color);
     saveAccent(color, scope);
   };
-  const custom = !!accent && !accentPresets.some((p) => p.color === accent);
+  const custom = !accentPresets.some((p) => p.color === accent);
   return (
     <div
       className="accent-row"
@@ -115,7 +123,9 @@ export const AccentPicker = ({
             key={preset.name}
             className="accent-swatch"
             title={preset.name}
-            style={{ color: preset.color ?? '#c48a14' }}
+            style={{
+              color: preset.color === goldAccent ? goldSwatch : preset.color,
+            }}
           >
             <input
               type="radio"
@@ -136,7 +146,7 @@ export const AccentPicker = ({
           <span className="sr-only">{t('Custom colour')}</span>
           <input
             type="color"
-            value={accent ?? '#a56d00'}
+            value={hex.test(accent) ? accent : '#a56d00'}
             onChange={(event) => choose(event.target.value)}
           />
         </label>
