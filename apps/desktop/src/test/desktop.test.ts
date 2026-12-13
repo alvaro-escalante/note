@@ -187,37 +187,21 @@ test('proxy authenticates sync, tus and attachments without forwarding redirects
   assert.equal(calls.length, 5);
 });
 
-test('token store writes only safeStorage ciphertext and keeps a locked-Keychain sign-in in memory only', async (t) => {
+test('token store keeps the sign-in in a private file, not the Keychain', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'notex-credential-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const path = join(dir, 'credential.bin');
-  let unlocked = true;
-  let encryptedValue: string;
-  const encryption = {
-    isEncryptionAvailable: () => unlocked,
-    encryptString(value: string) {
-      encryptedValue = value;
-      return Buffer.from('mock ciphertext');
-    },
-    decryptString(value: Buffer) {
-      assert.equal(value.toString(), 'mock ciphertext');
-      return encryptedValue;
-    },
-  };
-  const store = newTokenStore(path, encryption);
+  const store = newTokenStore(path);
   assert.equal(store.load(), undefined);
   store.save(credential);
-  assert.equal(await readFile(path, 'utf8'), 'mock ciphertext');
+  assert.deepEqual(JSON.parse(await readFile(path, 'utf8')), credential);
   assert.equal((await stat(path)).mode & 0o777, 0o600);
-  assert.deepEqual(store.load(), credential);
-  unlocked = false;
-  assert.deepEqual(store.load(), credential);
-  assert.equal(newTokenStore(path, encryption).load(), undefined);
-  const locked = newTokenStore(path, encryption);
-  const next = { ...credential, id: credential.id.replace(/^./, '0') };
-  locked.save(next);
-  assert.deepEqual(locked.load(), next);
-  assert.equal(await readFile(path, 'utf8'), 'mock ciphertext');
+  assert.deepEqual(newTokenStore(path).load(), credential);
+  // A credential encrypted by the Keychain before: signed out, once.
+  await writeFile(path, Buffer.from('v10 old ciphertext'));
+  assert.equal(newTokenStore(path).load(), undefined);
+  await writeFile(path, JSON.stringify({ ...credential, token: 'short' }));
+  assert.equal(newTokenStore(path).load(), undefined);
   store.clear();
   assert.equal(store.load(), undefined);
 });

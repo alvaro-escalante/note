@@ -10,7 +10,6 @@ import {
   nativeImage,
   nativeTheme,
   protocol,
-  safeStorage,
   screen,
   session,
   shell,
@@ -64,6 +63,12 @@ const safeFileName = (name: string) =>
     // eslint-disable-next-line no-control-regex
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')
     .trim() || 'download';
+
+// Keep Chromium away from the macOS Keychain ("Note Safe Storage"): an
+// ad-hoc signed build has a new signature each time, so the Keychain would ask
+// for the password after every build or update. Only cookies use it, and the
+// app signs in with its own token; notes in IndexedDB are not affected.
+app.commandLine.appendSwitch('use-mock-keychain');
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -143,7 +148,6 @@ const start = async () => {
         data,
         `credential-${createHash('sha256').update(origin).digest('hex')}.bin`,
       ),
-      safeStorage,
     );
     credential = { origin, store };
     return store;

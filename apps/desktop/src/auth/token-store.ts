@@ -1,17 +1,10 @@
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import branding from '../shared/branding.json' with { type: 'json' };
 import type { Profile } from '../shared/contract.js';
 
 export interface Credential {
   id: string;
   token: string;
   profile: Profile;
-}
-
-interface Encryption {
-  isEncryptionAvailable(): boolean;
-  encryptString(value: string): Buffer;
-  decryptString(value: Buffer): string;
 }
 
 export const writePrivate = (path: string, value: string | Buffer) => {
@@ -42,7 +35,6 @@ export const isProfile = (value: unknown): value is Profile =>
   typeof value.email === 'string';
 
 export type TokenStore = {
-  encryption: Encryption;
   path: string;
   cached: Credential | null | undefined;
   load(): Credential | undefined;
@@ -50,14 +42,27 @@ export type TokenStore = {
   clear(): void;
 };
 
+const isCredential = (value: unknown): value is Credential =>
+  !!value &&
+  typeof value === 'object' &&
+  'id' in value &&
+  isId(value.id) &&
+  'token' in value &&
+  isToken(value.token) &&
+  'profile' in value &&
+  isProfile(value.profile);
+
+// The sign-in is a JSON file only this user can read (0600) in the app's
+// data folder, not in the macOS Keychain: an ad-hoc signed app changes its
+// signature with every build, and the Keychain then asks for the password.
 // What every TokenStore does; each one made by newTokenStore() inherits it.
 const tokenStorePrototype: ThisType<TokenStore> &
   Pick<TokenStore, 'load' | 'save' | 'clear'> = {
   load(): Credential | undefined {
     if (this.cached !== undefined) return this.cached ?? undefined;
-    let bytes: Buffer;
+    let text: string;
     try {
-      bytes = readFileSync(this.path);
+      text = readFileSync(this.path, 'utf8');
     } catch (error) {
       if (isMissing(error)) {
         this.cached = null;
@@ -65,49 +70,23 @@ const tokenStorePrototype: ThisType<TokenStore> &
       }
       throw error;
     }
-    if (!this.encryption.isEncryptionAvailable()) {
-      console.warn(
-        'Desktop credential unavailable while the Keychain is locked.',
-      );
-      return undefined;
-    }
+    let value: unknown;
     try {
-      const value = JSON.parse(this.encryption.decryptString(bytes));
-      if (
-        value &&
-        isId(value.id) &&
-        isToken(value.token) &&
-        isProfile(value.profile)
-      )
-        return (this.cached = value);
+      value = JSON.parse(text);
     } catch {
-      console.warn(
-        'Could not decrypt the desktop credential. Sign in again to resume sync.',
-      );
-      return undefined;
+      // A credential from before, encrypted with the Keychain: sign in once.
+      value = undefined;
     }
+    if (isCredential(value)) return (this.cached = value);
     console.warn(
-      'The saved desktop credential is invalid. Sign in again to resume sync.',
+      'The saved desktop credential is unreadable. Sign in again to resume sync.',
     );
     this.cached = null;
     return undefined;
   },
 
   save(value: Credential): void {
-    // If the Keychain refuses safeStorage (e.g. a rebuilt ad-hoc app whose new
-    // code identity is not yet allowed), keep the sign-in for this run only.
-    // Never write it unencrypted, and leave any saved credential file alone.
-    if (!this.encryption.isEncryptionAvailable()) {
-      console.warn(
-        `Keychain unavailable: ${branding.APP_NAME} stays signed in until it quits.`,
-      );
-      this.cached = value;
-      return;
-    }
-    writePrivate(
-      this.path,
-      this.encryption.encryptString(JSON.stringify(value)),
-    );
+    writePrivate(this.path, JSON.stringify(value));
     this.cached = value;
   },
 
@@ -117,12 +96,8 @@ const tokenStorePrototype: ThisType<TokenStore> &
   },
 };
 
-export const newTokenStore = (
-  path: string,
-  encryption: Encryption,
-): TokenStore => {
+export const newTokenStore = (path: string): TokenStore => {
   const store: TokenStore = Object.create(tokenStorePrototype);
   store.path = path;
-  store.encryption = encryption;
   return store;
 };
