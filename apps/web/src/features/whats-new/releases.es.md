@@ -9,6 +9,8 @@ release missing here shows its English notes.
 
 ## Next
 
+## Note 1.9.4 · 2026-12-13
+
 Elige tu servidor en Android
 
 - La pantalla de inicio de sesión de Android muestra qué servidor usa la app, con Cambiar… para apuntarla a otro, como en la app de Mac.

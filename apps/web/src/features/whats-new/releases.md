@@ -18,6 +18,8 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+## Note 1.9.4 · 2026-12-13
+
 Choose your server on Android
 
 - The Android sign-in screen shows which server the app uses, with Change… to point it at another one, like the Mac app.
