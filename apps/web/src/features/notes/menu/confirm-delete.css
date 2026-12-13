@@ -43,14 +43,14 @@
   font-size: var(--text-body);
   font-weight: 550;
 }
-/* Skips Recently Deleted: a quieter full-width row under the two buttons. */
+/* The stronger choice (Delete Immediately): a black full-width row. */
 .confirm-dialog-actions .confirm-dialog-immediate {
   grid-column: 1 / -1;
-  background: transparent;
-  color: #e5534b;
+  background: #000;
+  color: #fff;
 }
 .confirm-dialog-actions .confirm-dialog-immediate:hover:enabled {
-  background: color-mix(in oklab, #d93a30 14%, transparent);
+  background: #262626;
 }
 .confirm-dialog-actions button:hover:enabled {
   background: var(--selected);
@@ -62,4 +62,10 @@
 }
 .confirm-dialog-actions .destructive:hover:enabled {
   background: #c2322a;
+}
+@media (prefers-color-scheme: dark) {
+  /* A thin edge keeps the black button apart from the dark dialog. */
+  .confirm-dialog-actions .confirm-dialog-immediate {
+    box-shadow: inset 0 0 0 1px #ffffff26;
+  }
 }
