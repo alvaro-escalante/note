@@ -1,19 +1,23 @@
-# Self-hosted Note on Coolify: a fresh, empty install with its own database.
+# Self-hosted Note: a fresh, empty install with its own database.
 #
-# In Coolify: New Resource > Docker Compose Empty, paste this file. Log the
-# server in to ghcr.io first (see README). Set ADMIN_EMAIL and ADMIN_PASSWORD,
-# give the "note" service a domain, deploy. Coolify generates the database
-# password and session secret itself. To build from source instead (repo
-# access needed), replace "image:" with:
+# Coolify: New Resource > Docker Compose Empty, paste this file, set
+# ADMIN_EMAIL and ADMIN_PASSWORD, give the "note" service a domain, deploy.
+# Coolify generates SERVICE_PASSWORD_POSTGRES and SERVICE_PASSWORD_64_SESSION.
+#
+# Plain Docker: copy .env.example to .env, fill it in, then run
+#   docker compose -f docker-compose.selfhost.yml -f docker-compose.caddy.yml up -d
+# (drop the Caddy file if you already have a reverse proxy for HTTPS).
+#
+# To build from source instead of pulling the image, replace "image:" with:
 #   build: { context: ., dockerfile: apps/api/Dockerfile }
 #
-# Nothing here is shared with any other install: Postgres data and attachments
-# live in this stack's own named volumes.
+# Postgres data and attachments live in this stack's own named volumes.
 services:
   note:
     image: 'ghcr.io/alvaro-escalante/note:${NOTE_VERSION:-latest}'
     environment:
       # Coolify routes the domain you assign to port 3000 of this service.
+      # Ignored outside Coolify.
       SERVICE_URL_NOTE_3000: ''
       DATABASE_URL: 'postgresql://notex:${SERVICE_PASSWORD_POSTGRES}@postgres:5432/notex'
       SESSION_SECRET: '${SERVICE_PASSWORD_64_SESSION}'

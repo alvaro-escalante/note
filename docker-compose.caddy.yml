@@ -1,0 +1,23 @@
+# Automatic HTTPS for plain Docker installs (not for Coolify, which has its
+# own proxy). Use together with docker-compose.selfhost.yml:
+#   docker compose -f docker-compose.selfhost.yml -f docker-compose.caddy.yml up -d
+# NOTE_DOMAIN in .env must point at this machine, with ports 80 and 443 open.
+services:
+  caddy:
+    image: caddy:2
+    command: >-
+      caddy reverse-proxy --from '${NOTE_DOMAIN:?Set NOTE_DOMAIN}' --to note:3000
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - note
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:
