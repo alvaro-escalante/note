@@ -942,7 +942,8 @@ describe('workspace', { timeout: 30_000 }, () => {
       parentId: null,
       children: [sub],
     } as unknown as Folder;
-    const all = [noteNamed('One', 1), noteNamed('Inside', 2, sub.id)];
+    const inside = noteNamed('Inside', 2, sub.id);
+    const all = [noteNamed('One', 1), inside];
     mount(
       fake({
         folders: async () => [top],
@@ -966,7 +967,7 @@ describe('workspace', { timeout: 30_000 }, () => {
         screen.getByRole('alertdialog', { name: `Delete "${name}"?` }),
       );
     };
-    return { calls, ask, sub, top, inside: all[1] };
+    return { calls, ask, sub, top, inside };
   };
 
   it('deletes a section keeping its folders, or with the notes inside', async () => {
