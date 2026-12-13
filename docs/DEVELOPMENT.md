@@ -328,9 +328,13 @@ desktop shell is read directly from the bundle. As on the web, downloads are
 on demand and only small image previews have an offline cache.
 
 Electron's main process attaches the bearer token to sync, upload and download
-requests; no desktop CORS configuration is needed. The token is saved as
-`safeStorage` ciphertext under the app's data directory, encrypted with a
-key held in the macOS Keychain. Sign-out warns about pending changes and
+requests; no desktop CORS configuration is needed. The token is saved as a
+JSON file readable only by your user (mode `0600`) in the app's data
+directory, not in the macOS Keychain: ad-hoc builds change their signature
+on every build, so the Keychain would ask for the Mac password after each
+update. Chromium uses its mock keychain. Builds from before this change
+ask you to sign in once after upgrading; notes and settings are kept.
+Sign-out warns about pending changes and
 requires the server to be reachable to revoke the token. Pending local changes
 remain for the next sign-in.
 
@@ -343,7 +347,7 @@ errors.
 **Manual updates:** check **Note → About Note** for the installed version.
 Quit Note, mount the newer DMG, replace `/Applications/Note.app`, and
 repeat the quarantine step if needed. Do not delete the app's Application
-Support data or its Keychain entry.
+Support data.
 
 ## API conventions
 

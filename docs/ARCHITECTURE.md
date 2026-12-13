@@ -174,10 +174,12 @@ Coolify deploys it when `main` is pushed.
 ## Mac app (`apps/desktop`)
 
 `src/main.ts` loads the built web app from a private `app://` scheme and
-exposes a small IPC contract (`shared/contract.ts`, `preload.cts`). Tokens are
-kept with Electron `safeStorage` (`auth/token-store.ts`). It can keep syncing from the
+exposes a small IPC contract (`shared/contract.ts`, `preload.cts`). The token is
+a private `0600` file in the app's data folder, not the Keychain
+(`auth/token-store.ts`). It can keep syncing from the
 menu bar after the window closes, saves downloads to a chosen folder and
-checks for app updates (`updates/updates.ts`). Data-bearing names stay
+updates itself from GitHub Releases (`updates/`: Check for Updates…,
+Install & Restart). Data-bearing names stay
 `notex` (userData folder, appId, `app://notex`) so existing data is kept.
 
 ## Android app (`apps/mobile`)
