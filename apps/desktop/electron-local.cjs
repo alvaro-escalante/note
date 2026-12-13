@@ -1,4 +1,4 @@
-/* global require, module, console, __dirname */
+/* global require, module, console, process, __dirname */
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { execFileSync } = require('node:child_process');
 const { join } = require('node:path');
@@ -21,7 +21,9 @@ const hasLocalIdentity = () => {
     return false;
   }
 };
-const identity = hasLocalIdentity() ? LOCAL_IDENTITY : '-';
+// NOTE_ADHOC=1 signs ad-hoc even when the certificate is there.
+const identity =
+  process.env.NOTE_ADHOC !== '1' && hasLocalIdentity() ? LOCAL_IDENTITY : '-';
 if (identity === '-')
   console.warn(
     `No trusted "${LOCAL_IDENTITY}" code-signing certificate: signing ad-hoc.`,
