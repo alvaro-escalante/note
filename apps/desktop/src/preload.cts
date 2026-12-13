@@ -46,6 +46,7 @@ const bridge: DesktopBridge = {
     return () => ipcRenderer.removeListener('notex:update', handler);
   },
   restartForUpdate: () => ipcRenderer.invoke('notex:restart-for-update'),
+  checkForUpdates: () => ipcRenderer.invoke('notex:check-for-updates'),
   saveDownload: (input) => ipcRenderer.invoke('notex:save-download', input),
   printPdf: (html) => ipcRenderer.invoke('notex:print-pdf', html),
   showInFolder: (path) => ipcRenderer.invoke('notex:show-in-folder', path),

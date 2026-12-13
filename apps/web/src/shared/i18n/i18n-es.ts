@@ -338,7 +338,9 @@ export const es: Record<string, string> = {
   'Installing the update and restarting…':
     'Instalando la actualización y reiniciando…',
   'Saving edits…': 'Guardando ediciones…',
-  'Restart to update': 'Reiniciar para actualizar',
+  'Install & Restart': 'Instalar y reiniciar',
+  'Downloading {app} {version}…': 'Descargando {app} {version}…',
+  'Check for Updates…': 'Buscar actualizaciones…',
   Retrying: 'Reintentando',
   Failed: 'Error',
   Done: 'Listo',

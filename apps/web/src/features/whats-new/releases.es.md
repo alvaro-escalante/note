@@ -13,6 +13,7 @@ Elige tu servidor en Android
 
 - La pantalla de inicio de sesión de Android muestra qué servidor usa la app, con Cambiar… para apuntarla a otro, como en la app de Mac.
 - Una instalación nueva ya no empieza con un servidor fijo: la pantalla de inicio de sesión pregunta qué servidor usar.
+- La app de Mac se actualiza sola: busca una versión nueva cada hora y muestra Instalar y reiniciar cuando está lista. Note > Buscar actualizaciones… y Ajustes > Acerca de lo comprueban al momento.
 
 ## Note 1.9.3 · 2026-12-12
 

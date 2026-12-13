@@ -16,6 +16,12 @@ import { appProtocol } from '../protocol/protocol.js';
 import { parsePreferences, defaults } from '../settings/settings.js';
 import { newTokenStore } from '../auth/token-store.js';
 import { desktopUpdates } from '../updates/updates.js';
+import {
+  isNewer,
+  macRelease,
+  parseChecksum,
+  parseRepo,
+} from '../updates/release-feed.js';
 import { hideOnClose, quitWhenAllClosed } from '../window/window-lifecycle.js';
 
 const id = '18ec3033-a88f-40f3-af2a-4228c46f9352';
@@ -255,6 +261,7 @@ test('preload exposes named operations only and never passes the IPC event to th
     },
   );
   assert.deepEqual(Object.keys(bridge).sort(), [
+    'checkForUpdates',
     'chooseDownloadFolder',
     'copy',
     'dragOut',
@@ -315,6 +322,80 @@ test('desktop updates only restart after a download and an explicit request', ()
     'restarting',
     'failed',
   ]);
+});
+
+test('a failed update download goes back to idle so a later check retries', () => {
+  const states: string[] = [];
+  const updates = desktopUpdates(
+    () => undefined,
+    ({ status }) => states.push(status),
+  );
+  updates.downloading('1.9.4');
+  assert.deepEqual(updates.status(), {
+    status: 'downloading',
+    version: '1.9.4',
+  });
+  assert.throws(updates.restart, /No desktop update/);
+  updates.dropped();
+  updates.downloading('1.9.4');
+  updates.downloaded('1.9.4');
+  updates.dropped();
+  assert.deepEqual(updates.status(), { status: 'ready', version: '1.9.4' });
+  assert.deepEqual(states, ['downloading', 'idle', 'downloading', 'ready']);
+});
+
+test('update feed picks a newer stable release with its universal DMG', () => {
+  assert.equal(isNewer('1.10.0', '1.9.3'), true);
+  assert.equal(isNewer('v2.0.0', '1.9.3'), true);
+  assert.equal(isNewer('1.9.3', '1.9.3'), false);
+  assert.equal(isNewer('1.9.2', '1.9.3'), false);
+  assert.equal(isNewer('1.9.4-beta', '1.9.3'), false);
+  const api = 'https://api.github.com/repos/o/r/releases/assets';
+  const release = {
+    tag_name: 'v1.9.4',
+    draft: false,
+    prerelease: false,
+    assets: [
+      { name: 'Note-1.9.4-universal.dmg', url: `${api}/1` },
+      { name: 'Note-1.9.4-universal.dmg.sha256', url: `${api}/2` },
+      { name: 'Note-1.9.4.apk', url: `${api}/3` },
+    ],
+  };
+  assert.deepEqual(macRelease(release, 'Note'), {
+    version: '1.9.4',
+    dmg: { name: 'Note-1.9.4-universal.dmg', url: `${api}/1` },
+    checksum: { name: 'Note-1.9.4-universal.dmg.sha256', url: `${api}/2` },
+  });
+  assert.equal(macRelease({ ...release, prerelease: true }, 'Note'), undefined);
+  assert.equal(
+    macRelease({ ...release, tag_name: 'nightly' }, 'Note'),
+    undefined,
+  );
+  assert.equal(
+    macRelease({ ...release, assets: release.assets.slice(0, 1) }, 'Note'),
+    undefined,
+  );
+  assert.equal(
+    macRelease(
+      {
+        ...release,
+        assets: release.assets.map((asset) => ({
+          ...asset,
+          url: 'https://example.test/x',
+        })),
+      },
+      'Note',
+    ),
+    undefined,
+  );
+  assert.equal(macRelease(null, 'Note'), undefined);
+  const hash = 'a'.repeat(64);
+  assert.equal(parseChecksum(`${hash}  Note.dmg\n`, 'Note.dmg'), hash);
+  assert.equal(parseChecksum(`${hash}  Other.dmg\n`, 'Note.dmg'), undefined);
+  assert.equal(parseChecksum('nope', 'Note.dmg'), undefined);
+  assert.equal(parseRepo(' alvaro/note '), 'alvaro/note');
+  assert.equal(parseRepo('https://github.com/a/b'), '');
+  assert.equal(parseRepo(undefined), '');
 });
 
 test('preferences require HTTPS off loopback and validate shortcut syntax', () => {

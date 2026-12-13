@@ -39,7 +39,24 @@ const es: Record<string, string> = {
   'Toggle Full Screen': 'Pantalla completa',
   Window: 'Ventana',
   Help: 'Ayuda',
-  'Manual Updates': 'Actualizaciones manuales',
+  'Check for Updates…': 'Buscar actualizaciones…',
+  '{app} {version} is ready to install.':
+    '{app} {version} está lista para instalar.',
+  '{app} restarts to finish. Your notes and settings are kept.':
+    '{app} se reinicia para terminar. Tus notas y ajustes se conservan.',
+  'Install & Restart': 'Instalar y reiniciar',
+  Later: 'Más tarde',
+  'This build of {app} cannot update itself.':
+    'Esta versión de {app} no puede actualizarse sola.',
+  'You’re up to date.': 'Está al día.',
+  '{app} {version} is the newest version.':
+    '{app} {version} es la versión más reciente.',
+  '{app} {version} is available.': '{app} {version} está disponible.',
+  'It is downloading now. You can keep working.':
+    'Se está descargando. Puedes seguir trabajando.',
+  'Could not update {app}.': 'No se pudo actualizar {app}.',
+  'Move {app} to the Applications folder to update it.':
+    'Mueve {app} a la carpeta Aplicaciones para actualizarla.',
   'Install a newer {app} DMG over /Applications/{app}.app. Your local notes and settings are kept.':
     'Instala un DMG más reciente de {app} sobre /Applications/{app}.app. Tus notas locales y ajustes se conservan.',
   'Keep editing': 'Seguir editando',

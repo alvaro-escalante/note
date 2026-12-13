@@ -1,6 +1,5 @@
 import {
   app,
-  autoUpdater as nativeUpdater,
   BrowserWindow,
   clipboard,
   ClipboardItem,
@@ -17,7 +16,6 @@ import {
   shell,
   Tray,
 } from 'electron';
-import updater from 'electron-updater';
 import type { IpcMainEvent, IpcMainInvokeEvent, Rectangle } from 'electron';
 import { createHash, randomUUID } from 'node:crypto';
 import {
@@ -55,6 +53,9 @@ import {
   type TokenStore,
 } from './auth/token-store.js';
 import { desktopUpdates } from './updates/updates.js';
+import { macUpdater } from './updates/mac-updater.js';
+import { bundleOf } from './updates/mac-install.js';
+import { builtInRepo } from './updates/release-feed.js';
 import { hideOnClose, quitWhenAllClosed } from './window/window-lifecycle.js';
 import { setLanguage, t } from './i18n/i18n.js';
 
@@ -181,14 +182,24 @@ const start = async () => {
   let window: BrowserWindow | undefined;
   let tray: Tray | undefined;
   let quitting = false;
+  // Restarting for an update is an ordinary quit (notes flush first); the
+  // staged app is swapped in from will-quit, once the quit really happens.
   const updates = desktopUpdates(
-    () => updater.autoUpdater.quitAndInstall(),
+    () => app.quit(),
     (update) => window?.webContents.send('notex:update', update),
   );
-  const updatesEnabled =
-    app.isPackaged &&
-    process.platform === 'darwin' &&
-    existsSync(join(process.resourcesPath, 'app-update.yml'));
+  const updateRepo = builtInRepo();
+  const updater =
+    app.isPackaged && process.platform === 'darwin' && updateRepo
+      ? macUpdater({
+          appName: APP_NAME,
+          bundleId: 'net.alvaro-naves.notex',
+          version: app.getVersion(),
+          bundle: bundleOf(app.getPath('exe')),
+          repo: updateRepo,
+          updates,
+        })
+      : undefined;
   let quickNote = false;
   let lastShortcut = '';
   let shortcutWarning = '';
@@ -459,6 +470,69 @@ const start = async () => {
         target.webContents.send('notex:command', name),
       );
   };
+  // Check for Updates… (menu and Settings) says what it found, downloads a
+  // newer version and offers Install & Restart once it is ready.
+  const offerInstall = async (version: string) => {
+    const { response } = await dialog.showMessageBox({
+      message: t('{app} {version} is ready to install.', {
+        app: APP_NAME,
+        version,
+      }),
+      detail: t('{app} restarts to finish. Your notes and settings are kept.', {
+        app: APP_NAME,
+      }),
+      buttons: [t('Install & Restart'), t('Later')],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (response === 0) updates.restart();
+  };
+  const checkForUpdates = async () => {
+    if (!updater) {
+      await dialog.showMessageBox({
+        message: t('This build of {app} cannot update itself.', {
+          app: APP_NAME,
+        }),
+        detail: t(
+          'Install a newer {app} DMG over /Applications/{app}.app. Your local notes and settings are kept.',
+          { app: APP_NAME },
+        ),
+      });
+      return;
+    }
+    try {
+      const before = updates.status();
+      if (before.status === 'ready') await offerInstall(before.version);
+      if (before.status !== 'idle') return;
+      const release = await updater.newer();
+      if (!release) {
+        await dialog.showMessageBox({
+          message: t('You’re up to date.'),
+          detail: t('{app} {version} is the newest version.', {
+            app: APP_NAME,
+            version: app.getVersion(),
+          }),
+        });
+        return;
+      }
+      void dialog.showMessageBox({
+        message: t('{app} {version} is available.', {
+          app: APP_NAME,
+          version: release.version,
+        }),
+        detail: t('It is downloading now. You can keep working.'),
+      });
+      await updater.prepare(release);
+      const after = updates.status();
+      if (after.status === 'ready') await offerInstall(after.version);
+    } catch (error) {
+      await dialog.showMessageBox({
+        type: 'warning',
+        message: t('Could not update {app}.', { app: APP_NAME }),
+        detail: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
   const registerShortcut = (next: string) => {
     shortcutWarning = '';
     if (next === lastShortcut) return;
@@ -490,6 +564,10 @@ const start = async () => {
           {
             label: t('What’s New…'),
             click: () => command('whats-new'),
+          },
+          {
+            label: t('Check for Updates…'),
+            click: () => void checkForUpdates(),
           },
           {
             label: t('Settings…'),
@@ -561,23 +639,7 @@ const start = async () => {
       {
         role: 'help',
         label: t('Help'),
-        submenu: [
-          { label: `${APP_NAME} ${app.getVersion()}`, enabled: false },
-          ...(!updatesEnabled
-            ? [
-                {
-                  label: t('Manual Updates'),
-                  click: () =>
-                    void dialog.showMessageBox({
-                      message: t(
-                        'Install a newer {app} DMG over /Applications/{app}.app. Your local notes and settings are kept.',
-                        { app: APP_NAME },
-                      ),
-                    }),
-                },
-              ]
-            : []),
-        ],
+        submenu: [{ label: `${APP_NAME} ${app.getVersion()}`, enabled: false }],
       },
     ]),
   );
@@ -608,6 +670,7 @@ const start = async () => {
   handle('profile', auth.profile);
   handle('update-status', updates.status);
   handle('restart-for-update', updates.restart);
+  handle('check-for-updates', () => checkForUpdates());
   handle('paste', () => window?.webContents.paste());
   const saved = new Set<string>();
   handle('save-download', async (input) => {
@@ -826,31 +889,21 @@ const start = async () => {
     };
     window.webContents.send('notex:before-quit');
   });
-  app.on('will-quit', () => globalShortcut.unregisterAll());
+  app.on('will-quit', () => {
+    globalShortcut.unregisterAll();
+    updater?.installOnExit();
+  });
   createWindow();
-  if (updatesEnabled) {
-    const { autoUpdater } = updater;
-    autoUpdater.autoInstallOnAppQuit = false;
-    autoUpdater.allowPrerelease = false;
-    autoUpdater.allowDowngrade = false;
-    autoUpdater.on('update-downloaded', ({ version }) =>
-      updates.downloaded(version),
-    );
-    autoUpdater.on('error', (error) => {
-      console.warn(
-        `Could not check for or prepare a ${APP_NAME} update.`,
-        error.message,
-      );
-      updates.failed();
-    });
-    nativeUpdater.on('before-quit-for-update', () => {
-      quitting = true;
-    });
+  if (updater) {
+    void updater.cleanUp();
     const check = () => {
       if (updates.status().status !== 'idle') return;
-      void autoUpdater.checkForUpdates().catch(() => {
-        // The updater emits the error above before rejecting.
-      });
+      void updater
+        .newer()
+        .then((release) => release && updater.prepare(release))
+        .catch((error: unknown) =>
+          console.warn(`Could not check for a ${APP_NAME} update.`, error),
+        );
     };
     const first = setTimeout(check, 5_000);
     const interval = setInterval(check, 60 * 60 * 1000);

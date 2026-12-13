@@ -6,6 +6,7 @@ import { ConfirmDeleteDialog } from '../features/notes/menu/confirm-delete.js';
 import { NoteMenu } from '../features/notes/menu/note-menu.js';
 import { NoteMenuActions } from '../features/notes/menu/note-menu-actions.js';
 import { SettingsDialog } from '../features/settings/settings-dialog.js';
+import { desktop } from '../platform/desktop.js';
 import { t } from '../shared/i18n/i18n.js';
 import { useWorkspace } from './hooks/use-workspace.js';
 import { WhatsNewDialog } from './lazy-views.js';
@@ -51,6 +52,14 @@ export const WorkspaceDialogs = () => {
             setSettingsOpen(false);
             setWhatsNewOpen(true);
           }}
+          onCheckForUpdates={
+            desktop?.checkForUpdates
+              ? () => {
+                  setSettingsOpen(false);
+                  void desktop?.checkForUpdates?.();
+                }
+              : undefined
+          }
           close={() => setSettingsOpen(false)}
         />
       )}

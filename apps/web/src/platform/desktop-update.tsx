@@ -69,6 +69,11 @@ export const DesktopUpdateBanner = ({ drafts }: { drafts?: Drafts }) => {
       );
     if (update.status === 'restarting')
       return t('Installing the update and restarting…');
+    if (update.status === 'downloading')
+      return t('Downloading {app} {version}…', {
+        app: branding.APP_NAME,
+        version: update.version,
+      });
     return t('{app} {version} is ready to install.', {
       app: branding.APP_NAME,
       version: update.version,
@@ -79,7 +84,7 @@ export const DesktopUpdateBanner = ({ drafts }: { drafts?: Drafts }) => {
       <span role="status">{message()}</span>
       {update.status === 'ready' && (
         <button type="button" disabled={saving} onClick={() => void apply()}>
-          {saving ? t('Saving edits…') : t('Restart to update')}
+          {saving ? t('Saving edits…') : t('Install & Restart')}
         </button>
       )}
       {error && update.status === 'ready' && <span role="alert">{error}</span>}
