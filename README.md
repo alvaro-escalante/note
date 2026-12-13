@@ -8,8 +8,6 @@
   Works offline on every device and syncs in the background.
 </p>
 
-<!-- TODO: hero screenshot of the main window (sidebar + note list + a note with a code block): docs/readme/app.png -->
-
 ---
 
 ## What you get
@@ -18,6 +16,8 @@
 - **Apps for Mac, Android, iPhone and any browser.** Every device keeps its own copy, so it opens instantly and works without internet.
 - **Your notes stay with you.** Everything is stored on a server you control. One account, just for you.
 - **English and Spanish**, following your system language.
+
+![Note on a Mac: folders and tags in the sidebar, notes with image thumbnails, and an open note with an image, a checklist, a table and a syntax-highlighted code block](docs/readme/hero.png)
 
 ## How it works
 
