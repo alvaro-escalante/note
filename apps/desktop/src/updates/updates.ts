@@ -11,8 +11,16 @@ export const desktopUpdates = (
   };
   return {
     status: () => state,
+    downloading: (version: string) => {
+      if (state.status === 'idle') set({ status: 'downloading', version });
+    },
     downloaded: (version: string) => {
-      if (state.status === 'idle') set({ status: 'ready', version });
+      if (state.status === 'idle' || state.status === 'downloading')
+        set({ status: 'ready', version });
+    },
+    /** The download failed: back to idle so a later check tries again. */
+    dropped: () => {
+      if (state.status === 'downloading') set({ status: 'idle' });
     },
     restart: () => {
       if (state.status !== 'ready')

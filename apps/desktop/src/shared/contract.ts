@@ -38,7 +38,10 @@ export type DesktopSync =
 
 export type DesktopUpdate =
   | { status: 'idle' }
-  | { status: 'ready' | 'restarting' | 'failed'; version: string };
+  | {
+      status: 'downloading' | 'ready' | 'restarting' | 'failed';
+      version: string;
+    };
 
 export interface DesktopBridge {
   settings(): Promise<DesktopSettings>;
@@ -53,6 +56,8 @@ export interface DesktopBridge {
   updateStatus(): Promise<DesktopUpdate>;
   onUpdate(listener: (update: DesktopUpdate) => void): () => void;
   restartForUpdate(): Promise<void>;
+  /** Checks GitHub for a newer version; the app shows the outcome itself. */
+  checkForUpdates?(): Promise<void>;
   saveDownload?(input: { name: string; bytes: ArrayBuffer }): Promise<string>;
   showInFolder?(path: string): Promise<void>;
   /** Folder picker for the downloads folder; null if cancelled. */

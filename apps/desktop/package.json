@@ -7,7 +7,7 @@
   "author": "Alvaro Naves",
   "main": "dist/main.js",
   "scripts": {
-    "build": "tsc && node scripts/default-server.mjs && node scripts/build-native.mjs",
+    "build": "tsc && node scripts/default-server.mjs && node scripts/update-feed.mjs && node scripts/build-native.mjs",
     "test": "pnpm build && node --test 'dist/**/*.test.js'",
     "dist": "electron-builder --config electron-local.cjs --mac dmg --universal",
     "dist:release": "electron-builder --config electron-release.cjs --mac --publish never"
@@ -29,6 +29,7 @@
       "dist/*.node",
       "dist/shared/branding.json",
       "dist/shared/default-server.json",
+      "dist/shared/update-feed.json",
       "!dist/**/*.test.js",
       "!dist/release/**"
     ],
