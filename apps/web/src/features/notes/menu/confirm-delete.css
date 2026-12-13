@@ -46,11 +46,11 @@
 /* The stronger choice (Delete Immediately): a black full-width row. */
 .confirm-dialog-actions .confirm-dialog-immediate {
   grid-column: 1 / -1;
-  background: #000;
+  background: #222;
   color: #fff;
 }
 .confirm-dialog-actions .confirm-dialog-immediate:hover:enabled {
-  background: #262626;
+  background: #333;
 }
 .confirm-dialog-actions button:hover:enabled {
   background: var(--selected);
@@ -62,10 +62,4 @@
 }
 .confirm-dialog-actions .destructive:hover:enabled {
   background: #c2322a;
-}
-@media (prefers-color-scheme: dark) {
-  /* A thin edge keeps the black button apart from the dark dialog. */
-  .confirm-dialog-actions .confirm-dialog-immediate {
-    box-shadow: inset 0 0 0 1px #ffffff26;
-  }
 }
