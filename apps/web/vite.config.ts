@@ -1,8 +1,9 @@
 import { ServerResponse } from 'node:http';
 import { availableParallelism } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import tailwind from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import type { Plugin } from 'vite';
+import { loadEnv, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
 import branding from '../desktop/src/shared/branding.json' with { type: 'json' };
@@ -87,6 +88,16 @@ const quietWhileApiStarts = (proxy: {
   };
 };
 
+/**
+ * The server the Android app starts with: NOTE_SERVER from the repository's
+ * .env (git-ignored) or the environment. Without one, sign-in asks for it.
+ */
+const noteServer = () =>
+  process.env.VITE_NOTE_SERVER ||
+  loadEnv('', fileURLToPath(new URL('../..', import.meta.url)), 'NOTE_SERVER')
+    .NOTE_SERVER ||
+  '';
+
 export default defineConfig(({ mode }) => ({
   plugins: [
     {
@@ -153,6 +164,10 @@ export default defineConfig(({ mode }) => ({
         },
       }),
   ],
+  define:
+    mode === 'mobile'
+      ? { 'import.meta.env.VITE_NOTE_SERVER': JSON.stringify(noteServer()) }
+      : undefined,
   build: { rollupOptions: { output: { manualChunks } } },
   // The spelling worker loads its dictionaries as separate chunks.
   worker: { format: 'es' },

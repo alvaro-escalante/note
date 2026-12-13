@@ -12,6 +12,7 @@ release missing here shows its English notes.
 Elige tu servidor en Android
 
 - La pantalla de inicio de sesión de Android muestra qué servidor usa la app, con Cambiar… para apuntarla a otro, como en la app de Mac.
+- Una instalación nueva ya no empieza con un servidor fijo: la pantalla de inicio de sesión pregunta qué servidor usar.
 
 ## Note 1.9.3 · 2026-12-12
 

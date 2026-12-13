@@ -3,15 +3,6 @@ import type { Preferences } from '../shared/contract.js';
 import { isMissing } from '../auth/token-store.js';
 import { t } from '../i18n/i18n.js';
 
-export const defaults: Preferences = {
-  apiOrigin: 'https://notes.alvaro-naves.net',
-  shortcut: 'Command+Option+N',
-  launchAtLogin: false,
-  runInMenuBar: false,
-  downloadFolder: '',
-  askWhereToSave: false,
-};
-
 export const parseOrigin = (value: string) => {
   let url: URL;
   try {
@@ -32,6 +23,34 @@ export const parseOrigin = (value: string) => {
       'Use an HTTPS server URL without a path, query or credentials. HTTP is allowed only on loopback.',
     );
   return url.origin;
+};
+
+/**
+ * The server a new install starts with: NOTE_SERVER from the repository's
+ * .env when the app was built (scripts/default-server.mjs). Empty without
+ * one, so the sign-in screen asks for it.
+ */
+const builtInServer = () => {
+  try {
+    const { origin } = JSON.parse(
+      readFileSync(
+        new URL('../shared/default-server.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { origin?: unknown };
+    return typeof origin === 'string' && origin ? parseOrigin(origin) : '';
+  } catch {
+    return '';
+  }
+};
+
+export const defaults: Preferences = {
+  apiOrigin: builtInServer(),
+  shortcut: 'Command+Option+N',
+  launchAtLogin: false,
+  runInMenuBar: false,
+  downloadFolder: '',
+  askWhereToSave: false,
 };
 
 export const parsePreferences = (value: unknown): Preferences => {
@@ -76,7 +95,8 @@ export const parsePreferences = (value: unknown): Preferences => {
   )
     throw new Error('Invalid download settings.');
   return {
-    apiOrigin: parseOrigin(value.apiOrigin),
+    // Empty until a server is chosen on the sign-in screen.
+    apiOrigin: value.apiOrigin && parseOrigin(value.apiOrigin),
     shortcut,
     launchAtLogin: value.launchAtLogin,
     runInMenuBar: value.runInMenuBar,

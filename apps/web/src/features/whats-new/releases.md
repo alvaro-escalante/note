@@ -21,6 +21,7 @@ updating. Settings > What's new opens it again.
 Choose your server on Android
 
 - The Android sign-in screen shows which server the app uses, with Change… to point it at another one, like the Mac app.
+- A new install no longer starts on a built-in server: the sign-in screen asks which server to use.
 
 ## Note 1.9.3 · 2026-12-12
 

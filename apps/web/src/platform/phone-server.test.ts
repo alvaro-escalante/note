@@ -9,13 +9,12 @@ import {
 afterEach(() => localStorage.clear());
 
 describe('Android notes server', () => {
-  it('uses the built-in server until another one is saved', () => {
-    expect(phoneServer()).toBe(builtInServer);
+  it('has no server until one is chosen, unless the build sets one', () => {
+    // Tests build without NOTE_SERVER, like a fresh clone.
+    expect(builtInServer).toBe('');
+    expect(phoneServer()).toBe('');
     savePhoneServer(' https://notes.example.com/ ');
     expect(phoneServer()).toBe('https://notes.example.com');
-    savePhoneServer(builtInServer);
-    expect(localStorage.length).toBe(0);
-    expect(phoneServer()).toBe(builtInServer);
   });
 
   it('accepts HTTPS, and HTTP only on loopback', () => {
@@ -25,8 +24,8 @@ describe('Android notes server', () => {
     expect(() => parseServer('notes')).toThrow(/valid server URL/);
   });
 
-  it('falls back to the built-in server when the stored one is broken', () => {
+  it('ignores a broken stored server', () => {
     localStorage.setItem('note.server', 'not a url');
-    expect(phoneServer()).toBe(builtInServer);
+    expect(phoneServer()).toBe('');
   });
 });

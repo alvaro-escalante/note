@@ -58,6 +58,7 @@ const es: Record<string, string> = {
   'Could not reach the notes server. Check your connection and server URL.':
     'No se pudo conectar con el servidor de notas. Revisa la conexión y la URL del servidor.',
   'Enter a valid server URL.': 'Escribe una URL de servidor válida.',
+  'Choose your notes server first.': 'Primero elige tu servidor de notas.',
 };
 
 let spanish = false;

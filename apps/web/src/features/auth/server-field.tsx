@@ -12,8 +12,10 @@ export const ServerField = () => {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState('');
   if (!server) return null;
-  const host = new URL(server.origin).host;
-  if (!editing)
+  // A fresh install has no server yet: ask for it straight away.
+  const chosen = !!server.origin;
+  if (chosen && !editing) {
+    const host = new URL(server.origin).host;
     return (
       <p className="login-server">
         {t('Server: {host}', { host })}{' '}
@@ -22,6 +24,7 @@ export const ServerField = () => {
         </button>
       </p>
     );
+  }
   return (
     <form
       className="login-server"
@@ -40,6 +43,7 @@ export const ServerField = () => {
         );
       }}
     >
+      {!chosen && <span>{t('Choose your notes server')} </span>}
       <label>
         <span className="sr-only">{t('Server URL')}</span>
         <input
@@ -48,13 +52,18 @@ export const ServerField = () => {
           type="url"
           defaultValue={server.origin}
           placeholder="https://notes.example.com"
-          autoFocus
+          autoFocus={chosen}
         />
       </label>{' '}
-      <button type="submit">{t('Save')}</button>{' '}
-      <button type="button" onClick={() => setEditing(false)}>
-        {t('Cancel')}
-      </button>
+      <button type="submit">{t('Save')}</button>
+      {chosen && (
+        <>
+          {' '}
+          <button type="button" onClick={() => setEditing(false)}>
+            {t('Cancel')}
+          </button>
+        </>
+      )}
       {error && (
         <p className="login-error" role="alert">
           {error}

@@ -16,6 +16,8 @@ export type DesktopAuth = {
 const desktopAuthPrototype: ThisType<DesktopAuth> &
   Pick<DesktopAuth, 'request' | 'revoke' | 'login' | 'logout'> = {
   request(path: string, init: RequestInit): Promise<Response> {
+    if (!this.origin())
+      return Promise.reject(new Error(t('Choose your notes server first.')));
     return fetch(new URL(path, this.origin()), {
       ...init,
       redirect: 'error',

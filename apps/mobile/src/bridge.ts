@@ -102,6 +102,7 @@ export const startMobile = async (options: {
       return credential.profile;
     },
     async login(input: { email: string; password: string }) {
+      if (!origin) throw httpError(0, 'Choose your notes server first.');
       const response = await request(origin, '/auth/token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

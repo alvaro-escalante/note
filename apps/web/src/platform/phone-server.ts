@@ -1,16 +1,12 @@
 import { t } from '../shared/i18n/i18n.js';
 
 /**
- * The Android app's notes server: the one built in, or the one chosen on the
- * sign-in screen. Kept in this device's storage; the local copy of the notes
+ * The Android app's notes server: the one chosen on the sign-in screen, or
+ * the one the build was made with (NOTE_SERVER in the repository's .env).
+ * Empty when neither is set, so a fresh install asks for it. Kept in this device's storage; the local copy of the notes
  * is kept per server, so changing it reloads the app.
  */
 const key = 'note.server';
-
-/** A debug build can point elsewhere with VITE_NOTE_SERVER. */
-export const builtInServer = new URL(
-  import.meta.env.VITE_NOTE_SERVER || 'https://notes.alvaro-naves.net',
-).origin;
 
 /** An HTTPS origin (HTTP only on loopback), with no path or credentials. */
 export const parseServer = (value: string) => {
@@ -37,13 +33,20 @@ export const parseServer = (value: string) => {
   return url.origin;
 };
 
-export const phoneServer = () => {
+const parseOrEmpty = (value: string) => {
   try {
-    return parseServer(localStorage.getItem(key) ?? builtInServer);
+    return parseServer(value);
   } catch {
-    return builtInServer;
+    return '';
   }
 };
+
+export const builtInServer = parseOrEmpty(
+  import.meta.env.VITE_NOTE_SERVER ?? '',
+);
+
+export const phoneServer = () =>
+  parseOrEmpty(localStorage.getItem(key) ?? '') || builtInServer;
 
 /** Saves the chosen server; the built-in one is stored as no choice. */
 export const savePhoneServer = (value: string) => {

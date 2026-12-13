@@ -195,8 +195,11 @@ restart clears anything that remains.
    xattr -dr com.apple.quarantine /Applications/Note.app
    ```
 
-3. Open Note and sign in while online. The default server is
-   `https://notes.alvaro-naves.net`. **Note > Settings…** (⌘,) opens the
+3. Open Note and sign in while online. The sign-in screen shows the server
+   and **Change…** sets another one. Builds start with `NOTE_SERVER` from the
+   repository's `.env` (for example `NOTE_SERVER=https://notes.example.com`);
+   without it, the sign-in screen asks for the server. The Android app reads
+   the same setting. **Note > Settings…** (⌘,) opens the
    app's Settings, including the Mac app's shortcut, login item and menu bar
    options.
 

@@ -319,6 +319,8 @@ test('desktop updates only restart after a download and an explicit request', ()
 
 test('preferences require HTTPS off loopback and validate shortcut syntax', () => {
   assert.deepEqual(parsePreferences(defaults), defaults);
+  // No server until one is chosen (a build without NOTE_SERVER).
+  assert.equal(parsePreferences({ ...defaults, apiOrigin: '' }).apiOrigin, '');
   assert.equal(
     parsePreferences({ ...defaults, apiOrigin: 'http://127.0.0.1:3000/' })
       .apiOrigin,

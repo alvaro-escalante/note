@@ -402,6 +402,8 @@ export const es: Record<string, string> = {
   'Server: {host}': 'Servidor: {host}',
   'Server URL': 'URL del servidor',
   'Enter a valid server URL.': 'Escribe una URL de servidor válida.',
+  'Choose your notes server': 'Elige tu servidor de notas',
+  'Choose your notes server first.': 'Primero elige tu servidor de notas.',
   'Use an HTTPS server URL without a path, query or credentials. HTTP is allowed only on loopback.':
     'Usa una URL de servidor HTTPS sin ruta, consulta ni credenciales. HTTP solo se permite en loopback.',
   // Lists
