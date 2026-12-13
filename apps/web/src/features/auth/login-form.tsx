@@ -4,7 +4,7 @@ import { Lock, Mail } from 'lucide-react';
 import { desktop } from '../../platform/desktop.js';
 import { DesktopUpdateBanner } from '../../platform/desktop-update.js';
 import { t } from '../../shared/i18n/i18n.js';
-import { DesktopServerField } from '../settings/mac-settings.js';
+import { ServerField } from './server-field.js';
 import { useRepository } from '../../data/hooks/use-repository.js';
 import { useDarkSystemBars } from '../../platform/hooks/use-dark-system-bars.js';
 import { errorText } from '../../shared/errors.js';
@@ -89,7 +89,7 @@ export const LoginForm = ({
           </p>
         )}
       </form>
-      {full && desktop && <DesktopServerField />}
+      {full && <ServerField />}
     </main>
   );
 };

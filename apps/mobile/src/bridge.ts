@@ -13,11 +13,6 @@ interface Credential {
   profile: Profile;
 }
 
-/** The notes server; a debug build can point elsewhere with VITE_NOTE_SERVER. */
-export const serverOrigin = new URL(
-  import.meta.env.VITE_NOTE_SERVER || 'https://notes.alvaro-naves.net',
-).origin;
-
 const key = 'note.credential';
 const isId = (value: unknown): value is string =>
   typeof value === 'string' &&
@@ -35,7 +30,7 @@ const isProfile = (value: unknown): value is Profile =>
 const httpError = (status: number, message: string) =>
   Object.assign(new Error(message), { status });
 
-const load = async (): Promise<Credential | undefined> => {
+const load = async (origin: string): Promise<Credential | undefined> => {
   try {
     const { value } = await SecureStoragePlugin.get({ key });
     const parsed: unknown = JSON.parse(value);
@@ -43,7 +38,7 @@ const load = async (): Promise<Credential | undefined> => {
       parsed &&
       typeof parsed === 'object' &&
       'origin' in parsed &&
-      parsed.origin === serverOrigin &&
+      parsed.origin === origin &&
       'id' in parsed &&
       isId(parsed.id) &&
       'token' in parsed &&
@@ -57,8 +52,8 @@ const load = async (): Promise<Credential | undefined> => {
   }
 };
 
-const request = (path: string, init: RequestInit) =>
-  fetch(new URL(path, serverOrigin), {
+const request = (origin: string, path: string, init: RequestInit) =>
+  fetch(new URL(path, origin), {
     ...init,
     credentials: 'omit',
     redirect: 'error',
@@ -71,7 +66,7 @@ const request = (path: string, init: RequestInit) =>
   });
 
 const revoke = (credential: Credential) =>
-  request(`/auth/tokens/${credential.id}`, {
+  request(credential.origin, `/auth/tokens/${credential.id}`, {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${credential.token}` },
   }).catch(() => undefined);
@@ -82,17 +77,18 @@ const revoke = (credential: Credential) =>
  * opens offline.
  */
 export const startMobile = async (options: {
+  /** The notes server, chosen on the sign-in screen or built in. */
+  origin: string;
   setApiTarget(target?: { origin: string; token: string }): void;
   unauthorized(message: string): Error;
   /** Returns false when there is nothing left to go back to. */
   back(): boolean;
 }) => {
-  let credential = await load();
+  const { origin } = options;
+  let credential = await load(origin);
   const apply = () =>
     options.setApiTarget(
-      credential
-        ? { origin: serverOrigin, token: credential.token }
-        : undefined,
+      credential ? { origin, token: credential.token } : undefined,
     );
   apply();
 
@@ -106,7 +102,7 @@ export const startMobile = async (options: {
       return credential.profile;
     },
     async login(input: { email: string; password: string }) {
-      const response = await request('/auth/token', {
+      const response = await request(origin, '/auth/token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: input.email, password: input.password }),
@@ -123,12 +119,8 @@ export const startMobile = async (options: {
       const { id, token } = (await response.json()) as Record<string, unknown>;
       if (!isId(id) || !isToken(token))
         throw new Error('Invalid token response from the notes server.');
-      const next: Omit<Credential, 'profile'> = {
-        origin: serverOrigin,
-        id,
-        token,
-      };
-      const me = await request('/me', {
+      const next: Omit<Credential, 'profile'> = { origin, id, token };
+      const me = await request(origin, '/me', {
         headers: { Authorization: `Bearer ${token}` },
       });
       const profile: unknown = me.ok ? await me.json() : null;
@@ -157,7 +149,7 @@ export const startMobile = async (options: {
   };
   return {
     auth,
-    database: `notex-mobile:${serverOrigin}`,
+    database: `notex-mobile:${origin}`,
     /** Light bar icons over a dark screen; otherwise follow the theme. */
     systemBars(dark: boolean) {
       void SystemBars.setStyle({

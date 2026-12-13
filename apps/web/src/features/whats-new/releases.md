@@ -18,6 +18,10 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+Choose your server on Android
+
+- The Android sign-in screen shows which server the app uses, with Change… to point it at another one, like the Mac app.
+
 ## Note 1.9.3 · 2026-12-12
 
 Tidier folders and a header that stays put

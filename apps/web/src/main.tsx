@@ -25,6 +25,7 @@ import { revealScrollbarsWhileScrolling } from './shared/scrollbars/scrollbars.j
 import './styles/index.css';
 import './platform/mac-shell.css';
 import './platform/mobile-shell.css';
+import { phoneServer } from './platform/phone-server.js';
 import { setSystemBarsStyle } from './platform/system-bars.js';
 import { t } from './shared/i18n/i18n.js';
 import { apiError } from './data/repository.js';
@@ -94,6 +95,7 @@ const mount = async () => {
     ? await (
         await import('../../mobile/src/bridge.js')
       ).startMobile({
+        origin: phoneServer(),
         setApiTarget,
         unauthorized: (message) => apiError(401, message),
         back: mobileBack,
