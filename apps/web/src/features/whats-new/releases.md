@@ -18,6 +18,8 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+- Deleting an empty section or folder happens straight away, without asking.
+
 ## Note 1.9.4 · 2026-12-13
 
 Choose your server on Android

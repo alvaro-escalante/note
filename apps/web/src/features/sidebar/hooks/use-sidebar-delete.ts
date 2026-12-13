@@ -79,7 +79,32 @@ export const useSidebarDelete = ({
     });
   };
 
-  return (target: Target, name: string) => {
+  // Deletes it alone; what is inside moves up.
+  const keep = (target: Target) =>
+    run(
+      () =>
+        target.kind === 'section'
+          ? repo.deleteSection(target.id)
+          : repo.deleteFolder(target.id),
+      { removed: [target] },
+    );
+
+  // Nothing inside to keep or delete: no question asked.
+  const empty = async ({ kind, id }: Target) => {
+    if (kind === 'section')
+      return (
+        !folders.some((row) => row.sectionId === id) &&
+        !smartFolders.some((row) => row.sectionId === id)
+      );
+    if (byId.get(id)?.children.length) return false;
+    const [notes, lists] = await Promise.all([
+      repo.notes({ folderId: id }),
+      repo.lists?.(id),
+    ]);
+    return !notes.length && !lists?.length;
+  };
+
+  const ask = (target: Target, name: string) => {
     const section = target.kind === 'section';
     confirmDelete({
       titles: [name],
@@ -91,14 +116,7 @@ export const useSidebarDelete = ({
             'Keep its notes and child folders, one level up, or delete them all. Deleted notes stay in Recently Deleted for 30 days.',
           ),
       confirmLabel: section ? t('Keep folders') : t('Keep notes'),
-      confirm: () =>
-        run(
-          () =>
-            section
-              ? repo.deleteSection(target.id)
-              : repo.deleteFolder(target.id),
-          { removed: [target] },
-        ),
+      confirm: () => keep(target),
       permanentLabel: section
         ? t('Delete notes inside')
         : t('Delete all notes'),
@@ -108,4 +126,9 @@ export const useSidebarDelete = ({
         ),
     });
   };
+
+  return (target: Target, name: string) =>
+    void empty(target)
+      .then((nothing) => (nothing ? keep(target) : ask(target, name)))
+      .catch((error: unknown) => run(() => Promise.reject(error)));
 };

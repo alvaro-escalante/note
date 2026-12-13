@@ -9,6 +9,8 @@ release missing here shows its English notes.
 
 ## Next
 
+- Una sección o carpeta vacía se elimina al momento, sin preguntar.
+
 ## Note 1.9.4 · 2026-12-13
 
 Elige tu servidor en Android

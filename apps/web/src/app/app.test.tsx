@@ -964,7 +964,7 @@ describe('workspace', { timeout: 30_000 }, () => {
       );
       fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
       return within(
-        screen.getByRole('alertdialog', { name: `Delete "${name}"?` }),
+        await screen.findByRole('alertdialog', { name: `Delete "${name}"?` }),
       );
     };
     return { calls, ask, sub, top, inside };
@@ -995,6 +995,34 @@ describe('workspace', { timeout: 30_000 }, () => {
         `section ${section.id}`,
       ]),
     );
+  });
+
+  it('deletes an empty section or folder without asking', async () => {
+    const calls: string[] = [];
+    const empty = { ...plans(), name: 'Empty' };
+    mount(
+      fake({
+        folders: async () => [empty],
+        notes: async (filter) =>
+          filter?.folderId ? [] : [noteNamed('One', 1)],
+        note: async () => noteNamed('One', 1),
+        backlinks: async () => [],
+        deleteFolder: async (id) => void calls.push(`folder ${id}`),
+        deleteSection: async (id) => void calls.push(`section ${id}`),
+      }),
+    );
+    await shown('One');
+    for (const [index, name] of ['Work', 'Empty'].entries()) {
+      fireEvent.click(
+        await screen.findByRole('button', { name: `Actions for ${name}` }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      await vi.waitFor(() => expect(calls).toHaveLength(index + 1));
+    }
+    await vi.waitFor(() =>
+      expect(calls).toEqual([`section ${section.id}`, `folder ${empty.id}`]),
+    );
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   it('deletes a folder keeping its notes, or with all its notes', async () => {
