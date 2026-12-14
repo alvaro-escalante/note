@@ -13,6 +13,7 @@
 ## What you get
 
 - **A notes app** with folders, tags, checklists, tables, images and real code blocks with syntax highlighting.
+- **Files and images right in your notes.** Paste or drop in photos, PDFs or any other file, up to 500 MB each. Images show inline and as thumbnails in the note list, PDFs open in place, and the Attachments view lists every file you have kept. Files added offline upload by themselves when you are back online.
 - **Apps for Mac, Android, iPhone and any browser.** Every device keeps its own copy, so it opens instantly and works without internet.
 - **Your notes stay with you.** Everything is stored on a server you control. One account, just for you.
 - **English and Spanish**, following your system language.
