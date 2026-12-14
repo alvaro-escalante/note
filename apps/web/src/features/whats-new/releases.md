@@ -18,6 +18,10 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+Fixes for folded headings
+
+- Enter at the end of a folded heading starts a new line after its hidden section again, even after the note changed on another device. Before, it could split a line inside the section.
+
 ## Note 2.0.0 · 2026-12-14
 
 A light theme, blue by default, a new update window on the Mac, and quicker deletes

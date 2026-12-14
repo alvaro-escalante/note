@@ -155,6 +155,59 @@ describe('Backspace around collapsed sections', () => {
     expect(expanded(editor, 'INFO')).toBe('false');
   });
 
+  it('Enter still adds the line after the section once a change from another device replaced its last block', () => {
+    const editor = mount(
+      '<h1>T</h1><h2>INFO</h2><p>a</p><p>b</p><h2>STUDY</h2><p>x</p>',
+    );
+    toggle(editor, 'INFO');
+    const end = headingPos(editor, 'INFO') + 'INFO'.length + 1;
+    editor.commands.setTextSelection(end);
+    key(editor, 'Enter');
+    // The same minimal patch use-remote-body applies: the blank line came
+    // back from the other device as a line break at the end of "b".
+    const incoming = editor.schema.nodeFromJSON({
+      type: 'doc',
+      content: [
+        {
+          type: 'heading',
+          attrs: { level: 1 },
+          content: [{ type: 'text', text: 'T' }],
+        },
+        {
+          type: 'heading',
+          attrs: { level: 2 },
+          content: [{ type: 'text', text: 'INFO' }],
+        },
+        { type: 'paragraph', content: [{ type: 'text', text: 'a' }] },
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: 'b' }, { type: 'hardBreak' }],
+        },
+        {
+          type: 'heading',
+          attrs: { level: 2 },
+          content: [{ type: 'text', text: 'STUDY' }],
+        },
+        { type: 'paragraph', content: [{ type: 'text', text: 'x' }] },
+      ],
+    });
+    const current = editor.state.doc;
+    const start = current.content.findDiffStart(incoming.content)!;
+    const diffEnd = current.content.findDiffEnd(incoming.content)!;
+    editor.view.dispatch(
+      editor.state.tr
+        .replace(start, diffEnd.a, incoming.slice(start, diffEnd.b))
+        .setMeta('preventUpdate', true),
+    );
+    editor.commands.setTextSelection(end);
+    key(editor, 'Enter');
+    editor.commands.insertContent('New');
+    expect(editor.getHTML()).toBe(
+      '<h1>T</h1><h2>INFO</h2><p>a</p><p>b<br></p><p>New</p><h2>STUDY</h2><p>x</p>',
+    );
+    expect(expanded(editor, 'INFO')).toBe('false');
+  });
+
   it('Delete at the end of a collapsed heading leaves its section alone', () => {
     const editor = mount(note);
     toggle(editor, 'INFO');

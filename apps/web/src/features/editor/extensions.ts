@@ -378,6 +378,15 @@ const sectionEnd = (doc: PMNode, pos: number): number => {
   return end;
 };
 
+// A folded section ends between two top-level blocks. A change that
+// replaced blocks across that end (such as one from another device) can map
+// it into a block; that block is hidden already, so the end moves past it.
+// Otherwise Enter on the heading would split that hidden block.
+const betweenBlocks = (doc: PMNode, pos: number): number => {
+  const $pos = doc.resolve(pos);
+  return $pos.depth ? $pos.after(1) : pos;
+};
+
 // Enter in a title, heading or subheading continues as body text. A
 // break before the first character keeps the default: it only pushes the
 // heading down.
@@ -691,7 +700,10 @@ const CollapsibleHeadings = Extension.create<
                 !mapped.deleted &&
                 isCollapsibleHeading(tr.doc.nodeAt(mapped.pos), mapped.pos)
               )
-                collapsed.set(mapped.pos, tr.mapping.map(end, -1));
+                collapsed.set(
+                  mapped.pos,
+                  betweenBlocks(tr.doc, tr.mapping.map(end, -1)),
+                );
             }
             // A change from another device can replace whole blocks; the
             // headings remembered before it are found again in the new doc.

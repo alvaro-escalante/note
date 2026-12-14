@@ -9,6 +9,10 @@ release missing here shows its English notes.
 
 ## Next
 
+Arreglos en los títulos plegados
+
+- Intro al final de un título plegado vuelve a empezar una línea nueva después de su sección oculta, aunque la nota haya cambiado en otro dispositivo. Antes podía partir una línea dentro de la sección.
+
 ## Note 2.0.0 · 2026-12-14
 
 Tema claro, azul por defecto, una nueva ventana de actualización en el Mac y borrados más rápidos
