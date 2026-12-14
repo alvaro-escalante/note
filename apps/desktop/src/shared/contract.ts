@@ -39,6 +39,10 @@ export type DesktopCommand =
 export type DesktopSync =
   'synced' | 'syncing' | 'offline' | 'error' | 'auth' | 'signed-out';
 
+/** Settings > Appearance; system follows the Mac. */
+export const desktopThemes = ['system', 'light', 'dark'] as const;
+export type DesktopTheme = (typeof desktopThemes)[number];
+
 /** A newer version: its x.y.z and, when found, its What's new section. */
 export type UpdateRelease = { version: string; notes?: string };
 
@@ -82,6 +86,8 @@ export interface DesktopBridge {
   copy?(input: { text: string; html: string }): Promise<void>;
   /** Pastes the clipboard into the focused editor, as Edit > Paste does. */
   paste?(): Promise<void>;
+  /** Draws the window chrome light, dark or as the Mac is set. */
+  setTheme?(theme: DesktopTheme): void;
 }
 
 declare global {

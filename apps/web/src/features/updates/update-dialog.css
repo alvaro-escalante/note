@@ -120,7 +120,7 @@
 .update-dialog-actions .update-dialog-primary:hover:enabled {
   background: color-mix(in oklab, var(--gold) 88%, black);
 }
-@media (prefers-color-scheme: dark) {
+:where(:root[data-theme='dark']) {
   .update-dialog-actions .update-dialog-primary {
     color: #1d1a16;
   }

@@ -151,10 +151,10 @@ export const startMobile = async (options: {
   return {
     auth,
     database: `notex-mobile:${origin}`,
-    /** Light bar icons over a dark screen; otherwise follow the theme. */
+    /** Light bar icons over a dark screen or theme, dark icons otherwise. */
     systemBars(dark: boolean) {
       void SystemBars.setStyle({
-        style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Default,
+        style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light,
       }).catch(() => {});
     },
   };

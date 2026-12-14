@@ -139,7 +139,7 @@
 .add-link-actions .add-link-confirm:hover:enabled {
   background: color-mix(in oklab, var(--gold) 88%, black);
 }
-@media (prefers-color-scheme: dark) {
+:where(:root[data-theme='dark']) {
   .add-link-actions .add-link-confirm,
   .add-link-actions .add-link-confirm:hover:enabled {
     color: #1a1a1a;

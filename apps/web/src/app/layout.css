@@ -159,7 +159,7 @@
   }
 }
 /* Dark sidebar column (aside + nav); beats the mac-shell transparency. */
-@media (prefers-color-scheme: dark) {
+:where(:root[data-theme='dark']) {
   .workspace .panes > .pane.sidebar,
   .workspace .panes > .pane.sidebar > .sidebar {
     background: #181818;

@@ -319,7 +319,7 @@
 .sidebar-form-actions button[type='submit']:hover:enabled {
   background: color-mix(in oklab, var(--gold) 88%, black);
 }
-@media (prefers-color-scheme: dark) {
+:where(:root[data-theme='dark']) {
   .sidebar-form-actions button[type='submit'] {
     color: #1a1a1a;
   }

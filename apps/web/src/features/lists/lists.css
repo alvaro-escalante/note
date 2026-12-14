@@ -15,7 +15,7 @@
   background: var(--sidebar);
   isolation: isolate;
 }
-@media (prefers-color-scheme: dark) {
+:where(:root[data-theme='dark']) {
   .column-tabs {
     background: #181818;
   }

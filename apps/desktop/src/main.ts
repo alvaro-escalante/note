@@ -35,6 +35,7 @@ import { backupProfile } from './profile/profile-backup.js';
 import { newDesktopAuth } from './auth/auth.js';
 import {
   desktopQuitGraceMs,
+  desktopThemes,
   downloadCancelled,
   type DesktopCommand,
   type DesktopSync,
@@ -876,6 +877,10 @@ const start = async () => {
     } catch (error) {
       console.error('Could not drag the file out', error);
     }
+  });
+  ipcMain.on('notex:theme', (event, theme: unknown) => {
+    const source = desktopThemes.find((name) => name === theme);
+    if (trusted(event) && source) nativeTheme.themeSource = source;
   });
   ipcMain.on('notex:sync', (event, status: unknown) => {
     if (

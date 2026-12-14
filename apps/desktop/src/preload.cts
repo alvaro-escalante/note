@@ -56,5 +56,6 @@ const bridge: DesktopBridge = {
   dragOut: (input) => ipcRenderer.send('notex:drag-out', input),
   paste: () => ipcRenderer.invoke('notex:paste'),
   copy: (input) => ipcRenderer.invoke('notex:copy', input),
+  setTheme: (theme) => ipcRenderer.send('notex:theme', theme),
 };
 contextBridge.exposeInMainWorld('notexDesktop', bridge);

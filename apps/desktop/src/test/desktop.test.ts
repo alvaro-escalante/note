@@ -262,6 +262,7 @@ test('preload exposes named operations only and never passes the IPC event to th
     'restartForUpdate',
     'saveDownload',
     'saveSettings',
+    'setTheme',
     'settings',
     'showInFolder',
     'syncStatus',
@@ -279,7 +280,12 @@ test('preload exposes named operations only and never passes the IPC event to th
   assert.equal(subscribed, undefined);
   await bridge.logout();
   bridge.syncStatus('error');
-  assert.deepEqual(calls, [['notex:logout'], ['notex:sync', 'error']]);
+  bridge.setTheme?.('light');
+  assert.deepEqual(calls, [
+    ['notex:logout'],
+    ['notex:sync', 'error'],
+    ['notex:theme', 'light'],
+  ]);
 });
 
 test('desktop updates only restart after a download and an explicit request', () => {

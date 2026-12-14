@@ -12,7 +12,7 @@
    so each scaled text size rounds to a whole pixel and stays crisp. */
 :root {
   font-size: calc(16px * var(--text-scale, 1));
-  color-scheme: light dark;
+  color-scheme: light;
   --paper: #fff;
   --sidebar: #f5f4f2;
   --list: #fbfaf9;
@@ -81,42 +81,43 @@
   --section-band-line: #e8e5e1;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --border-strong: #55514c;
-    --surface-2: #2b2b2b;
-    --section-band: #292929;
-    --section-band-line: #302e2e;
-    --paper: #202020;
-    --sidebar: #2b2b2b;
-    --list: #252525;
-    --ink: #f3f1ee;
-    --muted: #b6b0a9;
-    --line: #3e3b38;
-    --control-line: #868078;
-    --accent: #f4c561;
-    --gold: #efb849;
-    --note-link: var(--gold);
-    --note-row-selected: var(
-      --note-row-selected-dark,
-      color-mix(in oklch, var(--row-accent) 18%, var(--list))
-    );
-    --note-row-selected-title: #fff;
-    --focus-ring: #505050;
-    --task-ring: #6b6b6b;
-    --task-checked: var(--gold);
-    --selected: #3d3b39;
-    --table-header-line: rgba(255, 255, 255, 0.2);
-    --sidebar-row-active: #252525;
-    --selection: #9c631c;
-    --hover: #373533;
-    --format-hover: #3d3d3d;
-    --capsule: #323130;
-    --monostyled-bg: #404040;
-    --code: #272625;
-    --shadow-pill: 0 1px 5px #0005, 0 0 0 1px #fff1;
-    --shadow-panel: 0 8px 26px #0007, 0 0 0 1px #fff2;
-  }
+/* The theme (settings/theme.ts). :where() keeps the specificity of :root, so
+   the cascade is the same as with a prefers-color-scheme query. */
+:root:where([data-theme='dark']) {
+  color-scheme: dark;
+  --border-strong: #55514c;
+  --surface-2: #2b2b2b;
+  --section-band: #292929;
+  --section-band-line: #302e2e;
+  --paper: #202020;
+  --sidebar: #2b2b2b;
+  --list: #252525;
+  --ink: #f3f1ee;
+  --muted: #b6b0a9;
+  --line: #3e3b38;
+  --control-line: #868078;
+  --accent: #f4c561;
+  --gold: #efb849;
+  --note-link: var(--gold);
+  --note-row-selected: var(
+    --note-row-selected-dark,
+    color-mix(in oklch, var(--row-accent) 18%, var(--list))
+  );
+  --note-row-selected-title: #fff;
+  --focus-ring: #505050;
+  --task-ring: #6b6b6b;
+  --task-checked: var(--gold);
+  --selected: #3d3b39;
+  --table-header-line: rgba(255, 255, 255, 0.2);
+  --sidebar-row-active: #252525;
+  --selection: #9c631c;
+  --hover: #373533;
+  --format-hover: #3d3d3d;
+  --capsule: #323130;
+  --monostyled-bg: #404040;
+  --code: #272625;
+  --shadow-pill: 0 1px 5px #0005, 0 0 0 1px #fff1;
+  --shadow-panel: 0 8px 26px #0007, 0 0 0 1px #fff2;
 }
 
 /* Accents (accent.tsx). Without a custom colour the gold palette applies.
@@ -137,19 +138,17 @@
   --note-link: color-mix(in oklab, var(--accent-base) 78%, black);
   --task-checked: var(--accent-base);
 }
-@media (prefers-color-scheme: dark) {
-  :root[data-system-accent] {
-    --gold: color-mix(in oklab, var(--system-accent-base) 85%, white);
-    --accent: color-mix(in oklab, var(--system-accent-base) 72%, white);
-    --selection: color-mix(in oklab, var(--system-accent-base) 55%, #202020);
-  }
-  :root:not([data-accent])[data-system-accent] {
-    --note-link: #efb849;
-    --task-checked: #efb849;
-  }
-  :root[data-accent] {
-    --note-link: color-mix(in oklab, var(--accent-base) 72%, white);
-  }
+:root:where([data-theme='dark'])[data-system-accent] {
+  --gold: color-mix(in oklab, var(--system-accent-base) 85%, white);
+  --accent: color-mix(in oklab, var(--system-accent-base) 72%, white);
+  --selection: color-mix(in oklab, var(--system-accent-base) 55%, #202020);
+}
+:root:where([data-theme='dark']):not([data-accent])[data-system-accent] {
+  --note-link: #efb849;
+  --task-checked: #efb849;
+}
+:root:where([data-theme='dark'])[data-accent] {
+  --note-link: color-mix(in oklab, var(--accent-base) 72%, white);
 }
 
 @media (prefers-reduced-motion: reduce) {

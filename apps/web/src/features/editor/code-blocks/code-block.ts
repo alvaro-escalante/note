@@ -22,6 +22,7 @@ import { insertPoint } from '@tiptap/pm/transform';
 import { chevron, createCodeHeader, PLAIN_TEXT } from './code-header.js';
 import { detectLanguage } from './detect-language.js';
 import { t } from '../../../shared/i18n/i18n.js';
+import { isDark, onThemeChange } from '../../settings/theme.js';
 
 const fence = /^```([\w+#.-]*)[ \t]$/;
 
@@ -301,7 +302,7 @@ export const CodeBlock = Node.create<
             bracketMatching(),
             syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
             syntax.of([]),
-            theme.of(dark.matches ? oneDark : []),
+            theme.of(isDark() ? oneDark : []),
             editable.of(editability(view.editable)),
             EditorView.contentAttributes.of({
               'aria-label': t('Code editor'),
@@ -400,7 +401,7 @@ export const CodeBlock = Node.create<
         });
         cm = inner;
         refreshLanguage(inner);
-        dark.addEventListener('change', refreshTheme);
+        stopTheme = onThemeChange(refreshTheme);
         return inner;
       };
       preview.addEventListener('focus', () => mount().focus());
@@ -408,7 +409,7 @@ export const CodeBlock = Node.create<
       const syntax = new Compartment();
       const theme = new Compartment();
       const editable = new Compartment();
-      const dark = window.matchMedia('(prefers-color-scheme: dark)');
+      let stopTheme: (() => void) | undefined;
       const escape = (
         cm: EditorView,
         direction: -1 | 1,
@@ -591,9 +592,9 @@ export const CodeBlock = Node.create<
           applying = false;
         }
       };
-      const refreshTheme = () =>
+      const refreshTheme = (dark: boolean) =>
         cm?.dispatch({
-          effects: theme.reconfigure(dark.matches ? oneDark : []),
+          effects: theme.reconfigure(dark ? oneDark : []),
         });
       header.setEditable(headerEditable);
       syncViews.add(syncView);
@@ -669,7 +670,7 @@ export const CodeBlock = Node.create<
           clearTimeout(detectTimer);
           unobserve();
           syncViews.delete(syncView);
-          dark.removeEventListener('change', refreshTheme);
+          stopTheme?.();
           header.destroy();
           cm?.destroy();
         },

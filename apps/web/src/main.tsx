@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import branding from '../../desktop/src/shared/branding.json' with { type: 'json' };
 import { applyAccents } from './features/settings/accent.js';
+import { applyTheme, readTheme } from './features/settings/theme.js';
 import { App } from './app/app.js';
 import { preloadEditor } from './app/lazy-views.js';
 import { WorkspaceSkeleton } from './app/workspace-skeleton.js';
@@ -43,6 +44,7 @@ configureSearchWorker(
     }),
 );
 
+applyTheme(readTheme());
 applyAccents();
 applyNoteFont(readNoteFont());
 applyNoteSize(readNoteSize());

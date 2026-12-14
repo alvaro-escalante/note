@@ -35,7 +35,7 @@
 }
 /* Dark mode marks the focused selected row with top and bottom borders
    instead of a fill. Drawn inset so the pane edges cannot clip it. */
-@media (prefers-color-scheme: dark) {
+:where(:root[data-theme='dark']) {
   .note-list:focus-within .note-rows li[aria-current='true'],
   .note-rows li:has(> .note-row:focus-visible) {
     box-shadow:
