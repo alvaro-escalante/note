@@ -30,7 +30,7 @@ you keep writing; changes sync when it's back.
 
 ---
 
-## Install the server (about 10 minutes)
+## Install the server
 
 The easiest way is **[Coolify](https://coolify.io)**, a free control panel
 for your server that handles HTTPS, updates and backups from a web page.
@@ -41,11 +41,11 @@ Already have a server with Docker and don't want Coolify? Skip to
 
 ### What you need
 
-|                             |                                                                                               |
-| --------------------------- | --------------------------------------------------------------------------------------------- |
-| **A server**                | Any Linux VPS or home server with 1 GB RAM. A free Oracle Cloud ARM machine is plenty.        |
-| **Coolify** installed on it | One command, see [Coolify's install guide](https://coolify.io/docs/get-started/installation). |
-| **A domain name**           | Something like `notes.example.com`, pointing at your server.                                  |
+|                       |                                                                                               |
+| --------------------- | --------------------------------------------------------------------------------------------- |
+| **A server**          | Any Linux VPS or home server with 1 GB RAM. A free Oracle Cloud ARM machine is plenty.        |
+| **Coolify** installed | One command, see [Coolify's install guide](https://coolify.io/docs/get-started/installation). |
+| **A domain name**     | Something like `notes.example.com`, pointing at your server.                                  |
 
 ### Step 1: Create the app in Coolify
 
