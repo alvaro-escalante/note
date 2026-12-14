@@ -20,9 +20,13 @@ export const desktopUpdates = (
   };
   return {
     status: () => state,
-    available: (found: UpdateRelease) => {
+    available: (found: UpdateRelease, installed?: string) => {
       if (state.status === 'idle' || state.status === 'available')
-        set({ status: 'available', ...release(found) });
+        set({
+          status: 'available',
+          ...release(found),
+          ...(installed ? { installed } : {}),
+        });
     },
     downloading: (found: UpdateRelease) => {
       if (state.status === 'idle' || state.status === 'available')

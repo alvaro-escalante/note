@@ -48,7 +48,12 @@ export type UpdateRelease = { version: string; notes?: string };
 
 export type DesktopUpdate =
   | { status: 'idle' }
-  | (UpdateRelease & { status: 'available'; error?: string })
+  | (UpdateRelease & {
+      status: 'available';
+      /** The version running now, for "You have x.y.z". */
+      installed?: string;
+      error?: string;
+    })
   | (UpdateRelease & {
       status: 'downloading';
       /** Bytes so far and in all; total is 0 while unknown. */

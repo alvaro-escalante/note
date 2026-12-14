@@ -70,10 +70,10 @@ export const macUpdater = ({
       found = release;
       const current = updates.status();
       if (current.status === 'idle' || current.status === 'available')
-        updates.available({
-          version: release.version,
-          notes: await notes(release, signal),
-        });
+        updates.available(
+          { version: release.version, notes: await notes(release, signal) },
+          version,
+        );
     }
     return release;
   };

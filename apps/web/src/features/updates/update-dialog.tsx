@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import branding from '../../../../desktop/src/shared/branding.json' with { type: 'json' };
-import desktopPackage from '../../../../desktop/package.json' with { type: 'json' };
 import type { DesktopUpdate } from '../../../../desktop/src/shared/contract.js';
 import { desktop } from '../../platform/desktop.js';
 import type { Drafts } from '../editor/drafts.js';
@@ -28,8 +27,9 @@ const title = (update: Exclude<DesktopUpdate, { status: 'idle' }>) => {
 };
 
 const subtitle = (update: Exclude<DesktopUpdate, { status: 'idle' }>) => {
-  if (update.status === 'available')
-    return t('You have {version}', { version: desktopPackage.version });
+  if (update.status === 'available' && update.installed)
+    return t('You have {version}', { version: update.installed });
+  if (update.status === 'available') return '';
   if (update.status === 'downloading')
     return t('You can keep working while it downloads');
   if (update.status === 'failed')
@@ -145,6 +145,7 @@ const UpdatePopup = ({
       setBusy(false);
     }
   };
+  const subline = subtitle(update);
   const shownError =
     error || (update.status === 'available' ? update.error : undefined);
   let action: { label: string; run?: () => void } | undefined;
@@ -180,7 +181,7 @@ const UpdatePopup = ({
         />
         <div>
           <h2 id={heading}>{title(update)}</h2>
-          <p className="update-dialog-sub">{subtitle(update)}</p>
+          {subline && <p className="update-dialog-sub">{subline}</p>}
         </div>
       </div>
       <ReleaseNotes notes={update.notes} />
