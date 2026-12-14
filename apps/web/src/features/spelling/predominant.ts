@@ -1,9 +1,10 @@
 import type { Language } from './engine.js';
 
 // Which language a note is mostly written in, so its spelling suggestions
-// come first. Counts common words found only in one of the two languages,
-// plus Spanish letters (ñ, accents, ¿ ¡). Runs when the menu opens, never
-// while typing.
+// come first. The dictionaries decide first (note-language.ts): each word
+// only one of them knows is a vote for that language. Without a winner, the
+// common words found only in one of the two languages decide, plus Spanish
+// letters (ñ, accents, ¿ ¡). Runs when the menu opens, never while typing.
 
 const COMMON: Record<Language, ReadonlySet<string>> = {
   en: new Set(
@@ -34,6 +35,37 @@ export const predominantLanguage = (text: string): Language | undefined => {
   }
   if (en === es) return undefined;
   return en > es ? 'en' : 'es';
+};
+
+/** Words read when the dictionaries vote; enough to tell a note apart. */
+const VOTERS = 600;
+
+/** The note's words for the dictionaries to vote on, as written. */
+export const votingWords = (text: string): string[] =>
+  text
+    .slice(0, SAMPLE)
+    .split(/[^\p{L}]+/u)
+    .filter((word) => word.length > 1)
+    .slice(0, VOTERS);
+
+/**
+ * The language whose dictionary alone knows the most of a note's words.
+ * `accepted[i][w]` says whether languages[i] knows word w. Words every
+ * dictionary knows (or none does) don't count; a tie has no answer.
+ */
+export const dictionaryVote = (
+  languages: readonly Language[],
+  accepted: readonly (readonly boolean[])[],
+): Language | undefined => {
+  const votes = languages.map(() => 0);
+  const words = accepted[0]?.length ?? 0;
+  for (let word = 0; word < words; word++) {
+    const knownBy = languages.filter((_, index) => accepted[index]?.[word]);
+    if (knownBy.length === 1) votes[languages.indexOf(knownBy[0]!)]!++;
+  }
+  const most = Math.max(0, ...votes);
+  const winners = languages.filter((_, index) => votes[index] === most);
+  return most && winners.length === 1 ? winners[0] : undefined;
 };
 
 /** The languages in settings order, with the note's own language first. */

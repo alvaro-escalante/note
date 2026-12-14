@@ -9,9 +9,10 @@ release missing here shows its English notes.
 
 ## Next
 
-Arreglos en los títulos plegados
+Arreglos en los títulos plegados y las sugerencias de ortografía
 
 - Intro al final de un título plegado vuelve a empezar una línea nueva después de su sección oculta, aunque la nota haya cambiado en otro dispositivo. Antes podía partir una línea dentro de la sección.
+- Las sugerencias de ortografía muestran primero el idioma de la nota con más acierto: ahora los diccionarios dicen en qué idioma están la mayoría de sus palabras, así que una nota en inglés lista primero las sugerencias en inglés aunque no tenga palabras comunes como «the».
 
 ## Note 2.0.0 · 2026-12-14
 

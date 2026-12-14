@@ -18,9 +18,10 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
-Fixes for folded headings
+Fixes for folded headings and spelling suggestions
 
 - Enter at the end of a folded heading starts a new line after its hidden section again, even after the note changed on another device. Before, it could split a line inside the section.
+- Spelling suggestions put the note's own language first more reliably: the dictionaries now tell which language most of its words are in, so a note in English lists English suggestions first even without common words like "the".
 
 ## Note 2.0.0 · 2026-12-14
 

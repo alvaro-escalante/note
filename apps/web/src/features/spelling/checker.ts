@@ -1,7 +1,7 @@
 import { LANGUAGES, type Language, type SuggestionGroup } from './engine.js';
 import type { SpellRequest, SpellResponse } from './protocol.js';
 import { TECH_WORDS } from './words.js';
-import { preferFirst } from './predominant.js';
+import { dictionaryVote, preferFirst } from './predominant.js';
 
 export interface SpellBackend {
   check(words: string[], languages: Language[]): Promise<boolean[]>;
@@ -64,6 +64,8 @@ export type SpellChecker = {
   request(words: Iterable<string>): Promise<void>;
   /** Suggestions grouped by language, the note's own language first. */
   suggest(word: string, first?: Language): Promise<SuggestionGroup[]>;
+  /** The language whose dictionary alone knows most of these words. */
+  predominant(words: string[]): Promise<Language | undefined>;
 };
 
 // What every SpellChecker does; each one made by newSpellChecker() inherits it.
@@ -80,6 +82,7 @@ const spellCheckerPrototype: ThisType<SpellChecker> &
     | 'known'
     | 'request'
     | 'suggest'
+    | 'predominant'
   > = {
   get backend(): SpellBackend {
     return (this.backendInstance ??= this.createBackend());
@@ -153,6 +156,19 @@ const spellCheckerPrototype: ThisType<SpellChecker> &
       );
     } catch {
       return [];
+    }
+  },
+
+  async predominant(words: string[]): Promise<Language | undefined> {
+    const { languages } = this.settings;
+    if (languages.length < 2 || !words.length) return undefined;
+    try {
+      const accepted = await Promise.all(
+        languages.map((language) => this.backend.check(words, [language])),
+      );
+      return dictionaryVote(languages, accepted);
+    } catch {
+      return undefined;
     }
   },
 };
