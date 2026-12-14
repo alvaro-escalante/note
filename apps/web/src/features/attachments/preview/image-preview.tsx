@@ -15,7 +15,7 @@ const DOUBLE_TAP_ZOOM = 2.5;
 
 /**
  * An image from a note, shown on its own over a dimmed window as large as
- * the window allows. With a mouse, a click anywhere or Escape closes it.
+ * the window allows, with its name underneath on the left. With a mouse, a click anywhere or Escape closes it.
  * On touch screens a tap outside the image (or the X) closes it; the image
  * itself pinches to zoom, pans with one finger once zoomed, and a double
  * tap zooms in or back out.
@@ -197,7 +197,10 @@ export const ImagePreview = ({
       onPointerCancel={onPointerEnd}
     >
       <div ref={stage} className="image-preview-stage">
-        {children}
+        <figure className="image-preview-figure">
+          {children}
+          <figcaption className="image-preview-caption">{label}</figcaption>
+        </figure>
       </div>
       <button
         type="button"

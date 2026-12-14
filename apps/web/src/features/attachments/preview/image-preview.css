@@ -44,6 +44,33 @@
   border-radius: 6px;
   box-shadow: 0 12px 48px rgba(0, 0, 0, 0.5);
 }
+/* The image, with its name in small white letters under its left edge. The
+   name never widens the figure; a long one wraps. */
+.image-preview-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 100%;
+  margin: 0;
+}
+/* Room for the name below: the window less the preview's padding and one
+   caption line. */
+.image-preview-figure > .image-preview-image {
+  max-height: calc(
+    100dvh - max(24px, env(safe-area-inset-top)) -
+      max(24px, env(safe-area-inset-bottom)) - 28px
+  );
+}
+.image-preview-caption {
+  inline-size: 0;
+  min-inline-size: 100%;
+  color: #fff;
+  font-size: 0.75rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
 .image-preview-close {
   position: absolute;
   top: max(14px, env(safe-area-inset-top));
