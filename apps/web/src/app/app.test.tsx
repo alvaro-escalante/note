@@ -1168,6 +1168,41 @@ describe('workspace', { timeout: 30_000 }, () => {
     expect(forward).toHaveProperty('disabled', true);
   });
 
+  it("leaves a folder's first note out of Back and Forward until it is clicked", async () => {
+    const folder = plans();
+    const all = [
+      noteNamed('Alpha', 1),
+      noteNamed('Bravo', 2, folder.id),
+      noteNamed('Charlie', 3, folder.id),
+    ];
+    localStorage.setItem(
+      `notex-last-view:${user.id}`,
+      JSON.stringify({ scope: { kind: 'all' }, noteId: all[0]!.id }),
+    );
+    mount(
+      fake({
+        folders: async () => [folder],
+        note: async (id) => all.find((note) => note.id === id)!,
+        notes: async (query) =>
+          query?.folderId ? all.filter((note) => note.folderId) : all,
+        backlinks: async () => [],
+      }),
+    );
+    await shown('Alpha');
+    fireEvent.click(await screen.findByRole('button', { name: /^Plans/ }));
+    await shown('Bravo');
+    const back = screen.getByRole('button', { name: 'Back' });
+    // Back from the note that opened by itself returns to Alpha.
+    expect(back).toHaveProperty('disabled', false);
+    const list = within(await screen.findByRole('region', { name: 'Notes' }));
+    fireEvent.click(await list.findByRole('button', { name: /^Charlie/ }));
+    await shown('Charlie');
+    fireEvent.click(back);
+    await shown('Alpha');
+    fireEvent.click(screen.getByRole('button', { name: 'Forward' }));
+    await shown('Charlie');
+  });
+
   it('starts the first note when an empty folder is opened', async () => {
     const folder = plans();
     const all = [noteNamed('One', 1)];
@@ -1306,6 +1341,9 @@ describe('workspace', { timeout: 30_000 }, () => {
     );
     fireEvent.click(await screen.findByRole('button', { name: /^Plans/ }));
     await shown('One');
+    // Opened by itself with the folder; a click makes it a visit.
+    const column = within(await screen.findByRole('region', { name: 'Notes' }));
+    fireEvent.click(await column.findByRole('button', { name: /^One/ }));
     fireEvent.click(screen.getByRole('tab', { name: 'Lists' }));
     await screen.findByRole('textbox', { name: 'List name' });
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));

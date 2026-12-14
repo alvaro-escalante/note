@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   canGo,
   emptyHistory,
+  leave,
   step,
   visit,
   type HistoryEntry,
@@ -71,5 +72,22 @@ describe('note history', () => {
       open(['b']),
     );
     expect(ahead).toBeUndefined();
+  });
+
+  it("leaves a folder's first note out until it is opened on purpose", async () => {
+    // A, then a folder whose first note B opens by itself, then C.
+    const away = leave(visitAll('a'));
+    expect(canGo(away, -1)).toBe(true);
+    const next = visit(away, note('c'));
+    expect(ids(next)).toEqual(['a', 'c']);
+    const back = await step(next, -1, open());
+    expect(back?.entry.id).toBe('a');
+    expect((await step(back!.history, 1, open()))?.entry.id).toBe('c');
+    // Back from B itself returns to A.
+    expect((await step(away, -1, open()))?.entry.id).toBe('a');
+    // Clicking B, already open, records it.
+    expect(ids(visit(away, note('b')))).toEqual(['a', 'b']);
+    // Nothing recorded yet: nothing to go back to.
+    expect(canGo(leave(emptyHistory), -1)).toBe(false);
   });
 });

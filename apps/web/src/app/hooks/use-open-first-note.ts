@@ -2,6 +2,7 @@ import { useEffect, type RefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { NoteSummary } from '../../data/repository.js';
 import { notePath } from '../../features/notes/new-note.js';
+import { openedByItself } from '../../features/notes/note-history.js';
 import type { Scope } from '../../features/sidebar/model.js';
 import { isPhoneLayout } from '../../shared/layout.js';
 import { usePanes } from '../panes.js';
@@ -70,7 +71,12 @@ export const useOpenFirstNote = ({
       return;
     }
     const first = rows[0];
+    // A folder's first note is not a visit for Back and Forward until it is
+    // opened on purpose; startup's first note is.
     if (first && !isPhoneLayout())
-      navigate(notePath(first.id), { replace: true });
+      navigate(notePath(first.id), {
+        replace: true,
+        state: target === 'startup' ? undefined : openedByItself,
+      });
   }, [kind, rawId, q, scope, exists, notes, rows, navigate, rememberedId]);
 };

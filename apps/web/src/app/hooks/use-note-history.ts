@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { useRepository } from '../../data/hooks/use-repository.js';
+import { useLocation } from 'react-router-dom';
 import {
   emptyHistory,
+  isOpenedByItself,
+  leave,
   step,
   visit,
   type NoteHistory,
@@ -39,16 +42,23 @@ export const useNoteHistory = ({
   columnRef.current = column;
   const showRef = useRef(show);
   showRef.current = show;
+  // A folder's first note, opened by itself, is not recorded; opening it
+  // again on purpose (a click on it) records it.
+  const byItself = isOpenedByItself(useLocation().state);
   useEffect(() => {
     const id = noteId ?? listId;
     if (!id) return;
+    if (byItself) {
+      setNoteHistory(leave);
+      return;
+    }
     const entry = {
       kind: noteId ? 'note' : 'list',
       id,
       column: columnRef.current,
     } as const;
     setNoteHistory((current) => visit(current, entry));
-  }, [noteId, listId]);
+  }, [noteId, listId, byItself]);
   const travel = useCallback(
     (by: -1 | 1) => {
       void step(noteHistoryRef.current, by, ({ kind, id }) =>
