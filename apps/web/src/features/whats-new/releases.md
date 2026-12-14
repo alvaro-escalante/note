@@ -18,6 +18,8 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+## Note 2.0.1 · 2026-12-14
+
 Fixes for folded headings, spelling suggestions, Back and Forward, and images
 
 - Enter at the end of a folded heading starts a new line after its hidden section again, even after the note changed on another device. Before, it could split a line inside the section.

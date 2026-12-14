@@ -9,6 +9,8 @@ release missing here shows its English notes.
 
 ## Next
 
+## Note 2.0.1 · 2026-12-14
+
 Arreglos en los títulos plegados, las sugerencias de ortografía, Atrás y Adelante, y las imágenes
 
 - Intro al final de un título plegado vuelve a empezar una línea nueva después de su sección oculta, aunque la nota haya cambiado en otro dispositivo. Antes podía partir una línea dentro de la sección.
