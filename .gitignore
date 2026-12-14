@@ -14,3 +14,6 @@ apps/mobile/android/app/build/
 
 # Private ops (backup scripts with home network/server details); kept locally only
 ops/
+
+.claude/
+CLAUDE.md
