@@ -82,6 +82,15 @@
     opacity: 1;
   }
 }
+/* While the grip shows (hover, selected) and while resizing, an accent edge
+   marks the image it resizes. */
+.tiptap .editor-attachment:has(> .attachment-resize-handle) {
+  &:hover img,
+  &.ProseMirror-selectednode img,
+  &[data-resizing] img {
+    outline: 2px solid var(--accent);
+  }
+}
 .tiptap td,
 .tiptap th {
   border: 0;

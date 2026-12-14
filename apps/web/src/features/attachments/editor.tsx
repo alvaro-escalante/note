@@ -69,6 +69,8 @@ const ResizeHandle = ({
       event.preventDefault();
       event.stopPropagation();
       handle.setPointerCapture(event.pointerId);
+      // Keeps the image's edge on while dragging, even off the image.
+      element.toggleAttribute('data-resizing', true);
       const start = event.clientX;
       const from = element.getBoundingClientRect().width;
       const full = column().clientWidth || from;
@@ -83,6 +85,7 @@ const ResizeHandle = ({
         handle.removeEventListener('pointermove', move);
         handle.removeEventListener('pointerup', end);
         handle.removeEventListener('pointercancel', end);
+        element.toggleAttribute('data-resizing', false);
         onResize(width, element);
       };
       handle.addEventListener('pointermove', move);

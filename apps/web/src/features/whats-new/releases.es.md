@@ -9,11 +9,12 @@ release missing here shows its English notes.
 
 ## Next
 
-Arreglos en los títulos plegados, las sugerencias de ortografía y Atrás y Adelante
+Arreglos en los títulos plegados, las sugerencias de ortografía, Atrás y Adelante, y el tamaño de las imágenes
 
 - Intro al final de un título plegado vuelve a empezar una línea nueva después de su sección oculta, aunque la nota haya cambiado en otro dispositivo. Antes podía partir una línea dentro de la sección.
 - Las sugerencias de ortografía muestran primero el idioma de la nota con más acierto: ahora los diccionarios dicen en qué idioma están la mayoría de sus palabras, así que una nota en inglés lista primero las sugerencias en inglés aunque no tenga palabras comunes como «the».
 - Atrás y Adelante se saltan la nota que se abre sola al elegir una carpeta. Ve de la nota A a una carpeta, haz clic en la nota C y Atrás vuelve a A. Un clic en esa primera nota cuenta como visita.
+- Una imagen muestra un borde de color de acento mientras se ve su tirador de tamaño (al pasar el ratón o al seleccionarla) y mientras lo arrastras, para ver qué estás redimensionando.
 
 ## Note 2.0.0 · 2026-12-14
 
