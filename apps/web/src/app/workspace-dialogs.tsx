@@ -22,6 +22,7 @@ export const WorkspaceDialogs = () => {
     settings,
     busy,
     setMoveCheckedItems,
+    setTheme,
     repo,
     attachments,
     scope,
@@ -38,6 +39,7 @@ export const WorkspaceDialogs = () => {
           moveCheckedItems={settings.data?.data.moveCheckedItems === true}
           moveCheckedItemsDisabled={!settings.data || busy}
           onMoveCheckedItemsChange={setMoveCheckedItems}
+          onThemeChange={setTheme}
           onImport={async (files) => {
             const result = await importNotes(files, {
               repo,

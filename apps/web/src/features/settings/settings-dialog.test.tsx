@@ -3,13 +3,16 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { SettingsDialog } from './settings-dialog.js';
 import type { SpellingSettings } from '../spelling/checker.js';
+import type { Theme } from './theme.js';
 
 const Harness = ({
   words,
   close = () => {},
+  onThemeChange = () => {},
 }: {
   words: string[];
   close?: () => void;
+  onThemeChange?: (theme: Theme) => void;
 }) => {
   const [spelling, setSpelling] = useState<SpellingSettings>({
     enabled: true,
@@ -23,12 +26,40 @@ const Harness = ({
       moveCheckedItems={false}
       moveCheckedItemsDisabled={false}
       onMoveCheckedItemsChange={() => {}}
+      onThemeChange={onThemeChange}
       close={close}
     />
   );
 };
 
 const dialog = () => screen.getByRole('dialog', { name: 'Settings' });
+
+describe('Settings > Appearance', () => {
+  it('offers System, Light and Dark, with System picked by default', () => {
+    localStorage.removeItem('notex:theme');
+    const onThemeChange = vi.fn();
+    render(<Harness words={[]} onThemeChange={onThemeChange} />);
+    const group = within(dialog()).getByRole('radiogroup', {
+      name: 'Appearance',
+    });
+    const options = within(group).getAllByRole('radio');
+    expect(options.map((option) => option.parentElement?.textContent)).toEqual([
+      'System',
+      'Light',
+      'Dark',
+    ]);
+    expect(within(group).getByRole('radio', { name: 'System' })).toHaveProperty(
+      'checked',
+      true,
+    );
+    fireEvent.click(within(group).getByRole('radio', { name: 'Light' }));
+    expect(onThemeChange).toHaveBeenCalledWith('light');
+    expect(within(group).getByRole('radio', { name: 'Light' })).toHaveProperty(
+      'checked',
+      true,
+    );
+  });
+});
 
 describe('Settings > Personal dictionary', () => {
   it('shows a count row, not the words, in Settings', () => {

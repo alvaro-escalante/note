@@ -18,8 +18,9 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
-Blue by default, a new update window on the Mac, and quicker deletes
+A light theme, blue by default, a new update window on the Mac, and quicker deletes
 
+- Settings > Appearance: pick Light, Dark or System (follows your Mac or phone). It's System unless you change it, and the choice reaches all your devices. In the light theme the text cursor is dark like the text.
 - Deleting an empty section or folder happens straight away, without asking.
 - Blue is the new default accent colour. A colour you picked before stays. To go back to gold, pick the gold swatch in Settings > Accent colour.
 - Updates on the Mac open in a new window with what's new, a progress bar while it downloads, and Install & Restart.

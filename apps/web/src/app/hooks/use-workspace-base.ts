@@ -17,6 +17,7 @@ import { useWorkspaceQueries } from './use-workspace-queries.js';
 import { useColumnTab } from './use-column-tab.js';
 import { useAttachmentsRoute } from './use-attachments-route.js';
 import { settingsActions } from '../../features/settings/settings-actions.js';
+import { useSyncedTheme } from '../../features/settings/hooks/use-synced-theme.js';
 import { type Provisional } from '../../features/notes/hooks/use-note-creation.js';
 import { useWhatsNewOnStartup } from './use-whats-new-on-startup.js';
 import { useNoteEditLocks } from '../../features/notes/hooks/use-note-edit-locks.js';
@@ -166,12 +167,13 @@ export const useWorkspaceBase = ({
       void client.invalidateQueries({ queryKey: [key] });
     updateLists();
   };
-  const { saveSpelling, setMoveCheckedItems } = settingsActions({
+  const { saveSpelling, setMoveCheckedItems, setTheme } = settingsActions({
     repo,
     client,
     run,
     cached: settings.data?.data,
   });
+  useSyncedTheme(settings.data?.data.theme);
   return {
     ...workspaceView,
     selectScope,
@@ -220,6 +222,7 @@ export const useWorkspaceBase = ({
     structuralChange,
     saveSpelling,
     setMoveCheckedItems,
+    setTheme,
     runtime,
     attachments,
   };

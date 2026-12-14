@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { useRepository } from '../../data/hooks/use-repository.js';
 import { spellChecker, type SpellingSettings } from '../spelling/checker.js';
+import { keepTheme, type Theme } from './theme.js';
 
 type Repository = ReturnType<typeof useRepository>;
 type SettingsData = Parameters<Repository['updateSettings']>[0];
@@ -31,5 +32,10 @@ export const settingsActions = ({
     },
     setMoveCheckedItems: (checked: boolean) =>
       run(() => store({ ...cached, moveCheckedItems: checked })),
+    // Applies at once on this device, then reaches the others.
+    setTheme: (theme: Theme) => {
+      keepTheme(theme);
+      run(() => store({ ...cached, theme }));
+    },
   };
 };

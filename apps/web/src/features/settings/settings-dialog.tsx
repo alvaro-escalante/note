@@ -7,6 +7,8 @@ import { MacSettingsSections } from './mac-settings.js';
 import type { ImportResult } from '../import/apple-notes.js';
 import { ImportSettingsSection } from '../import/import-settings.js';
 import { NoteFontOptions, NoteSizeOptions } from './note-font.js';
+import type { Theme } from './theme.js';
+import { ThemeOptions } from './theme-options.js';
 import type { SpellingSettings } from '../spelling/checker.js';
 import {
   PersonalDictionary,
@@ -14,8 +16,8 @@ import {
 } from '../spelling/spelling-settings.js';
 
 /**
- * Settings: font and accent colours (per device); checklists and spelling
- * (synced).
+ * Settings: font and accent colours (per device); appearance, checklists and
+ * spelling (synced).
  */
 export const SettingsDialog = ({
   spelling,
@@ -23,6 +25,7 @@ export const SettingsDialog = ({
   moveCheckedItems,
   moveCheckedItemsDisabled,
   onMoveCheckedItemsChange,
+  onThemeChange,
   onImport,
   onWhatsNew,
   only,
@@ -33,6 +36,8 @@ export const SettingsDialog = ({
   moveCheckedItems: boolean;
   moveCheckedItemsDisabled: boolean;
   onMoveCheckedItemsChange: (checked: boolean) => void;
+  /** Settings > Appearance: System, Light or Dark. */
+  onThemeChange: (theme: Theme) => void;
   /** Imports Apple Notes Markdown exports as new notes. */
   onImport?: (files: File[]) => Promise<ImportResult>;
   /** Opens the What's new window (release notes). */
@@ -124,6 +129,12 @@ export const SettingsDialog = ({
                   </div>
                 </section>
               )}
+              <section className="spelling-section">
+                <h3>{t('Appearance')}</h3>
+                <div className="settings-panel">
+                  <ThemeOptions onChange={onThemeChange} />
+                </div>
+              </section>
               <section className="spelling-section">
                 <h3>{t('Font')}</h3>
                 <div className="settings-panel">

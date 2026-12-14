@@ -9,8 +9,9 @@ release missing here shows its English notes.
 
 ## Next
 
-Azul por defecto, una nueva ventana de actualización en el Mac y borrados más rápidos
+Tema claro, azul por defecto, una nueva ventana de actualización en el Mac y borrados más rápidos
 
+- Ajustes > Apariencia: elige Claro, Oscuro o Sistema (sigue a tu Mac o tu móvil). Es Sistema salvo que lo cambies, y la elección llega a todos tus dispositivos. En el tema claro el cursor de texto es oscuro como el texto.
 - Una sección o carpeta vacía se elimina al momento, sin preguntar.
 - El azul es el nuevo color de acento por defecto. Si elegiste otro color, se mantiene. Para volver al dorado, elige la muestra dorada en Ajustes > Color de acento.
 - Las actualizaciones en el Mac se abren en una ventana nueva con las novedades, una barra de progreso mientras se descarga y Instalar y reiniciar.

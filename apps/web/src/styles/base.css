@@ -73,8 +73,9 @@
   --ease-ui: 120ms ease-out;
   --icon-stroke: 1.25;
   --border-strong: #c9c4bd;
-  /* The text cursor is always white, whatever the theme or accent. */
-  --caret: #fff;
+  /* The text cursor: ink in the light theme, white in the dark one,
+     whatever the accent. */
+  --caret: var(--ink);
   --surface-2: #f5f4f2;
   /* Note list section dividers (Pinned, Notes). */
   --section-band: #f1efec;
@@ -85,6 +86,7 @@
    the cascade is the same as with a prefers-color-scheme query. */
 :root:where([data-theme='dark']) {
   color-scheme: dark;
+  --caret: #fff;
   --border-strong: #55514c;
   --surface-2: #2b2b2b;
   --section-band: #292929;
