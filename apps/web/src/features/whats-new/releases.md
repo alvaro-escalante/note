@@ -18,6 +18,8 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+## Note 2.0.0 · 2026-12-14
+
 A light theme, blue by default, a new update window on the Mac, and quicker deletes
 
 - Settings > Appearance: pick Light, Dark or System (follows your Mac or phone). It's System unless you change it, and the choice reaches all your devices. In the light theme the text cursor is dark like the text.

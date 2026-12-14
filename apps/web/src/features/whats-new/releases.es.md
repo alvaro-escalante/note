@@ -9,6 +9,8 @@ release missing here shows its English notes.
 
 ## Next
 
+## Note 2.0.0 · 2026-12-14
+
 Tema claro, azul por defecto, una nueva ventana de actualización en el Mac y borrados más rápidos
 
 - Ajustes > Apariencia: elige Claro, Oscuro o Sistema (sigue a tu Mac o tu móvil). Es Sistema salvo que lo cambies, y la elección llega a todos tus dispositivos. En el tema claro el cursor de texto es oscuro como el texto.
