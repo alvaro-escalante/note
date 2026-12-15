@@ -4,7 +4,10 @@ import { useNavigate } from 'react-router-dom';
 import { useRepository } from '../../data/hooks/use-repository.js';
 import { listActions } from '../../features/lists/list-actions.js';
 import { ListRows } from '../../features/lists/list-rows.js';
-import { NoteRows } from '../../features/notes/list/note-rows.js';
+import {
+  NoteRows,
+  type PillScope,
+} from '../../features/notes/list/note-rows.js';
 import { reorderActions } from '../../features/notes/list/reorder.js';
 import { findFolder } from '../../features/sidebar/folders.js';
 import { t } from '../../shared/i18n/i18n.js';
@@ -51,6 +54,7 @@ export const NotesColumn = () => {
     noteId,
     menu,
     openNote,
+    selectScope,
     setMenu,
     lockedNotes,
     attachments,
@@ -71,11 +75,18 @@ export const NotesColumn = () => {
   const createDisabled =
     !listsMode &&
     (creation.isPending || !!provisional || (!runtime && needsLogin));
+  // As picking it in the sidebar, but the note clicked stays open beside it
+  // (a phone shows only the list).
+  const openPill = useStableCallback((next: PillScope, id: string) => {
+    selectScope(next);
+    if (!isPhoneLayout()) openNote(id);
+  });
   // What every group of note rows shares.
   const row = {
     selected: noteId,
     menu: menu?.source === 'list' ? menu.id : undefined,
     openNote,
+    openPill,
     setMenu,
     lockedNotes,
     attachments,

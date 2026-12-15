@@ -30,6 +30,9 @@ const RowLock = ({ id }: { id: string }) => {
 };
 
 type Row = NoteSummary | SearchHit;
+/** Where a clicked pill leads. */
+export type PillScope = { kind: 'folder' | 'tag'; id: string };
+type OpenPill = (scope: PillScope, noteId: string) => void;
 const baseRowHeight = 64;
 /** Pill line: 18px pills plus the row gap. */
 const pillLineHeight = 22;
@@ -62,16 +65,29 @@ export const rowPills = (note: NoteSummary, pills: RowPills) => {
 
 const Pills = ({ note, pills }: { note: NoteSummary; pills: RowPills }) => {
   const { folder, tags, more } = rowPills(note, pills);
+  // The same order as the names in `tags`.
+  const tagIds = note.tagIds.filter((id) => pills.tags.has(id));
   return (
     <span className="note-pills">
       {folder !== undefined && (
-        <span className="note-pill" title={folder}>
+        <span
+          className="note-pill"
+          title={folder}
+          data-pill="folder"
+          data-pill-id={note.folderId}
+        >
           <FolderIcon aria-hidden="true" />
           <span className="note-pill-text">{folder}</span>
         </span>
       )}
       {tags.map((name, index) => (
-        <span key={index} className="note-pill" title={`#${name}`}>
+        <span
+          key={tagIds[index]}
+          className="note-pill"
+          title={`#${name}`}
+          data-pill="tag"
+          data-pill-id={tagIds[index]}
+        >
           <span className="note-pill-text">#{name}</span>
         </span>
       ))}
@@ -94,6 +110,7 @@ const NoteRow = memo(function NoteRow({
   selected,
   menuOpen,
   openNote,
+  openPill,
   setMenu,
   locked,
   attachments,
@@ -112,6 +129,7 @@ const NoteRow = memo(function NoteRow({
   selected: boolean;
   menuOpen: boolean;
   openNote: (id: string) => void;
+  openPill?: OpenPill;
   setMenu: (target?: NoteMenuTarget) => void;
   locked: boolean;
   /** In the multi-selection. */
@@ -173,7 +191,15 @@ const NoteRow = memo(function NoteRow({
           if (pick && (event.metaKey || event.ctrlKey || selecting))
             pick(note.id, 'toggle');
           else if (pick && event.shiftKey) pick(note.id, 'range');
-          else openNote(note.id);
+          else {
+            const pill = (event.target as Element).closest<HTMLElement>(
+              '[data-pill]',
+            );
+            if (pill && openPill) {
+              const kind = pill.dataset.pill as PillScope['kind'];
+              openPill({ kind, id: pill.dataset.pillId! }, note.id);
+            } else openNote(note.id);
+          }
         }}
       >
         {selecting && (
@@ -256,6 +282,7 @@ export const NoteRows = memo(function NoteRows({
   selected,
   menu,
   openNote,
+  openPill,
   setMenu,
   lockedNotes,
   attachments,
@@ -272,6 +299,7 @@ export const NoteRows = memo(function NoteRows({
   selected?: string;
   menu?: string;
   openNote: (id: string) => void;
+  openPill?: OpenPill;
   setMenu: (target?: NoteMenuTarget) => void;
   lockedNotes: ReadonlySet<string>;
   attachments?: AttachmentService;
@@ -386,6 +414,7 @@ export const NoteRows = memo(function NoteRows({
             selected={selected === note.id}
             menuOpen={menu === note.id}
             openNote={openNote}
+            openPill={openPill}
             setMenu={setMenu}
             locked={lockedNotes.has(note.id)}
             attachments={attachments}

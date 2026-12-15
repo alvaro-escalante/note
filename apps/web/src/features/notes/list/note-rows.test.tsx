@@ -79,6 +79,36 @@ describe('note list pills', () => {
     ).toEqual(['#tag1']);
   });
 
+  it('opens a clicked pill, and the note from anywhere else', () => {
+    const openNote = vi.fn();
+    const openPill = vi.fn();
+    const note = summary('1', { folderId, tagIds: tagIds.slice(0, 1) });
+    const { getByText } = render(
+      <NoteRows
+        rows={[note]}
+        virtual={false}
+        openNote={openNote}
+        openPill={openPill}
+        setMenu={() => {}}
+        lockedNotes={new Set()}
+        pills={pills}
+      />,
+    );
+    fireEvent.click(getByText('#tag1'));
+    expect(openPill).toHaveBeenCalledWith(
+      { kind: 'tag', id: tagIds[0] },
+      note.id,
+    );
+    fireEvent.click(getByText('A very long folder name that will not fit'));
+    expect(openPill).toHaveBeenLastCalledWith(
+      { kind: 'folder', id: folderId },
+      note.id,
+    );
+    expect(openNote).not.toHaveBeenCalled();
+    fireEvent.click(getByText('Note 1'));
+    expect(openNote).toHaveBeenCalledWith(note.id);
+  });
+
   it('reserves the pill line on every row so heights match', () => {
     const { container } = mount([
       summary('1', { tagIds: tagIds.slice(0, 1) }),

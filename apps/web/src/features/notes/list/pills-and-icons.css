@@ -24,6 +24,14 @@
   font-weight: 500;
   line-height: 18px;
 }
+.note-pill[data-pill] {
+  cursor: pointer;
+
+  &:hover {
+    background: color-mix(in oklab, var(--ink) 14%, transparent);
+    color: var(--ink);
+  }
+}
 .note-pill:first-child {
   flex-shrink: 1;
   min-inline-size: 0;
