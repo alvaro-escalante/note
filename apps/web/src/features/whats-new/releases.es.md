@@ -9,6 +9,15 @@ release missing here shows its English notes.
 
 ## Next
 
+Listas y etiquetas mejores, y píldoras en las que puedes hacer clic
+
+- Haz clic en la píldora de carpeta o etiqueta de una nota para ir a esa carpeta o etiqueta.
+- Eliminar una etiqueta ahora pregunta en el centro de la ventana, con un botón Eliminar rojo, y avisa de que no se eliminará ninguna nota.
+- Añadir etiqueta pone el cursor en su campo, e Intro crea la etiqueta o añade la que tenga ese nombre. Las etiquetas de una nota usan todo el ancho del menú.
+- En una lista, + añade un elemento aunque estés escribiendo uno.
+- Retroceso en un elemento vacío de una lista lo elimina y lleva el cursor al final del de arriba.
+- Los elementos completados muestran arriba el último que marcaste.
+
 ## Note 2.0.1 · 2026-12-14
 
 Arreglos en los títulos plegados, las sugerencias de ortografía, Atrás y Adelante, y las imágenes

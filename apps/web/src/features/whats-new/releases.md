@@ -18,6 +18,15 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+Better lists and tags, and pills you can click
+
+- Click a folder or tag pill on a note to go to that folder or tag.
+- Deleting a tag now asks in the middle of the window, with a red Delete button, and says that no notes will be deleted.
+- Add tag puts the cursor in its field, and Enter creates the tag or adds the one with that name. A note's tags use the full width of the menu.
+- In a list, + adds an item even while you're typing one.
+- Backspace on an empty list item deletes it and moves the cursor to the end of the item above.
+- Completed list items show the last one you ticked at the top.
+
 ## Note 2.0.1 · 2026-12-14
 
 Fixes for folded headings, spelling suggestions, Back and Forward, and images
