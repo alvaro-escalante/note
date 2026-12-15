@@ -447,13 +447,14 @@ export class LocalProjection {
     }
   }
 
-  /** Open items, then ticked ones; each part in its own dragged order. */
+  /** Open items in their dragged order, then ticked ones, last ticked first. */
   itemsOf(listId: string) {
     return live(this.listItems)
       .filter((item) => item.listId === listId)
       .sort(
         (a, b) =>
           Number(a.doneAt !== null) - Number(b.doneAt !== null) ||
+          Date.parse(b.doneAt ?? '') - Date.parse(a.doneAt ?? '') ||
           a.position - b.position ||
           byId(a, b),
       );

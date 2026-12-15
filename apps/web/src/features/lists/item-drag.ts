@@ -99,10 +99,13 @@ export const followDrag = (current: Drag, dy: number) => {
   });
   const openOthers = current.openCount - (from < current.openCount ? 1 : 0);
   current.dy = dy;
-  current.to = to;
   current.toDone =
     current.header !== undefined &&
     (to > openOthers || (to === openOthers && center > current.header));
+  // Completed items are ordered by when they were ticked: a row dragged among
+  // them lands first, and one already there stays where it is.
+  const landing = from < current.openCount ? openOthers : from;
+  current.to = current.toDone ? landing : to;
 };
 
 // The others make room for the dragged row as it passes them, and the
@@ -138,13 +141,11 @@ const droppedDoneAt = (wasDone: boolean, toDone: boolean) => {
 export const dropPlan = (current: Drag, items: ListItem[]) => {
   const moved = items.find((item) => item.id === current.id);
   if (!moved) return undefined;
-  const others = items.filter((item) => item.id !== moved.id);
-  const target = others.filter(
-    (item) => (item.doneAt !== null) === current.toDone,
+  // Only open items have a dragged order.
+  const open = items.filter(
+    (item) => item.id !== moved.id && item.doneAt === null,
   );
-  const openOthers = others.filter((item) => item.doneAt === null).length;
-  const index = current.toDone ? current.to - openOthers : current.to;
-  const changes = placeItem(target, moved, Math.max(0, index));
+  const changes = current.toDone ? [] : placeItem(open, moved, current.to);
   const doneAt = droppedDoneAt(moved.doneAt !== null, current.toDone);
   if (!changes.length && doneAt === undefined) return undefined;
   const own = changes.find((change) => change.id === moved.id);

@@ -4,10 +4,11 @@ import {
   useState,
   type HTMLAttributes,
   type MouseEvent as ReactMouseEvent,
+  type Ref,
 } from 'react';
 import type { ListItem } from '../../data/repository.js';
 import { t } from '../../shared/i18n/i18n.js';
-import { ItemInput } from './item-input.js';
+import { ItemInput, type ItemInputHandle } from './item-input.js';
 
 export const ItemRow = ({
   item,
@@ -22,6 +23,7 @@ export const ItemRow = ({
   remove,
   cancel,
   next,
+  back,
   menu,
   pointer,
 }: {
@@ -38,6 +40,8 @@ export const ItemRow = ({
   remove: () => void;
   cancel: () => void;
   next: () => void;
+  /** The item was erased: carry on in the one above. */
+  back: () => void;
   menu: (event: ReactMouseEvent) => void;
   pointer: Pick<
     HTMLAttributes<HTMLLIElement>,
@@ -84,12 +88,13 @@ export const ItemRow = ({
           <ItemInput
             initial={item.text}
             label={t('Item')}
-            commit={(text, enter) => {
+            commit={(text, enter, erased) => {
               if (escaped.current) {
                 escaped.current = false;
                 return;
               }
               rename(text);
+              if (erased) back();
               if (enter && text.trim() && !checked) next();
             }}
             cancel={cancel}
@@ -121,9 +126,13 @@ export const ItemRow = ({
 export const DraftRow = ({
   add,
   close,
+  back,
+  handle,
 }: {
   add: (text: string) => void;
   close: () => void;
+  back: () => void;
+  handle?: Ref<ItemInputHandle>;
 }) => {
   const [key, setKey] = useState(0);
   return (
@@ -131,14 +140,16 @@ export const DraftRow = ({
       <span className="list-check" aria-hidden="true" />
       <ItemInput
         key={key}
+        handle={handle}
         initial=""
         label={t('New item')}
         placeholder={t('New item')}
-        commit={(text, enter) => {
+        commit={(text, enter, erased) => {
           add(text);
           // Enter keeps going with the next item; leaving the field stops.
           if (enter && text.trim()) setKey(key + 1);
           else close();
+          if (erased) back();
         }}
         cancel={close}
       />

@@ -1,4 +1,9 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useImperativeHandle, useLayoutEffect, useRef, type Ref } from 'react';
+
+export type ItemInputHandle = {
+  /** As Enter does: keeps what is typed and moves on to a new item. */
+  next: () => void;
+};
 
 export const ItemInput = ({
   initial,
@@ -6,17 +11,30 @@ export const ItemInput = ({
   placeholder,
   commit,
   cancel,
+  handle,
 }: {
   initial: string;
   label: string;
   placeholder?: string;
-  commit: (text: string, enter: boolean) => void;
+  /** `erased`: Backspace on the empty field removed the item. */
+  commit: (text: string, enter: boolean, erased?: boolean) => void;
   cancel: () => void;
+  handle?: Ref<ItemInputHandle>;
 }) => {
   const ref = useRef<HTMLInputElement>(null);
   const done = useRef(false);
   const latest = useRef(commit);
   latest.current = commit;
+  useImperativeHandle(handle, () => ({
+    next: () => {
+      const input = ref.current!;
+      // Also brings back a phone keyboard that was put away.
+      input.focus();
+      if (!input.value.trim()) return;
+      done.current = true;
+      latest.current(input.value, true);
+    },
+  }));
   useLayoutEffect(() => {
     const input = ref.current!;
     input.focus({ preventScroll: true });
@@ -53,6 +71,17 @@ export const ItemInput = ({
           event.preventDefault();
           done.current = true;
           cancel();
+        } else if (
+          // Backspace with no text left removes the item: committing nothing
+          // deletes a saved one and drops a new one. A held key stops once
+          // the text is gone, so erasing a word keeps the row.
+          event.key === 'Backspace' &&
+          !event.currentTarget.value &&
+          !event.repeat
+        ) {
+          event.preventDefault();
+          done.current = true;
+          commit('', false, true);
         }
       }}
       onBlur={(event) => {

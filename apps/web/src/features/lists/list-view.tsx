@@ -1,5 +1,5 @@
 import { ChevronDown, Plus } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ListItem } from '../../data/repository.js';
 import type { NoteMenuTarget } from '../notes/menu/note-menu.js';
@@ -12,6 +12,7 @@ import { useItemDrag } from './hooks/use-item-drag.js';
 import { ListTitle } from './list-title.js';
 import { DraftRow, ItemRow } from './item-row.js';
 import { ItemMenu } from './item-menu.js';
+import type { ItemInputHandle } from './item-input.js';
 
 export const ListView = ({
   id,
@@ -38,6 +39,7 @@ export const ListView = ({
 
   const [editing, setEditing] = useState<string>();
   const [draft, setDraft] = useState(false);
+  const draftInput = useRef<ItemInputHandle>(null);
   const [showDone, setShowDone] = useState(true);
   const [menu, setMenu] = useState<NoteMenuTarget>();
 
@@ -105,6 +107,7 @@ export const ListView = ({
     });
   };
 
+  const position = (item: ListItem) => [...open, ...done].indexOf(item);
   const row = (item: ListItem, index: number) => (
     <ItemRow
       key={item.id}
@@ -122,6 +125,8 @@ export const ListView = ({
       remove={() => void remove(item)}
       cancel={() => setEditing(undefined)}
       next={() => setDraft(true)}
+      // Completed items follow the open ones on screen.
+      back={() => setEditing([...open, ...done][position(item) - 1]?.id)}
       menu={(event) => {
         event.preventDefault();
         // A long press on a phone reorders; only a real right-click opens
@@ -174,8 +179,10 @@ export const ListView = ({
           {open.map((item, index) => row(item, index))}
           {draft && (
             <DraftRow
+              handle={draftInput}
               add={(text) => void add(text)}
               close={() => setDraft(false)}
+              back={() => setEditing(open[open.length - 1]?.id)}
             />
           )}
         </ul>
@@ -223,7 +230,8 @@ export const ListView = ({
           onPointerDown={(event) => event.preventDefault()}
           onClick={() => {
             setEditing(undefined);
-            setDraft(true);
+            if (draft) draftInput.current?.next();
+            else setDraft(true);
           }}
         >
           <Plus aria-hidden="true" />
