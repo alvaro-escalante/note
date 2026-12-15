@@ -25,6 +25,29 @@ export const NoteTags = ({
       !note.tagIds.includes(tag.id) &&
       tag.name.toLowerCase().includes(text.trim().toLowerCase()),
   );
+  const name = text.trim();
+  const existing = tags.find(
+    (tag) => tag.name.toLowerCase() === name.toLowerCase(),
+  );
+  const done = () => {
+    setShow(false);
+    setText('');
+  };
+  const attach = (id: string) => {
+    change(id, true);
+    done();
+  };
+  const create = () => {
+    add(name);
+    done();
+  };
+  /** Enter: the tag of exactly that name, or a new one. */
+  const submit = () => {
+    if (disabled || !name) return;
+    if (!existing) create();
+    else if (note.tagIds.includes(existing.id)) done();
+    else attach(existing.id);
+  };
   return (
     <div className="note-tags">
       <MenuItem
@@ -60,36 +83,31 @@ export const NoteTags = ({
             placeholder={t('Find or create tag')}
             value={text}
             maxLength={200}
+            enterKeyHint="done"
+            // Opening the picker goes straight to typing.
+            autoFocus
             onChange={(event) => setText(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing)
+                return;
+              event.preventDefault();
+              submit();
+            }}
           />
           {matching.slice(0, 10).map((tag) => (
             <button
               disabled={disabled}
               key={tag.id}
-              onClick={() => {
-                change(tag.id, true);
-                setShow(false);
-                setText('');
-              }}
+              onClick={() => attach(tag.id)}
             >
               #{tag.name}
             </button>
           ))}
-          {text.trim() &&
-            !tags.some(
-              (tag) => tag.name.toLowerCase() === text.trim().toLowerCase(),
-            ) && (
-              <button
-                disabled={disabled}
-                onClick={() => {
-                  add(text.trim());
-                  setShow(false);
-                  setText('');
-                }}
-              >
-                Create #{text.trim()}
-              </button>
-            )}
+          {name && !existing && (
+            <button disabled={disabled} onClick={create}>
+              Create #{name}
+            </button>
+          )}
         </div>
       )}
     </div>

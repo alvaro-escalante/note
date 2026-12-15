@@ -253,12 +253,8 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 0.3rem;
-  padding: var(--space-1) var(--space-2) var(--space-1)
-    calc(var(--menu-inset) + var(--space-3) + 1rem - var(--space-2));
-}
-/* The tag input spans the menu, aligned with the row icons and chevrons. */
-.tag-picker {
-  padding-inline: var(--space-2);
+  /* The whole menu width, aligned with the row icons and chevrons. */
+  padding: var(--space-1) var(--space-2);
 }
 .tag-picker input {
   inline-size: 100%;
