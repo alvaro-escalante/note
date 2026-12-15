@@ -9,6 +9,8 @@ release missing here shows its English notes.
 
 ## Next
 
+## Note 2.0.2 · 2026-12-15
+
 Listas y etiquetas mejores, y píldoras en las que puedes hacer clic
 
 - Haz clic en la píldora de carpeta o etiqueta de una nota para ir a esa carpeta o etiqueta.

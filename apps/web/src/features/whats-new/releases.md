@@ -18,6 +18,8 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+## Note 2.0.2 · 2026-12-15
+
 Better lists and tags, and pills you can click
 
 - Click a folder or tag pill on a note to go to that folder or tag.
