@@ -134,7 +134,6 @@ export const useSidebarState = (props: SidebarProps) => {
       let remove = repo.deleteSmartFolder;
       if (target.kind === 'section') remove = repo.deleteSection;
       else if (target.kind === 'folder') remove = repo.deleteFolder;
-      else if (target.kind === 'tag') remove = repo.deleteTag;
       run(() => remove.call(repo, target.id), {
         closeEditor: true,
         removed: [target],
@@ -246,14 +245,24 @@ export const useSidebarState = (props: SidebarProps) => {
     removeNotes: props.removeNotes,
     verifyLock: props.verifyLock,
   });
-  // Sections and folders ask in the delete dialog; tags and smart folders
-  // in the sidebar form.
+  const deleteTag = (id: string, name: string) =>
+    props.confirmDelete({
+      titles: [name],
+      text: t(
+        'It will be removed from every note that has it. No notes will be deleted.',
+      ),
+      confirm: () =>
+        run(() => repo.deleteTag(id), { removed: [{ kind: 'tag', id }] }),
+    });
+  // Sections, folders and tags ask in the delete dialog; smart folders in
+  // the sidebar form.
   const deleteAction = (target: DeletableScope, name: string): Action => ({
     label: t('Delete'),
     run: () => {
       setMenu(undefined);
       if (target.kind === 'section' || target.kind === 'folder')
         confirmDelete({ kind: target.kind, id: target.id }, name);
+      else if (target.kind === 'tag') deleteTag(target.id, name);
       else open({ mode: 'delete', target, name });
     },
   });

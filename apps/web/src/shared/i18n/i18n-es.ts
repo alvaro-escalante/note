@@ -102,8 +102,8 @@ export const es: Record<string, string> = {
   'Keep notes': 'Conservar notas',
   'Delete notes inside': 'Eliminar las notas',
   'Delete all notes': 'Eliminar todas las notas',
-  'It will be removed from every note that has it.':
-    'Se quitará de todas las notas que la tengan.',
+  'It will be removed from every note that has it. No notes will be deleted.':
+    'Se quitará de todas las notas que la tengan. No se eliminará ninguna nota.',
   'New folder': 'Nueva carpeta',
   Rename: 'Renombrar',
   Edit: 'Editar',

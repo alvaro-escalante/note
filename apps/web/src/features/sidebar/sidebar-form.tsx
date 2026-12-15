@@ -40,14 +40,7 @@ export const SidebarForm = () => {
     >
       <strong>{title}</strong>
       <fieldset disabled={pending}>
-        {editor.mode === 'delete' && (
-          <>
-            <p>Delete “{editor.name}”?</p>
-            {editor.target.kind === 'tag' && (
-              <p>{t('It will be removed from every note that has it.')}</p>
-            )}
-          </>
-        )}
+        {editor.mode === 'delete' && <p>Delete “{editor.name}”?</p>}
         {editor.mode !== 'delete' &&
           (editor.mode === 'move' ? (
             <label>
