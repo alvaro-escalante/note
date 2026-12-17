@@ -16,6 +16,7 @@ import {
 import { sha256, universalDmg } from './desktop-dist.mjs';
 import { androidApk } from './android-dist.mjs';
 import {
+  assertReleaseNotes,
   releaseNotes,
   releaseNotesEs,
   stampReleaseNotesFile,
@@ -144,7 +145,8 @@ const pushCommand = (tag) => [
   `refs/tags/${tag}:refs/tags/${tag}`,
 ];
 
-const checks = ['lint', 'test', 'build'];
+// Starts the test database, then lint, test and build.
+const checks = ['release:check'];
 
 // One universal DMG runs on Intel and Apple Silicon, and one APK on Android,
 // both with the same version. dist:desktop and dist:android write each
@@ -167,6 +169,7 @@ const release = async (args) => {
   const assets = packages.flatMap((file) => [file, `${file}.sha256`]);
   const commitArgs = ['commit', '--allow-empty', '-m', message];
   const repo = preflight(tag, push);
+  assertReleaseNotes(version);
   const create = [
     'release',
     'create',
@@ -223,15 +226,7 @@ const release = async (args) => {
     );
   if (bump !== undefined) bumpVersion(bump);
   // What's new: the notes under "## Next" become this release's.
-  const stamped = stampReleaseNotesFile(version);
-  if (!stamped.en)
-    console.warn(
-      `No notes under "## Next" in ${releaseNotes}; What's new will not show this release.`,
-    );
-  else if (!stamped.es)
-    console.warn(
-      `No notes under "## Next" in ${releaseNotesEs}; Spanish apps will show this release in English.`,
-    );
+  stampReleaseNotesFile(version);
   git(['add', '--', manifest, releaseNotes, releaseNotesEs]);
   git(commitArgs);
   const commit = git(['rev-parse', 'HEAD'], captured).out;

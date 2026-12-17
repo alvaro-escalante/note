@@ -205,7 +205,9 @@ restart clears anything that remains.
 ### Releasing the desktop app (ad-hoc signed)
 
 Use macOS, Node 22, and an authenticated GitHub CLI (`gh auth login`). Prepare
-releases from a clean `main` with the test database running (`pnpm db:up`).
+releases from a clean `main` with Docker running: the release starts the test
+database, then runs lint, tests and build (`pnpm release:check`). It does not
+start without release notes under `## Next` in both languages.
 These commands do not use Apple credentials, notarize the DMG, or
 publish to the signed auto-update feed.
 

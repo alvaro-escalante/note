@@ -23,7 +23,7 @@ import {
   releaseOptions,
   releasePackages,
 } from './desktop-release.mjs';
-import { stampReleaseNotes } from './release-notes.mjs';
+import { hasReleaseNotes, stampReleaseNotes } from './release-notes.mjs';
 
 test(
   'replaces a lowercase Mac bundle, restoring it on interruption',
@@ -327,4 +327,12 @@ test('release stamps the Next notes with the version and date', () => {
     stampReleaseNotes('## Next\n\nLast\n- Only\n', '2.0.0', '2026-03-03'),
     '## Next\n\n## Note 2.0.0 · 2026-03-03\n\nLast\n- Only\n',
   );
+});
+
+test('a release needs notes, written or already stamped for its version', () => {
+  assert.equal(hasReleaseNotes('## Next\n\n- One\n', '2.0.0'), true);
+  assert.equal(hasReleaseNotes('## Next\n\n<!-- todo -->\n', '2.0.0'), false);
+  const stamped = '## Next\n\n## Note 2.0.0 · 2026-03-03\n\n- One\n';
+  assert.equal(hasReleaseNotes(stamped, '2.0.0'), true);
+  assert.equal(hasReleaseNotes(stamped, '2.1.0'), false);
 });

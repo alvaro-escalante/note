@@ -26,6 +26,25 @@ export const stampReleaseNotes = (text, version, date) => {
     .replace(/\n*$/, '\n');
 };
 
+/**
+ * True when a release of `version` has its notes: written under "## Next", or
+ * already stamped with that version by an earlier, unfinished release.
+ */
+export const hasReleaseNotes = (text, version) =>
+  stampReleaseNotes(text, version, '') !== undefined ||
+  text.includes(`\n## Note ${version} · `);
+
+export const assertReleaseNotes = (version) => {
+  const missing = [releaseNotes, releaseNotesEs].filter(
+    (file) =>
+      !hasReleaseNotes(readFileSync(resolve(root, file), 'utf8'), version),
+  );
+  if (missing.length)
+    throw new Error(
+      `Write the release notes under "## Next" and commit them first: ${missing.join(', ')}`,
+    );
+};
+
 /** Stamps one release notes file in place; true when it changed. */
 const stampFile = (file, version, date) => {
   const path = resolve(root, file);
