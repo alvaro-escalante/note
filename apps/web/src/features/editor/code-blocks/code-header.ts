@@ -1,4 +1,4 @@
-import { languages } from '@codemirror/language-data';
+import { languages } from './code-languages.js';
 import { t } from '../../../shared/i18n/i18n.js';
 import { copyToClipboard } from '../../../platform/clipboard.js';
 
@@ -30,6 +30,7 @@ const languageIcons: Record<string, string> = {
   JSON: 'json',
   YAML: 'yaml',
   Markdown: 'markdown',
+  MDX: 'markdown',
   Shell: 'bash',
   Dockerfile: 'docker',
 };

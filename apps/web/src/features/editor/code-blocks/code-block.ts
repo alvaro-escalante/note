@@ -11,7 +11,6 @@ import {
   indentOnInput,
   syntaxHighlighting,
 } from '@codemirror/language';
-import { languages } from '@codemirror/language-data';
 import { Compartment, EditorSelection, EditorState } from '@codemirror/state';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { EditorView, keymap, lineNumbers } from '@codemirror/view';
@@ -20,6 +19,7 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, Selection, TextSelection } from '@tiptap/pm/state';
 import { insertPoint } from '@tiptap/pm/transform';
 import { chevron, createCodeHeader, PLAIN_TEXT } from './code-header.js';
+import { findLanguage } from './code-languages.js';
 import { detectLanguage } from './detect-language.js';
 import { t } from '../../../shared/i18n/i18n.js';
 import { isDark, onThemeChange } from '../../settings/theme.js';
@@ -40,12 +40,6 @@ export const codeBlockHtml = (code: string, language: unknown): string => {
       : '';
   return `<pre${attribute}><code>${escapeHtml(code)}</code></pre>`;
 };
-const languageFor = (value: string) =>
-  languages.find((entry) =>
-    [entry.name, ...entry.alias, ...entry.extensions].some(
-      (name) => name.toLowerCase() === value.toLowerCase(),
-    ),
-  );
 const editability = (allowsEditing: boolean) => [
   EditorView.editable.of(allowsEditing),
   EditorState.readOnly.of(!allowsEditing),
@@ -232,7 +226,7 @@ export const CodeBlock = Node.create<
             previous !== language &&
             !(
               typeof previous === 'string' &&
-              languageFor(previous)?.name === language
+              findLanguage(previous)?.name === language
             )
           )
             view.dispatch(
@@ -506,7 +500,7 @@ export const CodeBlock = Node.create<
             : '';
         detected = stored ? null : detectLanguage(current.textContent);
         const value = stored || detected || '';
-        const entry = value === PLAIN_TEXT ? undefined : languageFor(value);
+        const entry = value === PLAIN_TEXT ? undefined : findLanguage(value);
         header.setLanguage(
           entry?.name ??
             (value && value !== PLAIN_TEXT ? value : t('Plain text')),

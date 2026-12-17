@@ -9,6 +9,12 @@ release missing here shows its English notes.
 
 ## Next
 
+Los bloques de código entienden MDX y colorean los valores según su tipo
+
+- Los bloques de código ahora admiten MDX, y reconocen MDX y Markdown por sí solos.
+- La cabecera (front matter) y el código delimitado dentro de Markdown se colorean.
+- En YAML, las cadenas, los números y los booleanos tienen cada uno su color.
+
 ## Note 2.0.2 · 2026-12-15
 
 Listas y etiquetas mejores, y píldoras en las que puedes hacer clic

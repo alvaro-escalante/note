@@ -1,5 +1,5 @@
 // A small, dependency-free guess at a code block's language, for blocks left
-// on automatic (no language stored). Names match @codemirror/language-data.
+// on automatic (no language stored). Names match code-languages.ts.
 // It only colours the block: nothing is written to the note, and any language
 // picked in the menu (Plain text included) always wins.
 
@@ -70,6 +70,26 @@ const rules: Record<string, Rule[]> = {
   Nginx: [[/^\s*(?:server|location \S+|upstream \w+) ?\{|proxy_pass\s/m, 4]],
 };
 
+// A document rather than code. Front matter is followed by a blank line and a
+// body, which tells it apart from a YAML file of several documents.
+const frontMatter = /^---\n(?:[\w-]+:.*\n|[ \t]+.*\n)+---\n[ \t]*\n\s*\S/;
+const fencedCode = /^```[\w+#.-]*[ \t]*\n[\s\S]*?^```[ \t]*$/m;
+const heading = /^#{2,6} \S/m;
+const link = /\[[^\]\n]+\]\([^)\s]+\)/;
+// What MDX adds to Markdown: imports, exports and components.
+const mdx =
+  /^(?:import .+ from ['"]|export (?:const|default) |<[A-Z]\w*[\s/>])/m;
+
+const detectDocument = (text: string): string | null => {
+  if (frontMatter.test(text)) return 'MDX';
+  if (!fencedCode.test(text) && !(heading.test(text) && link.test(text)))
+    return null;
+  // Imports inside a fence are an example, not part of the document.
+  return mdx.test(text.replace(new RegExp(fencedCode, 'gm'), ''))
+    ? 'MDX'
+    : 'Markdown';
+};
+
 const shebang: [RegExp, string][] = [
   [/^#!.*\b(?:ba|z|da)?sh\b/, 'Shell'],
   [/^#!.*\bpython/, 'Python'],
@@ -89,6 +109,8 @@ export const detectLanguage = (code: string): string | null => {
     } catch {
       // Not JSON.
     }
+  const document = detectDocument(trimmed);
+  if (document) return document;
   let best: string | null = null;
   let bestScore = 0;
   for (const [name, list] of Object.entries(rules)) {

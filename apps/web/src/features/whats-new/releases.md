@@ -18,6 +18,12 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+Code blocks understand MDX and colour values by type
+
+- Code blocks now support MDX, and recognise MDX and Markdown on their own.
+- Front matter and code fenced inside Markdown are coloured.
+- In YAML, strings, numbers and booleans each have their own colour.
+
 ## Note 2.0.2 · 2026-12-15
 
 Better lists and tags, and pills you can click

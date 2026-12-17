@@ -21,6 +21,15 @@ describe('detectLanguage', () => {
       'services:\n  api:\n    image: note\n    ports:\n      - "3000:3000"',
     ],
     ['Dockerfile', 'FROM node:22\nWORKDIR /app\nRUN pnpm install'],
+    [
+      'MDX',
+      '---\ntitle: My first post\ntags: [docker]\ndraft: true\n---\n\nAn intro.\n\n## First section',
+    ],
+    [
+      'MDX',
+      "import Chart from './chart';\n\n## Sales\n\nSee [the data](d.csv).",
+    ],
+    ['Markdown', 'Then create the file:\n\n```mdx\n---\ntitle: A\n---\n```'],
   ])('finds %s', (language, code) => {
     expect(detectLanguage(code)).toBe(language);
   });
