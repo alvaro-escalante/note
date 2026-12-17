@@ -9,6 +9,8 @@ release missing here shows its English notes.
 
 ## Next
 
+## Note 2.1.0 · 2026-12-17
+
 Los bloques de código entienden MDX y colorean los valores según su tipo
 
 - Los bloques de código ahora admiten MDX, y reconocen MDX y Markdown por sí solos.

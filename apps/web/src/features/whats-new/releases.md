@@ -18,6 +18,8 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+## Note 2.1.0 · 2026-12-17
+
 Code blocks understand MDX and colour values by type
 
 - Code blocks now support MDX, and recognise MDX and Markdown on their own.
