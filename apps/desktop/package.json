@@ -3,7 +3,7 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Personal notes, offline on your Mac",
   "author": "Alvaro Naves",
   "main": "dist/main.js",

@@ -9,6 +9,8 @@ release missing here shows its English notes.
 
 ## Next
 
+## Note 2.2.0 · 2026-12-18
+
 Las notas nuevas empiezan con la etiqueta en la que estás, y elegir servidor se ve mejor
 
 - Una nota creada mientras ves una etiqueta ahora empieza con esa etiqueta

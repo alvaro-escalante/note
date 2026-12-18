@@ -18,6 +18,8 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+## Note 2.2.0 · 2026-12-18
+
 New notes start in the tag you are in, and choosing a server looks better
 
 - A note made while viewing a tag now starts with that tag
