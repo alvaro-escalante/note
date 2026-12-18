@@ -195,28 +195,164 @@
   cursor: default;
 }
 .login-screen .login-server {
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, 26rem);
   margin: 1rem 0 0;
   color: #8e8e96;
   font-size: var(--text-small);
   text-align: center;
 }
-.login-screen .login-server button {
-  border: 0;
-  background: none;
-  color: #c9c9cf;
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-.login-screen .login-server input {
-  width: 16rem;
+.login-screen .login-server-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   max-width: 100%;
-  padding: 0.35rem 0.6rem;
-  border: 1px solid #ffffff1f;
-  border-radius: 8px;
-  background: #131416;
-  color: #f2f2f3;
+  padding: 0.45rem 0.55rem 0.45rem 0.8rem;
+  border: 1px solid #ffffff14;
+  border-radius: 999px;
+  background: #ffffff08;
+  color: #b4b4bb;
   font: inherit;
+  cursor: pointer;
+  transition:
+    background var(--ease-ui),
+    border-color var(--ease-ui),
+    color var(--ease-ui);
+}
+.login-screen .login-server-pill:hover {
+  border-color: #ffffff29;
+  background: #ffffff10;
+  color: #e4e4e8;
+}
+.login-screen .login-server-pill svg {
+  flex: none;
+  inline-size: 0.95rem;
+  block-size: 0.95rem;
+  stroke-width: 1.6;
+}
+.login-screen .login-server-host {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.login-screen .login-server-change {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: #ffffff10;
+  color: #d8d8de;
+  font-size: 0.85em;
+}
+.login-screen .login-server-change svg {
+  inline-size: 0.8rem;
+  block-size: 0.8rem;
+}
+/* Editing: the same glass field as the sign-in inputs, with two buttons. */
+.login-screen .login-server-form {
+  display: grid;
+  align-content: start;
+  grid-auto-rows: max-content;
+  align-self: start;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  border: 1px solid #ffffff14;
+  border-radius: 1.25rem;
+  background: linear-gradient(180deg, #232427 0%, #18191b 100%);
+  box-shadow:
+    inset 0 1px 0 #ffffff14,
+    0 20px 50px #00000066;
+}
+.login-screen .login-server-title {
+  margin: 0;
+  color: #f2f2f3;
+  font-size: round(1.05rem, var(--text-step, 0.01px));
+  font-weight: 600;
+}
+.login-screen .login-server-field {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 52px;
+  box-sizing: border-box;
+  padding: 0 1rem;
+  border: 1px solid #ffffff1a;
+  border-radius: 14px;
+  background: linear-gradient(#141517, #111214);
+  box-shadow: inset 0 1px 0 #ffffff08;
+  color: #7d7d85;
+  transition:
+    border-color var(--ease-ui),
+    box-shadow var(--ease-ui),
+    color var(--ease-ui);
+}
+.login-screen .login-server-field:focus-within {
+  border-color: rgb(79 124 255 / 0.6);
+  box-shadow: 0 0 0 3px rgb(79 124 255 / 0.18);
+  color: #9a9aa2;
+}
+.login-screen .login-server-field svg {
+  flex: none;
+  inline-size: 1.05rem;
+  block-size: 1.05rem;
+  stroke-width: 1.5;
+}
+.login-screen .login-server-field input {
+  flex: 1;
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: transparent;
+  color: #f2f2f3;
+  font-size: round(1rem, var(--text-step, 0.01px));
+  caret-color: #fff;
+  --autofill-bg: #131416;
+  --autofill-ink: #f2f2f3;
+  --autofill-caret: #fff;
+}
+.login-screen .login-server-field input::placeholder {
+  color: #6e6e76;
+}
+.login-screen .login-server-actions {
+  display: flex;
+  gap: 0.6rem;
+}
+.login-screen .login-server-actions button {
+  flex: 1;
+  min-height: 46px;
+  padding: 0 1rem;
+  border: 1px solid #ffffff0a;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background var(--ease-ui),
+    transform var(--ease-ui);
+}
+.login-screen .login-server-actions button:active {
+  transform: scale(0.985);
+}
+.login-screen .login-server-save {
+  background: linear-gradient(180deg, #4f7cff, #3f68e0);
+  color: #fff;
+}
+.login-screen .login-server-save:hover {
+  background: linear-gradient(180deg, #5d89ff, #4a73ec);
+}
+.login-screen .login-server-cancel {
+  background: #ffffff0d;
+  color: #d0d0d6;
+}
+.login-screen .login-server-cancel:hover {
+  background: #ffffff16;
 }
 .login-screen .login-error {
   margin: 0.25rem 0 0;
@@ -268,5 +404,8 @@
   }
   .login-screen .login-error {
     order: -1;
+  }
+  .login-screen .login-server {
+    width: 100%;
   }
 }

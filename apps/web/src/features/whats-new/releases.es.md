@@ -9,6 +9,11 @@ release missing here shows its English notes.
 
 ## Next
 
+Una forma más limpia de elegir tu servidor de notas
+
+- El servidor en la pantalla de inicio de sesión es ahora una pequeña píldora con un botón Cambiar
+- Al editarlo hay un campo propio con los botones Cancelar y Guardar lado a lado
+
 ## Note 2.1.0 · 2026-12-17
 
 Los bloques de código entienden MDX y colorean los valores según su tipo

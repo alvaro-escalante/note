@@ -66,6 +66,18 @@
 .mobile-shell .login-screen .login-error {
   order: -1;
 }
+.mobile-shell .login-screen .login-server {
+  width: 100%;
+  padding-inline: max(1.5rem, env(safe-area-inset-left));
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  margin-top: 0;
+}
+.mobile-shell .login-screen .login-server-form {
+  box-sizing: border-box;
+  width: calc(100% - 3rem);
+  margin: 0 auto 1rem;
+  padding: 1.25rem;
+}
 .mobile-shell .workspace {
   height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
 }

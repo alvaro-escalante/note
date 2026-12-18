@@ -18,6 +18,11 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+A cleaner way to choose your notes server
+
+- The server on the sign-in screen is now a small pill with a Change button
+- Editing it uses a proper field with side-by-side Cancel and Save buttons
+
 ## Note 2.1.0 · 2026-12-17
 
 Code blocks understand MDX and colour values by type
