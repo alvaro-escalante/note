@@ -16,7 +16,9 @@ export const emptyBody: NoteBody = {
 
 /** Views a new note shows up in; elsewhere it opens in All Notes. */
 const showsNewNotes = (scope: Scope) =>
-  ['all', 'folder', 'unsectioned', 'section', 'pinned'].includes(scope.kind);
+  ['all', 'folder', 'unsectioned', 'section', 'pinned', 'tag'].includes(
+    scope.kind,
+  );
 
 /** The view to show after making a note there, given the search text. */
 export const scopeForNewNote = (
@@ -39,9 +41,14 @@ export const newNoteFolder = (
   return null;
 };
 
+/** The tag a note made in this view starts with: the tag being browsed. */
+export const newNoteTag = (scope: Scope) =>
+  scope.kind === 'tag' ? scope.id : undefined;
+
 /** The note shown while a new one is still being saved on this device. */
 export const provisionalNote = (
   input: NewNote & { body: NoteBody; editedAt: string; pinned: boolean },
+  tagIds: string[] = [],
 ): Note => ({
   ...input,
   folderId: input.folderId ?? null,
@@ -52,7 +59,7 @@ export const provisionalNote = (
   createdAt: input.editedAt,
   updatedAt: input.editedAt,
   deletedAt: null,
-  tagIds: [],
+  tagIds,
   serverSeq: '0',
   version: 0,
 });

@@ -18,8 +18,10 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
-A cleaner way to choose your notes server
+New notes start in the tag you are in, and choosing a server looks better
 
+- A note made while viewing a tag now starts with that tag
+- You stay in the tag view instead of jumping to All Notes
 - The server on the sign-in screen is now a small pill with a Change button
 - Editing it uses a proper field with side-by-side Cancel and Save buttons
 

@@ -9,6 +9,7 @@ import type { Scope } from '../../sidebar/model.js';
 import {
   emptyBody,
   newNoteFolder,
+  newNoteTag,
   provisionalNote,
   scopeForNewNote,
   type NewNote,
@@ -72,8 +73,19 @@ export const useNoteCreation = ({
   const repo = useRepository();
   const client = useQueryClient();
   const create = useMutation({
-    mutationFn: ({ input }: { input: NewNote; optimisticScope?: Scope }) =>
-      repo.createNote(input),
+    mutationFn: async ({
+      input,
+      tagId,
+    }: {
+      input: NewNote;
+      optimisticScope?: Scope;
+      tagId?: string;
+    }) => {
+      const note = await repo.createNote(input);
+      if (!tagId) return note;
+      await repo.tagNote(note.id, tagId, true);
+      return { ...note, tagIds: [...note.tagIds, tagId] };
+    },
     onSuccess: (note, { optimisticScope }) => {
       if (optimisticScope) {
         client.setQueryData(['note', note.id], note);
@@ -107,8 +119,12 @@ export const useNoteCreation = ({
       onError(error);
     },
   });
-  const persistNewNote = (input: NewNote, optimisticScope: Scope) => {
-    const pending = create.mutateAsync({ input, optimisticScope });
+  const persistNewNote = (
+    input: NewNote,
+    optimisticScope: Scope,
+    tagId?: string,
+  ) => {
+    const pending = create.mutateAsync({ input, optimisticScope, tagId });
     drafts.trackCreation(input.id, pending);
   };
   const newNote = () => {
@@ -122,19 +138,20 @@ export const useNoteCreation = ({
       folderId: newNoteFolder(scope, folders),
       pinned: scope.kind === 'pinned',
     };
+    const tagId = newNoteTag(scope);
     fresh.add(input.id);
     if (!runtime) {
-      create.mutate({ input });
+      create.mutate({ input, tagId });
       return;
     }
     const nextScope = scopeForNewNote(scope, q, input.folderId ?? null);
-    const note = provisionalNote(input);
+    const note = provisionalNote(input, tagId ? [tagId] : []);
     clearSearch();
     setScope(nextScope);
     setFocusNote(note.id);
     setProvisional({ input, note, scope: nextScope });
     openNote(note.id);
-    persistNewNote(input, nextScope);
+    persistNewNote(input, nextScope, tagId);
   };
   return { create, persistNewNote, newNote };
 };

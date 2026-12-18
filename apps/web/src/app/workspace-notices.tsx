@@ -35,7 +35,12 @@ export const WorkspaceNotices = () => {
   const retryNote = provisional?.failed
     ? {
         pending: create.isPending,
-        retry: () => persistNewNote(provisional.input, provisional.scope),
+        retry: () =>
+          persistNewNote(
+            provisional.input,
+            provisional.scope,
+            provisional.note.tagIds[0],
+          ),
       }
     : undefined;
   return (

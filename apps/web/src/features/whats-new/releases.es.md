@@ -9,8 +9,10 @@ release missing here shows its English notes.
 
 ## Next
 
-Una forma más limpia de elegir tu servidor de notas
+Las notas nuevas empiezan con la etiqueta en la que estás, y elegir servidor se ve mejor
 
+- Una nota creada mientras ves una etiqueta ahora empieza con esa etiqueta
+- Te quedas en la vista de la etiqueta en vez de saltar a Todas las notas
 - El servidor en la pantalla de inicio de sesión es ahora una pequeña píldora con un botón Cambiar
 - Al editarlo hay un campo propio con los botones Cancelar y Guardar lado a lado
 
