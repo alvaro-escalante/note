@@ -30,6 +30,7 @@ import { CaretBelow } from './caret-below.js';
 import { SelectionPaint } from './selection-paint.js';
 import { selectionToText } from './markdown/markdown-serialize.js';
 import { readCollapsed, saveCollapsed } from './headings/collapsed-store.js';
+import { Copyable } from './copyable/copyable-mark.js';
 import { watchCaretBeforeToggle } from './headings/caret-before-toggle.js';
 import { appStyleKeys, formatCommands } from './toolbar/format-commands.js';
 import { t } from '../../shared/i18n/i18n.js';
@@ -1153,6 +1154,7 @@ export const extensions = (sortTasks: () => boolean, noteId?: string) => [
     link: { openOnClick: false },
   }),
   CodeBlock,
+  Copyable,
   DashedList,
   LineLists,
   Arrows,

@@ -50,6 +50,10 @@ const htmlMarks: Record<string, [string, string]> = {
 
 type Piece = { node: PMNode; text?: string; marks: readonly Mark[] };
 
+// Inline code, and a copyable item (inline code with a copy button).
+const isCodeMark = (mark: { type: { name: string } }) =>
+  mark.type.name === 'code' || mark.type.name === 'copyable';
+
 // Splits whitespace at the edges of a formatted run out of its delimiters:
 // Markdown does not read `**bold **` as bold.
 const pieces = (node: PMNode) => {
@@ -57,8 +61,8 @@ const pieces = (node: PMNode) => {
   node.forEach((child) => children.push(child));
   const out: Piece[] = [];
   children.forEach((child, index) => {
-    const marks = child.marks.filter((mark) => mark.type.name !== 'code');
-    if (!child.isText || child.marks.some((m) => m.type.name === 'code')) {
+    const marks = child.marks.filter((mark) => !isCodeMark(mark));
+    if (!child.isText || child.marks.some(isCodeMark)) {
       out.push({ node: child, marks });
       return;
     }
@@ -109,7 +113,7 @@ const inline = (node: PMNode, asHTML = false): string => {
     }
     if (child.isText) {
       const value = text ?? child.text ?? '';
-      if (child.marks.some((mark) => mark.type.name === 'code')) {
+      if (child.marks.some(isCodeMark)) {
         if (asHTML) out += `<code>${html(value)}</code>`;
         else {
           const fence = fenceFor(value, 1);

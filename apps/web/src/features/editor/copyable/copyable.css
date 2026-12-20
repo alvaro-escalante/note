@@ -1,0 +1,41 @@
+/* A copyable item: inline code's look, with a copy button after the text. */
+.tiptap .copyable {
+  font-family:
+    'SF Mono', 'Notex SF Mono', SFMono-Regular, ui-monospace, Menlo, Monaco,
+    Consolas, monospace;
+  font-size: 0.875em;
+  padding: 0.1em 0.2em 0.1em 0.35em;
+  border-radius: var(--radius-sm);
+  background: var(--monostyled-bg);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  white-space: nowrap;
+}
+.tiptap .copyable-copy {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.25em;
+  block-size: 1.25em;
+  margin-inline-start: 0.2em;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  vertical-align: middle;
+  user-select: none;
+  transition: color var(--ease-ui);
+}
+.tiptap .copyable-copy:is(:hover, :focus-visible) {
+  background: transparent;
+  color: var(--ink);
+}
+.tiptap .copyable-copy svg {
+  display: block;
+  inline-size: 0.9em;
+  block-size: 0.9em;
+}
+/* The tick is green, the one place a copy button is not the accent. */
+.tiptap .copyable-copy[data-copied] {
+  color: #2e9d55;
+}

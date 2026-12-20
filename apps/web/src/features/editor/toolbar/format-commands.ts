@@ -79,6 +79,7 @@ export const formatState = (editor: Editor) => {
       underline: editor.isActive('underline'),
       strike: editor.isActive('strike'),
       code: editor.isActive('code'),
+      copyable: editor.isActive('copyable'),
       link: editor.isActive('link'),
       bulletList: bullet && !dashed,
       dashedList: dashed,
@@ -106,6 +107,7 @@ export const formatAvailability = (editor: Editor) => {
     underline: editable && can.toggleUnderline(),
     strike: editable && can.toggleStrike(),
     code: editable && can.toggleCode(),
+    copyable: editable && can.toggleMark('copyable'),
     link: blocks && !!link && $from.parent.type.allowsMarkType(link),
     blocks,
     bulletList: blocks && can.toggleBulletList(),
@@ -160,6 +162,7 @@ export const formatCommands = (
     underline: () => chain().toggleUnderline().run(),
     strike: () => chain().toggleStrike().run(),
     code,
+    copyable: () => chain().toggleCopyable().run(),
     style: (level: 1 | 2 | 3 | 4 | null) =>
       level ? blockChain().setHeading({ level }).run() : paragraph(false),
     monostyled: (on: boolean) => paragraph(on),

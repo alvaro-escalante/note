@@ -2,6 +2,7 @@ import { NodeSelection, Selection } from '@tiptap/pm/state';
 import {
   Bold,
   Check,
+  ClipboardCopy,
   Italic,
   Strikethrough,
   Underline,
@@ -92,6 +93,12 @@ export const FormatPopover = ({
           () => focusChain().toggleStrike().run(),
           <Strikethrough aria-hidden="true" />,
           formatShortcuts.strike,
+        )}
+        {formatItem(
+          t('Copyable item'),
+          formatting?.active.copyable,
+          () => focusChain().toggleCopyable().run(),
+          <ClipboardCopy aria-hidden="true" />,
         )}
       </div>
       <div className="format-styles" role="group" aria-label={t('Text style')}>

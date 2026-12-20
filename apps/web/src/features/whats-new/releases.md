@@ -25,6 +25,7 @@ More ways to work with locked notes, images and the toolbar
 - The cursor can no longer end up after a heading's chevron
 - Restoring a note from Recently Deleted opens it in its own folder
 - Cmd/Ctrl+L locks the open note, and the toolbar gets a padlock next to Copy and a bin next to the pencil
+- New Copyable item format: select text and it becomes a code-style chip with a copy button
 
 ## Note 2.2.0 · 2026-12-18
 

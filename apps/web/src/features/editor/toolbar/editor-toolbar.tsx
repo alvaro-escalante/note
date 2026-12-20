@@ -1,5 +1,5 @@
 import { useEditorState } from '@tiptap/react';
-import { Code, CodeXml, Pencil, Trash2 } from 'lucide-react';
+import { ClipboardCopy, Code, CodeXml, Pencil, Trash2 } from 'lucide-react';
 import { MoreButton } from '../../../shared/menu/menu.js';
 import {
   AddLinkIcon,
@@ -121,6 +121,11 @@ export const EditorToolbar = ({
               t('Inline code'),
               format.code,
               <CodeXml aria-hidden="true" />,
+            )}
+            {command(
+              t('Copyable item'),
+              format.copyable,
+              <ClipboardCopy aria-hidden="true" />,
             )}
             {command(t('Code block'), format.codeBlock, <CodeBlockIcon />)}
           </div>
