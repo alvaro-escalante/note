@@ -701,7 +701,13 @@ it('runs rule and code commands from their own toolbar buttons', () => {
   expect(
     toolbar.queryByRole('button', { name: 'More editing options' }),
   ).toBeNull();
-  expect(toolbar.queryByRole('button', { name: 'Table' })).toBeNull();
+  // A table is made from the list switcher, not a button of its own.
+  expect(
+    within(toolbar.getByRole('group', { name: 'Lists and tables' })).getByRole(
+      'button',
+      { name: 'Table', hidden: true },
+    ),
+  ).toBeTruthy();
   expect(
     toolbar.queryByRole('button', { name: 'Table operations' }),
   ).toBeNull();

@@ -1,0 +1,25 @@
+/* The checklist button that expands into the other list kinds and a table. */
+.list-switcher {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-pill);
+}
+.editor-toolbar .list-switcher .toolbar-icon[data-extra] {
+  overflow: hidden;
+  inline-size: 2rem;
+  opacity: 1;
+  transition:
+    inline-size 180ms ease,
+    opacity 140ms ease;
+}
+@media (hover: hover) {
+  .editor-toolbar .list-switcher:not([data-open]) .toolbar-icon[data-extra] {
+    inline-size: 0;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .editor-toolbar .list-switcher .toolbar-icon[data-extra] {
+    transition: none;
+  }
+}

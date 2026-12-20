@@ -14,6 +14,7 @@
 @import '../features/editor/tables/tables-and-images.css';
 @import '../features/editor/code-blocks/code-blocks.css';
 @import '../features/editor/copyable/copyable.css';
+@import '../features/editor/toolbar/list-switcher.css';
 @import '../features/editor/toolbar/link-dialog.css';
 @import '../features/attachments/attachments.css';
 @import '../app/skeletons.css';

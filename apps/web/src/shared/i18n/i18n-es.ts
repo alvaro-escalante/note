@@ -49,6 +49,7 @@ export const es: Record<string, string> = {
   'Delete Note': 'Eliminar nota',
   'Read only': 'Solo lectura',
   'Lock Note': 'Bloquear nota',
+  'Lists and tables': 'Listas y tablas',
   'Copyable item': 'Elemento copiable',
   'New Note': 'Nueva nota',
   'Copy Note Link': 'Copiar enlace de la nota',

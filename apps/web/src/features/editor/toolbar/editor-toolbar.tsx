@@ -3,7 +3,6 @@ import { ClipboardCopy, Code, CodeXml, Pencil, Trash2 } from 'lucide-react';
 import { MoreButton } from '../../../shared/menu/menu.js';
 import {
   AddLinkIcon,
-  ChecklistIcon,
   CodeBlockIcon,
   MarkdownIcon,
   PdfIcon,
@@ -25,6 +24,7 @@ import {
   FocusButton,
 } from './toolbar-buttons.js';
 import type { Editor } from '@tiptap/react';
+import { ListSwitcher } from './list-switcher.js';
 import { FormatPopover, isTableNodeSelection } from './format-popover.js';
 
 /**
@@ -94,14 +94,11 @@ export const EditorToolbar = ({
               format={format}
               focusChain={focusChain}
             />
-            {command(
-              t('Checklist'),
-              () => {
-                editor.commands.isolateLines();
-                return editor.chain().focus().toggleTaskList().run();
-              },
-              <ChecklistIcon />,
-            )}
+            <ListSwitcher
+              editor={editor}
+              format={format}
+              formatting={formatting}
+            />
           </div>
           <div
             className="toolbar-group"
