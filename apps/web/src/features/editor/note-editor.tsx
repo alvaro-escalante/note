@@ -55,6 +55,8 @@ export const NoteEditor = ({
   locked = false,
   menuOpen = false,
   onNoteActions,
+  onLock,
+  onDelete,
   spelling = defaultSpelling,
   onSpellingChange,
 }: {
@@ -73,6 +75,10 @@ export const NoteEditor = ({
   locked?: boolean;
   menuOpen?: boolean;
   onNoteActions?: (anchor: HTMLButtonElement) => void;
+  /** Locks the note with the lock password (the toolbar's padlock). */
+  onLock?: () => void;
+  /** Deletes the note, asked first (the toolbar's bin). */
+  onDelete?: () => void;
   spelling?: SpellingSettings;
   onSpellingChange?: (next: SpellingSettings) => void;
 }) => {
@@ -202,6 +208,8 @@ export const NoteEditor = ({
           locked={locked}
           menuOpen={menuOpen}
           onNoteActions={onNoteActions}
+          onLock={onLock}
+          onDelete={onDelete}
           richTools={richTools}
           sourceMode={sourceMode}
           toggleSource={toggleSource}

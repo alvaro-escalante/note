@@ -46,6 +46,7 @@ export const es: Record<string, string> = {
   'Move to folder…': 'Mover a carpeta…',
   'No folder': 'Sin carpeta',
   Delete: 'Eliminar',
+  'Delete Note': 'Eliminar nota',
   'Read only': 'Solo lectura',
   'Lock Note': 'Bloquear nota',
   'New Note': 'Nueva nota',

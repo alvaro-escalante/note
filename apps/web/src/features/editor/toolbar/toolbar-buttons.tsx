@@ -46,6 +46,35 @@ export const CopyNoteButton = ({ editor }: { editor: Editor }) => {
   );
 };
 
+// Locks the note with the lock password: an open padlock until it is used.
+// While the note's text shows after unlocking, RelockButton takes its place.
+export const LockNoteButton = ({
+  noteId,
+  lock,
+}: {
+  noteId: string;
+  lock: () => void;
+}) => {
+  const showing = useSyncExternalStore(
+    lockSession.subscribe,
+    () => lockSession.shown() === noteId,
+  );
+  if (showing) return null;
+  const label = t('Lock Note');
+  return (
+    <button
+      type="button"
+      className="toolbar-icon note-lock desktop-toggle"
+      aria-label={label}
+      title={`${label} (${shortcutLabel('Mod-l')})`}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={lock}
+    >
+      <LockIcon open />
+    </button>
+  );
+};
+
 // While a locked note's text is showing: an open padlock that locks it again.
 export const RelockButton = ({ noteId }: { noteId: string }) => {
   const open = useSyncExternalStore(

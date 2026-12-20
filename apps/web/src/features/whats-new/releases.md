@@ -24,6 +24,7 @@ More ways to work with locked notes, images and the toolbar
 - On desktop and web the three dots menu moves next to Back and Forward, and Attachments takes its old spot
 - The cursor can no longer end up after a heading's chevron
 - Restoring a note from Recently Deleted opens it in its own folder
+- Cmd/Ctrl+L locks the open note, and the toolbar gets a padlock next to Copy and a bin next to the pencil
 
 ## Note 2.2.0 · 2026-12-18
 

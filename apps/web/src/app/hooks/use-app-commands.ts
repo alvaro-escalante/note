@@ -4,10 +4,12 @@ import { usePanes } from '../panes.js';
 
 /**
  * The Mac app's menu commands and quick notes, or the browser's shortcuts:
- * Cmd/Ctrl+Shift+N new note, Cmd/Ctrl+K find, Shift+B sidebar, Shift+L list.
+ * Cmd/Ctrl+Shift+N new note, Cmd/Ctrl+K find, Cmd/Ctrl+L lock the open note,
+ * Shift+B sidebar, Shift+L list.
  */
 export const useAppCommands = ({
   newNote,
+  lockOpenNote,
   searchInput,
   onError,
   openSettings,
@@ -15,6 +17,8 @@ export const useAppCommands = ({
 }: {
   /** The latest New note action. */
   newNote: RefObject<() => void>;
+  /** The latest lock-the-open-note action. */
+  lockOpenNote: RefObject<() => void>;
   searchInput: RefObject<HTMLInputElement | null>;
   onError: (error: unknown) => void;
   /** 'import': only the Import section. */
@@ -72,6 +76,10 @@ export const useAppCommands = ({
       if (event.shiftKey && event.code === 'KeyN') {
         event.preventDefault();
         newNote.current();
+      }
+      if (!event.shiftKey && event.code === 'KeyL') {
+        event.preventDefault();
+        lockOpenNote.current();
       }
       if (!event.shiftKey && event.code === 'KeyK') {
         event.preventDefault();

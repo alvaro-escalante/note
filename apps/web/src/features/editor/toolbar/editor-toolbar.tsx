@@ -1,5 +1,5 @@
 import { useEditorState } from '@tiptap/react';
-import { Code, CodeXml, Pencil } from 'lucide-react';
+import { Code, CodeXml, Pencil, Trash2 } from 'lucide-react';
 import { MoreButton } from '../../../shared/menu/menu.js';
 import {
   AddLinkIcon,
@@ -20,6 +20,7 @@ import { command } from './toolbar-items.js';
 import { exportNote } from '../markdown/export-download.js';
 import {
   CopyNoteButton,
+  LockNoteButton,
   RelockButton,
   FocusButton,
 } from './toolbar-buttons.js';
@@ -37,6 +38,8 @@ export const EditorToolbar = ({
   locked,
   menuOpen,
   onNoteActions,
+  onLock,
+  onDelete,
   richTools,
   sourceMode,
   toggleSource,
@@ -49,6 +52,8 @@ export const EditorToolbar = ({
   locked: boolean;
   menuOpen: boolean;
   onNoteActions?: (anchor: HTMLButtonElement) => void;
+  onLock?: () => void;
+  onDelete?: () => void;
   /** Formatting tools: editable, and not in the Markdown view. */
   richTools: boolean;
   sourceMode: boolean;
@@ -173,6 +178,7 @@ export const EditorToolbar = ({
             </span>
           )}
           <CopyNoteButton editor={editor} />
+          {onLock && <LockNoteButton noteId={note.id} lock={onLock} />}
           {!locked && (
             <button
               type="button"
@@ -183,6 +189,17 @@ export const EditorToolbar = ({
               onClick={toggleSource}
             >
               <Pencil aria-hidden="true" />
+            </button>
+          )}
+          {onDelete && (
+            <button
+              type="button"
+              className="toolbar-icon note-delete desktop-toggle"
+              aria-label={t('Delete Note')}
+              title={t('Delete Note')}
+              onClick={onDelete}
+            >
+              <Trash2 aria-hidden="true" />
             </button>
           )}
         </>

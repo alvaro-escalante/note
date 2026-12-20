@@ -9,6 +9,7 @@ import { saveStatusOf } from '../../features/editor/footer/save-status.js';
 import { signOutDevice } from '../../features/auth/sign-out.js';
 import { useOpenFirstNote } from './use-open-first-note.js';
 import { useNoteCreation } from '../../features/notes/hooks/use-note-creation.js';
+import { lockSession } from '../../features/lock/session.js';
 import { useAppCommands } from './use-app-commands.js';
 import { useDiscardBlank } from '../../features/notes/hooks/use-discard-blank.js';
 import { useNoteListShortcuts } from '../../features/notes/list/hooks/use-note-list-shortcuts.js';
@@ -111,8 +112,10 @@ export const useWorkspaceNotes = ({
     listChanged,
     notesChanged: updateLists,
   });
+  const lockOpenNoteRef = useRef(() => {});
   useAppCommands({
     newNote: newNoteRef,
+    lockOpenNote: lockOpenNoteRef,
     searchInput,
     onError: (error) => setActionError(errorText(error)),
     openSettings: setSettingsOpen,
@@ -136,6 +139,13 @@ export const useWorkspaceNotes = ({
   });
   const { picked, setPicked, pickedRef, clearPicked, requestDeleteRef } =
     noteOperations;
+  // Cmd/Ctrl+L: locks the open note, or locks it again while its text shows.
+  lockOpenNoteRef.current = () => {
+    const open = activeNoteRef.current;
+    if (!open || open.deletedAt) return;
+    if (lockSession.shown() === open.id) lockSession.relock();
+    else run(() => noteOperations.lockNote(open.id));
+  };
   const columnRows = useColumnRows({
     q,
     scope,

@@ -48,6 +48,9 @@ export const EditorPane = () => {
     scrollPositions,
     focusNote,
     lockedNotes,
+    run,
+    lockNote,
+    requestDelete,
     menu,
     setMenu,
     isProvisional,
@@ -106,6 +109,8 @@ export const EditorPane = () => {
       drafts={drafts}
       focusOnOpen={focusNote === note.id}
       locked={lockedNotes.has(note.id)}
+      onLock={noteMenu ? () => run(() => lockNote(note.id)) : undefined}
+      onDelete={noteMenu ? () => requestDelete([note]) : undefined}
       menuOpen={menu?.id === note.id && menu.source === 'editor'}
       onNoteActions={
         noteMenu

@@ -15,6 +15,7 @@ Más formas de trabajar con notas bloqueadas, imágenes y la barra de herramient
 - En escritorio y web el menú de tres puntos pasa junto a Atrás y Adelante, y Adjuntos ocupa su lugar
 - El cursor ya no puede quedar después del chevrón de un título
 - Al restaurar una nota de Eliminadas recientemente se abre en su carpeta
+- Cmd/Ctrl+L bloquea la nota abierta, y la barra tiene un candado junto a Copiar y una papelera junto al lápiz
 
 ## Note 2.2.0 · 2026-12-18
 
