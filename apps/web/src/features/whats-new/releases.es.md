@@ -9,6 +9,8 @@ release missing here shows its English notes.
 
 ## Next
 
+## Note 2.3.0 · 2026-12-20
+
 Más formas de trabajar con notas bloqueadas, imágenes y la barra de herramientas
 
 - Al desbloquear una nota bloqueada se abren todas, hasta que abras una nota que no esté bloqueada

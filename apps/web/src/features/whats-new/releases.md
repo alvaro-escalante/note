@@ -18,6 +18,8 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+## Note 2.3.0 · 2026-12-20
+
 More ways to work with locked notes, images and the toolbar
 
 - Unlocking one locked note opens all of them, until you open a note that is not locked
