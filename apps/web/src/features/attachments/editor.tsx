@@ -6,7 +6,7 @@ import {
 } from './download/drag-out.js';
 import { Paperclip } from 'lucide-react';
 import { attachmentNode, endInsertion } from './end-of-note.js';
-import { draggedImage, noteRowAt } from './drag-copy.js';
+import { draggedImage, noteRowAt, startImageCopy } from './drag-copy.js';
 import { copyImage } from './copy-image.js';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey } from '@tiptap/pm/state';
@@ -169,6 +169,17 @@ const AttachmentNodeView = ({
   );
 };
 
+const itemOf = (
+  attrs: Record<string, unknown>,
+  noteId: string,
+): AttachmentItem => ({
+  id: String(attrs.attachmentId ?? ''),
+  noteId,
+  originalName: String(attrs.originalName || 'Attachment'),
+  mime: String(attrs.mime ?? ''),
+  size: Number(attrs.size),
+});
+
 const transferFiles = (transfer: DataTransfer | null) => {
   if (!transfer) return [];
   if (transfer.files.length) return Array.from(transfer.files);
@@ -311,14 +322,7 @@ export const attachmentExtension = (options?: EditorAttachmentsOptions) =>
                   selection.node.type.name !== 'attachment'
                 )
                   return false;
-                const { attrs } = selection.node;
-                const item: AttachmentItem = {
-                  id: String(attrs.attachmentId ?? ''),
-                  noteId: options.noteId,
-                  originalName: String(attrs.originalName || 'Attachment'),
-                  mime: String(attrs.mime ?? ''),
-                  size: Number(attrs.size),
-                };
+                const item = itemOf(selection.node.attrs, options.noteId);
                 if (!isPreviewable(item)) return false;
                 event.preventDefault();
                 void options.service
@@ -331,11 +335,16 @@ export const attachmentExtension = (options?: EditorAttachmentsOptions) =>
               // take its drop wherever ProseMirror can't place it.
               dragstart(view, event) {
                 const target = event.target as Element | null;
-                if (
-                  !event.defaultPrevented &&
-                  target?.closest?.('.editor-attachment')
-                )
-                  startImageMove(view);
+                const element = target?.closest?.('.editor-attachment');
+                if (event.defaultPrevented || !element) return false;
+                startImageMove(view);
+                // Remembered so it can be dropped on a note in the column.
+                const node = view.state.doc.nodeAt(view.posAtDOM(element, 0));
+                if (options && node?.type.name === 'attachment') {
+                  const item = itemOf(node.attrs, options.noteId);
+                  if (isPreviewable(item))
+                    startImageCopy({ item, service: options.service });
+                }
                 return false;
               },
             },
