@@ -31,7 +31,6 @@
     "android:install": "node scripts/android.mjs install",
     "devices:build": "pnpm android:build && pnpm mac:build",
     "devices:install": "pnpm android:install && pnpm mac:install",
-    "dist:desktop:release": "pnpm build:desktop && pnpm --filter @note/desktop dist:release",
     "desktop:bump": "node scripts/desktop-bump.mjs",
     "desktop:release": "node scripts/desktop-release.mjs",
     "desktop:release:patch": "pnpm desktop:release -- --bump patch --push",

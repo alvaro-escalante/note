@@ -320,7 +320,7 @@ For local use, `pnpm dist:desktop` builds the ad-hoc signed DMG, which
 updates itself from GitHub Releases as described above. To build a signed release manually, import the Developer ID
 Application certificate into the Mac's Keychain, set `NOTEX_SIGNING_IDENTITY`,
 `NOTEX_UPDATE_URL`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and `APPLE_TEAM_ID`
-as above, and run `pnpm dist:desktop:release`.
+as above, and run `pnpm build:desktop && pnpm --filter @note/desktop dist:release`.
 
 The desktop app serves the bundled UI at `app://notex`, so it does not need
 a service worker or the server to open saved notes. IndexedDB data is
