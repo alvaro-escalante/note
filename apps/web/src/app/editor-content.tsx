@@ -1,8 +1,14 @@
-import { Suspense, type ComponentProps, type ReactNode } from 'react';
+import {
+  Suspense,
+  useEffect,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
 import type { Note } from '../data/repository.js';
 import type { Drafts } from '../features/editor/drafts.js';
 import { isLockedBody } from '../features/lock/crypto.js';
 import { LockedNote } from '../features/lock/locked-note.js';
+import { lockSession } from '../features/lock/session.js';
 import { t } from '../shared/i18n/i18n.js';
 import { errorText } from '../shared/errors.js';
 import { AttachmentsView, ListView } from './lazy-views.js';
@@ -41,6 +47,12 @@ export const EditorContent = ({
   drafts: Drafts;
   renderEditor: (note: Note, drafts: Drafts) => ReactNode;
 }) => {
+  // Opening a note that is not locked ends the unlocked stretch: the
+  // locked notes ask for the password again.
+  const plainOpen = !!note && !isLockedBody(note.body);
+  useEffect(() => {
+    if (plainOpen) lockSession.clear();
+  }, [plainOpen, note?.id]);
   if (panel) return panel;
   if (list)
     return (

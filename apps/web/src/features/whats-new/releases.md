@@ -18,6 +18,10 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+More ways to work with locked notes, images and the toolbar
+
+- Unlocking one locked note opens all of them, until you open a note that is not locked
+
 ## Note 2.2.0 · 2026-12-18
 
 New notes start in the tag you are in, and choosing a server looks better

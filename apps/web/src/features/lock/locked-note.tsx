@@ -25,7 +25,8 @@ import { t } from '../../shared/i18n/i18n.js';
  * A locked note in the editor pane: a centred password field, then the
  * editor over the decrypted body, held in memory only. Edits are encrypted
  * before they reach the normal save path, so no plain text is stored or
- * synced. Leaving the note or hiding the app locks it again.
+ * synced. Hiding the app locks it again; the key stays while moving between
+ * locked notes.
  */
 export const LockedNote = ({
   note,
@@ -113,8 +114,9 @@ export const LockedNote = ({
     };
   }, [key, note.id, note.body]);
 
-  // Lock again on leaving the note, hiding the app or closing the window:
-  // save pending edits (encrypted), then drop the text and the key.
+  // Lock again on hiding the app, closing the window or the lock button:
+  // save pending edits (encrypted), then drop the text and the key. Leaving
+  // for another locked note keeps the key.
   useEffect(() => {
     const relock = () => {
       lockSession.clear();
@@ -147,7 +149,9 @@ export const LockedNote = ({
       document.removeEventListener('visibilitychange', hidden);
       window.removeEventListener('pagehide', relock);
       window.removeEventListener('beforeunload', unload);
-      lockSession.clear();
+      // The key stays: one password opens every locked note until a note
+      // that is not locked is opened (see EditorContent) or one is locked
+      // again.
       // The save key outlives the component just long enough to save.
       void drafts.flushAll().finally(() => {
         saveKey.current = undefined;

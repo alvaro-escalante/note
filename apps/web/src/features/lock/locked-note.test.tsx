@@ -114,7 +114,7 @@ describe('LockedNote', () => {
     expect(await screen.findByText(/secret-sentinel/)).toBeTruthy();
   });
 
-  it('saves edits encrypted and locks again on leaving the note', async () => {
+  it('saves edits encrypted and keeps the key on leaving the note', async () => {
     const { id, key, updateNote, view } = await setup();
     await unlock('hunter22');
     await screen.findByText(/secret-sentinel/);
@@ -125,7 +125,8 @@ describe('LockedNote', () => {
     expect(JSON.stringify(sent)).not.toContain('new-sentinel');
     expect(await unlockBody(key, id, sent)).toEqual(diary('new-sentinel'));
     expect(JSON.stringify({ ...localStorage })).not.toContain('sentinel');
-    expect(lockSession.key()).toBeUndefined();
+    // The next locked note opens with it; a plain note clears it.
+    expect(lockSession.key()).toBeDefined();
   });
 
   it('never prefills the password field and empties it on re-lock', async () => {
