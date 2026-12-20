@@ -9,6 +9,8 @@ release missing here shows its English notes.
 
 ## Next
 
+## Note 2.4.0 · 2026-12-20
+
 Todas las listas, estados vacíos más amables, notas con más aire y atajo para la regla
 
 - Todas las listas, en la barra lateral bajo Todas las notas, muestra las listas de todas las carpetas.

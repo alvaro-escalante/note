@@ -18,6 +18,8 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+## Note 2.4.0 · 2026-12-20
+
 All Lists, friendlier empty states, roomier notes and a rule shortcut
 
 - All Lists in the sidebar, under All Notes, shows every list from every folder.
