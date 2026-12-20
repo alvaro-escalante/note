@@ -18,6 +18,17 @@ updating. Settings > What's new opens it again.
 
 ## Next
 
+All Lists, friendlier empty states, roomier notes and a rule shortcut
+
+- All Lists in the sidebar, under All Notes, shows every list from every folder.
+- More breathing room in notes: wider gaps between paragraphs, list items and headings.
+- Quotes are a filled panel with a bar in your note accent colour.
+- Add a rule (divider line) with Cmd+R in the Mac app, or Option+Cmd+R on the web.
+- A heading's row folds its section on a double click; a single click only places the cursor, and the chevron still folds with one click.
+- Empty notes, lists and Recently Deleted show a friendlier message, with a button to start one.
+- Settings in the Mac app: Updates now sits right under What's new.
+- Cmd+R no longer reloads the Mac app.
+
 ## Note 2.3.0 · 2026-12-20
 
 More ways to work with locked notes, images and the toolbar

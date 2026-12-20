@@ -39,6 +39,7 @@ export const ColumnHeader = ({
   create,
   createDisabled,
   tab,
+  canCreate = true,
 }: {
   image?: string | null;
   title: string;
@@ -49,6 +50,8 @@ export const ColumnHeader = ({
   noteCount?: number;
   create: () => void;
   createDisabled: boolean;
+  /** False in Recently Deleted: nothing is written there. */
+  canCreate?: boolean;
   /** Set where the column can show lists. */
   tab?: {
     value: 'notes' | 'lists';
@@ -61,19 +64,21 @@ export const ColumnHeader = ({
       <h1>{title}</h1>
       {countLine(listsMode, listCount, noteCount, searching)}
     </div>
-    <button
-      className="toolbar-icon list-new"
-      aria-label={listsMode ? t('New list') : t('New note')}
-      title={listsMode ? t('New list') : t('New note')}
-      onClick={create}
-      disabled={createDisabled}
-    >
-      {listsMode ? (
-        <ListPlus aria-hidden="true" />
-      ) : (
-        <SquarePen aria-hidden="true" />
-      )}
-    </button>
+    {canCreate && (
+      <button
+        className="toolbar-icon list-new"
+        aria-label={listsMode ? t('New list') : t('New note')}
+        title={listsMode ? t('New list') : t('New note')}
+        onClick={create}
+        disabled={createDisabled}
+      >
+        {listsMode ? (
+          <ListPlus aria-hidden="true" />
+        ) : (
+          <SquarePen aria-hidden="true" />
+        )}
+      </button>
+    )}
     {tab && <ColumnTabs value={tab.value} change={tab.change} />}
   </header>
 );

@@ -125,6 +125,7 @@ export const FormatPopover = ({
           onClick={() => editor.chain().focus().setHorizontalRule().run()}
         >
           <span>{t('Rule')}</span>
+          <FormatShortcut binding={formatShortcuts.rule} />
         </button>
       </div>
       <div className="format-lists" role="group" aria-label="Lists">

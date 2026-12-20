@@ -9,6 +9,17 @@ release missing here shows its English notes.
 
 ## Next
 
+Todas las listas, estados vacíos más amables, notas con más aire y atajo para la regla
+
+- Todas las listas, en la barra lateral bajo Todas las notas, muestra las listas de todas las carpetas.
+- Más aire en las notas: más espacio entre párrafos, elementos de lista y títulos.
+- Las citas son un panel con una barra del color de acento de tus notas.
+- Añade una regla (línea divisoria) con Cmd+R en la app de Mac, u Option+Cmd+R en la web.
+- La fila de un título pliega su sección con doble clic; un solo clic solo coloca el cursor, y el chevrón sigue plegando con un clic.
+- Las notas, listas y Eliminadas recientemente vacías muestran un mensaje más amable, con un botón para empezar.
+- Ajustes en la app de Mac: Actualizaciones ahora está justo debajo de Novedades.
+- Cmd+R ya no recarga la app de Mac.
+
 ## Note 2.3.0 · 2026-12-20
 
 Más formas de trabajar con notas bloqueadas, imágenes y la barra de herramientas

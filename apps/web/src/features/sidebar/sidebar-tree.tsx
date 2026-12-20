@@ -114,7 +114,7 @@ export const SmartRows = ({
     });
 };
 
-/** All Notes, Pinned, Recently Deleted, then sections, folders and tags. */
+/** All Notes, All Lists, Pinned, Recently Deleted, then sections, folders and tags. */
 export const SidebarTree = () => {
   const {
     setMenu,
@@ -131,6 +131,7 @@ export const SidebarTree = () => {
   return (
     <div className="sidebar-tree">
       <SidebarRow target={{ kind: 'all' }} name={t('All Notes')} />
+      <SidebarRow target={{ kind: 'allLists' }} name={t('All Lists')} />
       <SidebarRow target={{ kind: 'pinned' }} name={t('Pinned')} />
       <SidebarRow target={{ kind: 'trash' }} name={t('Recently Deleted')} />
       <SidebarRow

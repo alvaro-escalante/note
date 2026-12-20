@@ -60,6 +60,8 @@ export const formatShortcuts = {
   orderedList: 'Mod-Shift-7',
   taskList: 'Mod-Shift-9',
   blockquote: 'Mod-Shift-b',
+  // Plain Cmd+R reloads a browser page, so the web takes Option+Cmd+R.
+  rule: appStyleKeys ? 'Mod-r' : 'Mod-Alt-r',
 } as const;
 
 export const formatState = (editor: Editor) => {

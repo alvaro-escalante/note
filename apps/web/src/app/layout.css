@@ -29,7 +29,7 @@
 }
 .note-list {
   flex: 0 1 var(--note-list-width, clamp(14rem, 26vw, 24rem));
-  background: var(--list);
+  background: var(--column-tabs);
 }
 .note-list-divider {
   position: relative;
@@ -88,7 +88,7 @@
   /* First column floats as an inset rounded panel that blends into the
      list background; total footprint stays --sidebar-width. */
   .panes {
-    background: var(--list);
+    background: var(--paper);
   }
   .pane.sidebar {
     flex-basis: calc(var(--sidebar-width) - var(--space-2));
@@ -162,6 +162,6 @@
 :where(:root[data-theme='dark']) {
   .workspace .panes > .pane.sidebar,
   .workspace .panes > .pane.sidebar > .sidebar {
-    background: #181818;
+    background: var(--column-tabs);
   }
 }

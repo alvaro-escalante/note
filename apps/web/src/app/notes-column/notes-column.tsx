@@ -163,6 +163,7 @@ export const NotesColumn = () => {
         noteCount={shown.isSuccess ? rows.length : undefined}
         create={create}
         createDisabled={createDisabled}
+        canCreate={scope.kind !== 'trash'}
         tab={tab}
       />
       <ColumnStatus
@@ -172,6 +173,7 @@ export const NotesColumn = () => {
         loading={shown.isPending}
         empty={rows.length === 0}
         searching={!!q}
+        trash={scope.kind === 'trash'}
       />
       {listsMode && (
         <ListRows

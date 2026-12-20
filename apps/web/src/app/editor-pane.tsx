@@ -7,6 +7,7 @@ import {
 } from '../features/attachments/drop-overlay.js';
 import { t } from '../shared/i18n/i18n.js';
 import { EditorContent } from './editor-content.js';
+import { EmptyEditor } from './empty-editor.js';
 import { NoteEditor } from './lazy-views.js';
 import { useWorkspace } from './hooks/use-workspace.js';
 import { WorkspaceSelection } from './workspace-selection.js';
@@ -65,6 +66,8 @@ export const EditorPane = () => {
             id: listId,
             focusTitle: newListId === listId,
             onError: (error) => report(errorText(error)),
+            // A list made and left blank is discarded: back to the prompt.
+            unavailable: <EmptyEditor lists />,
           }
         : undefined,
     attachments:
@@ -72,6 +75,7 @@ export const EditorPane = () => {
         ? { service: attachments, ...attachmentsRoute.view }
         : undefined,
     invalidLink: !!rawId && !noteId,
+    empty: <EmptyEditor lists={scope.kind === 'allLists'} />,
     error: selected.isError ? selected.error : undefined,
     note: activeNote,
     loading: !!noteId,

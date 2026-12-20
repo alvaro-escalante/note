@@ -41,7 +41,11 @@ export const SidebarPane = () => {
         tags={tags.data ?? none}
         smartFolders={smart.data ?? none}
         collapsed={panes.collapsed}
-        activeCount={!q && notes.isSuccess ? rows.length : undefined}
+        activeCount={
+          !q && notes.isSuccess && scope.kind !== 'allLists'
+            ? rows.length
+            : undefined
+        }
         toggleSection={panes.toggleSection}
         changed={changed}
         confirmDelete={setDeleteRequest}

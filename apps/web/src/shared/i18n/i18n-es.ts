@@ -41,6 +41,18 @@ export const es: Record<string, string> = {
   'Retry note creation': 'Reintentar crear la nota',
   'Invalid note link.': 'Enlace de nota no válido.',
   'Select or create a note.': 'Selecciona o crea una nota.',
+  'Select or create a list.': 'Selecciona o crea una lista.',
+  'Pick a deleted note to preview it or bring it back.':
+    'Elige una nota eliminada para verla o recuperarla.',
+  'Deleted notes and lists show up here.':
+    'Las notas y listas eliminadas aparecen aquí.',
+  'Recently Deleted is empty.': 'Eliminadas recientemente está vacío.',
+  'No notes yet': 'Aún no hay notas',
+  'Start writing: your notes appear here.':
+    'Empieza a escribir: tus notas aparecerán aquí.',
+  'No lists yet': 'Aún no hay listas',
+  'Checklists from every folder gather here.':
+    'Las listas de todas tus carpetas se reúnen aquí.',
   Cancel: 'Cancelar',
   'Delete Immediately': 'Eliminar ahora',
   'Move to folder…': 'Mover a carpeta…',
@@ -81,6 +93,7 @@ export const es: Record<string, string> = {
   'Remove the lock': 'Quitar el bloqueo',
   'That password does not open this note.': 'Esa contraseña no abre esta nota.',
   'All Notes': 'Todas las notas',
+  'All Lists': 'Todas las listas',
   Pinned: 'Fijadas',
   'Recently Deleted': 'Eliminadas recientemente',
   'Back to notes': 'Volver a las notas',

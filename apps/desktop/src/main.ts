@@ -651,7 +651,7 @@ const start = async () => {
             click: () => command('list'),
           },
           { type: 'separator' },
-          { role: 'reload', label: t('Reload') },
+          // No Reload item: Cmd+R must not refresh the app and drop its state.
           { role: 'togglefullscreen', label: t('Toggle Full Screen') },
         ],
       },

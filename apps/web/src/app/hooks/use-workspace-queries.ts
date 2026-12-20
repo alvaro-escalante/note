@@ -8,6 +8,13 @@ import { filters } from '../scope.js';
  * What the workspace reads: the column's notes, lists or search hits (50 a
  * page), and the open note with its backlinks and unsynced state.
  */
+/** The folder whose lists a scope shows: none for unfiled, undefined for all. */
+const listsFolder = (scope: Scope) => {
+  if (scope.kind === 'allLists') return undefined;
+  return scope.kind === 'folder' ? scope.id : null;
+};
+const listsScopeKey = (scope: Scope) => listsFolder(scope) ?? scope.kind;
+
 export const useWorkspaceQueries = ({
   scope,
   q,
@@ -32,15 +39,18 @@ export const useWorkspaceQueries = ({
   const notes = useQuery({
     queryKey: ['notes', scope],
     enabled: !q,
-    queryFn: () =>
-      scope.kind === 'smart'
+    queryFn: () => {
+      // All Lists shows lists only.
+      if (scope.kind === 'allLists') return [];
+      return scope.kind === 'smart'
         ? repo.smartNotes(scope.id)
-        : repo.notes({ ...filters(scope), sort: 'edited' }),
+        : repo.notes({ ...filters(scope), sort: 'edited' });
+    },
   });
   const listRows = useQuery({
-    queryKey: ['lists', scope.kind === 'folder' ? scope.id : null],
+    queryKey: ['lists', listsScopeKey(scope)],
     enabled: listsMode,
-    queryFn: () => repo.lists!(scope.kind === 'folder' ? scope.id : null),
+    queryFn: () => repo.lists!(listsFolder(scope)),
   });
   const deletedLists = useQuery({
     queryKey: ['lists', 'deleted'],

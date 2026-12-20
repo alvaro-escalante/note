@@ -6,6 +6,7 @@ import {
   FolderSearch,
   ImageMinus,
   ImagePlus,
+  ListChecks,
   ListFilter,
   Notebook,
   NotebookPen,
@@ -32,7 +33,8 @@ export const createIcons = {
   tag: TagIcon,
   smart: FolderSearch,
 } satisfies Record<EntityKind, typeof FolderPlus>;
-export type BuiltinKind = 'all' | 'pinned' | 'trash' | 'unsectioned';
+export type BuiltinKind =
+  'all' | 'allLists' | 'pinned' | 'trash' | 'unsectioned';
 export type EntityScope = {
   [K in EntityKind]: { kind: K; id: string };
 }[EntityKind];
@@ -72,6 +74,7 @@ export const actionIcon = (label: string) => {
 };
 export const scopeIcons = {
   all: Notebook,
+  allLists: ListChecks,
   pinned: Pin,
   trash: Trash2,
   unsectioned: ListFilter,

@@ -460,7 +460,7 @@ export class LocalProjection {
       );
   }
 
-  listsIn(folderId: string | null, deleted = false): ListSummary[] {
+  listsIn(folderId: string | null | undefined, deleted = false): ListSummary[] {
     const counts = new Map<
       string,
       { total: number; done: number; touched: number }
@@ -483,7 +483,7 @@ export class LocalProjection {
       .filter(
         (list) =>
           (list.deletedAt !== null) === deleted &&
-          (deleted || list.folderId === folderId),
+          (deleted || folderId === undefined || list.folderId === folderId),
       )
       .sort(
         (a, b) =>

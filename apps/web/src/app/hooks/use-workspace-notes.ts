@@ -40,6 +40,7 @@ export const useWorkspaceNotes = ({
   noteSaved,
   notes,
   openFirstIn,
+  openList,
   openNote,
   pendingNote,
   provisional,
@@ -169,6 +170,8 @@ export const useWorkspaceNotes = ({
     rememberedId: restored?.noteId,
     listsMode: listsModeRef,
     newNote: newNoteRef,
+    lists: listRows.data,
+    openList,
   });
   rowsRef.current = rows;
   useNoteListShortcuts({

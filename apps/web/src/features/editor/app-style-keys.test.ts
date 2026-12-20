@@ -56,3 +56,24 @@ describe('text style keys', () => {
     editor.destroy();
   });
 });
+
+describe('rule key', () => {
+  it('is Cmd+R in the desktop app and Option+Cmd+R on the web', async () => {
+    const app = await load(true);
+    expect(app.formatShortcuts.rule).toBe('Mod-r');
+    app.editor.commands.setTextSelection(12);
+    app.press('r');
+    expect(app.editor.getHTML()).toContain('<hr');
+    app.editor.destroy();
+    vi.resetModules();
+    Reflect.deleteProperty(window, 'notexDesktop');
+    const web = await load(false);
+    expect(web.formatShortcuts.rule).toBe('Mod-Alt-r');
+    web.editor.commands.setTextSelection(12);
+    web.press('r');
+    expect(web.editor.getHTML()).not.toContain('<hr');
+    web.press('r', true);
+    expect(web.editor.getHTML()).toContain('<hr');
+    web.editor.destroy();
+  });
+});

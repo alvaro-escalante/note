@@ -677,7 +677,7 @@ export class LocalRepository implements NotesRepository {
     if (revision) await this.scope(revision);
     return hits;
   }
-  lists = (folderId: string | null) =>
+  lists = (folderId?: string | null) =>
     this.read((view) => view.listsIn(folderId));
   deletedLists = () => this.read((view) => view.listsIn(null, true));
   list = (id: string) =>

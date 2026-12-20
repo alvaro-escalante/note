@@ -1,55 +1,17 @@
-import { ChevronRight } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import type {
-  DesktopSettings,
-  Preferences,
-} from '../../../../desktop/src/shared/contract.js';
-import branding from '../../../../desktop/src/shared/branding.json' with { type: 'json' };
 import { desktop } from '../../platform/desktop.js';
 import { folderName } from '../downloads/toast.js';
 import { t } from '../../shared/i18n/i18n.js';
-
-export const preferences = (settings: DesktopSettings): Preferences => ({
-  apiOrigin: settings.apiOrigin,
-  shortcut: settings.shortcut,
-  launchAtLogin: settings.launchAtLogin,
-  runInMenuBar: settings.runInMenuBar,
-  downloadFolder: settings.downloadFolder,
-  askWhereToSave: settings.askWhereToSave,
-  autoUpdate: settings.autoUpdate,
-});
+import { useMacSettings } from './mac-settings-context.js';
 
 /**
- * Settings > Downloads and Settings > Mac app, Mac app only. Both save the
- * same desktop preferences file, so they share one copy of it. Browsers and
+ * Settings > Downloads and Settings > Mac app, Mac app only. Browsers and
  * Android decide where files go themselves and have no menu bar.
  */
 export const MacSettingsSections = () => {
-  const [settings, setSettings] = useState<DesktopSettings>();
-  const [error, setError] = useState('');
-  useEffect(() => {
-    void desktop
-      ?.settings()
-      .then(setSettings, (reason: Error) => setError(reason.message));
-  }, []);
-  if (!desktop?.chooseDownloadFolder) return null;
-  const save = async (change: Partial<Preferences>) => {
-    if (!settings) return;
-    setError('');
-    try {
-      setSettings(
-        await desktop!.saveSettings({ ...preferences(settings), ...change }),
-      );
-    } catch (reason) {
-      setError(
-        reason instanceof Error
-          ? reason.message
-          : t('Could not save settings.'),
-      );
-    }
-  };
+  const mac = useMacSettings();
+  if (!mac || !desktop?.chooseDownloadFolder) return null;
+  const { settings, error, save } = mac;
   const ask = settings?.askWhereToSave ?? false;
-  const autoUpdate = settings?.autoUpdate ?? false;
   const folder = settings?.downloadPath;
   const errorText = error && (
     <p className="settings-error" role="alert">
@@ -154,47 +116,6 @@ export const MacSettingsSections = () => {
         <p id="mac-shortcut-hint" className="spelling-hint">
           {t(
             'The shortcut opens a new note from any app. Leave it blank to turn it off.',
-          )}
-        </p>
-      </section>
-      <section className="spelling-section download-settings">
-        <h3>{t('Updates')}</h3>
-        <div className="spelling-group">
-          <label className="spelling-row">
-            <span>{t('Ask me first')}</span>
-            <input
-              type="radio"
-              name="update-mode"
-              checked={!autoUpdate}
-              disabled={!settings}
-              onChange={() => void save({ autoUpdate: false })}
-            />
-          </label>
-          <label className="spelling-row">
-            <span>{t('Install updates automatically')}</span>
-            <input
-              type="radio"
-              name="update-mode"
-              checked={autoUpdate}
-              disabled={!settings}
-              onChange={() => void save({ autoUpdate: true })}
-            />
-          </label>
-          {desktop.checkForUpdates && (
-            <button
-              type="button"
-              className="spelling-row settings-link"
-              onClick={() => void desktop!.checkForUpdates!()}
-            >
-              <span>{t('Check for Updates…')}</span>
-              <ChevronRight aria-hidden="true" />
-            </button>
-          )}
-        </div>
-        <p className="spelling-hint">
-          {t(
-            'Ask me first shows a notification when a new version is out. Automatically downloads it in the background and installs it the next time you quit {app}.',
-            { app: branding.APP_NAME },
           )}
         </p>
       </section>

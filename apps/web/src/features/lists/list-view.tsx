@@ -1,5 +1,5 @@
 import { ChevronDown, Plus } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ListItem } from '../../data/repository.js';
 import type { NoteMenuTarget } from '../notes/menu/note-menu.js';
@@ -18,11 +18,14 @@ export const ListView = ({
   id,
   focusTitle,
   onError,
+  unavailable,
 }: {
   id: string;
   /** A new, empty list: start in its title. */
   focusTitle?: boolean;
   onError: (error: unknown) => void;
+  /** Shown instead of the message when the list is gone (never saved). */
+  unavailable?: ReactNode;
 }) => {
   const repo = useRepository();
   const client = useQueryClient();
@@ -53,9 +56,11 @@ export const ListView = ({
 
   if (query.isError)
     return (
-      <p role="alert" className="list-view-empty">
-        {t('This list is not available.')}
-      </p>
+      unavailable ?? (
+        <p role="alert" className="list-view-empty">
+          {t('This list is not available.')}
+        </p>
+      )
     );
   if (!query.data) return null;
   const { list, items } = query.data;

@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { NoteSummary } from '../../data/repository.js';
+import type { ListSummary, NoteSummary } from '../../data/repository.js';
 import { notePath } from '../../features/notes/new-note.js';
 import { openedByItself } from '../../features/notes/note-history.js';
 import type { Scope } from '../../features/sidebar/model.js';
@@ -19,6 +19,8 @@ export const useOpenFirstNote = ({
   rememberedId,
   listsMode,
   newNote,
+  lists,
+  openList,
 }: {
   /** "startup", a scope picked in the sidebar, or nothing to open. */
   openFirstIn: RefObject<Scope | 'startup' | undefined>;
@@ -35,6 +37,9 @@ export const useOpenFirstNote = ({
   rememberedId?: string;
   listsMode: RefObject<boolean>;
   newNote: RefObject<() => void>;
+  /** The lists All Lists shows, once loaded. */
+  lists?: ListSummary[];
+  openList: (id: string) => void;
 }) => {
   const navigate = useNavigate();
   // On startup and when a sidebar view is picked, open the first pinned note,
@@ -49,7 +54,15 @@ export const useOpenFirstNote = ({
       openFirstIn.current = undefined;
       return;
     }
-    if (!notes || (target !== 'startup' && target !== scope)) return;
+    if (target !== 'startup' && target !== scope) return;
+    // All Lists opens its first list (nothing if there are none).
+    if (scope.kind === 'allLists') {
+      if (!lists) return;
+      openFirstIn.current = undefined;
+      if (lists[0] && !isPhoneLayout()) openList(lists[0].id);
+      return;
+    }
+    if (!notes) return;
     // Wait until a restored view is known to exist (or has fallen back).
     if (target === 'startup' && !exists) return;
     openFirstIn.current = undefined;
@@ -78,5 +91,17 @@ export const useOpenFirstNote = ({
         replace: true,
         state: target === 'startup' ? undefined : openedByItself,
       });
-  }, [kind, rawId, q, scope, exists, notes, rows, navigate, rememberedId]);
+  }, [
+    kind,
+    rawId,
+    q,
+    scope,
+    exists,
+    notes,
+    rows,
+    navigate,
+    rememberedId,
+    lists,
+    openList,
+  ]);
 };

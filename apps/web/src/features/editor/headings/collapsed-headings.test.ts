@@ -298,13 +298,17 @@ describe('clicking a heading row', () => {
     return event.defaultPrevented;
   };
 
-  it('folds and unfolds the section when clicked away from the text', () => {
+  it('folds and unfolds the section when double-clicked away from the text', () => {
     if (!('getClientRects' in Range.prototype))
       Object.assign(Range.prototype, { getClientRects: () => [] });
     const editor = mount(note);
-    expect(rowClick(editor, 'INFO', false)).toBe(true);
+    // A single click only places the caret (jsdom has no hit testing).
+    Object.assign(document, { elementFromPoint: () => null });
+    expect(rowClick(editor, 'INFO', false)).toBe(false);
+    expect(expanded(editor, 'INFO')).toBe('true');
+    // A double click folds, and the next double click unfolds.
+    expect(rowClick(editor, 'INFO', false, 2)).toBe(true);
     expect(expanded(editor, 'INFO')).toBe('false');
-    // A quick second click (a double click) toggles again at once.
     expect(rowClick(editor, 'INFO', false, 2)).toBe(true);
     expect(expanded(editor, 'INFO')).toBe('true');
   });

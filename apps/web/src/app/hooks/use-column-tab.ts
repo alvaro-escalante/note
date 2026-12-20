@@ -72,7 +72,9 @@ export const useColumnTab = ({
     }
   };
   const listsTab = !q && scope.kind === 'folder' && !!repo.lists;
-  const listsMode = listsTab && columnTab === 'lists';
+  // All Lists has no Notes | Lists tabs: it is always the lists.
+  const allLists = !q && scope.kind === 'allLists' && !!repo.lists;
+  const listsMode = allLists || (listsTab && columnTab === 'lists');
   const listsModeRef = useRef(listsMode);
   listsModeRef.current = listsMode;
   const [newListId, setNewListId] = useState<string>();
@@ -90,10 +92,11 @@ export const useColumnTab = ({
     void client.invalidateQueries({ queryKey: ['list'] });
   };
   const newList = () => {
-    if (scope.kind !== 'folder' || !repo.createList) return;
+    if (!repo.createList) return;
+    if (scope.kind !== 'folder' && scope.kind !== 'allLists') return;
     clearError();
     const id = crypto.randomUUID();
-    const folderId = scope.id;
+    const folderId = scope.kind === 'folder' ? scope.id : null;
     fresh.add(id);
     void repo.createList({ id, folderId, title: '' }).then(() => {
       listChanged();

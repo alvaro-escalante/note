@@ -5,7 +5,7 @@ import {
   phoneServer,
   savePhoneServer,
 } from '../../../platform/phone-server.js';
-import { preferences } from '../../settings/mac-settings.js';
+import { preferences } from '../../settings/mac-settings-context.js';
 
 export interface ServerChoice {
   origin: string;

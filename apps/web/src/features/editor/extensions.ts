@@ -32,7 +32,11 @@ import { selectionToText } from './markdown/markdown-serialize.js';
 import { readCollapsed, saveCollapsed } from './headings/collapsed-store.js';
 import { Copyable } from './copyable/copyable-mark.js';
 import { watchCaretBeforeToggle } from './headings/caret-before-toggle.js';
-import { appStyleKeys, formatCommands } from './toolbar/format-commands.js';
+import {
+  appStyleKeys,
+  formatCommands,
+  formatShortcuts,
+} from './toolbar/format-commands.js';
 import { t } from '../../shared/i18n/i18n.js';
 
 const inlineOnly = (tr: Transaction) =>
@@ -334,6 +338,7 @@ const Monostyled = Extension.create({
         'Mod-4': style(4),
         'Mod-0': style(null),
       }),
+      [formatShortcuts.rule]: () => this.editor.commands.setHorizontalRule(),
       'Mod-Alt-1': isolate,
       'Mod-Alt-2': isolate,
       'Mod-Alt-3': isolate,
@@ -754,14 +759,14 @@ const CollapsibleHeadings = Extension.create<
       },
       props: {
         decorations: (state) => plugin.getState(state),
-        // A click or tap on a heading's row away from its text (the space
-        // to the right, or around it) folds or unfolds its section, like
-        // its chevron; clicks on the text still place the caret. It acts on
-        // the press itself, and every press counts: quick repeat clicks
-        // (a double click) fold and unfold again rather than select.
+        // A double click or double tap on a heading's row away from its text
+        // (the space to the right, or around it) folds or unfolds its
+        // section. A single click only places the caret: the chevron is the
+        // one-click way. Clicks on the text never fold.
         handleDOMEvents: {
           mousedown(view, event) {
-            if (event.button !== 0 || event.shiftKey) return false;
+            if (event.button !== 0 || event.shiftKey || event.detail !== 2)
+              return false;
             return toggleFromRow(view, event, event);
           },
           touchstart(_view, event) {
@@ -779,7 +784,11 @@ const CollapsibleHeadings = Extension.create<
               Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > 10
             )
               return false;
-            return toggleFromRow(view, event, touch);
+            // Only the second tap of a double tap folds.
+            const now = event.timeStamp;
+            const double = now - lastTap < 350;
+            lastTap = double ? 0 : now;
+            return double && toggleFromRow(view, event, touch);
           },
         },
       },
@@ -796,6 +805,7 @@ const CollapsibleHeadings = Extension.create<
       },
     });
     let rowTouch: { x: number; y: number } | undefined;
+    let lastTap = 0;
     const toggleFromRow = (
       view: EditorView,
       event: Event,

@@ -77,3 +77,50 @@
     animation: none;
   }
 }
+/* Nothing to open and nothing in the column: a centred invitation instead of a bare line. */
+.empty-state {
+  height: 100%;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-6);
+  text-align: center;
+  color: var(--muted);
+}
+.empty-state > svg {
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  stroke-width: 1.5;
+  margin-block-end: var(--space-2);
+}
+.empty-state h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.empty-state p {
+  margin: 0;
+  max-inline-size: 22rem;
+}
+.empty-state button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-start: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--control-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.empty-state button:hover {
+  background: var(--hover);
+}
+.empty-state button > svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+}

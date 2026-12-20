@@ -888,7 +888,7 @@ describe('workspace', { timeout: 30_000 }, () => {
     await remove();
     await shown('One');
     await remove();
-    expect(await screen.findByText('Select or create a note.')).toBeTruthy();
+    expect(await screen.findByText('No notes yet')).toBeTruthy();
   });
 
   it('opens the first note of a folder on the first click', async () => {

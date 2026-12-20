@@ -68,6 +68,8 @@ export const scopeName = (scope: Scope, data: Taxonomy) => {
   switch (scope.kind) {
     case 'all':
       return t('All Notes');
+    case 'allLists':
+      return t('All Lists');
     case 'pinned':
       return t('Pinned');
     case 'trash':

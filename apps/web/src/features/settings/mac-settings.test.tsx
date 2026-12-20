@@ -18,10 +18,24 @@ const settings = {
   downloadPath: '/Users/me/Downloads',
 };
 
+// The sections as the dialog shows them: one shared copy of the preferences.
+const load = async () => {
+  const { MacSettingsSections } = await import('./mac-settings.js');
+  const { MacUpdatesSection } = await import('./mac-updates.js');
+  const { MacSettingsProvider } = await import('./mac-settings-context.js');
+  const Mac = () => (
+    <MacSettingsProvider>
+      <MacUpdatesSection />
+      <MacSettingsSections />
+    </MacSettingsProvider>
+  );
+  return { Mac };
+};
+
 describe('Settings > Downloads and Mac app', () => {
   it('is hidden in the browser and on Android', async () => {
-    const { MacSettingsSections } = await import('./mac-settings.js');
-    const { container } = render(<MacSettingsSections />);
+    const { Mac } = await load();
+    const { container } = render(<Mac />);
     expect(container.textContent).toBe('');
   });
 
@@ -38,8 +52,8 @@ describe('Settings > Downloads and Mac app', () => {
       saveSettings,
       chooseDownloadFolder: vi.fn(async () => '/Users/me/Desktop'),
     } as unknown as NonNullable<typeof window.notexDesktop>;
-    const { MacSettingsSections } = await import('./mac-settings.js');
-    render(<MacSettingsSections />);
+    const { Mac } = await load();
+    render(<Mac />);
     expect(
       await screen.findByText('Downloads', { selector: 'b' }),
     ).toBeTruthy();

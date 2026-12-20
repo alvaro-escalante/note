@@ -11,13 +11,13 @@
   margin-top: var(--space-2);
   padding: 0;
   border-radius: var(--radius-md);
-  /* Same fill as the sidebar column (dark: #181818, see styles/layout.css). */
+  /* Same fill as the sidebar column (dark: var(--column-tabs)). */
   background: var(--sidebar);
   isolation: isolate;
 }
 :where(:root[data-theme='dark']) {
   .column-tabs {
-    background: #181818;
+    background: var(--column-tabs);
   }
 }
 /* The highlight slides between the two options. */

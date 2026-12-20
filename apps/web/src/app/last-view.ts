@@ -8,7 +8,7 @@ export type LastView = {
   noteId?: string;
 };
 
-const builtin = new Set(['all', 'pinned', 'trash', 'unsectioned']);
+const builtin = new Set(['all', 'allLists', 'pinned', 'trash', 'unsectioned']);
 const entity = new Set(['section', 'folder', 'tag', 'smart']);
 
 export const lastViewKey = (account: string) => `notex-last-view:${account}`;

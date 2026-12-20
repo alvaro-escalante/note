@@ -23,6 +23,7 @@ export const EditorContent = ({
   list,
   attachments,
   invalidLink,
+  empty,
   error,
   note,
   loading,
@@ -35,6 +36,8 @@ export const EditorContent = ({
   list?: ComponentProps<typeof ListView>;
   attachments?: ComponentProps<typeof AttachmentsView>;
   invalidLink: boolean;
+  /** Shown when nothing is open; defaults to the note prompt. */
+  empty?: ReactNode;
   /** The open note could not be read. */
   error?: unknown;
   note?: Note;
@@ -72,7 +75,7 @@ export const EditorContent = ({
     return loading ? (
       <EditorSkeleton />
     ) : (
-      <p className="empty-editor">{t('Select or create a note.')}</p>
+      (empty ?? <p className="empty-editor">{t('Select or create a note.')}</p>)
     );
   const { key, ...locked } = lock;
   return (

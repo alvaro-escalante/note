@@ -35,7 +35,6 @@ const es: Record<string, string> = {
   View: 'Ver',
   'Toggle Sidebar': 'Mostrar u ocultar barra lateral',
   'Toggle Note List': 'Mostrar u ocultar lista de notas',
-  Reload: 'Recargar',
   'Toggle Full Screen': 'Pantalla completa',
   Window: 'Ventana',
   Help: 'Ayuda',

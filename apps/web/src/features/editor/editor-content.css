@@ -82,29 +82,32 @@
   font-weight: 650;
   color: var(--muted);
 }
-/* The gap between blocks follows Settings > Text size: 0.55rem at the
+/* The gap between blocks follows Settings > Text size: 0.8rem at the
    default 15px, scaled with the body size. */
 .tiptap > * + * {
-  margin-top: calc(var(--note-body-size, 15px) * 0.55 / 0.9375);
+  margin-top: calc(var(--note-body-size, 15px) * 0.8 / 0.9375);
 }
 /* The body sits a little closer to the title than blocks do to each other:
-   0.375rem at the default 15px instead of 0.55rem. */
+   0.5rem at the default 15px instead of 0.8rem. */
 .tiptap > :first-child + * {
-  margin-top: calc(var(--note-body-size, 15px) * 0.375 / 2);
+  margin-top: calc(var(--note-body-size, 15px) * 0.5 / 0.9375);
 }
 /* A heading straight after the title, and every h2, gets a little more
    room. Collapsed blocks have no size or margin, so two h2s with a
    collapsed section between them keep the same gap. */
 .tiptap > :first-child + :is(h2, h3, h4, h5, h6),
 .tiptap > * + h2 {
-  margin-top: 1rem;
+  margin-top: 2.25rem;
+}
+.tiptap > * + h3 {
+  margin-top: 1.75rem;
 }
 /* Two headings in a row (or one after a collapsed section) sit a little
    closer than the title and the first heading: their taller line boxes
    already add room, so the margin gives that back. */
 .tiptap > :is(h2, h3, h4, h5, h6, .heading-hidden):not(:first-child) {
   & + :is(h2, h3, h4, h5, h6):not(.heading-hidden) {
-    margin-top: max(0.5rem, 0.8rem - (1lh - 1.2em));
+    margin-top: max(2rem, 2.5rem - (1lh - 1.2em));
   }
 }
 /* A blank line between blocks (an empty paragraph) adds just its own line:
@@ -134,13 +137,6 @@
 }
 .tiptap > :is(h1, h2, h3, h4, h5, h6) {
   position: relative;
-}
-/* Clicking a heading's row away from its text folds its section. */
-.tiptap > .heading-row {
-  cursor: pointer;
-}
-.tiptap .heading-text {
-  cursor: text;
 }
 .heading-toggle {
   display: inline-flex;
@@ -211,7 +207,7 @@
   list-style: decimal;
 }
 .tiptap li + li {
-  margin-block-start: 0.375rem;
+  margin-block-start: 0.5rem;
 }
 .tiptap ul[data-dashed] > li::marker {
   content: '-  ';
@@ -285,10 +281,16 @@
   min-width: 0;
   font-weight: 700;
 }
+/* A filled panel with a bar in the note theme colour, text at full strength. */
 .tiptap blockquote {
-  border-left: 3px solid var(--line);
-  padding-left: 0.75rem;
-  color: var(--muted);
+  border-left: 3px solid var(--note-link);
+  padding: 0.75rem 1rem;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: color-mix(in oklab, var(--note-link) 9%, var(--paper));
+  color: inherit;
+}
+.tiptap blockquote > * + * {
+  margin-top: 0.75rem;
 }
 .tiptap hr {
   border: 0;
