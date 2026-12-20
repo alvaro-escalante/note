@@ -27,6 +27,7 @@ More ways to work with locked notes, images and the toolbar
 - Cmd/Ctrl+L locks the open note, and the toolbar gets a padlock next to Copy and a bin next to the pencil
 - New Copyable item format: select text and it becomes a code-style chip with a copy button
 - The checklist button expands on hover to bullets, numbers, dashes and a table, and remembers your last pick
+- Cmd+C on a selected image copies the image; dragging an image onto another note copies it there and opens it; dropped images go to the bottom of the note
 
 ## Note 2.2.0 · 2026-12-18
 

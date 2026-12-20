@@ -89,6 +89,8 @@ export interface DesktopBridge {
   printPdf?(html: string): Promise<ArrayBuffer>;
   /** Puts text, with an HTML version, on the system clipboard. */
   copy?(input: { text: string; html: string }): Promise<void>;
+  /** Puts an image (the bytes of a PNG, JPEG or similar) on the clipboard. */
+  copyImage?(bytes: ArrayBuffer): Promise<void>;
   /** Pastes the clipboard into the focused editor, as Edit > Paste does. */
   paste?(): Promise<void>;
   /** Draws the window chrome light, dark or as the Mac is set. */

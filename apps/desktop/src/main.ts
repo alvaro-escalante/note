@@ -791,6 +791,21 @@ const start = async () => {
       new ClipboardItem({ 'text/plain': text, 'text/html': html }),
     ]);
   });
+  // An image (the bytes of a PNG, JPEG or similar) for the system clipboard.
+  ipcMain.handle('notex:copy-image', async (event, bytes: unknown) => {
+    if (!trusted(event)) throw new Error('Untrusted desktop frame.');
+    if (!(bytes instanceof ArrayBuffer) || bytes.byteLength > 50_000_000)
+      throw new Error('Invalid image.');
+    const image = nativeImage.createFromBuffer(Buffer.from(bytes));
+    if (image.isEmpty()) throw new Error('Not an image.');
+    await clipboard.write([
+      new ClipboardItem({
+        'image/png': new Blob([new Uint8Array(image.toPNG())], {
+          type: 'image/png',
+        }),
+      }),
+    ]);
+  });
   // Not queued behind the other calls: the panel stays open while it waits.
   ipcMain.handle('notex:choose-download-folder', async (event) => {
     if (!trusted(event)) throw new Error('Untrusted desktop frame.');

@@ -5,6 +5,9 @@ import {
   startImageMove,
 } from './download/drag-out.js';
 import { Paperclip } from 'lucide-react';
+import { attachmentNode, endInsertion } from './end-of-note.js';
+import { draggedImage, noteRowAt } from './drag-copy.js';
+import { copyImage } from './copy-image.js';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
@@ -30,7 +33,10 @@ interface EditorAttachmentsOptions {
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
     attachment: {
-      addAttachments: (files: readonly File[]) => ReturnType;
+      addAttachments: (
+        files: readonly File[],
+        options?: { atEnd?: boolean },
+      ) => ReturnType;
     };
   }
 }
@@ -239,14 +245,17 @@ export const attachmentExtension = (options?: EditorAttachmentsOptions) =>
     addCommands() {
       return {
         addAttachments:
-          (files) =>
+          (files, attach) =>
           ({ editor, dispatch }) => {
             if (!options || !editor.isEditable || files.length === 0)
               return false;
             if (dispatch) {
               // TipTap dispatches the command transaction after this callback returns.
               queueMicrotask(() => {
-                if (!editor.isDestroyed) insertFiles(editor, options, files);
+                if (editor.isDestroyed) return;
+                if (attach?.atEnd)
+                  insertFiles(editor, options, files, undefined, true);
+                else insertFiles(editor, options, files);
               });
             }
             return true;
@@ -293,6 +302,31 @@ export const attachmentExtension = (options?: EditorAttachmentsOptions) =>
               return true;
             },
             handleDOMEvents: {
+              // Cmd/Ctrl+C on a selected image copies the image itself.
+              copy(view, event) {
+                const selection = view.state.selection;
+                if (
+                  !options ||
+                  !(selection instanceof NodeSelection) ||
+                  selection.node.type.name !== 'attachment'
+                )
+                  return false;
+                const { attrs } = selection.node;
+                const item: AttachmentItem = {
+                  id: String(attrs.attachmentId ?? ''),
+                  noteId: options.noteId,
+                  originalName: String(attrs.originalName || 'Attachment'),
+                  mime: String(attrs.mime ?? ''),
+                  size: Number(attrs.size),
+                };
+                if (!isPreviewable(item)) return false;
+                event.preventDefault();
+                void options.service
+                  .downloadFile(item, new AbortController().signal)
+                  .then((blob) => blob && copyImage(blob))
+                  .catch(options.onError);
+                return true;
+              },
               // An image moved within the note: the window handlers below
               // take its drop wherever ProseMirror can't place it.
               dragstart(view, event) {
@@ -310,16 +344,8 @@ export const attachmentExtension = (options?: EditorAttachmentsOptions) =>
               if (!options || !view.editable || moved || !files.length)
                 return false;
               event.preventDefault();
-              const pos = view.posAtCoords({
-                left: event.clientX,
-                top: event.clientY,
-              })?.pos;
-              insertFiles(
-                editor,
-                options,
-                files,
-                pos === undefined ? undefined : { from: pos, to: pos },
-              );
+              // A new image always lands after the last line.
+              insertFiles(editor, options, files, undefined, true);
               return true;
             },
           },
@@ -398,6 +424,8 @@ if (typeof window !== 'undefined') {
     'dragover',
     (event) => {
       if (!movingImageIn() || !event.dataTransfer) return;
+      // Over a note in the notes column the image is copied, not moved.
+      if (draggedImage() && noteRowAt(event)) return;
       event.preventDefault();
       event.dataTransfer.dropEffect = 'move';
     },
@@ -408,6 +436,7 @@ if (typeof window !== 'undefined') {
     (event) => {
       const view = movingImageIn();
       if (!view || dropsOnText(view, event)) return;
+      if (draggedImage() && noteRowAt(event)) return;
       event.preventDefault();
       event.stopPropagation();
       endImageMove();
@@ -428,6 +457,7 @@ const insertFiles = (
   options: EditorAttachmentsOptions,
   files: readonly File[],
   range: Range = editor.state.selection,
+  atEnd = false,
 ) => {
   const token = Symbol();
   editor.view.dispatch(editor.state.tr.setMeta(bookmarks, { token, range }));
@@ -438,21 +468,14 @@ const insertFiles = (
         ? undefined
         : bookmarks.getState(editor.state)?.get(token);
       const target = bookmark && belowTitle(editor.state.doc, bookmark);
+      const nodes = items.map(attachmentNode);
+      const end = atEnd ? endInsertion(editor.state.doc, nodes) : undefined;
       if (
         !target ||
         !editor.isEditable ||
-        !editor.commands.insertContentAt(
-          target,
-          items.map((item) => ({
-            type: 'attachment',
-            attrs: {
-              attachmentId: item.id,
-              originalName: item.originalName,
-              mime: item.mime,
-              size: item.size,
-            },
-          })),
-        )
+        !(end
+          ? editor.commands.insertContentAt(end.pos, end.content)
+          : editor.commands.insertContentAt(target, nodes))
       ) {
         await Promise.all(items.map((item) => options.service.cancel(item.id)));
       }

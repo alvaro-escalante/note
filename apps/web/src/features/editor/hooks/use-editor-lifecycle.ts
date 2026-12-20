@@ -23,8 +23,9 @@ export const useEditorLifecycle = ({
 }) => {
   useEffect(() => {
     if (!editor) return;
+    // Files dropped on the note land after its last line.
     const attach = (files: readonly File[]) => {
-      if (files.length) editor.commands.addAttachments(files);
+      if (files.length) editor.commands.addAttachments(files, { atEnd: true });
     };
     attach(takePendingFiles());
     const listener = (event: Event) =>

@@ -272,3 +272,9 @@
 .note-tags .menu-item {
   max-inline-size: none;
 }
+
+/* A note an image is being dragged onto, to be copied into it. */
+.note-rows li[data-image-drop] .note-row {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}

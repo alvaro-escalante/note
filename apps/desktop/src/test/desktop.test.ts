@@ -249,6 +249,7 @@ test('preload exposes named operations only and never passes the IPC event to th
     'checkForUpdates',
     'chooseDownloadFolder',
     'copy',
+    'copyImage',
     'downloadUpdate',
     'dragOut',
     'login',

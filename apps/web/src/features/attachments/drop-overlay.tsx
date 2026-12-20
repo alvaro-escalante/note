@@ -6,6 +6,7 @@ import {
   outboundActive,
 } from './download/drag-out.js';
 import { t } from '../../shared/i18n/i18n.js';
+import { draggedImage, noteRowAt } from './drag-copy.js';
 import { MAX_UPLOAD_BYTES, oversizedFilesMessage } from './storage.js';
 
 export const ATTACH_FILES_EVENT = 'notex:attach-files';
@@ -75,7 +76,12 @@ export const DropOverlay = ({
     };
     // Capture phase on window: the editor underneath never sees file drags,
     // so ProseMirror shows no drop cursor and never handles the drop itself.
+    // An image from the open note dropped on a note in the column is copied
+    // there (use-note-row-drop.ts), not moved within this note.
+    const copying = (event: DragEvent) =>
+      !!draggedImage() && !!noteRowAt(event);
     const over = (event: DragEvent) => {
+      if (copying(event)) return;
       if (outboundActive()) {
         event.preventDefault();
         if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
@@ -87,6 +93,7 @@ export const DropOverlay = ({
       if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
     };
     const drop = (event: DragEvent) => {
+      if (copying(event)) return;
       if (outboundActive()) {
         event.preventDefault();
         event.stopPropagation();

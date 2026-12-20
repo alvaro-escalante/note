@@ -1,6 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { copyImageToNote } from '../../features/attachments/copy-to-note.js';
+import { useNoteRowDrop } from '../../features/attachments/hooks/use-note-row-drop.js';
 import { useRepository } from '../../data/hooks/use-repository.js';
 import { listActions } from '../../features/lists/list-actions.js';
 import { ListRows } from '../../features/lists/list-rows.js';
@@ -67,6 +69,7 @@ export const NotesColumn = () => {
     bulkNotes,
     listChanged: listsChanged,
     setDeleteRequest: confirm,
+    updateLists,
   } = useWorkspace();
   // Set in a folder: Notes | Lists.
   const tab = listsTab
@@ -98,6 +101,17 @@ export const NotesColumn = () => {
   };
   const repo = useRepository();
   const client = useQueryClient();
+  // An image dragged from the open note onto a note here is copied to it,
+  // and that note opens.
+  useNoteRowDrop((item, service, targetId) => {
+    if (targetId === noteId) return;
+    run(async () => {
+      await copyImageToNote({ service, repo, item, targetId });
+      void client.invalidateQueries({ queryKey: ['note', targetId] });
+      updateLists();
+      openNote(targetId);
+    });
+  });
   const navigate = useNavigate();
   const listRow = listActions({
     repo,

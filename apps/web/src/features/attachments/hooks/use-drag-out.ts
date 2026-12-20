@@ -10,6 +10,7 @@ import type { AttachmentService } from '../service.js';
 import { isPreviewable, type AttachmentItem } from '../storage.js';
 import { attachmentHref } from '../download/href.js';
 import { downloadUrl } from '../download/drag-out.js';
+import { startImageCopy } from '../drag-copy.js';
 
 export const useDragOut = (
   service: AttachmentService,
@@ -30,6 +31,7 @@ export const useDragOut = (
       // filled (and cleared) the transfer, and no preventDefault so moving
       // the image inside the note still works. Safari and Firefox ignore it.
       onDragStart: (event: DragEvent) => {
+        startImageCopy({ item, service });
         event.dataTransfer?.setData(
           'DownloadURL',
           downloadUrl(item, new URL(href, location.href).href),
@@ -70,6 +72,7 @@ export const useDragOut = (
         return;
       event.preventDefault();
       event.stopPropagation();
+      startImageCopy({ item, service });
       const pos = typeof getPos === 'function' ? getPos() : undefined;
       if (typeof pos === 'number') startOutbound({ editor, pos, id: item.id });
       void load()

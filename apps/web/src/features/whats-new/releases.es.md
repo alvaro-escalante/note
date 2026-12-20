@@ -18,6 +18,7 @@ Más formas de trabajar con notas bloqueadas, imágenes y la barra de herramient
 - Cmd/Ctrl+L bloquea la nota abierta, y la barra tiene un candado junto a Copiar y una papelera junto al lápiz
 - Nuevo formato Elemento copiable: selecciona texto y se convierte en un chip con estilo de código y botón de copiar
 - El botón de lista de tareas se expande al pasar el ratón con viñetas, números, guiones y tabla, y recuerda tu última elección
+- Cmd+C sobre una imagen seleccionada la copia; arrastrar una imagen a otra nota la copia allí y la abre; las imágenes soltadas van al final de la nota
 
 ## Note 2.2.0 · 2026-12-18
 
