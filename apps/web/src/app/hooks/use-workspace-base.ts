@@ -134,21 +134,28 @@ export const useWorkspaceBase = ({
     restored,
     saveView,
   });
+  // Shows the note's folder (All Notes when it has none) in the column.
+  const showNoteFolder = (note: { id: string; folderId?: string | null }) => {
+    setColumnTab('notes');
+    showScope(
+      note.folderId ? { kind: 'folder', id: note.folderId } : { kind: 'all' },
+      note.id,
+    );
+  };
   const attachmentsRoute = useAttachmentsRoute({
     shown: kind === 'attachments' && !!attachments,
     noteId,
     listId,
     openFirstIn,
-    // Shows the note's folder (All Notes when it has none) in the column.
-    showInColumn: (note) => {
-      setColumnTab('notes');
-      showScope(
-        note.folderId ? { kind: 'folder', id: note.folderId } : { kind: 'all' },
-        note.id,
-      );
-    },
+    showInColumn: showNoteFolder,
     openNote,
   });
+  // A note brought back from Recently Deleted: its folder shows in the
+  // column and the note opens there.
+  const showRestored = (note: { id: string; folderId?: string | null }) => {
+    showNoteFolder(note);
+    openNote(note.id);
+  };
   const { noteHistory, travel } = useNoteHistory({
     noteId,
     listId,
@@ -217,6 +224,7 @@ export const useWorkspaceBase = ({
     taxonomy,
     exists,
     attachmentsRoute,
+    showRestored,
     noteHistory,
     travel,
     structuralChange,

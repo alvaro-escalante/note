@@ -23,6 +23,7 @@ More ways to work with locked notes, images and the toolbar
 - Unlocking one locked note opens all of them, until you open a note that is not locked
 - On desktop and web the three dots menu moves next to Back and Forward, and Attachments takes its old spot
 - The cursor can no longer end up after a heading's chevron
+- Restoring a note from Recently Deleted opens it in its own folder
 
 ## Note 2.2.0 · 2026-12-18
 

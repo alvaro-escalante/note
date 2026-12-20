@@ -14,6 +14,7 @@ Más formas de trabajar con notas bloqueadas, imágenes y la barra de herramient
 - Al desbloquear una nota bloqueada se abren todas, hasta que abras una nota que no esté bloqueada
 - En escritorio y web el menú de tres puntos pasa junto a Atrás y Adelante, y Adjuntos ocupa su lugar
 - El cursor ya no puede quedar después del chevrón de un título
+- Al restaurar una nota de Eliminadas recientemente se abre en su carpeta
 
 ## Note 2.2.0 · 2026-12-18
 

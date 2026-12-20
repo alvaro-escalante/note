@@ -86,6 +86,7 @@ export const NoteDialogs = () => {
     removeLock,
     newNote,
     requestDelete,
+    showRestored,
   } = useWorkspace();
   const active = activeNoteRef.current;
   return (
@@ -124,6 +125,7 @@ export const NoteDialogs = () => {
             closeMenu={closeMenu}
             newNote={newNote}
             requestDelete={requestDelete}
+            showRestored={showRestored}
           />
         </NoteMenu>
       )}

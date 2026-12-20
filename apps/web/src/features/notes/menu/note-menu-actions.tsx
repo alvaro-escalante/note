@@ -22,6 +22,7 @@ export const NoteMenuActions = ({
   closeMenu,
   newNote,
   requestDelete,
+  showRestored,
 }: {
   note: NoteSummary;
   folders: Parameters<typeof NoteActions>[0]['folders'];
@@ -40,6 +41,8 @@ export const NoteMenuActions = ({
   closeMenu: () => void;
   newNote: () => void;
   requestDelete: (notes: NoteSummary[], permanent?: boolean) => void;
+  /** Opens a restored note in its folder. */
+  showRestored?: (note: NoteSummary) => void;
 }) => {
   const repo = useRepository();
   const client = useQueryClient();
@@ -79,7 +82,11 @@ export const NoteMenuActions = ({
         }}
         remove={() => {
           closeMenu();
-          if (note.deletedAt) change(() => repo.restoreNote(note.id));
+          if (note.deletedAt)
+            change(async () => {
+              await repo.restoreNote(note.id);
+              showRestored?.(note);
+            });
           else requestDelete([note]);
         }}
         purge={() => {
