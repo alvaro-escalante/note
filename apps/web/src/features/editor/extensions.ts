@@ -30,6 +30,7 @@ import { CaretBelow } from './caret-below.js';
 import { SelectionPaint } from './selection-paint.js';
 import { selectionToText } from './markdown/markdown-serialize.js';
 import { readCollapsed, saveCollapsed } from './headings/collapsed-store.js';
+import { watchCaretBeforeToggle } from './headings/caret-before-toggle.js';
 import { appStyleKeys, formatCommands } from './toolbar/format-commands.js';
 import { t } from '../../shared/i18n/i18n.js';
 
@@ -781,13 +782,17 @@ const CollapsibleHeadings = Extension.create<
           },
         },
       },
-      view: () => ({
-        update(view) {
-          if (!unsaved || !noteId) return;
-          unsaved = false;
-          saveCollapsed(noteId, view.state.doc, collapsed.keys());
-        },
-      }),
+      view: (view) => {
+        const stopWatching = watchCaretBeforeToggle(view);
+        return {
+          update(editorView) {
+            if (!unsaved || !noteId) return;
+            unsaved = false;
+            saveCollapsed(noteId, editorView.state.doc, collapsed.keys());
+          },
+          destroy: stopWatching,
+        };
+      },
     });
     let rowTouch: { x: number; y: number } | undefined;
     const toggleFromRow = (
