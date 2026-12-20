@@ -2,6 +2,7 @@ import type { Editor } from '@tiptap/core';
 import {
   Bold,
   ChevronDown,
+  ClipboardCopy,
   CodeXml,
   Italic,
   Link,
@@ -234,6 +235,12 @@ export const EditorMenu = ({
                   format.run.strike,
                 ],
                 [t('Inline code'), 'code', CodeXml, format.run.code],
+                [
+                  t('Copyable item'),
+                  'copyable',
+                  ClipboardCopy,
+                  format.run.copyable,
+                ],
                 [t('Link…'), 'link', Link, onLink],
               ] as const
             ).map(([label, key, Icon, run]) => (
@@ -242,7 +249,7 @@ export const EditorMenu = ({
                 type="button"
                 aria-label={label}
                 title={
-                  key === 'link'
+                  key === 'link' || key === 'copyable'
                     ? label
                     : `${label} ${shortcutLabel(formatShortcuts[key])}`
                 }

@@ -353,7 +353,7 @@ const Monostyled = Extension.create({
 });
 
 const isSectionHeading = (node: PMNode | null): boolean =>
-  node?.type.name === 'heading' && Number(node.attrs.level) >= 2;
+  node?.type.name === 'heading' && Number(node.attrs.level) >= 1;
 
 // Every heading and subheading folds, except the note's first line (the
 // title). The stored `collapsible` attribute is kept for compatibility only.
@@ -497,7 +497,7 @@ export const headingRowAt = (
 ): number | undefined => {
   if (!(target instanceof Element) || target.closest('.heading-toggle'))
     return undefined;
-  const element = target.closest('h2, h3, h4, h5, h6');
+  const element = target.closest('h1, h2, h3, h4, h5, h6');
   if (!element || element.parentElement !== view.dom) return undefined;
   const range = document.createRange();
   range.selectNodeContents(element);

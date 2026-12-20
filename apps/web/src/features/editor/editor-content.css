@@ -132,7 +132,7 @@
   visibility: hidden;
   content-visibility: hidden;
 }
-.tiptap > :is(h2, h3, h4, h5, h6) {
+.tiptap > :is(h1, h2, h3, h4, h5, h6) {
   position: relative;
 }
 /* Clicking a heading's row away from its text folds its section. */
@@ -182,7 +182,7 @@
       opacity var(--ease-ui),
       color var(--ease-ui);
   }
-  .tiptap > :is(h2, h3, h4, h5, h6):hover .heading-toggle,
+  .tiptap > :is(h1, h2, h3, h4, h5, h6):hover .heading-toggle,
   .heading-toggle:focus-visible {
     opacity: 1;
   }

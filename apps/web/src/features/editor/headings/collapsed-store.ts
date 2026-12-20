@@ -29,7 +29,7 @@ export const foldable = (doc: PMNode): { pos: number; node: PMNode }[] => {
     if (
       pos > 0 &&
       node.type.name === 'heading' &&
-      Number(node.attrs.level) >= 2
+      Number(node.attrs.level) >= 1
     )
       headings.push({ pos, node });
   });

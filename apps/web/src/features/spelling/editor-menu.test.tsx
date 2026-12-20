@@ -43,7 +43,7 @@ const setup = (editable = true) => {
 
 const flush = () => act(async () => {});
 const button = (name: string) =>
-  screen.getByRole('button', { name: new RegExp(`^${name}`) });
+  screen.getByRole('button', { name: new RegExp(`^${name}(?!able)`) });
 
 describe('editor context menu formatting', () => {
   it('lists marks as icons, then every format inline', () => {
@@ -55,6 +55,7 @@ describe('editor context menu formatting', () => {
       'Underline',
       'Strikethrough',
       'Inline code',
+      'Copyable item',
       'Link…',
       'Clear formatting',
       'Cut',
@@ -64,7 +65,7 @@ describe('editor context menu formatting', () => {
     ])
       expect(button(name)).toBeTruthy();
     const marks = screen.getByRole('group', { name: 'Text marks' });
-    expect(marks.querySelectorAll('button svg')).toHaveLength(6);
+    expect(marks.querySelectorAll('button svg')).toHaveLength(7);
     expect(marks.textContent).toBe('');
     expect(button('Bold').title).toBe(`Bold ${shortcutLabel('Mod-b')}`);
     expect(screen.queryByRole('button', { name: 'Format' })).toBeNull();

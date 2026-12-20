@@ -272,12 +272,12 @@ const topLevel = (editor: Editor) =>
     }));
 
 describe('collapsible headings', () => {
-  it('adds a toggle to every heading and subheading except the title', () => {
+  it('adds a toggle to every heading, title style and subheading except the first line', () => {
     const editor = mount(
       '<h2>Title line</h2><p>Body</p><h1>Big title</h1><h2>Heading</h2><h3>Subheading</h3><p>Text</p>',
     );
     expect(toggleOf(editor, 'Title line')).toBeNull();
-    expect(toggleOf(editor, 'Big title')).toBeNull();
+    expect(toggleOf(editor, 'Big title')).not.toBeNull();
     expect(toggleOf(editor, 'Heading')).not.toBeNull();
     expect(toggleOf(editor, 'Subheading')).not.toBeNull();
     expect(
