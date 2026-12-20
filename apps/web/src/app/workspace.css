@@ -164,16 +164,25 @@
 .search-pill[data-list-hidden='true'] {
   display: none;
 }
-/* Mac and wide windows: the workspace "..." sits at the right, just before
-   the search. Phones keep their own app bar layout. */
+/* Mac and wide windows: the workspace "..." sits right after Back/Forward,
+   and Attachments at the right, just before the search. Phones keep their
+   own app bar layout. */
 @media (min-width: 761px) {
   .app-bar:not(.mobile-shell .app-bar) > .workspace-more {
+    order: 0;
+  }
+  .app-bar:not(.mobile-shell .app-bar) > .app-attachments {
     order: 1;
     margin-inline-start: auto;
   }
   .app-bar:not(.mobile-shell .app-bar) > .search-pill {
     order: 2;
-    margin-inline-start: 0;
+    margin-inline-start: auto;
+  }
+  .app-bar:not(.mobile-shell .app-bar) {
+    &:has(> .app-attachments) > .search-pill {
+      margin-inline-start: 0;
+    }
   }
 }
 .toolbar-popover {

@@ -130,7 +130,7 @@ export const AppBar = () => {
         {mobileBackLabel(panes.mobile, kind)}
       </button>
       {attachments && (
-        <div className="toolbar-group">
+        <div className="toolbar-group app-attachments">
           <button
             className="toolbar-icon"
             aria-label={t('Attachments')}

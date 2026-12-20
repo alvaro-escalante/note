@@ -12,6 +12,7 @@ release missing here shows its English notes.
 Más formas de trabajar con notas bloqueadas, imágenes y la barra de herramientas
 
 - Al desbloquear una nota bloqueada se abren todas, hasta que abras una nota que no esté bloqueada
+- En escritorio y web el menú de tres puntos pasa junto a Atrás y Adelante, y Adjuntos ocupa su lugar
 
 ## Note 2.2.0 · 2026-12-18
 
